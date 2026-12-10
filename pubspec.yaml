@@ -1,0 +1,25 @@
+name: smart_bank_tracker_egypt
+description: "Smart Bank & SMS Expense Tracker for Egypt"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.2.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  sqflite: ^2.3.3
+  path: ^1.9.0
+  notification_listener_service: ^0.3.4
+  flutter_sms_inbox: ^1.0.3
+  permission_handler: ^11.3.1
+  connectivity_plus: ^6.0.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+
+flutter:
+  uses-material-design: true
