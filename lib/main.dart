@@ -9,6 +9,8 @@ import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
+import 'month_compare.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SmartBankTrackerApp());
@@ -1168,12 +1170,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     double totalBalance = accounts.fold(0.0, (sum, item) => sum + (item['balance'] as num).toDouble());
+    // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
+    // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
     double totalIncome = transactions
-        .where((t) => t['type'] == 'credit')
+        .where((t) => t['type'] == 'credit' && !isRefundCredit(t))
         .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble());
-    double totalExpense = transactions
-        .where((t) => t['type'] == 'debit')
+    double totalRefund = transactions
+        .where(isRefundCredit)
         .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble());
+    double totalExpense = math.max(
+        0.0,
+        transactions
+                .where((t) => t['type'] == 'debit')
+                .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble()) -
+            totalRefund);
 
     return Scaffold(
       appBar: AppBar(
@@ -1442,6 +1452,8 @@ IconButton(
             },
           ),
         ),
+        const SizedBox(height: 14),
+        MonthCompareCard(transactions: transactions),
         const SizedBox(height: 22),
 
         const Text('أحدث المعاملات التلقائية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
