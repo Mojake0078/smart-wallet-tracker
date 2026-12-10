@@ -210,7 +210,7 @@ void main() {
     await db.close();
   });
 
-  test('the app own restore: account id and transaction account_id', () async {
+  test('the app restore keeps account id and transaction links', () async {
     final db = await app.DatabaseService.instance.database;
     const marker = 'ITEM10-';
     await db.delete('transactions', where: 'raw_sms LIKE ?', whereArgs: <Object?>['$marker%']);
@@ -248,11 +248,9 @@ void main() {
         'account_id_after=${accountsAfter.map((Map<String, Object?> a) => a['id']).toList()} '
         'rows_before=$before restored_count=$restored attached_after=$attachedAfter');
     expect(before, 3);
-    // Recorded defect of the current restore, not of this file: the account row
-    // is replaced (id 103 -> 105) and the three transactions keep pointing at
-    // 103, so after one restore none of them is attached to the HSBC account
-    // any more. BackupV2.restore keeps them attached (RESTORE_1_WRONG_ACCOUNT=0).
-    expect(attachedAfter, 0);
+    expect(attachedAfter, before);
+    expect(accountsAfter.single['id'], id);
+    expect(restored, 0);
     await db.delete('transactions', where: 'raw_sms LIKE ?', whereArgs: <Object?>['$marker%']);
     await db.delete('accounts', where: 'last4 = ?', whereArgs: <Object?>['9555']);
   });

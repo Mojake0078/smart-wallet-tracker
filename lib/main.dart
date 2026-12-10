@@ -1,15 +1,18 @@
-import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
-import 'package:notification_listener_service/notification_listener_service.dart';
-import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
+import 'analytics.dart';
+import 'analytics_charts.dart';
+import 'backup_v2.dart';
+import 'sms_inbox.dart';
+import 'sms_reader_v2.dart';
+import 'wallet_ingest.dart';
+import 'wallet_statements.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -169,15 +172,16 @@ class DatabaseService {
     final dbPath = await getDatabasesPath();
     _database = await openDatabase(
       p.join(dbPath, 'smart_wallet_egypt_approved.db'),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             bank_name TEXT NOT NULL,
             account_type TEXT NOT NULL,
-            last4 TEXT NOT NULL UNIQUE,
-            balance REAL NOT NULL
+            last4 TEXT NOT NULL,
+            balance REAL NOT NULL,
+            UNIQUE(bank_name, last4)
           )
         ''');
 
@@ -193,6 +197,33 @@ class DatabaseService {
             created_at TEXT NOT NULL
           )
         ''');
+        await WalletIngest.createReceiptTable(db);
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion >= 2) return;
+        final sequence = await db.query('sqlite_sequence', columns: ['seq'],
+            where: 'name = ?', whereArgs: ['accounts']);
+        await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
+        await db.execute('''
+          CREATE TABLE accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bank_name TEXT NOT NULL,
+            account_type TEXT NOT NULL,
+            last4 TEXT NOT NULL,
+            balance REAL NOT NULL,
+            UNIQUE(bank_name, last4)
+          )
+        ''');
+        await db.execute('''
+          INSERT INTO accounts (id, bank_name, account_type, last4, balance)
+          SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
+        ''');
+        if (sequence.isNotEmpty) {
+          await db.delete('sqlite_sequence', where: 'name = ?', whereArgs: ['accounts']);
+          await db.insert('sqlite_sequence', {'name': 'accounts', 'seq': sequence.single['seq']});
+        }
+        await db.execute('DROP TABLE accounts_v1');
+        await WalletIngest.createReceiptTable(db);
       },
     );
     return _database!;
@@ -204,100 +235,26 @@ class DatabaseService {
     required String last4,
     required double initialBalance,
   }) async {
+    if (!initialBalance.isFinite) throw const FormatException('Invalid balance');
     final db = await instance.database;
     await db.insert(
       'accounts',
       {
         'bank_name': bankName,
         'account_type': accountType,
-        'last4': EgyptSmsParser.normalizeTo123(last4),
+        'last4': SmsReaderV2.normalize(last4),
         'balance': initialBalance,
       },
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 
   Future<bool> processIncomingSms(String sender, String rawSms) async {
-    final parsed = EgyptSmsParser.parse(sender, rawSms);
-    if (parsed == null) return false;
-
-    final db = await instance.database;
-    final existing = await db.query(
-      'transactions',
-      columns: ['id'],
-      where: 'raw_sms = ?',
-      whereArgs: [parsed.normalizedRawSms],
-      limit: 1,
-    );
-    if (existing.isNotEmpty) return false;
-
-    int txId = await db.insert(
-      'transactions',
-      {
-        'title': parsed.merchant,
-        'type': parsed.type,
-        'amount': parsed.amount,
-        'category': parsed.category,
-        'raw_sms': parsed.normalizedRawSms,
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
-
-    if (txId <= 0) return false;
-
-    Map<String, dynamic>? matchedAccount;
-    if (parsed.last4Digits != null) {
-      final accounts = await db.query(
-        'accounts',
-        where: 'last4 = ?',
-        whereArgs: [parsed.last4Digits],
-        limit: 1,
-      );
-      if (accounts.isNotEmpty) matchedAccount = accounts.first;
-    } else if (parsed.bankCode.contains('VF-CASH') || parsed.bankCode.contains('VODAFONE')) {
-      final wallets = await db.query(
-        'accounts',
-        where: 'bank_name LIKE ? OR account_type = ?',
-        whereArgs: ['%فودافون%', 'wallet'],
-        limit: 1,
-      );
-      if (wallets.isNotEmpty) matchedAccount = wallets.first;
-    } else {
-      final allAccounts = await db.query('accounts', limit: 2);
-      if (allAccounts.length == 1) matchedAccount = allAccounts.first;
-    }
-
-    if (matchedAccount != null) {
-      final int accountId = matchedAccount['id'] as int;
-      double currentBalance = (matchedAccount['balance'] as num).toDouble();
-      final delta = (parsed.type == 'credit') ? parsed.amount : -parsed.amount;
-      double computedBalance = currentBalance + delta;
-
-      double updatedBalance = computedBalance;
-      if (parsed.newBalance != null && parsed.newBalance! >= 0) {
-        final diffFromComputed = (parsed.newBalance! - computedBalance).abs();
-        if (diffFromComputed <= parsed.amount * 2 + 5) {
-          updatedBalance = parsed.newBalance!;
-        }
-      }
-
-      await db.update(
-        'accounts',
-        {'balance': updatedBalance},
-        where: 'id = ?',
-        whereArgs: [accountId],
-      );
-
-      await db.update(
-        'transactions',
-        {'account_id': accountId},
-        where: 'id = ?',
-        whereArgs: [txId],
-      );
-    }
-    return true;
+    return WalletIngest.book(await database, InboxSms(sender: sender, body: rawSms,
+        receivedAt: DateTime.now().toIso8601String(), parts: 1, source: 'manual'));
   }
+
+  Future<int> importReceivedSms() async => WalletIngest.drain(await database);
 
   Future<List<Map<String, dynamic>>> getAccounts() async {
     final db = await instance.database;
@@ -309,81 +266,17 @@ class DatabaseService {
     return await db.query('transactions', orderBy: 'id DESC');
   }
 
-  Future<String> exportBackupJson() async {
-    final accs = await getAccounts();
-    final txs = await getTransactions();
-    final backupMap = {
-      'app': 'SmartBankTrackerEgypt',
-      'version': '1.1.0',
-      'exported_at': DateTime.now().toIso8601String(),
-      'accounts': accs,
-      'transactions': txs,
-    };
-    return const JsonEncoder.withIndent('  ').convert(backupMap);
-  }
+  Future<String> exportBackupJson() async => BackupV2.export(await database);
 
-  Future<int> restoreBackupJson(String jsonString) async {
-    final decoded = jsonDecode(jsonString);
-    if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Invalid backup root');
-    }
-    final db = await instance.database;
-    int restoredCount = 0;
-
-    if (decoded['accounts'] is List) {
-      for (var acc in decoded['accounts']) {
-        if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
-          await db.insert(
-            'accounts',
-            {
-              'bank_name': acc['bank_name'].toString(),
-              'account_type': (acc['account_type'] ?? 'bank_account').toString(),
-              'last4': EgyptSmsParser.normalizeTo123(acc['last4'].toString()),
-              'balance': (acc['balance'] as num).toDouble(),
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
-        }
-      }
-    }
-
-    if (decoded['transactions'] is List) {
-      for (var tx in decoded['transactions']) {
-        if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
-          final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
-          final dup = await db.query(
-            'transactions',
-            columns: ['id'],
-            where: 'raw_sms = ?',
-            whereArgs: [normSms],
-            limit: 1,
-          );
-          if (dup.isEmpty) {
-            int id = await db.insert(
-              'transactions',
-              {
-                'account_id': tx['account_id'],
-                'title': tx['title'].toString(),
-                'type': tx['type'].toString(),
-                'amount': (tx['amount'] as num).toDouble(),
-                'category': (tx['category'] ?? 'مصاريف عامة').toString(),
-                'raw_sms': normSms,
-                'created_at': (tx['created_at'] ?? DateTime.now().toIso8601String()).toString(),
-              },
-              conflictAlgorithm: ConflictAlgorithm.ignore,
-            );
-            if (id > 0) restoredCount++;
-          }
-        }
-      }
-    }
-    return restoredCount;
-  }
+  Future<int> restoreBackupJson(String jsonString) async =>
+      (await BackupV2.restore(await database, jsonString)).transactionsInserted;
 
   Future<void> clearAllForTesting() async {
     final db = await instance.database;
-    await db.delete('transactions');
-    await db.delete('accounts');
+    await db.transaction((txn) async {
+      await txn.delete('transactions');
+      await txn.delete('accounts');
+    });
   }
 
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
@@ -392,7 +285,7 @@ class DatabaseService {
     int parsedValid = 0;
     int filteredOut = 0;
     int savedNew = 0;
-    int duplicatesIgnored = 0;
+    int notBooked = 0;
 
     final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
     final merchantsDebit = [
@@ -405,6 +298,17 @@ class DatabaseService {
     ];
     final cards = ['6520', '4410', '3091', '5678'];
 
+    final bench = await openDatabase(inMemoryDatabasePath, singleInstance: false);
+    try {
+    final live = await database;
+    for (final name in ['accounts', 'transactions', 'sms_receipts']) {
+      final schema = await live.query('sqlite_master', columns: ['sql'],
+          where: 'type = ? AND name = ?', whereArgs: ['table', name]);
+      await bench.execute(schema.single['sql'] as String);
+    }
+    for (final row in await live.query('accounts')) {
+      await bench.insert('accounts', row);
+    }
     for (int i = 1; i <= targetCount; i++) {
       String sender;
       String sms;
@@ -427,71 +331,35 @@ class DatabaseService {
         sms = 'تم خصم مبلغ $amt جم من بطاقتك ***$card لدى $merchant بتاريخ 10/12/2026 [رسالة اختبار رقم $i].';
       }
 
-      final parsed = EgyptSmsParser.parse(sender, sms);
+      final parsed = SmsReaderV2.parse(sender, sms);
       if (parsed == null) {
         filteredOut++;
         continue;
       }
       parsedValid++;
 
-      final wasSaved = await processIncomingSms(sender, sms);
+      final wasSaved = await WalletIngest.book(bench, InboxSms(
+          sender: sender, body: sms, receivedAt: DateTime.now().toIso8601String(),
+          parts: 1, source: 'benchmark'));
       if (wasSaved) {
         savedNew++;
       } else {
-        duplicatesIgnored++;
+        notBooked++;
       }
     }
 
+    } finally {
+      await bench.close();
+    }
     stopwatch.stop();
     return {
       'total_tested': targetCount,
       'parsed_valid': parsedValid,
       'filtered_out': filteredOut,
       'saved_new': savedNew,
-      'duplicates_ignored': duplicatesIgnored,
+      'not_booked': notBooked,
       'elapsed_ms': stopwatch.elapsedMilliseconds,
     };
-  }
-}
-
-class NotificationTrackerService {
-  static const List<String> _allowedApps = [
-    'com.google.android.apps.messaging',
-    'com.samsung.android.messaging',
-    'com.android.mms',
-    'com.egyptianbanks.instapay',
-  ];
-
-  static Future<void> initialize(Function onNewTransactionCallback) async {
-    // The plugin's platform channel can answer with null instead of a bool
-    // (seen on the API 34 emulator: "type 'Null' is not a subtype of type
-    // 'FutureOr<bool>'"), and a refused or unanswered notification-access
-    // prompt must not stop the app from starting.
-    bool isGranted = false;
-    try {
-      isGranted = await NotificationListenerService.isPermissionGranted();
-    } catch (_) {
-      isGranted = false;
-    }
-    if (!isGranted) {
-      try {
-        await NotificationListenerService.requestPermission();
-      } catch (_) {
-        // permission stays ungranted; the SMS path keeps working
-      }
-    }
-
-    NotificationListenerService.notificationsStream.listen((event) async {
-      if (event.packageName == null || !_allowedApps.contains(event.packageName)) {
-        return;
-      }
-      final sender = event.title ?? 'Unknown';
-      final body = event.content ?? '';
-      bool isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
-      if (isSaved) {
-        onNewTransactionCallback();
-      }
-    });
   }
 }
 
@@ -591,12 +459,11 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
   int _currentIndex = 0;
   List<Map<String, dynamic>> accounts = [];
   List<Map<String, dynamic>> transactions = [];
   bool isSyncing = false;
-  bool isOnline = false;
   bool isRunning1000Test = false;
 
   final List<Map<String, String>> allTestMessages = [
@@ -675,27 +542,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    _initServices();
+    WidgetsBinding.instance.addObserver(this);
+    _syncExistingSmsInbox(announce: false);
   }
 
-  Future<void> _initServices() async {
-    await _refreshData();
-    _monitorConnectivity();
-    await NotificationTrackerService.initialize(() async {
-      await _refreshData();
-    });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
-  void _monitorConnectivity() async {
-    final result = await Connectivity().checkConnectivity();
-    if (mounted) {
-      setState(() => isOnline = !result.contains(ConnectivityResult.none));
-    }
-    Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
-      if (mounted) {
-        setState(() => isOnline = !results.contains(ConnectivityResult.none));
-      }
-    });
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncExistingSmsInbox(announce: false);
   }
 
   Future<void> _refreshData() async {
@@ -709,47 +568,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Future<void> _syncExistingSmsInbox() async {
+  Future<void> _syncExistingSmsInbox({bool announce = true}) async {
+    if (!mounted || isSyncing) return;
     setState(() => isSyncing = true);
-    var permission = await Permission.sms.status;
-    if (!permission.isGranted) {
-      permission = await Permission.sms.request();
-    }
-
-    if (permission.isPermanentlyDenied) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('إذن قراءة الرسائل مرفوض نهائياً؛ يرجى تفعيله من إعدادات التطبيق.')),
-        );
+    try {
+      if (announce) {
+        var permission = await Permission.sms.status;
+        if (!permission.isGranted) permission = await Permission.sms.request();
+        if (!permission.isGranted) {
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('إذن استقبال الرسائل غير مفعّل.')));
+          return;
+        }
       }
-      setState(() => isSyncing = false);
-      return;
-    }
-
-    if (permission.isGranted) {
-      final SmsQuery query = SmsQuery();
-      final List<SmsMessage> messages = await query.querySms(
-        kinds: [SmsQueryKind.inbox],
-        count: 5000,
-      );
-
-      int processedCount = 0;
-      for (var msg in messages) {
-        bool saved = await DatabaseService.instance.processIncomingSms(
-          msg.address ?? '',
-          msg.body ?? '',
-        );
-        if (saved) processedCount++;
-      }
-
+      final count = await DatabaseService.instance.importReceivedSms();
       await _refreshData();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تمت مزامنة $processedCount معاملة بنكية جديدة!')),
-        );
-      }
+      if (mounted && announce) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم تسجيل $count معاملة من الرسائل المستلمة.')));
+    } on Exception {
+      if (mounted && announce) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر استيراد الرسائل. الرسائل المحفوظة لم تُحذف.')));
+    } finally {
+      if (mounted) setState(() => isSyncing = false);
     }
-    setState(() => isSyncing = false);
   }
 
   Future<void> _runMandatory1000MessagesTest() async {
@@ -772,8 +613,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   Text('إجمالي الرسائل المختبرة: ${report['total_tested']} رسالة'),
                   Text('رسائل صالحة ومحللة: ${report['parsed_valid']}'),
                   Text('رسائل مستبعدة (OTP / مرفوضة): ${report['filtered_out']}'),
-                  Text('معاملات جديدة محفوظة: ${report['saved_new']}'),
-                  Text('رسائل مكررة تم منعها: ${report['duplicates_ignored']}'),
+                  Text('معاملات سجّلها الاختبار في قاعدة مؤقتة: ${report['saved_new']}'),
+                  Text('صالحة للتحليل لكن لم تُسجّل في الاختبار: ${report['not_booked']}'),
                   Text('زمن التنفيذ: ${report['elapsed_ms']} مللي ثانية'),
                 ],
               ),
@@ -814,6 +655,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
       await DatabaseService.instance.clearAllForTesting();
       await _refreshData();
       if (mounted) Navigator.pop(context);
+    }
+  }
+
+  Future<void> _saveStatement(StatementFormat format) async {
+    try {
+      final saved = await WalletStatements.save(format, transactions, accounts);
+      if (!mounted || !saved) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم حفظ كشف الحساب.')),
+      );
+    } on Exception {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذّر حفظ كشف الحساب.')),
+      );
     }
   }
 
@@ -869,6 +725,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   label: const Text('نسخ النسخة الاحتياطية للحافظة (Export)'),
                 ),
               ),
+              PopupMenuButton<StatementFormat>(
+                enabled: transactions.isNotEmpty,
+                tooltip: 'تصدير كشف حساب',
+                onSelected: _saveStatement,
+                itemBuilder: (context) => const [
+                  PopupMenuItem(value: StatementFormat.pdf, child: Text('PDF')),
+                  PopupMenuItem(value: StatementFormat.csv, child: Text('CSV')),
+                  PopupMenuItem(value: StatementFormat.xlsx, child: Text('Excel')),
+                ],
+                child: const ListTile(leading: Icon(Icons.save_alt), title: Text('تصدير كشف حساب')),
+              ),
               const SizedBox(height: 16),
               TextField(
                 controller: restoreController,
@@ -895,7 +762,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         if (mounted) {
                           Navigator.pop(context);
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('تم استرداد $count رسالة وحساب بنجاح!')),
+                            SnackBar(content: Text('تم استرداد $count معاملة جديدة.')),
                           );
                         }
                       } catch (e) {
@@ -1029,8 +896,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(
                                   content: Text(saved
-                                      ? 'تم تسجيل العملية وتحديث الرصيد بنجاح!'
-                                      : 'تم تجاهل الرسالة (مرفوضة أو OTP أو مكررة).'),
+                                      ? 'تم تسجيل العملية وتحديث الرصيد.'
+                                      : 'لم تُسجّل معاملة. قد تحتاج الرسالة للمراجعة أو تكون مكررة.'),
                                 ),
                               );
                             }
@@ -1403,7 +1270,7 @@ IconButton(
     borderRadius: BorderRadius.circular(8),
     border: Border.all(color: Colors.white.withOpacity(0.18)),
   ),
-  child: Text(isOnline ? '● متصل (حفظ محلي آمن 100%)' : '● يعمل أوفلاين (آمن 100%)', style: TextStyle(color: (isOnline ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)), fontSize: 9, fontWeight: FontWeight.bold)),
+  child: const Text('● يعمل أوفلاين', style: TextStyle(color: Color(0xFFFDE68A), fontSize: 9, fontWeight: FontWeight.bold)),
 ),
                 ],
               ),
@@ -1467,6 +1334,12 @@ IconButton(
         ),
         const SizedBox(height: 14),
         MonthCompareCard(transactions: transactions),
+        if (transactions.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          MonthlyExpenseBars(series: Analytics(transactions).lastMonths(DateTime.now(), 12)),
+          const SizedBox(height: 14),
+          CategoryBars(byCategory: Analytics(transactions).month(DateTime.now()).byCategory),
+        ],
         const SizedBox(height: 22),
 
         const Text('أحدث المعاملات التلقائية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),

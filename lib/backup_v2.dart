@@ -188,8 +188,8 @@ class BackupV2 {
         final List<Map<String, Object?>> existing = await txn.query(
           'accounts',
           columns: <String>['id'],
-          where: 'last4 = ?',
-          whereArgs: <Object?>[last4],
+          where: 'bank_name = ? AND last4 = ?',
+          whereArgs: <Object?>[bank, last4],
           limit: 1,
         );
         int id;

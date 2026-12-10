@@ -74,6 +74,8 @@ List<InboxSms> parseInbox(String jsonl) {
       ));
     } on FormatException {
       continue;
+    } on TypeError {
+      continue;
     }
   }
   return out;
