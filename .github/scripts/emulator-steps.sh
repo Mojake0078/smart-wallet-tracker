@@ -21,6 +21,10 @@ say "- focus at start: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurren
 # clear any leftover system dialogs and pre-grant the SMS permission
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
 adb shell pm grant $PKG android.permission.READ_SMS 2>&1 | tee -a logs/grant.log || true
+# Notification access cannot be granted from inside the app: without this the
+# app opens the system Notification access screen on first launch, goes to the
+# background, and the widget test waits forever for a frame that never comes.
+adb shell cmd notification allow_listener notification.listener.service.NotificationListener >> logs/grant.log 2>&1 || true
 
 # put one real bank sms in the device inbox before the tests
 adb emu sms send 01012345678 "CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR. الرصيد المتاح 4750.00 EGP" 2>&1 | tee logs/sms.log || true
@@ -86,7 +90,7 @@ adb shell am force-stop "$PKG" > /dev/null 2>&1 || true
 # --verbose records the adb command and its error for next time.
 say "- drive start: $(date -u +%H:%M:%S)"
 : > logs/drive.log
-stdbuf -oL -eL timeout 1500 flutter drive \
+stdbuf -oL -eL timeout -k 30 1500 flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/app_test.dart \
   -d "$DEV" \
@@ -103,7 +107,7 @@ if [ "$DRIVE_RC" -ne 0 ]; then
   ( while : ; do adb exec-out screencap -p > "shots/adb-$(date -u +%H%M%S).png" 2>/dev/null || true; sleep 10; done ) &
   CAP_PID=$!
   : > logs/fallback.log
-  stdbuf -oL -eL timeout 1500 flutter test integration_test/app_test.dart \
+  stdbuf -oL -eL timeout -k 30 1500 flutter test integration_test/app_test.dart \
     -d "$DEV" --no-pub 2>&1 | tee -a logs/fallback.log
   FB_RC=${PIPESTATUS[0]}
   kill "$CAP_PID" > /dev/null 2>&1 || true
