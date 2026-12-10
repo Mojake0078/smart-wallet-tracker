@@ -730,7 +730,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final SmsQuery query = SmsQuery();
       final List<SmsMessage> messages = await query.querySms(
         kinds: [SmsQueryKind.inbox],
-        count: 50,
+        count: 5000,
       );
 
       int processedCount = 0;
