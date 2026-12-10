@@ -1363,11 +1363,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
             color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 120,
-                height: 120,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final ring = SizedBox(
+                width: 100,
+                height: 100,
                 child: CustomPaint(
                   painter: CategoryRingPainter(
                     percentages: ringPercentages,
@@ -1379,20 +1379,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 ),
-              ),
-              const SizedBox(width: 20),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              );
+              final legend = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildLegendItem('طعام وبقالة', '${(ringPercentages[0] * 100).round()}%', const Color(0xFF10B981)),
+                  _buildLegendItem('تحويلات إنستاباي', '${(ringPercentages[1] * 100).round()}%', const Color(0xFF3B82F6)),
+                  _buildLegendItem('فواتير واتصالات', '${(ringPercentages[2] * 100).round()}%', const Color(0xFFF59E0B)),
+                  _buildLegendItem('تسوق وأخرى', '${(ringPercentages[3] * 100).round()}%', const Color(0xFFEF4444)),
+                ],
+              );
+              if (constraints.maxWidth < 250) {
+                return Column(
                   children: [
-                    _buildLegendItem('طعام وبقالة', '${(ringPercentages[0] * 100).round()}%', const Color(0xFF10B981)),
-                    _buildLegendItem('تحويلات إنستاباي', '${(ringPercentages[1] * 100).round()}%', const Color(0xFF3B82F6)),
-                    _buildLegendItem('فواتير واتصالات', '${(ringPercentages[2] * 100).round()}%', const Color(0xFFF59E0B)),
-                    _buildLegendItem('تسوق وأخرى', '${(ringPercentages[3] * 100).round()}%', const Color(0xFFEF4444)),
+                    ring,
+                    const SizedBox(height: 14),
+                    legend,
                   ],
-                ),
-              ),
-            ],
+                );
+              }
+              return Row(
+                children: [
+                  ring,
+                  const SizedBox(width: 16),
+                  Expanded(child: legend),
+                ],
+              );
+            },
           ),
         ),
         const SizedBox(height: 22),
