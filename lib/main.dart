@@ -278,17 +278,25 @@ class DatabaseService {
       if (parsed.last4Digits != null) {
         final matches = await txn.query('accounts',
             where: 'last4 = ?', whereArgs: [parsed.last4Digits], limit: 2);
-        if (matches.length == 1) matchedAccount = matches.first;
+        final senderKey = sender.toLowerCase();
+        final bankMatches = matches.where((account) {
+          final bank = (account['bank_name'] ?? '').toString().toLowerCase();
+          if (senderKey.contains('nbe')) return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي');
+          if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('التجاري الدولي');
+          if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('مصر');
+          if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
+          if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
+          return bank.contains(senderKey) || senderKey.contains(bank);
+        }).toList();
+        if (bankMatches.length == 1) matchedAccount = bankMatches.first;
       } else if (parsed.bankCode.contains('VF-CASH') ||
           parsed.bankCode.contains('VODAFONE')) {
         final wallets = await txn.query('accounts',
             where: '(bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
             whereArgs: ['%فودافون%', '%Vodafone%', 'wallet'], limit: 2);
         if (wallets.length == 1) matchedAccount = wallets.first;
-      } else {
-        final allAccounts = await txn.query('accounts', limit: 2);
-        if (allAccounts.length == 1) matchedAccount = allAccounts.first;
       }
+      // No account suffix means no automatic balance mutation: do not guess.
 
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
