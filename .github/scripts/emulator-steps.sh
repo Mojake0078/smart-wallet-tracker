@@ -74,7 +74,7 @@ if [ -z "$probe_pid" ]; then
   say '```'
   exit 1
 fi
-adb shell am force-stop "$APP_ID" > /dev/null 2>&1 || true
+adb shell am force-stop "$PKG" > /dev/null 2>&1 || true
 
 # the whole test run happens inside the app process, driven by WidgetTester
 # stdbuf keeps the drive output line-buffered so the CI log shows progress
