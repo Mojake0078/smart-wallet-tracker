@@ -82,6 +82,100 @@ void main() {
     await shot(binding, '03-dashboard-after-1000');
   });
 
+  // The same 1000 messages as runMandatory1000SmsBenchmark, but delivered in
+  // five batches of 200 a few seconds apart, so ordering and de-duplication
+  // are exercised across separate moments instead of one tight loop.
+  testWidgets('1000 messages in batches of 200', (tester) async {
+    print('STAGE progressive-start');
+    const targetCount = 1000;
+    const batchSize = 200;
+    const batchGap = Duration(seconds: 3);
+    int parsedValid = 0;
+    int filteredOut = 0;
+    int savedNew = 0;
+    int duplicatesIgnored = 0;
+    final total = Stopwatch()..start();
+
+    await app.DatabaseService.instance.clearAllForTesting();
+
+    final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+    final merchantsDebit = [
+      'CARREFOUR EGYPT',
+      'TALABAT EGYPT',
+      'AMAZON.EG',
+      'VODAFONE EGYPT',
+      'UBER EGYPT',
+      'ZARA EGYPT',
+    ];
+    final cards = ['6520', '4410', '3091', '5678'];
+
+    for (var start = 1; start <= targetCount; start += batchSize) {
+      final end = (start + batchSize - 1) > targetCount
+          ? targetCount
+          : start + batchSize - 1;
+      final batchWatch = Stopwatch()..start();
+      var batchSaved = 0;
+      var batchDup = 0;
+      var batchRejected = 0;
+      for (var i = start; i <= end; i++) {
+        String sender;
+        String sms;
+        if (i % 15 == 0) {
+          sender = 'NBE';
+          sms =
+              'رمز التحقق الخاص بك هو ${100000 + i} لإتمام عملية بمبلغ 500.00 جم. لا تشارك الرمز مع أحد.';
+        } else if (i % 20 == 0) {
+          sender = 'CIB';
+          sms =
+              'Declined: Transaction of EGP 1,500.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined.';
+        } else if (i % 5 == 0) {
+          sender = 'NBE';
+          final amt = (1000 + (i % 40) * 100).toStringAsFixed(2);
+          sms =
+              'تم إضافة مبلغ $amt جم إلى حسابك رقم ***3091 بتاريخ 10/12/2026 (تحويل راتب) [دفعة اختبار رقم $i].';
+        } else {
+          sender = senders[i % senders.length];
+          final merchant = merchantsDebit[i % merchantsDebit.length];
+          final card = cards[i % cards.length];
+          final amt = (120 + (i % 25) * 35.5).toStringAsFixed(2);
+          sms =
+              'تم خصم مبلغ $amt جم من بطاقتك ***$card لدى $merchant بتاريخ 10/12/2026 [رسالة اختبار رقم $i].';
+        }
+        if (app.EgyptSmsParser.parse(sender, sms) == null) {
+          filteredOut++;
+          batchRejected++;
+          continue;
+        }
+        parsedValid++;
+        final wasSaved =
+            await app.DatabaseService.instance.processIncomingSms(sender, sms);
+        if (wasSaved) {
+          savedNew++;
+          batchSaved++;
+        } else {
+          duplicatesIgnored++;
+          batchDup++;
+        }
+      }
+      batchWatch.stop();
+      print('BATCH_$start-$end >>> saved=$batchSaved dup=$batchDup '
+          'rejected=$batchRejected batch_ms=${batchWatch.elapsedMilliseconds} '
+          'total_saved=$savedNew total_dup=$duplicatesIgnored '
+          'total_rejected=$filteredOut');
+      await settle(tester, frames: 4);
+      if (end < targetCount) {
+        await Future.delayed(batchGap);
+      }
+    }
+    total.stop();
+    print('RESULT_PROGRESSIVE >>> total=$targetCount parsed_valid=$parsedValid '
+        'filtered_out=$filteredOut saved_new=$savedNew '
+        'duplicates_ignored=$duplicatesIgnored '
+        'elapsed_ms=${total.elapsedMilliseconds}');
+    final rows = await app.DatabaseService.instance.getTransactions();
+    print('DB_ROWS_PROGRESSIVE >>> ${rows.length}');
+  });
+
   testWidgets('14 scenario simulator', (tester) async {
     print('STAGE tap-simulator');
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
