@@ -34,6 +34,20 @@ void main() {
     });
   }
 
+  testWidgets('month compare 360 with an empty month', (tester) async {
+    const dpr = 2.0;
+    tester.view.physicalSize = const Size(360 * dpr, 700 * dpr);
+    tester.view.devicePixelRatio = dpr;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(harness(dark: false, transactions: fakeTransactionsWithGap()));
+    await settle(tester);
+    await tester.tap(find.text('6 شهور'));
+    await settle(tester);
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/mc-360-gap.png'));
+  });
+
   testWidgets('month compare 360 dark', (tester) async {
     const dpr = 2.0;
     tester.view.physicalSize = const Size(360 * dpr, 700 * dpr);
