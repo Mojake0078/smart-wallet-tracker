@@ -22,8 +22,8 @@ import java.util.Locale
  * Multi-part messages (a long SMS split by the network) are joined here before
  * being written, so the parser sees one body.
  *
- * Nothing in lib/main.dart reads this file yet. The Dart side is
- * lib/sms_inbox.dart, which is a separate file and is not imported by main.dart.
+ * MainActivity exposes a rename-based drain/ack channel; Dart imports each
+ * batch into SQLite before acknowledging it, so interrupted imports can retry.
  */
 class SmsReceiver : BroadcastReceiver() {
 
