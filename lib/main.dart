@@ -1168,77 +1168,62 @@ class _DashboardScreenState extends State<DashboardScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _currentIndex == 0 ? 'مرحباً، أحمد' : 'الحسابات والبطاقات البنكية',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+        toolbarHeight: 56,
+        titleSpacing: 8,
+        title: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              (_currentIndex == 0 ? 'مرحباً، أحمد' : 'الحسابات والبطاقات البنكية'),
+              maxLines: 1,
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
             ),
-            const SizedBox(height: 3),
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    '● تتبع الرسائل: نشط',
-                    style: TextStyle(color: Color(0xFF10B981), fontSize: 9, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: (isOnline ? Colors.blue : Colors.amber).withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isOnline ? '● متصل (حفظ محلي آمن 100%)' : '● يعمل أوفلاين (آمن 100%)',
-                    style: TextStyle(
-                      color: isOnline ? Colors.blueAccent : Colors.amber,
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
         actions: [
-          IconButton(
-            tooltip: 'اختبار إلزامي لـ 1000 رسالة',
-            icon: isRunning1000Test
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.speed, color: Color(0xFF10B981)),
-            onPressed: _runMandatory1000MessagesTest,
-          ),
-          IconButton(
-            tooltip: 'النسخ الاحتياطي واسترداد الرسائل',
-            icon: const Icon(Icons.cloud_sync_outlined, color: Color(0xFF10B981)),
-            onPressed: _showBackupRestoreModal,
-          ),
-          IconButton(
-            tooltip: 'تبديل الوضع الليلي والنهاري',
-            icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
-            onPressed: widget.onToggleTheme,
-          ),
-          IconButton(
-            tooltip: 'مزامنة رسائل SMS',
-            icon: isSyncing
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync),
-            onPressed: _syncExistingSmsInbox,
-          ),
-          IconButton(
-            tooltip: 'مُحاكي الرسائل البنكية (14 تجربة)',
-            icon: const Icon(Icons.science, color: Colors.amber),
-            onPressed: _showSmsSimulatorModal,
-          ),
+IconButton(
+  tooltip: 'اختبار إلزامي لـ 1000 رسالة',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: isRunning1000Test
+      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+      : const Icon(Icons.speed, color: Color(0xFF10B981)),
+  onPressed: _runMandatory1000MessagesTest,
+),
+IconButton(
+  tooltip: 'النسخ الاحتياطي واسترداد الرسائل',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: const Icon(Icons.cloud_sync_outlined, color: Color(0xFF10B981)),
+  onPressed: _showBackupRestoreModal,
+),
+IconButton(
+  tooltip: 'تبديل الوضع الليلي والنهاري',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
+  onPressed: widget.onToggleTheme,
+),
+IconButton(
+  tooltip: 'مزامنة رسائل SMS',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: isSyncing
+      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+      : const Icon(Icons.sync),
+  onPressed: _syncExistingSmsInbox,
+),
+IconButton(
+  tooltip: 'مُحاكي الرسائل البنكية (14 تجربة)',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: const Icon(Icons.science, color: Colors.amber),
+  onPressed: _showSmsSimulatorModal,
+)
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
@@ -1348,6 +1333,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ),
                   ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  decoration: BoxDecoration(
+    color: Colors.black.withOpacity(0.32),
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: Colors.white.withOpacity(0.18)),
+  ),
+  child: Text('● تتبع الرسائل: نشط', style: TextStyle(color: const Color(0xFF6EE7B7), fontSize: 9, fontWeight: FontWeight.bold)),
+),
+                  Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  decoration: BoxDecoration(
+    color: Colors.black.withOpacity(0.32),
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: Colors.white.withOpacity(0.18)),
+  ),
+  child: Text(isOnline ? '● متصل (حفظ محلي آمن 100%)' : '● يعمل أوفلاين (آمن 100%)', style: TextStyle(color: (isOnline ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)), fontSize: 9, fontWeight: FontWeight.bold)),
+),
                 ],
               ),
             ],
