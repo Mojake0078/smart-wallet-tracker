@@ -37,17 +37,14 @@ class MonthTotal {
   /// الوارد اللي مش استرداد (راتب، تحويل وارد، إيداع، شيك).
   final double income;
 
-  /// المصروف قبل خصم الاسترداد.
+  /// المصروف قبل خصم الاسترداد — ده اللي بيتعرض في سطر «المصروف».
   final double expenseGross;
 
   /// الاسترداد والكاش باك اللي رجع في الشهر.
   final double refund;
 
-  /// المصروف الصافي = المصروف ناقص الاسترداد.
-  double get expense => expenseGross - refund;
-
-  /// الصافي = الدخل ناقص المصروف الصافي. سالب يعني الشهر صرف أكتر ما دخل.
-  double get net => income - expense;
+  /// الصافي = الدخل − المصروف + الاسترداد.
+  double get net => income - expenseGross + refund;
 
   /// شهر مفيهوش أي حركة مسجّلة، وده مش زي شهر صافي صفر.
   bool get hasNoData => income == 0 && expenseGross == 0 && refund == 0;
@@ -55,12 +52,11 @@ class MonthTotal {
   String get label => kArabicMonths[month.month - 1];
 }
 
-/// إجمالي الدخل والمصروف لكل شهر في آخر [months] شهر، الأقدم الأول والحالي الأخير.
+/// إجمالي الدخل والمصروف والاسترداد لكل شهر في آخر [months] شهر،
+/// الأقدم الأول والحالي الأخير.
 ///
 /// [transactions] هي نفس قائمة التطبيق: كل عنصر فيه `type` و`amount`
-/// و`created_at` (نص ISO 8601). الدخل هو الحركات من نوع `credit`،
-/// والمصروف من نوع `debit` — نفس تعريف كارت الرصيد في التطبيق، عشان
-/// رقم الدخل هنا يطابق رقم "إضافة" هناك.
+/// و`created_at` (نص ISO 8601).
 List<MonthTotal> monthlyTotals(
   List<Map<String, dynamic>> transactions, {
   required int months,
@@ -101,7 +97,7 @@ List<MonthTotal> monthlyTotals(
       .toList();
 }
 
-/// كارت مقارنة الشهور: دخل ومصروف وصافي لكل شهر، والمقارنة على الصافي.
+/// كارت مقارنة الشهور: دخل ومصروف واسترداد وصافي لكل شهر، والمقارنة على الصافي.
 class MonthCompareCard extends StatefulWidget {
   const MonthCompareCard({
     super.key,
@@ -119,17 +115,26 @@ class MonthCompareCard extends StatefulWidget {
 }
 
 class _MonthCompareCardState extends State<MonthCompareCard> {
-  static const Color _green = Color(0xFF10B981);
-  static const Color _red = Color(0xFFF87171);
   static const List<int> _ranges = <int>[3, 4, 6];
 
   int _range = 3;
 
+  // الدارك محتاج ألوان أفتح عشان تبان على الكارت الغامق.
+  Color _incomeColor = const Color(0xFF10B981);
+  Color _expenseColor = const Color(0xFFEF4444);
+  // على الخلفية الغامقة الشفافية المنخفضة بتخلي العمود يختفي، فبنرفعها.
+  double _fadedOpacity = 0.38;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    _incomeColor = dark ? const Color(0xFF34D399) : const Color(0xFF10B981);
+    _expenseColor = dark ? const Color(0xFFFB7185) : const Color(0xFFEF4444);
+    _fadedOpacity = dark ? 0.62 : 0.38;
     final muted =
         theme.textTheme.bodySmall?.color?.withOpacity(0.65) ?? theme.hintColor;
+
     final totals = monthlyTotals(
       widget.transactions,
       months: _range,
@@ -161,11 +166,9 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     );
   }
 
-  String _money(double v) => '${v.toStringAsFixed(0)} ج.م';
-
   Widget _headline(MonthTotal current, Color muted) {
-    final net = current.net;
-    final color = current.hasNoData ? muted : (net < 0 ? _red : _green);
+    final color =
+        current.hasNoData ? muted : (current.net < 0 ? _expenseColor : _incomeColor);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -180,7 +183,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            current.hasNoData ? 'مفيش بيانات' : _money(net),
+            current.hasNoData ? 'مفيش بيانات' : '${current.net.toStringAsFixed(0)} ج.م',
             textDirection: TextDirection.ltr,
             style: TextStyle(
               fontSize: 22,
@@ -198,12 +201,12 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: _green.withOpacity(0.10),
+          color: _incomeColor.withOpacity(0.10),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
-            const Icon(Icons.info_outline, size: 14, color: _green),
+            Icon(Icons.info_outline, size: 14, color: _incomeColor),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
@@ -219,34 +222,65 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
       );
     }
 
+    final hasRefund = current.refund > 0 || previous.refund > 0;
     return Column(
       children: [
         _deltaRow('الدخل', current.income, previous.income, previous.label,
             muted,
             upIsGood: true),
         const SizedBox(height: 6),
-        _deltaRow('المصروف', current.expense, previous.expense,
+        _deltaRow('المصروف', current.expenseGross, previous.expenseGross,
             previous.label, muted,
             upIsGood: false),
-        if (current.refund > 0 || previous.refund > 0) ...[
+        if (hasRefund) ...[
           const SizedBox(height: 6),
-          _deltaRow('استرداد وكاش باك', current.refund, previous.refund,
+          _deltaRow(
+              'استرداد وكاش باك', current.refund, previous.refund,
               previous.label, muted,
-              upIsGood: true),
+              upIsGood: true, deduction: true),
         ],
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color:
-                (current.net < previous.net ? _red : _green).withOpacity(0.10),
+            color: (current.net < previous.net ? _expenseColor : _incomeColor)
+                .withOpacity(0.10),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: _deltaRow(
-              'الصافي', current.net, previous.net, previous.label, muted,
-              upIsGood: true, bold: true),
+          child: Column(
+            children: [
+              _deltaRow(
+                  'الصافي', current.net, previous.net, previous.label, muted,
+                  upIsGood: true, bold: true),
+              const SizedBox(height: 4),
+              _formulaLine(current, muted),
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  /// المعادلة بالأرقام نفسها، عشان اللي يجمع بنفسه يوصل لنفس النتيجة.
+  Widget _formulaLine(MonthTotal current, Color muted) {
+    final income = current.income.toStringAsFixed(0);
+    final expense = current.expenseGross.toStringAsFixed(0);
+    final net = current.net.toStringAsFixed(0);
+    final formula = current.refund > 0
+        ? '$income − $expense + ${current.refund.toStringAsFixed(0)} = $net'
+        : '$income − $expense = $net';
+    return Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerEnd,
+        child: Text(
+          formula,
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+          style: TextStyle(fontSize: 10, color: muted),
+        ),
+      ),
     );
   }
 
@@ -258,19 +292,23 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     Color muted, {
     required bool upIsGood,
     bool bold = false,
+    bool deduction = false,
   }) {
     final diff = value - previousValue;
     final Color deltaColor;
     if (diff == 0) {
       deltaColor = muted;
     } else if (diff > 0) {
-      deltaColor = upIsGood ? _green : _red;
+      deltaColor = upIsGood ? _incomeColor : _expenseColor;
     } else {
-      deltaColor = upIsGood ? _red : _green;
+      deltaColor = upIsGood ? _expenseColor : _incomeColor;
     }
     final sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
     final deltaText =
         diff == 0 ? 'زي $previousLabel' : '$sign${diff.abs().toStringAsFixed(0)}';
+    final valueText = deduction
+        ? '−${value.toStringAsFixed(0)}'
+        : value.toStringAsFixed(0);
 
     return Row(
       children: [
@@ -297,12 +335,13 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
             fit: BoxFit.scaleDown,
             alignment: AlignmentDirectional.centerEnd,
             child: Text(
-              value.toStringAsFixed(0),
+              valueText,
               textDirection: TextDirection.ltr,
               maxLines: 1,
               style: TextStyle(
                 fontSize: bold ? 13 : 12,
                 fontWeight: FontWeight.bold,
+                color: deduction ? _incomeColor : null,
               ),
             ),
           ),
@@ -370,11 +409,12 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
           padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 6),
           decoration: BoxDecoration(
             color: selected
-                ? _green.withOpacity(0.18)
+                ? _incomeColor.withOpacity(0.18)
                 : theme.disabledColor.withOpacity(0.10),
             borderRadius: BorderRadius.circular(10),
             border: Border.all(
-              color: selected ? _green : theme.dividerColor.withOpacity(0.5),
+              color:
+                  selected ? _incomeColor : theme.dividerColor.withOpacity(0.5),
               width: selected ? 1.2 : 1,
             ),
           ),
@@ -387,7 +427,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: selected ? FontWeight.bold : FontWeight.normal,
-                  color: selected ? _green : null,
+                  color: selected ? _incomeColor : null,
                 ),
               ),
             ),
@@ -401,7 +441,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     var maxValue = 0.0;
     for (final t in totals) {
       if (t.income > maxValue) maxValue = t.income;
-      if (t.expense > maxValue) maxValue = t.expense;
+      if (t.expenseGross > maxValue) maxValue = t.expenseGross;
     }
 
     return Column(
@@ -409,9 +449,9 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
       children: [
         Row(
           children: [
-            _legendDot(_green, 'دخل', muted),
+            _legendDot(_incomeColor, 'دخل', muted),
             const SizedBox(width: 12),
-            _legendDot(_red, 'مصروف', muted),
+            _legendDot(_expenseColor, 'مصروف', muted),
           ],
         ),
         const SizedBox(height: 10),
@@ -466,7 +506,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     final ratioIn =
         maxValue <= 0 ? 0.0 : (total.income / maxValue).clamp(0.0, 1.0);
     final ratioOut =
-        maxValue <= 0 ? 0.0 : (total.expense / maxValue).clamp(0.0, 1.0);
+        maxValue <= 0 ? 0.0 : (total.expenseGross / maxValue).clamp(0.0, 1.0);
 
     return Column(
       children: [
@@ -484,10 +524,10 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    _bar(10, 6 + 58 * ratioIn, _green,
+                    _bar(10, 6 + 58 * ratioIn, _incomeColor,
                         faded: !isCurrent),
                     const SizedBox(width: 3),
-                    _bar(10, 6 + 58 * ratioOut, _red,
+                    _bar(10, 6 + 58 * ratioOut, _expenseColor,
                         faded: !isCurrent),
                   ],
                 ),
@@ -500,7 +540,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
             maxLines: 1,
             style: TextStyle(
               fontSize: 10,
-              color: isCurrent ? _green : muted,
+              color: isCurrent ? _incomeColor : muted,
               fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
             ),
           ),
@@ -517,7 +557,9 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
               fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
               color: total.hasNoData
                   ? muted
-                  : (total.net < 0 ? _red : (isCurrent ? _green : null)),
+                  : (total.net < 0
+                      ? _expenseColor
+                      : (isCurrent ? _incomeColor : null)),
             ),
           ),
         ),
@@ -530,7 +572,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: faded ? color.withOpacity(0.38) : color,
+        color: faded ? color.withOpacity(_fadedOpacity) : color,
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(4),
           bottom: Radius.circular(2),
