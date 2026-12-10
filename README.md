@@ -1,5 +1,7 @@
 # 💳 محفظتي الذكية (Smart Bank & SMS Expense Tracker — Egypt)
 
+**تقارير الإصلاحات والتطوير / Fixes & Development Reports:** [العربية](README.ar.md) · [English](README.en.md)
+
 [العربية](#العربية) | [English](#English)
 
 ## العربية
