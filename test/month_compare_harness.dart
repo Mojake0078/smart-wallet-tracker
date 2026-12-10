@@ -31,17 +31,27 @@ Future<void> loadFonts() async {
 /// تاريخ ثابت لكل الرندرات.
 final DateTime kNow = DateTime(2026, 12, 10);
 
-/// ست شهور من المعاملات: ديسمبر 4104، نوفمبر 7600، أكتوبر 5200،
-/// سبتمبر 4900، أغسطس 6100، يوليو 5800. ومعاها راتب (credit) لازم يتجاهل.
+/// ست شهور من المعاملات. لكل شهر راتب (دخل)، ومصروفات، واسترداد في
+/// ديسمبر وأكتوبر. الصافي: ديسمبر 7896، نوفمبر 2400، أكتوبر 4000،
+/// سبتمبر 4100، أغسطس 2400، يوليو 2200.
 List<Map<String, dynamic>> fakeTransactions() {
   const byMonthsAgo = <int, List<double>>{
-    0: [1850, 1200, 654, 400],
+    0: [1850, 1200, 1104, 400],
     1: [3200, 2100, 1500, 800],
     2: [2400, 1400, 900, 500],
     3: [2100, 1500, 800, 500],
     4: [2600, 1900, 900, 700],
     5: [2800, 1600, 900, 500],
   };
+  const salaryByMonthsAgo = <int, double>{
+    0: 12000,
+    1: 10000,
+    2: 9000,
+    3: 9000,
+    4: 8500,
+    5: 8000,
+  };
+  const refundByMonthsAgo = <int, double>{0: 450, 2: 200};
   const titles = ['سوبر ماركت', 'تحويل إنستاباي', 'فاتورة كهرباء', 'شراء أونلاين'];
   const categories = ['طعام وبقالة', 'تحويلات إنستاباي', 'فواتير واتصالات', 'تسوق وأخرى'];
   final out = <Map<String, dynamic>>[];
@@ -59,16 +69,31 @@ List<Map<String, dynamic>> fakeTransactions() {
         'created_at': DateTime(month.year, month.month, 5 + i).toIso8601String(),
       });
     }
-  });
-  out.add({
-    'id': 900,
-    'account_id': 1,
-    'title': 'راتب',
-    'type': 'credit',
-    'amount': 15000.0,
-    'category': 'راتب',
-    'raw_sms': 'fake-salary',
-    'created_at': DateTime(kNow.year, kNow.month, 1).toIso8601String(),
+    out.add({
+      'id': out.length + 1,
+      'account_id': 1,
+      'title': 'راتب',
+      'type': 'credit',
+      'amount': salaryByMonthsAgo[ago],
+      'category': 'دخل واسترداد',
+      'raw_sms':
+          'تم إضافة مبلغ ${salaryByMonthsAgo[ago]} جم إلى حسابك رقم ***4512 (تحويل راتب)',
+      'created_at': DateTime(month.year, month.month, 1).toIso8601String(),
+    });
+    final refund = refundByMonthsAgo[ago];
+    if (refund != null) {
+      out.add({
+        'id': out.length + 1,
+        'account_id': 1,
+        'title': 'NOON.COM',
+        'type': 'credit',
+        'amount': refund,
+        'category': 'دخل واسترداد',
+        'raw_sms':
+            'Refund Alert: EGP $refund from NOON.COM has been credited back to your card',
+        'created_at': DateTime(month.year, month.month, 7).toIso8601String(),
+      });
+    }
   });
   return out;
 }
@@ -88,7 +113,7 @@ ThemeData darkTheme() => ThemeData(
       primaryColor: const Color(0xFF10B981),
     );
 
-Widget harness({required bool dark}) {
+Widget harness({required bool dark, List<Map<String, dynamic>>? transactions}) {
   return MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: lightTheme(),
@@ -109,7 +134,7 @@ Widget harness({required bool dark}) {
               ),
             ),
             const SizedBox(height: 12),
-            MonthCompareCard(transactions: fakeTransactions(), now: kNow),
+            MonthCompareCard(transactions: transactions ?? fakeTransactions(), now: kNow),
           ],
         ),
       ),
@@ -123,3 +148,10 @@ Future<void> settle(WidgetTester tester) async {
     while (tester.takeException() != null) {}
   }
 }
+
+
+/// نفس البيانات بس من غير أي حركة في نوفمبر، عشان يبان شكل الشهر اللي
+/// مفيهوش بيانات وسطر المقارنة لما الشهر اللي فات يبقى فاضي.
+List<Map<String, dynamic>> fakeTransactionsWithGap() => fakeTransactions()
+    .where((t) => DateTime.parse(t['created_at'] as String).month != 11)
+    .toList();
