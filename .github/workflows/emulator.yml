@@ -34,6 +34,15 @@ jobs:
         run: |
           flutter --version
           flutter pub get
+      - name: Flutter test
+        continue-on-error: true
+        run: |
+          {
+            echo "## flutter test"
+            echo '```'
+            flutter test --reporter expanded 2>&1 | tail -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Build release APK
         run: flutter build apk --release
       - name: Show APK
