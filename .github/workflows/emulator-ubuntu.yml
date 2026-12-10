@@ -1,6 +1,8 @@
 name: emulator-ubuntu
 on:
   workflow_dispatch:
+  push:
+    branches: [fix/financial-integrity-p0]
 jobs:
   emulator:
     runs-on: ubuntu-latest
