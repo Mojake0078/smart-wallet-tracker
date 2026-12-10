@@ -24,12 +24,14 @@ flutter build apk --release
 - نفس التصنيف هو اللي بيبني تحليل المصاريف في الشاشة الرئيسية.
 
 ### منع التكرار
-- نص الرسالة بيتسجل مرة واحدة بس، فلو نفس الرسالة اتقرأت من الصندوق ومن الإشعار بتتحسب معاملة واحدة.
+- منع التكرار بيعتمد على المرسل ونص الرسالة ووقت وصولها، مش نص الرسالة وحده؛ وده يقلل رفض رسالتين متطابقتين من بنكين مختلفين.
+- استيراد الرسالة من الإشعار وصندوق الرسائل في وقت متقارب بيتعامل معاها كمعاملة واحدة.
 - عدد الرسائل المكررة اللي اتمنعت بيظهر في تقرير الاختبار.
 
 ### ربط الحساب والرصيد
-- كل معاملة بتتربط بالحساب الصح: بآخر أربعة أرقام، أو باسم المحفظة، أو بالحساب الوحيد لو مفيش غيره.
-- لو الرسالة فيها رصيد، رصيد الحساب بيتظبط عليه بهامش تسامح بدل ما الخطأ يتراكم مع كل رسالة.
+- ربط الحساب يتطلب تطابق البنك وآخر أربعة أرقام بشكل غير ملتبس؛ لو الحساب مش واضح، المعاملة تتحفظ من غير تعديل رصيد أي حساب.
+- رصيد الحساب النقدي منفصل عن الحد الائتماني المتاح للبطاقة.
+- تاريخ المعاملة هو وقت وصول الرسالة الأصلي عند استيراد صندوق الرسائل.
 
 ### الشاشة الرئيسية
 - إجمالي الرصيد المتاح، وإجمالي الإضافة والخصم للشهر.
@@ -80,12 +82,14 @@ flutter build apk --release
 - The same category builds the spending breakdown on the home screen.
 
 ### Duplicate protection
-- A message body is stored once only, so the same SMS read from the inbox and from a notification counts as one transaction.
+- Duplicate detection uses sender, message body and arrival time rather than message text alone, reducing false duplicates across different banks.
+- An SMS imported from the inbox and its notification within a short time window is treated as one transaction.
 - The number of duplicates that were blocked shows in the test report.
 
 ### Account matching and balance
-- Every transaction is matched to the right account: by last four digits, by wallet name, or by the only account when there is one.
-- When the message carries a balance, the account balance is set to it within a tolerance instead of letting the error drift with every message.
+- Account matching requires an unambiguous bank identity and matching last four digits; if the account is unclear, the transaction is saved without changing any account balance.
+- Cash-account balances are kept separate from available credit limits.
+- Inbox imports preserve the SMS arrival time for transaction history.
 
 ### Home screen
 - Total available balance, and the month's total credit and debit.
