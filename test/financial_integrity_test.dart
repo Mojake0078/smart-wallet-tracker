@@ -42,6 +42,15 @@ void main() {
     expect(transactions.single['account_id'], nbe['id']);
   });
 
+  test('identical message text from different bank senders is not globally deduplicated', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+    expect(await db.processIncomingSms('NBE', sms), isTrue);
+    expect(await db.processIncomingSms('CIB', sms), isTrue);
+    expect(await db.getTransactions(), hasLength(2));
+  });
+
   test('credit limit is not parsed as a cash balance', () {
     final parsed = EgyptSmsParser.parse(
       'CIB',
