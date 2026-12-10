@@ -18,15 +18,6 @@ jobs:
           flutter-version: '3.24.5'
           channel: stable
           cache: true
-      - name: Enable KVM
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-      - name: Flutter version and dependencies
-        run: |
-          flutter --version
-          flutter pub get
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14'
@@ -39,16 +30,37 @@ jobs:
           chmod +x "$GITHUB_WORKSPACE/android/gradlew"
           echo "flutter.sdk=$FLUTTER_ROOT" > "$GITHUB_WORKSPACE/android/local.properties"
           echo "sdk.dir=$ANDROID_HOME" >> "$GITHUB_WORKSPACE/android/local.properties"
+      - name: Flutter version and dependencies
+        run: |
+          flutter --version
+          flutter pub get
       - name: Build release APK
         run: flutter build apk --release
+      - name: Show APK
+        run: |
+          ls -l build/app/outputs/flutter-apk/
+          sha256sum build/app/outputs/flutter-apk/app-release.apk || true
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: warn
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
       - name: Emulator steps
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 30
-          target: google_apis
+          api-level: 29
+          target: default
           arch: x86_64
+          emulator-boot-timeout: 900
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash .github/scripts/emulator-steps.sh
       - name: Upload screenshots
         if: always()
