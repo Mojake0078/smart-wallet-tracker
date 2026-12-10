@@ -423,12 +423,14 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
       title: 'محفظتي الذكية',
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
+        fontFamily: 'Alexandria',
         brightness: Brightness.light,
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
         cardColor: Colors.white,
         primaryColor: const Color(0xFF065F46),
       ),
       darkTheme: ThemeData(
+        fontFamily: 'Alexandria',
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF0B1315),
         cardColor: const Color(0xFF132024),
