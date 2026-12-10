@@ -6,7 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -40,7 +40,7 @@ jobs:
           {
             echo "## flutter test"
             echo '```'
-            flutter test --reporter expanded 2>&1 | tail -80
+            flutter test --reporter expanded 2>&1 | tail -120
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Build release APK
@@ -63,6 +63,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: KVM check
         run: |
+          mkdir -p logs
           {
             echo "## KVM / host check"
             echo ""
@@ -71,21 +72,51 @@ jobs:
             echo "vmx/svm flags: $(grep -cE '(vmx|svm)' /proc/cpuinfo)"
             echo "nproc: $(nproc)"
             free -m | head -2
+            "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -3
             "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | head -5 || echo "accel-check unavailable"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee logs/host.txt >> "$GITHUB_STEP_SUMMARY"
       - name: Emulator steps
+        id: emu
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
           target: aosp_atd
           arch: x86_64
-          emulator-boot-timeout: 1200
+          emulator-boot-timeout: 900
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics -accel on
           script: bash .github/scripts/emulator-steps.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Save CI diagnostics
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p logs shots
+          job_id=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            | jq -r '.jobs[] | select(.name == "emulator") | .id' | head -1)
+          echo "job_id=$job_id run_id=$GITHUB_RUN_ID" >> logs/jobid.txt
+          if [ -n "$job_id" ]; then
+            curl -sSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" -o /tmp/joblog.zip || true
+            ls -l /tmp/joblog.zip >> logs/jobid.txt || true
+            rm -rf /tmp/joblog && mkdir -p /tmp/joblog
+            unzip -o -q /tmp/joblog.zip -d /tmp/joblog || true
+            for f in /tmp/joblog/*; do
+              echo "===== $(basename "$f")" >> logs/job.log
+              cat "$f" >> logs/job.log
+            done
+            tail -c 300 logs/job.log > logs/job-tail.txt || true
+          fi
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "ci"
+          git checkout -B ci-shots
+          git add -f logs shots || true
+          git commit -m "ci diagnostics run $GITHUB_RUN_ID" || echo "nothing to commit"
+          git push -f origin ci-shots
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
