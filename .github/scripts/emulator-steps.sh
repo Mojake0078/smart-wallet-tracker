@@ -32,11 +32,17 @@ DEV=$(adb devices | awk 'NR==2{print $1}')
 say "- drive target device: $DEV"
 
 # the whole test run happens inside the app process, driven by WidgetTester
-flutter drive \
+# stdbuf keeps the drive output line-buffered so the CI log shows progress
+# live instead of one block at the end; the timeout stops a stuck run from
+# eating the whole job budget.
+say "- drive start: $(date -u +%H:%M:%S)"
+stdbuf -oL -eL timeout 2400 flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/app_test.dart \
   -d "$DEV" \
   --no-pub 2>&1 | tee logs/drive.log
+DRIVE_RC=${PIPESTATUS[0]}
+say "- drive exit: $DRIVE_RC at $(date -u +%H:%M:%S)"
 
 say ""
 say "**flutter drive log tail**"
@@ -47,7 +53,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|CONVERT_SURFACE_FAILED' logs/drive.log >> "$S" || echo "(none)" >> "$S"
+grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' logs/drive.log >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
