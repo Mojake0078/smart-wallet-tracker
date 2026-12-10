@@ -206,7 +206,10 @@ class DatabaseService {
             type TEXT NOT NULL,
             amount REAL NOT NULL,
             category TEXT NOT NULL,
-            raw_sms TEXT UNIQUE,
+            raw_sms TEXT NOT NULL,
+            source_sender TEXT,
+            received_at TEXT,
+            dedupe_key TEXT UNIQUE,
             created_at TEXT NOT NULL
           )
         ''');
@@ -228,6 +231,30 @@ class DatabaseService {
             SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
           ''');
           await db.execute('DROP TABLE accounts_v1');
+          // Rebuild transactions: raw message text alone is not a safe global key.
+          await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
+          await db.execute('''
+            CREATE TABLE transactions (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              account_id INTEGER,
+              title TEXT NOT NULL,
+              type TEXT NOT NULL,
+              amount REAL NOT NULL,
+              category TEXT NOT NULL,
+              raw_sms TEXT NOT NULL,
+              source_sender TEXT,
+              received_at TEXT,
+              dedupe_key TEXT UNIQUE,
+              created_at TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            INSERT INTO transactions
+              (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
+            SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
+            FROM transactions_v1
+          ''');
+          await db.execute('DROP TABLE transactions_v1');
         }
       },
     );
@@ -271,12 +298,29 @@ class DatabaseService {
     if (parsed == null) return false;
     final db = await instance.database;
     return db.transaction((txn) async {
-      final existing = await txn.query('transactions',
-          columns: ['id'],
-          where: 'raw_sms = ?',
-          whereArgs: [parsed.normalizedRawSms],
-          limit: 1);
+      final eventTime = receivedAt ?? DateTime.now();
+      final senderKey = sender.trim().toLowerCase();
+      final dedupeKey = senderKey + '|' + parsed.normalizedRawSms + '|' +
+          (eventTime.millisecondsSinceEpoch ~/ 60000).toString();
+      final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
+      final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
+      final existing = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: '(dedupe_key = ?) OR (source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?)',
+        whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
+        limit: 1,
+      );
       if (existing.isNotEmpty) return false;
+      // Keep exact-body protection for records created before sender metadata existed.
+      final legacy = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: 'raw_sms = ? AND source_sender IS NULL',
+        whereArgs: [parsed.normalizedRawSms],
+        limit: 1,
+      );
+      if (legacy.isNotEmpty) return false;
 
       Map<String, dynamic>? matchedAccount;
       if (parsed.last4Digits != null) {
@@ -309,7 +353,10 @@ class DatabaseService {
         'amount': parsed.amount,
         'category': parsed.category,
         'raw_sms': parsed.normalizedRawSms,
-        'created_at': (receivedAt ?? DateTime.now()).toIso8601String(),
+        'source_sender': senderKey,
+        'received_at': eventTime.toIso8601String(),
+        'dedupe_key': dedupeKey,
+        'created_at': eventTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       if (matchedAccount != null) {
