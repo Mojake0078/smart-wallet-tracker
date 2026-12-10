@@ -114,5 +114,6 @@ void main() {
       }
     }
     print('SUMMARY $pass/${cases.length + mustDrop.length}');
+    expect(pass, cases.length + mustDrop.length, reason: 'All expected bank formats must pass.');
   });
 }
