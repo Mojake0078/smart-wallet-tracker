@@ -56,7 +56,8 @@ List<InboxSms> parseInbox(String jsonl) {
         parts: (decoded['parts'] as num?)?.toInt() ?? 1,
         source: (decoded['source'] as String?) ?? 'sms_receiver',
       ));
-    } on FormatException {
+    } catch (_) {
+      // A malformed or partially written row must not block later messages.
       continue;
     }
   }
