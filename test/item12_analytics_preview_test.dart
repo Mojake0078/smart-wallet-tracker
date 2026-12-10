@@ -48,8 +48,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');
-    await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
+    // The app declares no font of its own, so on Android the Arabic is drawn by
+    // the system UI font. Noto Sans Arabic UI is that font; DejaVu is loaded
+    // only as a fallback for the punctuation Noto lacks.
+    await _loadFont('/usr/share/fonts/truetype/noto/NotoSansArabicUI-Regular.ttf', 'Roboto');
+    await _loadFont('/usr/share/fonts/truetype/noto/NotoSansArabicUI-Bold.ttf', 'Roboto');
+    await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Fallback');
   });
 
   final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[];
@@ -127,7 +131,10 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(fontFamily: 'Roboto'),
+        theme: ThemeData(
+          fontFamily: 'Roboto',
+          fontFamilyFallback: const <String>['Fallback'],
+        ),
         home: Material(child: body(dark: dark)),
       ));
       await tester.pumpAndSettle();
