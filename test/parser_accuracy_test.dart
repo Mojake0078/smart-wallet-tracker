@@ -335,6 +335,7 @@ void main() {
           'expected=${r[2]}/${r[3]}/${r[4]}');
     }
     debugPrint('ACC_REAL_TOTAL n=${real.length} all_fields_correct=$realOk');
+    expect(realOk, real.length, reason: 'Captured real-world SMS examples must parse correctly.');
 
     // His own 1000-message benchmark, through the real DB path.
     final db = app.DatabaseService.instance;
@@ -349,6 +350,8 @@ void main() {
     // Every case lands in exactly one bucket: right, parsed-but-wrong,
     // dropped-a-real-transaction, noise-saved, noise-dropped.
     expect(ok + wrongField + missed + noiseLeaked + noiseDropped, total);
+    expect(ok, total, reason: 'All generated SMS cases must match ground truth.');
+    expect(noiseLeaked, 0, reason: 'OTP and declined messages must never be booked.');
     debugPrint('ACC_SUM total=$total ok=$ok wrong_field=$wrongField missed=$missed '
         'noise_leaked=$noiseLeaked noise_dropped=$noiseDropped');
   }, timeout: const Timeout(Duration(minutes: 5)));
