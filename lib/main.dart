@@ -49,7 +49,9 @@ class EgyptSmsParser {
       '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
     };
     var out = input;
-    digits.forEach((from, to) => out = out.replaceAll(from, to));
+    for (final entry in digits.entries) {
+      out = out.replaceAll(entry.key, entry.value);
+    }
     return out.replaceAll('٫', '.').replaceAll('٬', ',');
   }
 
