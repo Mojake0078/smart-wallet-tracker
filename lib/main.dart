@@ -10,6 +10,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
+import 'sms_inbox.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ class ParsedSmsResult {
   final double amount;
   final String? last4Digits;
   final double? newBalance;
+  final double? newAvailableCredit;
   final String merchant;
   final String category;
   final String normalizedRawSms;
@@ -32,6 +34,7 @@ class ParsedSmsResult {
     required this.amount,
     this.last4Digits,
     this.newBalance,
+    this.newAvailableCredit,
     required this.merchant,
     required this.category,
     required this.normalizedRawSms,
@@ -40,13 +43,17 @@ class ParsedSmsResult {
 
 class EgyptSmsParser {
   static String normalizeTo123(String input) {
-    const arabic = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
-    const english = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-    String out = input;
-    for (int i = 0; i < arabic.length; i++) {
-      out = out.replaceAll(arabic[i], english[i]);
+    const digits = {
+      '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+      '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+      '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
+      '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+    };
+    var out = input;
+    for (final entry in digits.entries) {
+      out = out.replaceAll(entry.key, entry.value);
     }
-    return out;
+    return out.replaceAll('٫', '.').replaceAll('٬', ',');
   }
 
   static ParsedSmsResult? parse(String sender, String rawSms) {
@@ -91,7 +98,7 @@ class EgyptSmsParser {
     if (amount <= 0) return null;
 
     final cardMatch = RegExp(
-      r'(?:\*{2,4}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*|account\s*|01[0125]\*{4})(\d{4})',
+      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(\d{4})',
       caseSensitive: false,
     ).firstMatch(sms) ??
         RegExp(
@@ -100,12 +107,20 @@ class EgyptSmsParser {
         ).firstMatch(sms);
     final last4 = cardMatch?.group(1);
 
-    final balMatch = RegExp(
-      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الحد الائتماني المتاح|الرصيد المتبقي|المتاح|Available balance|Available credit limit|Available Limit|Avl Bal|Avl limit|Current balance|Remaining balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+    final cashBalanceMatch = RegExp(
+      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
-    final newBalance =
-        balMatch != null ? double.tryParse(balMatch.group(1)!.replaceAll(',', '')) : null;
+    final creditLimitMatch = RegExp(
+      r'(?:الحد الائتماني المتاح|المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+    final newBalance = cashBalanceMatch == null
+        ? null
+        : double.tryParse(cashBalanceMatch.group(1)!.replaceAll(',', ''));
+    final newAvailableCredit = creditLimitMatch == null
+        ? null
+        : double.tryParse(creditLimitMatch.group(1)!.replaceAll(',', ''));
 
     String merchant = sender.trim().isEmpty ? 'معاملة بنكية' : sender.trim();
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
@@ -131,6 +146,7 @@ class EgyptSmsParser {
       amount: amount,
       last4Digits: last4,
       newBalance: newBalance,
+      newAvailableCredit: newAvailableCredit,
       merchant: merchant,
       category: category,
       normalizedRawSms: sms,
@@ -169,14 +185,14 @@ class DatabaseService {
     final dbPath = await getDatabasesPath();
     _database = await openDatabase(
       p.join(dbPath, 'smart_wallet_egypt_approved.db'),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             bank_name TEXT NOT NULL,
             account_type TEXT NOT NULL,
-            last4 TEXT NOT NULL UNIQUE,
+            last4 TEXT NOT NULL,
             balance REAL NOT NULL
           )
         ''');
@@ -189,10 +205,56 @@ class DatabaseService {
             type TEXT NOT NULL,
             amount REAL NOT NULL,
             category TEXT NOT NULL,
-            raw_sms TEXT UNIQUE,
+            raw_sms TEXT NOT NULL,
+            source_sender TEXT,
+            received_at TEXT,
+            dedupe_key TEXT UNIQUE,
             created_at TEXT NOT NULL
           )
         ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
+          await db.execute('''
+            CREATE TABLE accounts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              bank_name TEXT NOT NULL,
+              account_type TEXT NOT NULL,
+              last4 TEXT NOT NULL,
+              balance REAL NOT NULL
+            )
+          ''');
+          await db.execute('''
+            INSERT INTO accounts (id, bank_name, account_type, last4, balance)
+            SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
+          ''');
+          await db.execute('DROP TABLE accounts_v1');
+          // Rebuild transactions: raw message text alone is not a safe global key.
+          await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
+          await db.execute('''
+            CREATE TABLE transactions (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              account_id INTEGER,
+              title TEXT NOT NULL,
+              type TEXT NOT NULL,
+              amount REAL NOT NULL,
+              category TEXT NOT NULL,
+              raw_sms TEXT NOT NULL,
+              source_sender TEXT,
+              received_at TEXT,
+              dedupe_key TEXT UNIQUE,
+              created_at TEXT NOT NULL
+            )
+          ''');
+          await db.execute('''
+            INSERT INTO transactions
+              (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
+            SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
+            FROM transactions_v1
+          ''');
+          await db.execute('DROP TABLE transactions_v1');
+        }
       },
     );
     return _database!;
@@ -205,98 +267,115 @@ class DatabaseService {
     required double initialBalance,
   }) async {
     final db = await instance.database;
-    await db.insert(
-      'accounts',
-      {
-        'bank_name': bankName,
-        'account_type': accountType,
-        'last4': EgyptSmsParser.normalizeTo123(last4),
-        'balance': initialBalance,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  Future<bool> processIncomingSms(String sender, String rawSms) async {
-    final parsed = EgyptSmsParser.parse(sender, rawSms);
-    if (parsed == null) return false;
-
-    final db = await instance.database;
+    final normalizedLast4 = EgyptSmsParser.normalizeTo123(last4).trim();
     final existing = await db.query(
-      'transactions',
+      'accounts',
       columns: ['id'],
-      where: 'raw_sms = ?',
-      whereArgs: [parsed.normalizedRawSms],
+      where: 'bank_name = ? AND account_type = ? AND last4 = ?',
+      whereArgs: [bankName.trim(), accountType, normalizedLast4],
       limit: 1,
     );
-    if (existing.isNotEmpty) return false;
+    if (existing.isNotEmpty) {
+      await db.update('accounts', {'balance': initialBalance},
+          where: 'id = ?', whereArgs: [existing.first['id']]);
+    } else {
+      await db.insert('accounts', {
+        'bank_name': bankName.trim(),
+        'account_type': accountType,
+        'last4': normalizedLast4,
+        'balance': initialBalance,
+      });
+    }
+  }
 
-    int txId = await db.insert(
-      'transactions',
-      {
+  Future<bool> processIncomingSms(
+    String sender,
+    String rawSms, {
+    DateTime? receivedAt,
+  }) async {
+    final parsed = EgyptSmsParser.parse(sender, rawSms);
+    if (parsed == null) return false;
+    final db = await instance.database;
+    return db.transaction((txn) async {
+      final eventTime = receivedAt ?? DateTime.now();
+      final senderKey = sender.trim().toLowerCase();
+      final dedupeKey = senderKey + '|' + parsed.normalizedRawSms + '|' +
+          (eventTime.millisecondsSinceEpoch ~/ 60000).toString();
+      final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
+      final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
+      final existing = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: '(dedupe_key = ?) OR (source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?)',
+        whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) return false;
+      // Keep exact-body protection for records created before sender metadata existed.
+      final legacy = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: 'raw_sms = ? AND source_sender IS NULL',
+        whereArgs: [parsed.normalizedRawSms],
+        limit: 1,
+      );
+      if (legacy.isNotEmpty) return false;
+
+      Map<String, dynamic>? matchedAccount;
+      if (parsed.last4Digits != null) {
+        final matches = await txn.query('accounts',
+            where: 'last4 = ?', whereArgs: [parsed.last4Digits]);
+        final senderKey = sender.toLowerCase();
+        final bankMatches = matches.where((account) {
+          final bank = (account['bank_name'] ?? '').toString().toLowerCase();
+          if (senderKey.contains('nbe')) return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي');
+          if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
+          if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('banque misr') || bank.contains('مصر');
+          if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
+          if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
+          return bank.contains(senderKey) || senderKey.contains(bank);
+        }).toList();
+        if (bankMatches.length == 1) matchedAccount = bankMatches.first;
+      } else if (parsed.bankCode.contains('VF-CASH') ||
+          parsed.bankCode.contains('VODAFONE')) {
+        final wallets = await txn.query('accounts',
+            where: '(bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
+            whereArgs: ['%فودافون%', '%Vodafone%', 'wallet'], limit: 2);
+        if (wallets.length == 1) matchedAccount = wallets.first;
+      }
+      // No account suffix means no automatic balance mutation: do not guess.
+
+      final txId = await txn.insert('transactions', {
+        'account_id': matchedAccount?['id'],
         'title': parsed.merchant,
         'type': parsed.type,
         'amount': parsed.amount,
         'category': parsed.category,
         'raw_sms': parsed.normalizedRawSms,
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+        'source_sender': senderKey,
+        'received_at': eventTime.toIso8601String(),
+        'dedupe_key': dedupeKey,
+        'created_at': eventTime.toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
 
-    if (txId <= 0) return false;
-
-    Map<String, dynamic>? matchedAccount;
-    if (parsed.last4Digits != null) {
-      final accounts = await db.query(
-        'accounts',
-        where: 'last4 = ?',
-        whereArgs: [parsed.last4Digits],
-        limit: 1,
-      );
-      if (accounts.isNotEmpty) matchedAccount = accounts.first;
-    } else if (parsed.bankCode.contains('VF-CASH') || parsed.bankCode.contains('VODAFONE')) {
-      final wallets = await db.query(
-        'accounts',
-        where: 'bank_name LIKE ? OR account_type = ?',
-        whereArgs: ['%فودافون%', 'wallet'],
-        limit: 1,
-      );
-      if (wallets.isNotEmpty) matchedAccount = wallets.first;
-    } else {
-      final allAccounts = await db.query('accounts', limit: 2);
-      if (allAccounts.length == 1) matchedAccount = allAccounts.first;
-    }
-
-    if (matchedAccount != null) {
-      final int accountId = matchedAccount['id'] as int;
-      double currentBalance = (matchedAccount['balance'] as num).toDouble();
-      final delta = (parsed.type == 'credit') ? parsed.amount : -parsed.amount;
-      double computedBalance = currentBalance + delta;
-
-      double updatedBalance = computedBalance;
-      if (parsed.newBalance != null && parsed.newBalance! >= 0) {
-        final diffFromComputed = (parsed.newBalance! - computedBalance).abs();
-        if (diffFromComputed <= parsed.amount * 2 + 5) {
-          updatedBalance = parsed.newBalance!;
+      if (matchedAccount != null) {
+        final accountId = matchedAccount['id'] as int;
+        final current = (matchedAccount['balance'] as num).toDouble();
+        final isCreditCard = matchedAccount['account_type'] == 'credit_card';
+        var updated = current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
+        if (isCreditCard && parsed.newAvailableCredit != null &&
+            parsed.newAvailableCredit! >= 0) {
+          updated = parsed.newAvailableCredit!;
+        } else if (!isCreditCard && parsed.newBalance != null &&
+            parsed.newBalance! >= 0) {
+          final diff = (parsed.newBalance! - updated).abs();
+          if (diff <= parsed.amount * 2 + 5) updated = parsed.newBalance!;
         }
+        await txn.update('accounts', {'balance': updated},
+            where: 'id = ?', whereArgs: [accountId]);
       }
-
-      await db.update(
-        'accounts',
-        {'balance': updatedBalance},
-        where: 'id = ?',
-        whereArgs: [accountId],
-      );
-
-      await db.update(
-        'transactions',
-        {'account_id': accountId},
-        where: 'id = ?',
-        whereArgs: [txId],
-      );
-    }
-    return true;
+      return txId > 0;
+    });
   }
 
   Future<List<Map<String, dynamic>>> getAccounts() async {
@@ -329,20 +408,26 @@ class DatabaseService {
     }
     final db = await instance.database;
     int restoredCount = 0;
+    final restoredAccountIds = <int, int>{};
 
     if (decoded['accounts'] is List) {
       for (var acc in decoded['accounts']) {
         if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
-          await db.insert(
-            'accounts',
-            {
-              'bank_name': acc['bank_name'].toString(),
-              'account_type': (acc['account_type'] ?? 'bank_account').toString(),
-              'last4': EgyptSmsParser.normalizeTo123(acc['last4'].toString()),
-              'balance': (acc['balance'] as num).toDouble(),
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          final bankName = acc['bank_name'].toString();
+          final accountType = (acc['account_type'] ?? 'bank_account').toString();
+          final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
+          final existing = await db.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
+          if (existing.isNotEmpty) {
+            if (acc['id'] is num) {
+              restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
+            }
+            await db.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+          } else {
+            final newAccountId = await db.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            if (acc['id'] is num) {
+              restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
+            }
+          }
         }
       }
     }
@@ -351,24 +436,46 @@ class DatabaseService {
       for (var tx in decoded['transactions']) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
+          final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
+          final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
+          final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
           final dup = await db.query(
             'transactions',
             columns: ['id'],
-            where: 'raw_sms = ?',
-            whereArgs: [normSms],
+            where: backupDedupeKey.isNotEmpty
+                ? 'dedupe_key = ?'
+                : senderFromBackup.isNotEmpty
+                    ? 'source_sender = ? AND raw_sms = ? AND received_at = ?'
+                    : 'raw_sms = ? AND source_sender IS NULL',
+            whereArgs: backupDedupeKey.isNotEmpty
+                ? [backupDedupeKey]
+                : senderFromBackup.isNotEmpty
+                    ? [senderFromBackup, normSms, receivedAtText]
+                    : [normSms],
             limit: 1,
           );
           if (dup.isEmpty) {
-            int id = await db.insert(
+            final generatedDedupeKey = backupDedupeKey.isNotEmpty
+                ? backupDedupeKey
+                : senderFromBackup.isEmpty
+                    ? null
+                    : senderFromBackup + '|' + normSms + '|' +
+                        ((DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000).toString();
+            final id = await db.insert(
               'transactions',
               {
-                'account_id': tx['account_id'],
+                'account_id': tx['account_id'] is num
+                    ? restoredAccountIds[(tx['account_id'] as num).toInt()]
+                    : null,
                 'title': tx['title'].toString(),
                 'type': tx['type'].toString(),
                 'amount': (tx['amount'] as num).toDouble(),
                 'category': (tx['category'] ?? 'مصاريف عامة').toString(),
                 'raw_sms': normSms,
-                'created_at': (tx['created_at'] ?? DateTime.now().toIso8601String()).toString(),
+                'source_sender': senderFromBackup.isEmpty ? null : senderFromBackup,
+                'received_at': receivedAtText,
+                'dedupe_key': generatedDedupeKey,
+                'created_at': (tx['created_at'] ?? receivedAtText).toString(),
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
@@ -680,10 +787,40 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _initServices() async {
     await _refreshData();
+    await _drainNativeSmsInbox();
+    await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
       await _refreshData();
     });
+  }
+
+  Future<int> _drainNativeSmsInbox() async {
+    const channel = MethodChannel('smart_wallet/sms_inbox');
+    var saved = 0;
+    try {
+      // A previous interrupted batch is retried before any newer batch.
+      for (var batch = 0; batch < 100; batch++) {
+        final jsonl = await channel.invokeMethod<String>('takeInbox');
+        if (jsonl == null || jsonl.trim().isEmpty) break;
+        final messages = parseInbox(jsonl);
+        for (final message in messages) {
+          final receivedAt = DateTime.tryParse(message.receivedAt);
+          final wasSaved = await DatabaseService.instance.processIncomingSms(
+            message.sender,
+            message.body,
+            receivedAt: receivedAt,
+          );
+          if (wasSaved) saved++;
+        }
+        // Acknowledge only after every row in the batch has been processed.
+        await channel.invokeMethod<bool>('ackInbox');
+      }
+    } catch (error) {
+      // Keep the pending batch on disk so it can be retried next launch.
+      debugPrint('Native SMS inbox sync failed: $error');
+    }
+    return saved;
   }
 
   void _monitorConnectivity() async {
@@ -733,11 +870,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         count: 5000,
       );
 
-      int processedCount = 0;
+      int processedCount = await _drainNativeSmsInbox();
       for (var msg in messages) {
         bool saved = await DatabaseService.instance.processIncomingSms(
           msg.address ?? '',
           msg.body ?? '',
+          receivedAt: msg.date,
         );
         if (saved) processedCount++;
       }

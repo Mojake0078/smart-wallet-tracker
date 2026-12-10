@@ -13,9 +13,17 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "inboxPath" -> result.success(File(filesDir, "sms_inbox.jsonl").absolutePath)
-                    "clearInbox" -> {
-                        val f = File(filesDir, "sms_inbox.jsonl")
-                        result.success(if (f.exists()) f.delete() else true)
+                    "takeInbox" -> {
+                        val source = File(filesDir, "sms_inbox.jsonl")
+                        val pending = File(filesDir, "sms_inbox.processing.jsonl")
+                        if (!pending.exists() && source.exists()) {
+                            source.renameTo(pending)
+                        }
+                        result.success(if (pending.exists()) pending.readText() else "")
+                    }
+                    "ackInbox" -> {
+                        val pending = File(filesDir, "sms_inbox.processing.jsonl")
+                        result.success(if (pending.exists()) pending.delete() else true)
                     }
                     else -> result.notImplemented()
                 }

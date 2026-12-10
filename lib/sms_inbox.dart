@@ -1,6 +1,5 @@
-// Reads the SMS inbox that SmsReceiver.kt writes when an SMS arrives while the
-// app is closed. Nothing in lib/main.dart imports this file: main.dart is
-// Mohamed's code and is not changed. Wiring it in is his call.
+// Reads the durable JSONL queue written by SmsReceiver.kt when an SMS arrives
+// while the app is closed. lib/main.dart drains and imports these records.
 //
 // The native side appends one JSON object per line to
 // files/sms_inbox.jsonl (app-private storage). This file parses those lines and
@@ -56,7 +55,8 @@ List<InboxSms> parseInbox(String jsonl) {
         parts: (decoded['parts'] as num?)?.toInt() ?? 1,
         source: (decoded['source'] as String?) ?? 'sms_receiver',
       ));
-    } on FormatException {
+    } catch (_) {
+      // A malformed or partially written row must not block later messages.
       continue;
     }
   }
