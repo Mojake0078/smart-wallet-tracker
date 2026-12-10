@@ -105,11 +105,11 @@ class EgyptSmsParser {
     final last4 = cardMatch?.group(1);
 
     final cashBalanceMatch = RegExp(
-      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|المتاح|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\\d]*([\\d,]+(?:\\.\\d{1,2})?)',
+      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|المتاح|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
     final creditLimitMatch = RegExp(
-      r'(?:الحد الائتماني المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\\d]*([\\d,]+(?:\\.\\d{1,2})?)',
+      r'(?:الحد الائتماني المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
     final newBalance = cashBalanceMatch == null
@@ -354,16 +354,15 @@ class DatabaseService {
     if (decoded['accounts'] is List) {
       for (var acc in decoded['accounts']) {
         if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
-          await db.insert(
-            'accounts',
-            {
-              'bank_name': acc['bank_name'].toString(),
-              'account_type': (acc['account_type'] ?? 'bank_account').toString(),
-              'last4': EgyptSmsParser.normalizeTo123(acc['last4'].toString()),
-              'balance': (acc['balance'] as num).toDouble(),
-            },
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          final bankName = acc['bank_name'].toString();
+          final accountType = (acc['account_type'] ?? 'bank_account').toString();
+          final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
+          final existing = await db.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
+          if (existing.isNotEmpty) {
+            await db.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+          } else {
+            await db.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+          }
         }
       }
     }
