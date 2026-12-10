@@ -1,11 +1,11 @@
 name: emulator
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
 jobs:
   emulator:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -62,6 +62,8 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash .github/scripts/emulator-steps.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
