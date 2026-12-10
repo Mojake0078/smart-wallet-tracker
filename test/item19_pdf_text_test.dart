@@ -21,12 +21,14 @@ void main() {
   test('build Arabic statement PDF', () async {
     final Uint8List regular =
         File('assets/fonts/NotoNaskhArabic-Regular.ttf').readAsBytesSync();
+    final Uint8List fallback = File('assets/fonts/DejaVuSans.ttf').readAsBytesSync();
     final Uint8List bold =
         File('assets/fonts/NotoNaskhArabic-Bold.ttf').readAsBytesSync();
     final Stopwatch sw = Stopwatch()..start();
     final Uint8List bytes = await PdfTextExport.build(
       fontRegular: regular,
       fontBold: bold,
+      fontFallback: fallback,
       rows: sample,
       subtitle: 'الفترة من 2026-12-01 إلى 2026-12-05 — 5 عمليات',
       totals: 'الإجمالي: 15,685.75 ج.م',
