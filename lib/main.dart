@@ -108,11 +108,11 @@ class EgyptSmsParser {
     final last4 = cardMatch?.group(1);
 
     final cashBalanceMatch = RegExp(
-      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|المتاح|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
     final creditLimitMatch = RegExp(
-      r'(?:الحد الائتماني المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      r'(?:الحد الائتماني المتاح|المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
     final newBalance = cashBalanceMatch == null
