@@ -30,6 +30,7 @@ class BankCardTheme {
     required this.pattern,
     required this.logoLetters,
     required this.source,
+    this.cbeNumber,
     required this.sourceNote,
     this.textPrimary = const Color(0xFFFFFFFF),
     this.textSecondary = const Color(0xB3FFFFFF),
@@ -48,6 +49,10 @@ class BankCardTheme {
 
   /// Letters drawn in the badge. A stand-in mark, never the bank's real logo.
   final String logoLetters;
+
+  /// The bank's number in the Central Bank of Egypt list, when we know it, so
+  /// the card can use the bank's real logo asset instead of drawn letters.
+  final int? cbeNumber;
 
   final ThemeSource source;
 
@@ -95,6 +100,7 @@ const Map<String, BankCardTheme> kBankCardThemes = <String, BankCardTheme>{
     secondary: Color(0xFF163F75),
     pattern: CardPattern.diagonalLines,
     logoLetters: 'CIB',
+    cbeNumber: null,
     source: ThemeSource.referenceImage,
     sourceNote: 'الكارت الأول في image-2be625e3.jpg (أزرق، تدرّج شمال-فوق ليمين-تحت)',
   ),
@@ -117,6 +123,7 @@ const Map<String, BankCardTheme> kBankCardThemes = <String, BankCardTheme>{
     secondary: Color(0xFF3E1729),
     pattern: CardPattern.arcs,
     logoLetters: 'BM',
+    cbeNumber: 1,
     source: ThemeSource.referenceImage,
     sourceNote: 'لون صف بنك مصر في image-8069e6f2.jpg (نبيتي غامق)',
   ),

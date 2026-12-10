@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_card_theme.dart';
+import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 
 // ------------------------------------------------------------------ measured
 // Reference screen in image-2be625e3.jpg is 288 x 602 px (right, flat phone).
@@ -107,11 +108,11 @@ final List<CardData> kCardsData = <CardData>[
 
 const List<List<String>> kRowsData = <List<String>>[
   <String>['بنك مصر - Banque Misr', 'حساب جاري •••• 3091', '14,200.00', 'BM', '0xFF7F1D1D',
-    '0xFF5A2438', '0xFF3E1729'],
+    '0xFF5A2438', '0xFF3E1729', '1'],
   <String>['فودافون كاش - Vodafone Cash', 'محفظتك رقم: 010****5678', '1,499.00', 'V', '0xFFE60000',
-    '0xFFA32A2E', '0xFF761518'],
+    '0xFFA32A2E', '0xFF761518', '0'],
   <String>['إنستاباي - InstaPay', 'حساب مرتبط: insta@nbe', '6,850.00', 'IPN', '0xFF5B21B6',
-    '0xFF6B2E8F', '0xFFE07B39'],
+    '0xFF6B2E8F', '0xFFE07B39', '0'],
 ];
 
 Future<void> _font(String path, String family) async {
@@ -486,6 +487,9 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Widget _bankBadge(BankCardTheme t) {
+    if (t.cbeNumber != null && kBankLogos.containsKey(t.cbeNumber)) {
+      return BankLogo(number: t.cbeNumber!, height: p(5.4), fallbackLetters: t.logoLetters);
+    }
     return Container(
       width: p(7.0),
       height: p(4.8),
@@ -613,14 +617,27 @@ class _WalletScreenState extends State<WalletScreen> {
       ),
       child: Row(
         children: <Widget>[
-          Container(
-            width: p(9.4),
-            height: p(9.4),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: logo, borderRadius: BorderRadius.circular(p(2.4))),
-            child: Text(r[3],
-                style: TextStyle(color: Colors.white, fontSize: p(2.4), fontWeight: FontWeight.bold)),
-          ),
+          kBankLogos.containsKey(int.parse(r[7]))
+              ? SizedBox(
+                  width: p(13.0),
+                  height: p(9.4),
+                  child: Center(
+                    child: BankLogo(
+                        number: int.parse(r[7]), height: p(8.6), fallbackLetters: r[3]),
+                  ),
+                )
+              : Container(
+                  width: p(9.4),
+                  height: p(9.4),
+                  alignment: Alignment.center,
+                  decoration:
+                      BoxDecoration(color: logo, borderRadius: BorderRadius.circular(p(2.4))),
+                  child: Text(r[3],
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: p(2.4),
+                          fontWeight: FontWeight.bold)),
+                ),
           SizedBox(width: p(2.4)),
           Expanded(
             child: Column(
@@ -754,6 +771,12 @@ void main() {
       home: WalletScreen(w: w, dark: dark),
     ));
     await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() async {
+      for (final int n in kBankLogos.keys) {
+        await precacheImage(AssetImage(kBankLogos[n]!.asset), tester.element(find.byType(Scaffold)));
+      }
+    });
+    await tester.pump(const Duration(milliseconds: 100));
 
     final Rect screen = Offset.zero & Size(w, h);
     final Rect card0 = tester.getRect(find.byKey(kCard0));
@@ -822,11 +845,11 @@ void main() {
     final List<List<String>> six = <List<String>>[
       ...kRowsData,
       <String>['البنك التجاري الدولي - CIB', 'بطاقة ائتمانية 6520', '3,200.00', 'CIB',
-        '0xFF1B518D', '0xFF1B4D89', '0xFF154074'],
+        '0xFF1B518D', '0xFF1B4D89', '0xFF154074', '0'],
       <String>['البنك الأهلي المصري - NBE', 'حساب توفير 4410', '9,100.00', 'NBE',
-        '0xFF226047', '0xFF226047', '0xFF1E543E'],
+        '0xFF226047', '0xFF226047', '0xFF1E543E', '0'],
       <String>['بنك الإسكندرية', 'حساب جاري 7788', '2,450.00', 'AB',
-        '0xFF7A3B12', '0xFF7A3B12', '0xFF4E2509'],
+        '0xFF7A3B12', '0xFF7A3B12', '0xFF4E2509', '0'],
     ];
 
     await tester.pumpWidget(MaterialApp(
