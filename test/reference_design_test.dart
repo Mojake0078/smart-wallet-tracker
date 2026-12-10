@@ -670,7 +670,7 @@ void main() {
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'LatinFill');
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'LatinFill');
     await _font(
-        '${Platform.environment['HOME']}/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
         'MaterialIcons');
   });
 
