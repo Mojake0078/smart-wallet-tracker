@@ -721,28 +721,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<int> _drainNativeSmsInbox() async {
+    const channel = MethodChannel('smart_wallet/sms_inbox');
+    var saved = 0;
     try {
-      const channel = MethodChannel('smart_wallet/sms_inbox');
-      final jsonl = await channel.invokeMethod<String>('takeInbox');
-      if (jsonl == null || jsonl.trim().isEmpty) return 0;
-      final messages = parseInbox(jsonl);
-      var saved = 0;
-      for (final message in messages) {
-        final receivedAt = DateTime.tryParse(message.receivedAt);
-        final wasSaved = await DatabaseService.instance.processIncomingSms(
-          message.sender,
-          message.body,
-          receivedAt: receivedAt,
-        );
-        if (wasSaved) saved++;
+      // A previous interrupted batch is retried before any newer batch.
+      for (var batch = 0; batch < 100; batch++) {
+        final jsonl = await channel.invokeMethod<String>('takeInbox');
+        if (jsonl == null || jsonl.trim().isEmpty) break;
+        final messages = parseInbox(jsonl);
+        for (final message in messages) {
+          final receivedAt = DateTime.tryParse(message.receivedAt);
+          final wasSaved = await DatabaseService.instance.processIncomingSms(
+            message.sender,
+            message.body,
+            receivedAt: receivedAt,
+          );
+          if (wasSaved) saved++;
+        }
+        // Acknowledge only after every row in the batch has been processed.
+        await channel.invokeMethod<bool>('ackInbox');
       }
-      await channel.invokeMethod<bool>('ackInbox');
-      return saved;
     } catch (error) {
-      // Keep the native inbox file if parsing or database access failed.
+      // Keep the pending batch on disk so it can be retried next launch.
       debugPrint('Native SMS inbox sync failed: $error');
-      return 0;
     }
+    return saved;
   }
 
   void _monitorConnectivity() async {
