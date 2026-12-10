@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 
 import 'analytics.dart';
+import 'wallet_amount_format.dart';
 import 'month_compare.dart' show kArabicMonths;
 
 const Color _ink = Color(0xFF0B1220);
@@ -135,7 +136,7 @@ class CategoryBars extends StatelessWidget {
                 ),
                 // Two widgets, not one string: in RTL a single
                 // "759.00 (55.0%)" is reordered and reads as "(55.0%) 759.00".
-                Text(e.value.toStringAsFixed(2),
+                Text(formatWalletAmount(e.value),
                     style: const TextStyle(color: Colors.white, fontSize: 12)),
                 const SizedBox(width: 6),
                 Text('${total == 0 ? 0 : (e.value / total * 100).toStringAsFixed(1)}%',

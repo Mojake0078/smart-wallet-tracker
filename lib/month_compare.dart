@@ -1,3 +1,4 @@
+import 'wallet_amount_format.dart';
 import 'package:flutter/material.dart';
 
 /// أسماء الشهور بالعربي، من يناير (0) لديسمبر (11).
@@ -183,7 +184,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            current.hasNoData ? 'مفيش بيانات' : '${current.net.toStringAsFixed(0)} ج.م',
+            current.hasNoData ? 'مفيش بيانات' : '${formatWalletAmount(current.net, decimals: 0)} ج.م',
             textDirection: TextDirection.ltr,
             style: TextStyle(
               fontSize: 22,
@@ -263,11 +264,11 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
 
   /// المعادلة بالأرقام نفسها، عشان اللي يجمع بنفسه يوصل لنفس النتيجة.
   Widget _formulaLine(MonthTotal current, Color muted) {
-    final income = current.income.toStringAsFixed(0);
-    final expense = current.expenseGross.toStringAsFixed(0);
-    final net = current.net.toStringAsFixed(0);
+    final income = formatWalletAmount(current.income, decimals: 0);
+    final expense = formatWalletAmount(current.expenseGross, decimals: 0);
+    final net = formatWalletAmount(current.net, decimals: 0);
     final formula = current.refund > 0
-        ? '$income − $expense + ${current.refund.toStringAsFixed(0)} = $net'
+        ? '$income − $expense + ${formatWalletAmount(current.refund, decimals: 0)} = $net'
         : '$income − $expense = $net';
     return Align(
       alignment: AlignmentDirectional.centerEnd,
@@ -313,13 +314,13 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     }
     final sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
     final deltaText =
-        diff == 0 ? 'زي $previousLabel' : '$sign${diff.abs().toStringAsFixed(0)}';
+        diff == 0 ? 'زي $previousLabel' : '$sign${formatWalletAmount(diff.abs(), decimals: 0)}';
     final valueText = deduction
-        ? '−${value.toStringAsFixed(0)}'
-        : value.toStringAsFixed(0);
+        ? '−${formatWalletAmount(value, decimals: 0)}'
+        : formatWalletAmount(value, decimals: 0);
 
     final previousText =
-        'كان ${previousValue.toStringAsFixed(0)} في $previousLabel';
+        'كان ${formatWalletAmount(previousValue, decimals: 0)} في $previousLabel';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -575,7 +576,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            total.hasNoData ? '—' : total.net.toStringAsFixed(0),
+            total.hasNoData ? '—' : formatWalletAmount(total.net, decimals: 0),
             textDirection: TextDirection.ltr,
             maxLines: 1,
             style: TextStyle(
@@ -624,9 +625,9 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     final spread = high.net - low.net;
     final text = spread <= 0
         ? 'كل الشهور في المدى بنفس الصافي'
-        : 'أعلى صافي ${high.label} ${high.net.toStringAsFixed(0)} ج.م · '
-            'أقل صافي ${low.label} ${low.net.toStringAsFixed(0)} ج.م · '
-            'الفرق ${spread.toStringAsFixed(0)} ج.م';
+        : 'أعلى صافي ${high.label} ${formatWalletAmount(high.net, decimals: 0)} ج.م · '
+            'أقل صافي ${low.label} ${formatWalletAmount(low.net, decimals: 0)} ج.م · '
+            'الفرق ${formatWalletAmount(spread, decimals: 0)} ج.م';
 
     return Text(
       text,

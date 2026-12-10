@@ -13,6 +13,7 @@ import 'sms_inbox.dart';
 import 'sms_reader_v2.dart';
 import 'wallet_ingest.dart';
 import 'wallet_statements.dart';
+import 'wallet_amount_format.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1192,7 +1193,7 @@ IconButton(
               const Text('إجمالي الرصيد المتاح', style: TextStyle(color: Colors.white70, fontSize: 13)),
               const SizedBox(height: 6),
               Text(
-                '${totalBalance.toStringAsFixed(2)} ج.م',
+                '${formatWalletAmount(totalBalance)} ج.م',
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white),
               ),
@@ -1215,7 +1216,7 @@ IconButton(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: Text('إضافة: +${income.toStringAsFixed(0)} ج.م',
+                              child: Text('إضافة: +${formatWalletAmount(income, decimals: 0)} ج.م',
                                   style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -1240,7 +1241,7 @@ IconButton(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: Text('خصم: -${expense.toStringAsFixed(0)} ج.م',
+                              child: Text('خصم: -${formatWalletAmount(expense, decimals: 0)} ج.م',
                                   style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -1390,7 +1391,7 @@ IconButton(
                     ),
                   ),
                   Text(
-                    '${isCredit ? '+' : '-'}${(tx['amount'] as num).toDouble().toStringAsFixed(2)}',
+                    '${isCredit ? '+' : '-'}${formatWalletAmount((tx['amount'] as num).toDouble())}',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -1507,7 +1508,7 @@ IconButton(
                     ),
                   ),
                   Text(
-                    '${(acc['balance'] as num).toDouble().toStringAsFixed(2)} ج.م',
+                    '${formatWalletAmount((acc['balance'] as num).toDouble())} ج.م',
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   ),
@@ -1577,7 +1578,7 @@ IconButton(
                     style: const TextStyle(color: Colors.white70, fontSize: 11),
                   ),
                   Text(
-                    '${(card['balance'] as num).toDouble().toStringAsFixed(2)} ج.م',
+                    '${formatWalletAmount((card['balance'] as num).toDouble())} ج.م',
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21),
                   ),
