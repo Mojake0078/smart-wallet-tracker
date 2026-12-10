@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The Dart VM service opens a local socket. Without INTERNET the debug
+         build logs "Could not start Dart VM service HTTP server" and neither
+         flutter drive nor flutter test can attach to the app. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+</manifest>
