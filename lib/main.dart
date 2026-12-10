@@ -324,7 +324,7 @@ class DatabaseService {
       Map<String, dynamic>? matchedAccount;
       if (parsed.last4Digits != null) {
         final matches = await txn.query('accounts',
-            where: 'last4 = ?', whereArgs: [parsed.last4Digits], limit: 2);
+            where: 'last4 = ?', whereArgs: [parsed.last4Digits]);
         final senderKey = sender.toLowerCase();
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
