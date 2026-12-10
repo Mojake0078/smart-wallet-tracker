@@ -137,6 +137,10 @@ say '```'
 ls -l shots/ >> "$S" 2>&1 || echo "(no shots)" >> "$S"
 say '```'
 
+say ""
+say "**background sms**"
+bash .github/scripts/background-sms-test.sh 2>&1 | tee -a logs/background-sms.log || true
+
 if [ -n "${GITHUB_TOKEN:-}" ]; then
   git config user.email "actions@github.com"
   git config user.name "github-actions"
