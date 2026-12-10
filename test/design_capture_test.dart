@@ -60,7 +60,8 @@ void main() {
           .setMockMethodCallHandler(MethodChannel(name), (MethodCall call) async => null);
     }
     const noto = '/usr/share/fonts/truetype/noto';
-    final materialFonts = '${Platform.environment['HOME']}/flutter/bin/cache/artifacts/material_fonts';
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter';
+    final materialFonts = '$flutterRoot/bin/cache/artifacts/material_fonts';
     // One family has to carry both scripts: Flutter does not fall back to a
     // second font registered under the same family. DejaVu Sans has Arabic
     // plus the ASCII punctuation the screens use (* + % /).
