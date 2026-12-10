@@ -48,7 +48,9 @@ class EgyptSmsParser {
   }
 
   static ParsedSmsResult? parse(String sender, String rawSms) {
-    final sms = normalizeTo123(rawSms.trim());
+    final sms = normalizeTo123(rawSms)
+        .replaceAll(RegExp(r'[\u200e\u200f\u061c\u202a-\u202e]'), '')
+        .trim();
     if (sms.isEmpty) return null;
 
     if (RegExp(
@@ -66,29 +68,38 @@ class EgyptSmsParser {
 
     String type = 'debit';
     if (RegExp(
-          r'(رد مبلغ|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|Refund|Reversal|Cashback|credited|received|Top-up|Deposit|Clearance|payment.*received)',
+          r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|Refund|Reversal|Cashback|credited|received|Top-up|Deposit|Clearance|payment.*received)',
           caseSensitive: false,
         ).hasMatch(sms)) {
       type = 'credit';
     }
 
     final amountMatch = RegExp(
-      r'(?:بمبلغ|مبلغ|قيد مبلغ|إضافة|خصم|استلام مبلغ|تحويل مبلغ|بقيمة|قدره|for|of|Purchase of|Debit Alert:|Credit Alert:|Top-up Alert:|Refund Alert:|Fee Alert:|Bill Payment:|Recurring Payment:|Intl Purchase:)\s*(?:(EGP|USD|EUR|SAR)\s*)?([\d,]+(?:\.\d{1,2})?)',
+      r'(?:بمبلغ|مبلغ|قيد مبلغ|إضافة|خصم|سحب|شراء|دفع|رد|استقبلت|استلام مبلغ|تحويل مبلغ|بقيمة|قدره|for|of|Purchase of|Debit Alert:|Credit Alert:|Top-up Alert:|Refund Alert:|Fee Alert:|Bill Payment:|Recurring Payment:|Intl Purchase:)\s*(?:(EGP|USD|EUR|SAR)\s*)?([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
 
-    if (amountMatch == null) return null;
-    final amount = double.tryParse(amountMatch.group(2)!.replaceAll(',', '')) ?? 0.0;
+    // currency-first and currency-last layouts ("EGP450.00", "250.00 جم")
+    final amountText = amountMatch?.group(2) ??
+        RegExp(r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false).firstMatch(sms)?.group(1) ??
+        RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|EGP)', caseSensitive: false).firstMatch(sms)?.group(1);
+
+    if (amountText == null) return null;
+    final amount = double.tryParse(amountText.replaceAll(',', '')) ?? 0.0;
     if (amount <= 0) return null;
 
     final cardMatch = RegExp(
-      r'(?:\*{2,4}|بـ\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*|account\s*|01[0125]\*{4})(\d{4})',
+      r'(?:\*{2,4}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*|account\s*|01[0125]\*{4})(\d{4})',
       caseSensitive: false,
-    ).firstMatch(sms);
+    ).firstMatch(sms) ??
+        RegExp(
+          r'(?:على|من|إلى|لحسابكم|لحسابك)\s+(?:\*+)?(\d{4})(?!\d)',
+          caseSensitive: false,
+        ).firstMatch(sms);
     final last4 = cardMatch?.group(1);
 
     final balMatch = RegExp(
-      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الحد الائتماني المتاح|الرصيد المتبقي|Available balance|Available credit limit|Available Limit|Avl Bal|Avl limit|Current balance|Remaining balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الحد الائتماني المتاح|الرصيد المتبقي|المتاح|Available balance|Available credit limit|Available Limit|Avl Bal|Avl limit|Current balance|Remaining balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
     final newBalance =
@@ -98,14 +109,14 @@ class EgyptSmsParser {
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
     final phoneMatch = RegExp(r'(01[0125]\d{8})').firstMatch(sms);
     final merchantMatch = RegExp(
-      r'(?:لدى|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|at|from|to|by)\s+([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+رقم|\s+on|\s+via|\s+for|\s*\(|$)',
+      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\s*\(|$)',
       caseSensitive: false,
     ).firstMatch(sms);
 
     if (ipaMatch != null) {
       merchant = ipaMatch.group(1)!;
     } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
-      merchant = merchantMatch.group(1)!.trim();
+      merchant = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
     } else if (phoneMatch != null) {
       merchant = phoneMatch.group(1)!;
     }
