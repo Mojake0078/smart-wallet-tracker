@@ -318,7 +318,13 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
         ? '−${value.toStringAsFixed(0)}'
         : value.toStringAsFixed(0);
 
-    return Row(
+    final previousText =
+        'كان ${previousValue.toStringAsFixed(0)} في $previousLabel';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
       children: [
         Expanded(
           flex: 5,
@@ -383,6 +389,18 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
                 ),
               ],
             ),
+          ),
+        ),
+      ],
+        ),
+        const SizedBox(height: 1),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            previousText,
+            maxLines: 1,
+            style: TextStyle(fontSize: 9.5, color: muted),
           ),
         ),
       ],
