@@ -436,15 +436,32 @@ class DatabaseService {
       for (var tx in decoded['transactions']) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
+          final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
+          final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
+          final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
           final dup = await db.query(
             'transactions',
             columns: ['id'],
-            where: 'raw_sms = ?',
-            whereArgs: [normSms],
+            where: backupDedupeKey.isNotEmpty
+                ? 'dedupe_key = ?'
+                : senderFromBackup.isNotEmpty
+                    ? 'source_sender = ? AND raw_sms = ? AND received_at = ?'
+                    : 'raw_sms = ? AND source_sender IS NULL',
+            whereArgs: backupDedupeKey.isNotEmpty
+                ? [backupDedupeKey]
+                : senderFromBackup.isNotEmpty
+                    ? [senderFromBackup, normSms, receivedAtText]
+                    : [normSms],
             limit: 1,
           );
           if (dup.isEmpty) {
-            int id = await db.insert(
+            final generatedDedupeKey = backupDedupeKey.isNotEmpty
+                ? backupDedupeKey
+                : senderFromBackup.isEmpty
+                    ? null
+                    : senderFromBackup + '|' + normSms + '|' +
+                        ((DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000).toString();
+            final id = await db.insert(
               'transactions',
               {
                 'account_id': tx['account_id'] is num
@@ -455,7 +472,10 @@ class DatabaseService {
                 'amount': (tx['amount'] as num).toDouble(),
                 'category': (tx['category'] ?? 'مصاريف عامة').toString(),
                 'raw_sms': normSms,
-                'created_at': (tx['created_at'] ?? DateTime.now().toIso8601String()).toString(),
+                'source_sender': senderFromBackup.isEmpty ? null : senderFromBackup,
+                'received_at': receivedAtText,
+                'dedupe_key': generatedDedupeKey,
+                'created_at': (tx['created_at'] ?? receivedAtText).toString(),
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
