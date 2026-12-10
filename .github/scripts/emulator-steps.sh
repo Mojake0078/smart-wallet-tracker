@@ -31,6 +31,23 @@ say "- inbox rows: $(adb shell content query --uri content://sms/inbox 2>/dev/nu
 DEV=$(adb devices | awk 'NR==2{print $1}')
 say "- drive target device: $DEV"
 
+# The APK builds leave gradle daemons holding memory; the emulator needs it
+# more, and an OOM here kills the device in the middle of the test.
+(cd android && ./gradlew --stop) > /dev/null 2>&1 || true
+pkill -f GradleDaemon > /dev/null 2>&1 || true
+sleep 2
+
+# Fail fast when the device is not up: otherwise flutter drive waits out its
+# whole timeout on a dead emulator and the run looks like a slow test.
+state=$(adb get-state 2>&1 | tr -d '\r')
+boot=$(adb shell getprop sys.boot_completed 2>&1 | tr -d '\r')
+if [ "$state" != "device" ] || [ "$boot" != "1" ]; then
+  say "- ABORT before drive: adb state=$state boot_completed=$boot"
+  adb devices >> "$S" 2>&1 || true
+  exit 1
+fi
+say "- device ready before drive (state=$state boot=$boot)"
+
 # the whole test run happens inside the app process, driven by WidgetTester
 # stdbuf keeps the drive output line-buffered so the CI log shows progress
 # live instead of one block at the end; the timeout stops a stuck run from
@@ -43,6 +60,10 @@ stdbuf -oL -eL timeout 2400 flutter drive \
   --no-pub 2>&1 | tee logs/drive.log
 DRIVE_RC=${PIPESTATUS[0]}
 say "- drive exit: $DRIVE_RC at $(date -u +%H:%M:%S)"
+
+# keep the device's own view of what happened: a crash or an OOM shows here
+adb devices > logs/devices.txt 2>&1 || true
+adb logcat -d -v threadtime 2>/dev/null | tail -n 20000 > logs/logcat.txt || true
 
 say ""
 say "**flutter drive log tail**"
@@ -71,4 +92,10 @@ if [ -n "${GITHUB_TOKEN:-}" ]; then
   git push origin HEAD:refs/heads/ci-shots --force 2>&1 | tail -3
 else
   say "- no GITHUB_TOKEN, screenshots stay in the artifact only"
+fi
+
+# a red step is the point: a drive that died must not leave the job green
+if [ "$DRIVE_RC" -ne 0 ]; then
+  say "- FAILED: flutter drive exited $DRIVE_RC"
+  exit "$DRIVE_RC"
 fi
