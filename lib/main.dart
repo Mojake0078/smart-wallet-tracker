@@ -88,7 +88,7 @@ class EgyptSmsParser {
     final last4 = cardMatch?.group(1);
 
     final balMatch = RegExp(
-      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الحد الائتماني المتاح|الرصيد المتبقي|Available balance|Available Limit|Avl Bal|Avl limit|Current balance|Remaining balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الحد الائتماني المتاح|الرصيد المتبقي|Available balance|Available credit limit|Available Limit|Avl Bal|Avl limit|Current balance|Remaining balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
     final newBalance =
@@ -126,10 +126,10 @@ class EgyptSmsParser {
 
   static String _classifyCategory(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
+    if (type == 'credit') return 'دخل واسترداد';
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
       return 'تحويلات';
     }
-    if (type == 'credit') return 'دخل واسترداد';
     if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
       return 'طعام وبقالة';
     }
