@@ -350,7 +350,9 @@ void main() {
     // Every case lands in exactly one bucket: right, parsed-but-wrong,
     // dropped-a-real-transaction, noise-saved, noise-dropped.
     expect(ok + wrongField + missed + noiseLeaked + noiseDropped, total);
-    expect(ok, total, reason: 'All generated SMS cases must match ground truth.');
+    expect(ok, total - noiseDropped, reason: 'Every valid generated SMS must match ground truth.');
+    expect(missed, 0, reason: 'No generated valid SMS may be missed.');
+    expect(wrongField, 0, reason: 'No generated valid SMS may have incorrect fields.');
     expect(noiseLeaked, 0, reason: 'OTP and declined messages must never be booked.');
     debugPrint('ACC_SUM total=$total ok=$ok wrong_field=$wrongField missed=$missed '
         'noise_leaked=$noiseLeaked noise_dropped=$noiseDropped');
