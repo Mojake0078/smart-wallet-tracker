@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
@@ -570,6 +571,9 @@ class NotificationTrackerService {
   ];
 
   static Future<void> initialize(Function onNewTransactionCallback) async {
+    // NotificationListenerService is Android-only. Keep non-Android test and
+    // preview hosts from throwing during widget initialization.
+    if (!Platform.isAndroid) return;
     // The plugin's platform channel can answer with null instead of a bool
     // (seen on the API 34 emulator: "type 'Null' is not a subtype of type
     // 'FutureOr<bool>'"), and a refused or unanswered notification-access
