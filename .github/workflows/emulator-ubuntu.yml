@@ -1,0 +1,144 @@
+name: emulator-ubuntu
+on:
+  workflow_dispatch:
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM (udev rule)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -a -f || true
+          df -h / | tail -2
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+
+      - name: Gradle wrapper and local.properties
+        run: |
+          cd "$RUNNER_TEMP" && mkdir -p wrapgen && cd wrapgen
+          echo "rootProject.name = 'wrapgen'" > settings.gradle
+          gradle wrapper --gradle-version 8.14 --distribution-type bin
+          cp -r gradlew gradlew.bat gradle "$GITHUB_WORKSPACE/android/"
+          chmod +x "$GITHUB_WORKSPACE/android/gradlew"
+          echo "flutter.sdk=$FLUTTER_ROOT" > "$GITHUB_WORKSPACE/android/local.properties"
+          echo "sdk.dir=$ANDROID_HOME" >> "$GITHUB_WORKSPACE/android/local.properties"
+
+      - name: Flutter version and dependencies
+        run: |
+          flutter --version
+          flutter pub get
+
+      - name: Flutter test
+        continue-on-error: true
+        run: |
+          {
+            echo "## flutter test"
+            echo '```'
+            flutter test --reporter expanded 2>&1 | tail -80
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Show APK
+        run: |
+          ls -l build/app/outputs/flutter-apk/
+          sha256sum build/app/outputs/flutter-apk/app-release.apk || true
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: warn
+
+      - name: Host facts
+        run: |
+          {
+            echo "## host"
+            echo '```'
+            ls -l /dev/kvm 2>&1 || echo "NO /dev/kvm"
+            echo "vmx/svm flags: $(grep -cE '(vmx|svm)' /proc/cpuinfo)"
+            echo "nproc: $(nproc)"
+            free -m | head -2
+            df -h / | tail -2
+            "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -3 || echo "emulator binary missing"
+            "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | head -5 || echo "accel-check unavailable"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Emulator steps
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          cores: 2
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
+          script: bash .github/scripts/emulator-steps.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Post-emulator diagnostics
+        if: always()
+        run: |
+          {
+            echo "## post-emulator diagnostics"
+            echo '```'
+            adb devices 2>&1 || true
+            adb shell getprop sys.boot_completed 2>&1 || true
+            ls -la "$RUNNER_TEMP" 2>&1 | head -40
+            find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' -printf '%p %s bytes\n' 2>&1 | head -20
+            for f in $(find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' 2>/dev/null | head -4); do
+              echo "===== $f"
+              tail -60 "$f"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: warn
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: logs/
+          if-no-files-found: warn
