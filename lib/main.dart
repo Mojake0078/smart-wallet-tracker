@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -330,8 +329,8 @@ class DatabaseService {
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
           if (senderKey.contains('nbe')) return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي');
-          if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('التجاري الدولي');
-          if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('مصر');
+          if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
+          if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('banque misr') || bank.contains('مصر');
           if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
           if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
           return bank.contains(senderKey) || senderKey.contains(bank);
