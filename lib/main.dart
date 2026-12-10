@@ -9,6 +9,8 @@ import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
+import 'month_compare.dart';
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SmartBankTrackerApp());
@@ -1442,6 +1444,8 @@ IconButton(
             },
           ),
         ),
+        const SizedBox(height: 14),
+        MonthCompareCard(transactions: transactions),
         const SizedBox(height: 22),
 
         const Text('أحدث المعاملات التلقائية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
