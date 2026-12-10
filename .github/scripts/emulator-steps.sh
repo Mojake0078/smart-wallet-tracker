@@ -67,8 +67,17 @@ say "- device: $(adb shell getprop ro.build.version.release | tr -d '\r') (API $
 adb install -r "$APK" 2>&1 | tee logs/install.log | tail -2
 adb shell pm grant $PKG android.permission.READ_SMS 2>&1 | tee -a logs/grant.log || true
 adb shell pm grant $PKG android.permission.RECEIVE_SMS 2>&1 | tee -a logs/grant.log || true
+adb shell cmd notification allow_listener $PKG/notification.listener.service.NotificationListener 2>&1 | tee -a logs/grant.log || true
 adb shell am start -n $PKG/.MainActivity 2>&1 | tee logs/launch.log
-sleep 12
+sleep 10
+for i in 1 2 3 4; do
+  f=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)
+  case "$f" in
+    *$PKG*) say "- focus: $f"; break;;
+    *) say "- focus (not app): $f"; adb shell input keyevent 4; sleep 2; adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1; sleep 5;;
+  esac
+done
+say "- final focus: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)"
 shot 00-launch
 dumpnodes launch
 
