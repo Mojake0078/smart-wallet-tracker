@@ -328,7 +328,7 @@ class _WalletScreenState extends State<WalletScreen> {
             colors: <Color>[d.a, d.b], begin: Alignment.topLeft, end: Alignment.bottomRight),
         borderRadius: BorderRadius.circular(p(4.6)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: d.b.withValues(alpha: 0.5), blurRadius: p(3.2), offset: Offset(0, p(1.2))),
+          BoxShadow(color: d.b.withOpacity( 0.5), blurRadius: p(3.2), offset: Offset(0, p(1.2))),
         ],
       ),
       child: Stack(
@@ -769,7 +769,7 @@ class _PatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Paint paint = Paint()
-      ..color = theme.textPrimary.withValues(alpha: 0.07)
+      ..color = theme.textPrimary.withOpacity( 0.07)
       ..style = PaintingStyle.stroke
       ..strokeWidth = unit * 0.5;
     switch (theme.pattern) {
@@ -799,7 +799,7 @@ class _PatternPainter extends CustomPainter {
         for (double y = unit * 3; y < size.height; y += unit * 5) {
           for (double x = unit * 3; x < size.width; x += unit * 5) {
             canvas.drawCircle(
-                Offset(x, y), unit * 0.7, Paint()..color = theme.textPrimary.withValues(alpha: 0.10));
+                Offset(x, y), unit * 0.7, Paint()..color = theme.textPrimary.withOpacity( 0.10));
           }
         }
       case CardPattern.waves:
