@@ -1,0 +1,227 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:smart_bank_tracker_egypt/main.dart' as app;
+
+// pumpAndSettle waits for the frame queue to go idle. This app shows busy
+// spinners (CircularProgressIndicator) that never go idle, so pumpAndSettle
+// blocks for its full 10 minute timeout and looks like a hang. Pump a fixed
+// number of frames instead.
+Future<void> settle(WidgetTester tester,
+    {int frames = 8, Duration step = const Duration(milliseconds: 250)}) async {
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(step);
+  }
+}
+
+Future<void> pumpUntil(
+  WidgetTester tester,
+  bool Function() condition, {
+  Duration timeout = const Duration(seconds: 180),
+}) async {
+  final end = DateTime.now().add(timeout);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 200));
+    if (condition()) return;
+  }
+  throw Exception('timed out waiting for condition');
+}
+
+List<String> visibleTexts(WidgetTester tester) {
+  final out = <String>[];
+  for (final w in tester.widgetList<Text>(find.byType(Text))) {
+    final d = w.data;
+    if (d != null && d.trim().isNotEmpty) out.add(d.trim());
+  }
+  return out;
+}
+
+Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
+  try {
+    await binding.takeScreenshot(name);
+    print('SHOT_OK $name');
+  } catch (e) {
+    print('SCREENSHOT_FAILED $name: $e');
+  }
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('1000 message benchmark', (tester) async {
+    print('STAGE app.main');
+    app.main();
+    await settle(tester);
+    print('STAGE convert-surface');
+    try {
+      await binding.convertFlutterSurfaceToImage();
+      await settle(tester);
+    } catch (e) {
+      print('CONVERT_SURFACE_FAILED: $e');
+    }
+    await shot(binding, '01-dashboard-before');
+
+    print('STAGE tap-1000');
+    expect(find.byTooltip('اختبار إلزامي لـ 1000 رسالة'), findsOneWidget);
+    await tester.tap(find.byTooltip('اختبار إلزامي لـ 1000 رسالة'));
+    await pumpUntil(
+      tester,
+      () => find.text('تقرير الاختبار الإلزامي (1000 رسالة)').evaluate().isNotEmpty,
+      timeout: const Duration(seconds: 240),
+    );
+    await settle(tester);
+    final report = visibleTexts(tester);
+    print('RESULT_1000 >>> ${report.join(' || ')}');
+    await shot(binding, '02-report-1000');
+    expect(find.textContaining('إجمالي الرسائل المختبرة'), findsOneWidget);
+    expect(find.text('تقرير الاختبار الإلزامي (1000 رسالة)'), findsOneWidget);
+
+    print('STAGE close-1000');
+    await tester.tap(find.text('تم'));
+    await settle(tester);
+    await shot(binding, '03-dashboard-after-1000');
+  });
+
+  // The same 1000 messages as runMandatory1000SmsBenchmark, but delivered in
+  // five batches of 200 a few seconds apart, so ordering and de-duplication
+  // are exercised across separate moments instead of one tight loop.
+  testWidgets('1000 messages in batches of 200', (tester) async {
+    print('STAGE progressive-start');
+    const targetCount = 1000;
+    const batchSize = 200;
+    const batchGap = Duration(seconds: 3);
+    int parsedValid = 0;
+    int filteredOut = 0;
+    int savedNew = 0;
+    int duplicatesIgnored = 0;
+    final total = Stopwatch()..start();
+
+    await app.DatabaseService.instance.clearAllForTesting();
+
+    final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+    final merchantsDebit = [
+      'CARREFOUR EGYPT',
+      'TALABAT EGYPT',
+      'AMAZON.EG',
+      'VODAFONE EGYPT',
+      'UBER EGYPT',
+      'ZARA EGYPT',
+    ];
+    final cards = ['6520', '4410', '3091', '5678'];
+
+    for (var start = 1; start <= targetCount; start += batchSize) {
+      final end = (start + batchSize - 1) > targetCount
+          ? targetCount
+          : start + batchSize - 1;
+      final batchWatch = Stopwatch()..start();
+      var batchSaved = 0;
+      var batchDup = 0;
+      var batchRejected = 0;
+      for (var i = start; i <= end; i++) {
+        String sender;
+        String sms;
+        if (i % 15 == 0) {
+          sender = 'NBE';
+          sms =
+              'رمز التحقق الخاص بك هو ${100000 + i} لإتمام عملية بمبلغ 500.00 جم. لا تشارك الرمز مع أحد.';
+        } else if (i % 20 == 0) {
+          sender = 'CIB';
+          sms =
+              'Declined: Transaction of EGP 1,500.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined.';
+        } else if (i % 5 == 0) {
+          sender = 'NBE';
+          final amt = (1000 + (i % 40) * 100).toStringAsFixed(2);
+          sms =
+              'تم إضافة مبلغ $amt جم إلى حسابك رقم ***3091 بتاريخ 10/12/2026 (تحويل راتب) [دفعة اختبار رقم $i].';
+        } else {
+          sender = senders[i % senders.length];
+          final merchant = merchantsDebit[i % merchantsDebit.length];
+          final card = cards[i % cards.length];
+          final amt = (120 + (i % 25) * 35.5).toStringAsFixed(2);
+          sms =
+              'تم خصم مبلغ $amt جم من بطاقتك ***$card لدى $merchant بتاريخ 10/12/2026 [رسالة اختبار رقم $i].';
+        }
+        if (app.EgyptSmsParser.parse(sender, sms) == null) {
+          filteredOut++;
+          batchRejected++;
+          continue;
+        }
+        parsedValid++;
+        final wasSaved =
+            await app.DatabaseService.instance.processIncomingSms(sender, sms);
+        if (wasSaved) {
+          savedNew++;
+          batchSaved++;
+        } else {
+          duplicatesIgnored++;
+          batchDup++;
+        }
+      }
+      batchWatch.stop();
+      print('BATCH_$start-$end >>> saved=$batchSaved dup=$batchDup '
+          'rejected=$batchRejected batch_ms=${batchWatch.elapsedMilliseconds} '
+          'total_saved=$savedNew total_dup=$duplicatesIgnored '
+          'total_rejected=$filteredOut');
+      await settle(tester, frames: 4);
+      if (end < targetCount) {
+        await Future.delayed(batchGap);
+      }
+    }
+    total.stop();
+    print('RESULT_PROGRESSIVE >>> total=$targetCount parsed_valid=$parsedValid '
+        'filtered_out=$filteredOut saved_new=$savedNew '
+        'duplicates_ignored=$duplicatesIgnored '
+        'elapsed_ms=${total.elapsedMilliseconds}');
+    final rows = await app.DatabaseService.instance.getTransactions();
+    print('DB_ROWS_PROGRESSIVE >>> ${rows.length}');
+  });
+
+  testWidgets('14 scenario simulator', (tester) async {
+    print('STAGE tap-simulator');
+    expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
+    await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
+    await settle(tester);
+    await shot(binding, '04-simulator-list');
+    print('STAGE run-all-14');
+    expect(find.text('تشغيل الكل دفعة واحدة'), findsOneWidget);
+    await tester.tap(find.text('تشغيل الكل دفعة واحدة'));
+    await pumpUntil(
+      tester,
+      () => visibleTexts(tester).any((t) => t.contains('معاملة صالحة')),
+      timeout: const Duration(seconds: 120),
+    );
+    await settle(tester);
+    final res = visibleTexts(tester).where((t) => t.contains('معاملة صالحة')).toList();
+    print('RESULT_14 >>> ${res.join(' || ')}');
+    await shot(binding, '05-simulator-result');
+    expect(res.isNotEmpty, true);
+  });
+
+  testWidgets('inbox sync of an injected bank sms', (tester) async {
+    final before = visibleTexts(tester);
+    print('SYNC_BEFORE >>> ${before.take(8).join(' || ')}');
+    print('STAGE tap-sync');
+    expect(find.byTooltip('مزامنة رسائل SMS'), findsOneWidget);
+    await tester.tap(find.byTooltip('مزامنة رسائل SMS'));
+    await pumpUntil(
+      tester,
+      () {
+        final t = visibleTexts(tester);
+        return t.any((x) => x.contains('250')) ||
+            t.any((x) => x.contains('CARREFOUR')) ||
+            t.any((x) => x.contains('تمت مزامنة'));
+      },
+      timeout: const Duration(seconds: 90),
+    );
+    await settle(tester);
+    final after = visibleTexts(tester);
+    print('SYNC_AFTER >>> ${after.join(' || ')}');
+    await shot(binding, '06-after-sync');
+
+    print('STAGE tap-wallet');
+    await tester.tap(find.text('المحفظة').last);
+    await settle(tester);
+    await shot(binding, '07-wallet');
+  });
+}
+
