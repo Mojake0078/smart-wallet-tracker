@@ -37,7 +37,8 @@ void main() {
       expect(r!.type, 'debit');
       expect(r.amount, 1240.50);
       expect(r.last4Digits, '6520');
-      expect(r.newBalance, 48759.50);
+      expect(r.newAvailableCredit, 48759.50);
+      expect(r.newBalance, isNull);
       expect(r.category, 'طعام وبقالة');
     });
     test('QNB online purchase from amazon', () {
