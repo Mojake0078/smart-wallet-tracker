@@ -13,7 +13,7 @@ void main() {
   for (final w in [360.0, 320.0]) {
     testWidgets('month compare $w light', (tester) async {
       const dpr = 2.0;
-      tester.view.physicalSize = Size(w * dpr, 700 * dpr);
+      tester.view.physicalSize = Size(w * dpr, 820 * dpr);
       tester.view.devicePixelRatio = dpr;
       addTearDown(tester.view.reset);
 
@@ -36,7 +36,7 @@ void main() {
 
   testWidgets('month compare 360 with an empty month', (tester) async {
     const dpr = 2.0;
-    tester.view.physicalSize = const Size(360 * dpr, 700 * dpr);
+    tester.view.physicalSize = const Size(360 * dpr, 820 * dpr);
     tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
 
@@ -50,7 +50,7 @@ void main() {
 
   testWidgets('month compare 360 dark', (tester) async {
     const dpr = 2.0;
-    tester.view.physicalSize = const Size(360 * dpr, 700 * dpr);
+    tester.view.physicalSize = const Size(360 * dpr, 820 * dpr);
     tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
 
