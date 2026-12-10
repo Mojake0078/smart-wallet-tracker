@@ -6,7 +6,7 @@ PKG=com.example.smart_bank_tracker_egypt
 S="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 
 say() { echo "$*" >> "$S"; echo "$*"; }
-shot() { adb exec-out screencap -p > "shots/$1.png"; say "- screenshot shots/$1.png ($(stat -c%s "shots/$1.png") bytes)"; }
+shot() { adb exec-out screencap -p > "shots/$1.png"; say "- screenshot shots/$1.png ($(wc -c < "shots/$1.png" | tr -d " ") bytes)"; }
 
 dumpnodes() { # $1 tag
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
@@ -57,7 +57,7 @@ PY
 
 say "## Emulator run"
 say ""
-say "- apk: $(stat -c%s "$APK") bytes"
+say "- apk: $(wc -c < "$APK" | tr -d " ") bytes"
 say "- apk sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
 adb wait-for-device
 adb shell settings put global window_animation_scale 0 || true
