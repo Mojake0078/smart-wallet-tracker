@@ -81,7 +81,7 @@ class BankCardTheme {
       };
 
   static String _hex(Color c) =>
-      '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
+      '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
 }
 
 /// The definitions. Colours marked referenceImage were sampled from the images
