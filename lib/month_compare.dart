@@ -227,23 +227,23 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
       children: [
         _deltaRow('الدخل', current.income, previous.income, previous.label,
             muted,
-            upIsGood: true),
+            typeColor: _incomeColor),
         const SizedBox(height: 6),
         _deltaRow('المصروف', current.expenseGross, previous.expenseGross,
             previous.label, muted,
-            upIsGood: false),
+            typeColor: _expenseColor),
         if (hasRefund) ...[
           const SizedBox(height: 6),
           _deltaRow(
               'استرداد وكاش باك', current.refund, previous.refund,
               previous.label, muted,
-              upIsGood: true, deduction: true),
+              typeColor: _incomeColor, deduction: true),
         ],
         const SizedBox(height: 6),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: (current.net < previous.net ? _expenseColor : _incomeColor)
+            color: (current.net < 0 ? _expenseColor : _incomeColor)
                 .withOpacity(0.10),
             borderRadius: BorderRadius.circular(10),
           ),
@@ -251,7 +251,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
             children: [
               _deltaRow(
                   'الصافي', current.net, previous.net, previous.label, muted,
-                  upIsGood: true, bold: true),
+                  colorBySign: true, bold: true),
               const SizedBox(height: 4),
               _formulaLine(current, muted),
             ],
@@ -290,18 +290,26 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     double previousValue,
     String previousLabel,
     Color muted, {
-    required bool upIsGood,
+    Color? typeColor,
+    bool colorBySign = false,
     bool bold = false,
     bool deduction = false,
   }) {
     final diff = value - previousValue;
+    // اللون بيحدد النوع مش اتجاه التغيير: الدخل أخضر، المصروف أحمر،
+    // والاسترداد أخضر. الاتجاه بيتقال بالسهم والإشارة. الصافي بس هو
+    // اللي لونه بيتحدد بالإشارة.
+    final Color valueColor;
     final Color deltaColor;
-    if (diff == 0) {
-      deltaColor = muted;
-    } else if (diff > 0) {
-      deltaColor = upIsGood ? _incomeColor : _expenseColor;
+    if (typeColor != null) {
+      valueColor = typeColor;
+      deltaColor = typeColor;
+    } else if (colorBySign) {
+      valueColor = value < 0 ? _expenseColor : _incomeColor;
+      deltaColor = diff < 0 ? _expenseColor : _incomeColor;
     } else {
-      deltaColor = upIsGood ? _expenseColor : _incomeColor;
+      valueColor = muted;
+      deltaColor = muted;
     }
     final sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
     final deltaText =
@@ -341,7 +349,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
               style: TextStyle(
                 fontSize: bold ? 13 : 12,
                 fontWeight: FontWeight.bold,
-                color: deduction ? _incomeColor : null,
+                color: valueColor,
               ),
             ),
           ),
