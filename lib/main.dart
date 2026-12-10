@@ -463,9 +463,22 @@ class NotificationTrackerService {
   ];
 
   static Future<void> initialize(Function onNewTransactionCallback) async {
-    bool isGranted = await NotificationListenerService.isPermissionGranted();
+    // The plugin's platform channel can answer with null instead of a bool
+    // (seen on the API 34 emulator: "type 'Null' is not a subtype of type
+    // 'FutureOr<bool>'"), and a refused or unanswered notification-access
+    // prompt must not stop the app from starting.
+    bool isGranted = false;
+    try {
+      isGranted = await NotificationListenerService.isPermissionGranted();
+    } catch (_) {
+      isGranted = false;
+    }
     if (!isGranted) {
-      await NotificationListenerService.requestPermission();
+      try {
+        await NotificationListenerService.requestPermission();
+      } catch (_) {
+        // permission stays ungranted; the SMS path keeps working
+      }
     }
 
     NotificationListenerService.notificationsStream.listen((event) async {
