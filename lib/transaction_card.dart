@@ -81,7 +81,7 @@ class TransactionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF1D282C),
         borderRadius: BorderRadius.circular(_u(4.0)),
-        border: Border.all(color: accent.withValues(alpha: 0.35), width: _u(0.25)),
+        border: Border.all(color: accent.withOpacity( 0.35), width: _u(0.25)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
