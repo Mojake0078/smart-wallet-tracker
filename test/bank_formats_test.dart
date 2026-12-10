@@ -9,9 +9,10 @@ class Case {
   final double? amount;
   final String? last4;
   final double? balance;
+  final double? availableCredit;
   final String? merchant;
   const Case(this.name, this.sender, this.sms,
-      {this.type, this.amount, this.last4, this.balance, this.merchant});
+      {this.type, this.amount, this.last4, this.balance, this.availableCredit, this.merchant});
 }
 
 // Formats collected from real Egyptian bank SMS layouts (CIB, NBE, Mashreq).
@@ -43,7 +44,7 @@ const cases = <Case>[
   Case('NBE card debit',
       'NBE',
       'تم خصم 250.00 جم من بطاقة الائتمان رقم 6520 عند CARREFOUR يوم 10/12/2026. المتاح 4750.00',
-      type: 'debit', amount: 250.00, last4: '6520', balance: 4750.00, merchant: 'CARREFOUR'),
+      type: 'debit', amount: 250.00, last4: '6520', availableCredit: 4750.00, merchant: 'CARREFOUR'),
   Case('NBE instant transfer in',
       'NBE',
       'تم إضافة تحويل لحظي لحسابكم رقم 3091 بمبلغ 1500.00 جم من AHMED ALI رقم مرجعي 123456',
@@ -94,6 +95,9 @@ void main() {
         if (c.last4 != null && r.last4Digits != c.last4) problems.add('last4=${r.last4Digits} want ${c.last4}');
         if (c.balance != null && (r.newBalance == null || (r.newBalance! - c.balance!).abs() > 0.01)) {
           problems.add('balance=${r.newBalance} want ${c.balance}');
+        }
+        if (c.availableCredit != null && (r.newAvailableCredit == null || (r.newAvailableCredit! - c.availableCredit!).abs() > 0.01)) {
+          problems.add('availableCredit=${r.newAvailableCredit} want ${c.availableCredit}');
         }
         if (c.merchant != null && r.merchant != c.merchant) problems.add('merchant="${r.merchant}" want "${c.merchant}"');
       }
