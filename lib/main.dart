@@ -723,7 +723,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<int> _drainNativeSmsInbox() async {
     try {
       const channel = MethodChannel('smart_wallet/sms_inbox');
-      final jsonl = await channel.invokeMethod<String>('drainInbox');
+      final jsonl = await channel.invokeMethod<String>('takeInbox');
       if (jsonl == null || jsonl.trim().isEmpty) return 0;
       final messages = parseInbox(jsonl);
       var saved = 0;
@@ -736,6 +736,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
         if (wasSaved) saved++;
       }
+      await channel.invokeMethod<bool>('ackInbox');
       return saved;
     } catch (error) {
       // Keep the native inbox file if parsing or database access failed.
