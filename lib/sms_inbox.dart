@@ -24,8 +24,24 @@ class InboxSms {
   final int parts;
   final String source;
 
-  /// Stable id for de-duplication: sender + timestamp + body hash.
-  String get id => '$sender|$receivedAt|${body.hashCode}';
+  /// Stable id for de-duplication: sender + timestamp + a content hash.
+  ///
+  /// Not `String.hashCode`: Dart does not promise the same value across
+  /// versions, and this id is written to the database and compared on a later
+  /// run. An id that changes after an app update re-imports every message as
+  /// new. FNV-1a over the UTF-8 bytes is fixed forever, and the test pins one
+  /// known id so a change to this function cannot pass silently.
+  String get id => '$sender|$receivedAt|${fnv1a(body)}';
+
+  /// FNV-1a 32-bit, hex. Deterministic across runs, platforms and versions.
+  static String fnv1a(String text) {
+    var hash = 0x811C9DC5;
+    for (final int byte in utf8.encode(text)) {
+      hash ^= byte;
+      hash = (hash * 0x01000193) & 0xFFFFFFFF;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
+  }
 
   @override
   String toString() => 'InboxSms($sender, ${body.length} chars, $receivedAt)';

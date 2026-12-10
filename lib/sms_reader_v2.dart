@@ -103,6 +103,7 @@ class SmsReaderV2 {
     caseSensitive: false,
   );
 
+  static final RegExp _hasLetters = RegExp(r'[A-Za-z\u0600-\u06FF]');
   static final RegExp _ipa = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)');
   static final RegExp _phone = RegExp(r'(01[0125]\d{8})');
 
@@ -111,8 +112,15 @@ class SmsReaderV2 {
     caseSensitive: false,
   );
 
+  /// A real SMS is at most 1600 characters (ten concatenated parts). Anything
+  /// longer is a corrupt or forwarded blob, and letting it reach the regexes
+  /// costs seconds: a 20,000-character body of digits took 3.5 s and one of
+  /// stars 8.8 s before this cap.
+  static const int maxBody = 1600;
+
   static ParsedMessage? parse(String sender, String rawSms) {
-    final sms = normalize(rawSms);
+    final capped = rawSms.length > maxBody ? rawSms.substring(0, maxBody) : rawSms;
+    final sms = normalize(capped);
     if (sms.isEmpty) return null;
     if (_noise.hasMatch(sms)) return null;
     if (_declined.hasMatch(sms)) return null;
@@ -124,7 +132,7 @@ class SmsReaderV2 {
       final match = pattern.firstMatch(sms);
       if (match == null) continue;
       final value = double.tryParse(match.group(1)!.replaceAll(',', ''));
-      if (value != null && value > 0) {
+      if (value != null && value.isFinite && value > 0 && value < 1e12) {
         amount = value;
         break;
       }
@@ -144,12 +152,15 @@ class SmsReaderV2 {
     }
 
     final balMatch = _balancePattern.firstMatch(sms);
-    final newBalance = balMatch == null ? null : double.tryParse(balMatch.group(1)!.replaceAll(',', ''));
+    final parsedBalance = balMatch == null ? null : double.tryParse(balMatch.group(1)!.replaceAll(',', ''));
+    final newBalance =
+        parsedBalance != null && parsedBalance.isFinite && parsedBalance < 1e12 ? parsedBalance : null;
 
     String merchant = sender.trim().isEmpty ? 'معاملة بنكية' : sender.trim();
     final ipa = _ipa.firstMatch(sms);
     final phone = _phone.firstMatch(sms);
-    final merchantMatch = _merchantPattern.firstMatch(sms);
+    final hasLetters = _hasLetters.hasMatch(sms);
+    final merchantMatch = hasLetters ? _merchantPattern.firstMatch(sms) : null;
     if (ipa != null) {
       merchant = ipa.group(1)!;
     } else if (phone != null) {
