@@ -48,18 +48,61 @@ if [ "$state" != "device" ] || [ "$boot" != "1" ]; then
 fi
 say "- device ready before drive (state=$state boot=$boot)"
 
+# Probe the app itself before spending the drive's 40-minute budget on it:
+# flutter drive installs the APK and then waits silently for the VM service,
+# so a launch crash looks exactly like a hang. Starting the activity here and
+# reading the device log turns that into a fast, readable failure.
+APP_ID=com.example.smart_bank_tracker_egypt
+adb logcat -c > /dev/null 2>&1 || true
+say "- launch probe: am start $APP_ID/.MainActivity"
+adb shell am start -W -n "$APP_ID/.MainActivity" >> "$S" 2>&1 || true
+sleep 12
+probe_pid=$(adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r')
+say "- launch probe: pid=${probe_pid:-none}"
+adb logcat -d -v threadtime > logs/launch-logcat.txt 2>&1 || true
+if [ -z "$probe_pid" ]; then
+  say "- ABORT: app did not stay up after launch"
+  say '```'
+  grep -aE "AndroidRuntime|FATAL|flutter|EGL|gralloc|ActivityManager" logs/launch-logcat.txt | tail -40 >> "$S" || true
+  say '```'
+  exit 1
+fi
+adb shell am force-stop "$APP_ID" > /dev/null 2>&1 || true
+
 # the whole test run happens inside the app process, driven by WidgetTester
 # stdbuf keeps the drive output line-buffered so the CI log shows progress
 # live instead of one block at the end; the timeout stops a stuck run from
 # eating the whole job budget.
+# flutter drive is the only route that delivers the test's screenshots (they
+# travel through the driver's onScreenshot callback), but it also needs the
+# tool's log reader to survive the attach, and that is what died in run 6.
+# --verbose records the adb command and its error for next time.
 say "- drive start: $(date -u +%H:%M:%S)"
-stdbuf -oL -eL timeout 2400 flutter drive \
+: > logs/drive.log
+stdbuf -oL -eL timeout 1500 flutter drive \
   --driver=test_driver/integration_test.dart \
   --target=integration_test/app_test.dart \
   -d "$DEV" \
-  --no-pub 2>&1 | tee logs/drive.log
+  --no-pub --verbose 2>&1 | tee -a logs/drive.log
 DRIVE_RC=${PIPESTATUS[0]}
 say "- drive exit: $DRIVE_RC at $(date -u +%H:%M:%S)"
+
+# Same tests, no driver: flutter test runs them through instrumentation, so
+# the numbers arrive even when the debug connection does not. Screenshots do
+# not, so a host-side screencap loop stands in for the callback.
+if [ "$DRIVE_RC" -ne 0 ]; then
+  say "- falling back to flutter test (numbers only)"
+  mkdir -p shots
+  ( while : ; do adb exec-out screencap -p > "shots/adb-$(date -u +%H%M%S).png" 2>/dev/null || true; sleep 10; done ) &
+  CAP_PID=$!
+  : > logs/fallback.log
+  stdbuf -oL -eL timeout 1500 flutter test integration_test/app_test.dart \
+    -d "$DEV" --no-pub 2>&1 | tee -a logs/fallback.log
+  FB_RC=${PIPESTATUS[0]}
+  kill "$CAP_PID" > /dev/null 2>&1 || true
+  wait "$CAP_PID" 2>/dev/null || true
+  say "- fallback exit: $FB_RC at $(date -u +%H:%M:%S)"
+fi
 
 # keep the device's own view of what happened: a crash or an OOM shows here
 adb devices > logs/devices.txt 2>&1 || true
@@ -74,7 +117,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' logs/drive.log >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
