@@ -27,6 +27,18 @@ jobs:
         run: |
           flutter --version
           flutter pub get
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - name: Gradle wrapper and local.properties
+        run: |
+          cd "$RUNNER_TEMP" && mkdir -p wrapgen && cd wrapgen
+          echo "rootProject.name = 'wrapgen'" > settings.gradle
+          gradle wrapper --gradle-version 8.14 --distribution-type bin
+          cp -r gradlew gradlew.bat gradle "$GITHUB_WORKSPACE/android/"
+          chmod +x "$GITHUB_WORKSPACE/android/gradlew"
+          echo "flutter.sdk=$FLUTTER_ROOT" > "$GITHUB_WORKSPACE/android/local.properties"
+          echo "sdk.dir=$ANDROID_HOME" >> "$GITHUB_WORKSPACE/android/local.properties"
       - name: Build release APK
         run: flutter build apk --release
       - name: Emulator steps
