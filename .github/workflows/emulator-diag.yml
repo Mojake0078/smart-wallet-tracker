@@ -1,0 +1,60 @@
+name: emulator-diag
+on:
+  workflow_dispatch:
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host facts
+        run: |
+          mkdir -p logs
+          {
+            echo "== df"; df -h / /tmp | head -6
+            echo "== mem"; free -m | head -3
+            echo "== cpu"; nproc; grep -m1 'model name' /proc/cpuinfo
+            echo "== kvm"; ls -l /dev/kvm || echo NO_KVM
+            echo "== emulator"; ls "$ANDROID_HOME/emulator/emulator" && "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -3
+            echo "== accel"; "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | head -5
+          } | tee logs/host.txt
+      - name: Install system image and create AVD
+        run: |
+          yes | sdkmanager --install "system-images;android-30;aosp_atd;x86_64" > logs/sdk.log 2>&1
+          echo "no" | avdmanager create avd -n diag30 -k "system-images;android-30;aosp_atd;x86_64" -d pixel_2 --force >> logs/sdk.log 2>&1
+          echo "== avd list" >> logs/sdk.log
+          avdmanager list avd >> logs/sdk.log 2>&1
+          tail -5 logs/sdk.log
+      - name: Launch emulator with full log
+        run: |
+          nohup "$ANDROID_HOME/emulator/emulator" -avd diag30 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none -verbose > logs/emulator.log 2>&1 &
+          for i in $(seq 1 36); do
+            sleep 10
+            echo "--- poll $i at $((i*10))s" >> logs/adb.txt
+            adb devices >> logs/adb.txt 2>&1
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then echo "BOOTED at $((i*10))s" >> logs/adb.txt; break; fi
+          done
+          adb devices >> logs/adb.txt 2>&1
+          echo "== last 80 emulator.log lines" >> logs/adb.txt
+          tail -80 logs/emulator.log >> logs/adb.txt 2>&1
+          tail -40 logs/adb.txt
+      - name: Save diagnostics
+        if: always()
+        run: |
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "ci"
+          git checkout -B ci-shots 2>&1 | tee logs/git.log
+          git add -f logs >> logs/git.log 2>&1
+          git commit -m "diag run $GITHUB_RUN_ID" >> logs/git.log 2>&1 || echo "nothing to commit" >> logs/git.log
+          git push -f origin ci-shots >> logs/git.log 2>&1 || echo "PUSH FAILED" >> logs/git.log
+          tail -5 logs/git.log
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diag-logs
+          path: logs/
+          if-no-files-found: warn
