@@ -78,6 +78,7 @@ jobs:
           name: apk
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: warn
+          retention-days: 1
 
       - name: Host facts
         run: |
@@ -134,6 +135,11 @@ jobs:
           name: screenshots
           path: shots/
           if-no-files-found: warn
+          retention-days: 3
+
+      - name: Trim logs
+        if: always()
+        run: bash .github/scripts/trim-logs.sh logs
 
       - name: Upload logs
         if: always()
@@ -142,3 +148,4 @@ jobs:
           name: logs
           path: logs/
           if-no-files-found: warn
+          retention-days: 3
