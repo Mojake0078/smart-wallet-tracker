@@ -362,6 +362,7 @@ class DatabaseService {
     }
     final db = await instance.database;
     int restoredCount = 0;
+    final restoredAccountIds = <int, int>{};
 
     if (decoded['accounts'] is List) {
       for (var acc in decoded['accounts']) {
@@ -394,7 +395,9 @@ class DatabaseService {
             int id = await db.insert(
               'transactions',
               {
-                'account_id': tx['account_id'],
+                'account_id': tx['account_id'] is num
+                    ? restoredAccountIds[(tx['account_id'] as num).toInt()]
+                    : null,
                 'title': tx['title'].toString(),
                 'type': tx['type'].toString(),
                 'amount': (tx['amount'] as num).toDouble(),
