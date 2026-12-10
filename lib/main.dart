@@ -97,7 +97,7 @@ class EgyptSmsParser {
     if (amount <= 0) return null;
 
     final cardMatch = RegExp(
-      r'(?:\*{2,4}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(\d{4})',
+      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(\d{4})',
       caseSensitive: false,
     ).firstMatch(sms) ??
         RegExp(
