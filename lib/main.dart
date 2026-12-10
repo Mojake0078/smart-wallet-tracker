@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
+import 'sms_inbox.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -710,10 +712,36 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _initServices() async {
     await _refreshData();
+    await _drainNativeSmsInbox();
+    await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
       await _refreshData();
     });
+  }
+
+  Future<int> _drainNativeSmsInbox() async {
+    try {
+      const channel = MethodChannel('smart_wallet/sms_inbox');
+      final jsonl = await channel.invokeMethod<String>('drainInbox');
+      if (jsonl == null || jsonl.trim().isEmpty) return 0;
+      final messages = parseInbox(jsonl);
+      var saved = 0;
+      for (final message in messages) {
+        final receivedAt = DateTime.tryParse(message.receivedAt);
+        final wasSaved = await DatabaseService.instance.processIncomingSms(
+          message.sender,
+          message.body,
+          receivedAt: receivedAt,
+        );
+        if (wasSaved) saved++;
+      }
+      return saved;
+    } catch (error) {
+      // Keep the native inbox file if parsing or database access failed.
+      debugPrint('Native SMS inbox sync failed: $error');
+      return 0;
+    }
   }
 
   void _monitorConnectivity() async {
@@ -763,7 +791,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         count: 5000,
       );
 
-      int processedCount = 0;
+      int processedCount = await _drainNativeSmsInbox();
       for (var msg in messages) {
         bool saved = await DatabaseService.instance.processIncomingSms(
           msg.address ?? '',
