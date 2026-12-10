@@ -1308,8 +1308,14 @@ IconButton(
                         children: [
                           const Icon(Icons.arrow_upward, color: Color(0xFF34D399), size: 16),
                           const SizedBox(width: 4),
-                          Text('إضافة: +${income.toStringAsFixed(0)} ج.م',
-                              style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.center,
+                              child: Text('إضافة: +${income.toStringAsFixed(0)} ج.م',
+                                  style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1327,8 +1333,14 @@ IconButton(
                         children: [
                           const Icon(Icons.arrow_downward, color: Color(0xFFF87171), size: 16),
                           const SizedBox(width: 4),
-                          Text('خصم: -${expense.toStringAsFixed(0)} ج.م',
-                              style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.center,
+                              child: Text('خصم: -${expense.toStringAsFixed(0)} ج.م',
+                                  style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -1489,13 +1501,23 @@ IconButton(
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-              const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontSize: 12)),
-            ],
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(title, style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 6),
           Text(percent, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
         ],
       ),
