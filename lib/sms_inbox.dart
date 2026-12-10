@@ -1,6 +1,5 @@
-// Reads the SMS inbox that SmsReceiver.kt writes when an SMS arrives while the
-// app is closed. Nothing in lib/main.dart imports this file: main.dart is
-// Mohamed's code and is not changed. Wiring it in is his call.
+// Reads the durable JSONL queue written by SmsReceiver.kt when an SMS arrives
+// while the app is closed. lib/main.dart drains and imports these records.
 //
 // The native side appends one JSON object per line to
 // files/sms_inbox.jsonl (app-private storage). This file parses those lines and
