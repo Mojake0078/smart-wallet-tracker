@@ -14,6 +14,7 @@ import 'sms_reader_v2.dart';
 import 'wallet_ingest.dart';
 import 'wallet_statements.dart';
 import 'wallet_amount_format.dart';
+import 'wallet_account_row.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1479,45 +1480,22 @@ IconButton(
             ),
           )
         else
-          ...(otherAccounts.isNotEmpty ? otherAccounts : accounts).map((acc) {
-            final colors = _getBankGradient(acc['bank_name']);
-            return Container(
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border(right: BorderSide(color: colors[1], width: 4)),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: colors[1].withOpacity(0.15),
-                    child: Icon(Icons.account_balance, color: colors[1]),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(acc['bank_name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        const SizedBox(height: 4),
-                        Text('ينتهي بـ: ***${acc['last4']} • متصل تلقائياً',
-                            style: const TextStyle(color: Colors.grey, fontSize: 11)),
-                      ],
-                    ),
-                  ),
-                  Text(
-                    '${formatWalletAmount((acc['balance'] as num).toDouble())} ج.م',
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                ],
-              ),
-            );
-          }),
+          ..._buildLinkedAccountRows(otherAccounts.isNotEmpty ? otherAccounts : accounts),
       ],
     );
+  }
+
+  Iterable<Widget> _buildLinkedAccountRows(List<Map<String, dynamic>> rows) sync* {
+    for (var i = 0; i < rows.length; i++) {
+      if (i != 0) yield const SizedBox(height: 13);
+      final account = rows[i];
+      yield WalletAccountRow(
+        key: ValueKey(account['id']),
+        name: account['bank_name'] as String,
+        last4: account['last4'] as String,
+        balance: account['balance'] as num,
+      );
+    }
   }
 
   Widget _buildRealistic3DCard(Map<String, dynamic> card) {
