@@ -372,9 +372,15 @@ class DatabaseService {
           final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
           final existing = await db.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
+            if (acc['id'] is num) {
+              restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
+            }
             await db.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
           } else {
-            await db.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            final newAccountId = await db.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            if (acc['id'] is num) {
+              restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
+            }
           }
         }
       }
