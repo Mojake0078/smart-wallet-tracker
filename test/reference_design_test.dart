@@ -105,6 +105,15 @@ final List<CardData> kCardsData = <CardData>[
       '3091', 'AHMED MOHAMED', kBankCardThemes['banque_misr']!),
 ];
 
+const List<List<String>> kRowsData = <List<String>>[
+  <String>['بنك مصر - Banque Misr', 'حساب جاري •••• 3091', '14,200.00', 'BM', '0xFF7F1D1D',
+    '0xFF5A2438', '0xFF3E1729'],
+  <String>['فودافون كاش - Vodafone Cash', 'محفظتك رقم: 010****5678', '1,499.00', 'V', '0xFFE60000',
+    '0xFFA32A2E', '0xFF761518'],
+  <String>['إنستاباي - InstaPay', 'حساب مرتبط: insta@nbe', '6,850.00', 'IPN', '0xFF5B21B6',
+    '0xFF6B2E8F', '0xFFE07B39'],
+];
+
 Future<void> _font(String path, String family) async {
   final File f = File(path);
   if (!f.existsSync()) {
@@ -116,10 +125,13 @@ Future<void> _font(String path, String family) async {
 }
 
 class WalletScreen extends StatefulWidget {
-  const WalletScreen({super.key, required this.w, this.dark = true});
+  const WalletScreen({super.key, required this.w, this.dark = true, this.accounts = kRowsData});
 
   final double w;
   final bool dark;
+
+  /// The account rows. Three rows fill one page; more than three slides.
+  final List<List<String>> accounts;
 
   @override
   State<WalletScreen> createState() => _WalletScreenState();
@@ -129,10 +141,19 @@ class _WalletScreenState extends State<WalletScreen> {
   late final PageController _cards =
       PageController(viewportFraction: (M.cardW + M.cardGap * 2) / 100);
   int _page = 0;
+  late final PageController _rowPages = PageController();
+  int _rowPage = 0;
+  int get _rowPageCount => (widget.accounts.length / 3).ceil();
 
   @override
   void initState() {
     super.initState();
+    _rowPages.addListener(() {
+      final int pg = _rowPages.page?.round() ?? 0;
+      if (pg != _rowPage) {
+        setState(() => _rowPage = pg);
+      }
+    });
     _cards.addListener(() {
       final int pg = _cards.page?.round() ?? 0;
       if (pg != _page) {
@@ -144,6 +165,7 @@ class _WalletScreenState extends State<WalletScreen> {
   @override
   void dispose() {
     _cards.dispose();
+    _rowPages.dispose();
     super.dispose();
   }
 
@@ -215,13 +237,30 @@ class _WalletScreenState extends State<WalletScreen> {
             SizedBox(height: p(M.gap5)),
             SizedBox(height: p(M.section), child: _section()),
             SizedBox(height: p(M.gap6)),
-            for (int i = 0; i < 3; i++) ...<Widget>[
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: p(M.inset) + p(1.0)),
-                child: SizedBox(height: p(M.row), child: _row(i)),
+            SizedBox(
+              key: const Key('rows-pageview'),
+              height: p(M.row) * 3 + p(M.rowGap) * 2,
+              child: PageView.builder(
+                controller: _rowPages,
+                itemCount: _rowPageCount,
+                itemBuilder: (BuildContext ctx, int page) {
+                  final int first = page * 3;
+                  final int last = math.min(first + 3, widget.accounts.length);
+                  return Column(
+                    children: <Widget>[
+                      for (int i = first; i < last; i++) ...<Widget>[
+                        Padding(
+                          padding: EdgeInsets.symmetric(horizontal: p(M.inset) + p(1.0)),
+                          child: SizedBox(
+                              height: p(M.row), child: _row(i, widget.accounts[i])),
+                        ),
+                        if (i < last - 1) SizedBox(height: p(M.rowGap)),
+                      ],
+                    ],
+                  );
+                },
               ),
-              if (i < 2) SizedBox(height: p(M.rowGap)),
-            ],
+            ),
             const Spacer(),
             SizedBox(height: p(M.gap7)),
             SizedBox(height: p(M.bar), child: _bottomBar()),
@@ -509,6 +548,10 @@ class _WalletScreenState extends State<WalletScreen> {
               maxLines: 1,
               style: TextStyle(color: cText, fontSize: p(F.section), fontWeight: FontWeight.bold)),
           const Spacer(),
+          if (_rowPageCount > 1) ...<Widget>[
+            _rowDots(),
+            SizedBox(width: p(1.8)),
+          ],
           Container(
             padding: EdgeInsets.symmetric(horizontal: p(1.8), vertical: p(0.4)),
             decoration: BoxDecoration(
@@ -518,7 +561,8 @@ class _WalletScreenState extends State<WalletScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text('3', style: TextStyle(color: const Color(0xFF6FE3B0), fontSize: p(2.6))),
+                Text('${widget.accounts.length}',
+                    style: TextStyle(color: const Color(0xFF6FE3B0), fontSize: p(2.6))),
                 SizedBox(width: p(0.8)),
                 Text('نشطة', style: TextStyle(color: const Color(0xFF6FE3B0), fontSize: p(2.6))),
               ],
@@ -530,17 +574,32 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   // row colours come from the second reference image (gradients sampled there)
-  static const List<List<String>> _rows = <List<String>>[
-    <String>['بنك مصر - Banque Misr', 'حساب جاري •••• 3091', '14,200.00', 'BM', '0xFF7F1D1D',
-      '0xFF5A2438', '0xFF3E1729'],
-    <String>['فودافون كاش - Vodafone Cash', 'محفظتك رقم: 010****5678', '1,499.00', 'V', '0xFFE60000',
-      '0xFFA32A2E', '0xFF761518'],
-    <String>['إنستاباي - InstaPay', 'حساب مرتبط: insta@nbe', '6,850.00', 'IPN', '0xFF5B21B6',
-      '0xFF6B2E8F', '0xFFE07B39'],
-  ];
 
-  Widget _row(int i) {
-    final List<String> r = _rows[i];
+  /// Dots for the account pages. They sit in the section header, left of the
+  /// badge: the reference leaves no free vertical space between the last row
+  /// and the bottom bar.
+  Widget _rowDots() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        for (int i = 0; i < _rowPageCount; i++)
+          Container(
+            key: Key(i == _rowPage ? 'rowdot-$i-active' : 'rowdot-$i'),
+            width: p(1.3),
+            height: p(1.3),
+            margin: EdgeInsets.symmetric(horizontal: p(0.6)),
+            decoration: BoxDecoration(
+              color: i == _rowPage
+                  ? cText
+                  : (dark ? const Color(0xFF3E4C50) : const Color(0xFFCBD5E1)),
+              shape: BoxShape.circle,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _row(int i, List<String> r) {
     final Color logo = Color(int.parse(r[4]));
     return Container(
       key: Key('row-$i'),
@@ -749,6 +808,61 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('shots/render-$mode-360.png'),
     );
+  });
+
+  testWidgets('account rows slide, and the dots follow the page', (WidgetTester tester) async {
+    const double w = 360;
+    final double h = w * M.ratio;
+    tester.view.physicalSize = Size(w, h);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // Six accounts = two pages of three. With the three measured accounts there
+    // is one page and no dots, which the other test asserts.
+    final List<List<String>> six = <List<String>>[
+      ...kRowsData,
+      <String>['البنك التجاري الدولي - CIB', 'بطاقة ائتمانية 6520', '3,200.00', 'CIB',
+        '0xFF1B518D', '0xFF1B4D89', '0xFF154074'],
+      <String>['البنك الأهلي المصري - NBE', 'حساب توفير 4410', '9,100.00', 'NBE',
+        '0xFF226047', '0xFF226047', '0xFF1E543E'],
+      <String>['بنك الإسكندرية', 'حساب جاري 7788', '2,450.00', 'AB',
+        '0xFF7A3B12', '0xFF7A3B12', '0xFF4E2509'],
+    ];
+
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        fontFamily: 'AppFont',
+        fontFamilyFallback: const <String>['LatinFill'],
+        useMaterial3: true,
+      ),
+      home: WalletScreen(w: w, dark: true, accounts: six),
+    ));
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byKey(const Key('rowdot-0-active')), findsOneWidget,
+        reason: 'six accounts must show two pages of dots');
+    expect(find.byKey(const Key('rowdot-1')), findsOneWidget);
+    expect(find.byKey(const Key('row-3')), findsNothing, reason: 'page 2 is not on screen yet');
+
+    // The screen is RTL, so the next page comes from a rightward drag.
+    await tester.drag(find.byKey(const Key('row-1')), Offset(w * 0.9, 0));
+    await tester.pumpAndSettle();
+
+
+    expect(find.byKey(const Key('rowdot-1-active')), findsOneWidget,
+        reason: 'the dots must follow the page after the slide');
+    expect(find.byKey(const Key('rowdot-0')), findsOneWidget);
+    final Rect row3 = tester.getRect(find.byKey(const Key('row-3')));
+    final Rect screen = Offset.zero & Size(w, h);
+    final bool inside = screen.contains(row3.topLeft) && screen.contains(row3.bottomRight);
+    // ignore: avoid_print
+    print('SLIDE page2_active=true row3=${row3.top.toStringAsFixed(1)}..${row3.bottom.toStringAsFixed(1)} inside=$inside');
+    expect(inside, isTrue, reason: 'the second page of rows must be fully on screen');
+
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('shots/render-rows-slide-360.png'));
   });
   }
 }
