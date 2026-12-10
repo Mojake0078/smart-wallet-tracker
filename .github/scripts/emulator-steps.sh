@@ -52,12 +52,19 @@ say "- device ready before drive (state=$state boot=$boot)"
 # flutter drive installs the APK and then waits silently for the VM service,
 # so a launch crash looks exactly like a hang. Starting the activity here and
 # reading the device log turns that into a fast, readable failure.
-APP_ID=com.example.smart_bank_tracker_egypt
+# The probe needs an APK on the device and flutter drive installs its own
+# only later, so install the release APK the previous step built. Release and
+# debug are signed with the same key, so the drive's install replaces it in
+# place and keeps the granted SMS permission.
+say "- launch probe: installing $(basename "$APK")"
+adb install -r "$APK" > logs/probe-install.log 2>&1 || true
+say "- launch probe install: $(tail -1 logs/probe-install.log)"
+adb shell pm grant "$PKG" android.permission.READ_SMS >> logs/grant.log 2>&1 || true
 adb logcat -c > /dev/null 2>&1 || true
-say "- launch probe: am start $APP_ID/.MainActivity"
-adb shell am start -W -n "$APP_ID/.MainActivity" >> "$S" 2>&1 || true
+say "- launch probe: am start $PKG/.MainActivity"
+adb shell am start -W -n "$PKG/.MainActivity" >> "$S" 2>&1 || true
 sleep 12
-probe_pid=$(adb shell pidof "$APP_ID" 2>/dev/null | tr -d '\r')
+probe_pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 say "- launch probe: pid=${probe_pid:-none}"
 adb logcat -d -v threadtime > logs/launch-logcat.txt 2>&1 || true
 if [ -z "$probe_pid" ]; then
