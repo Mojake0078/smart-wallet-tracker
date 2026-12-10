@@ -6,6 +6,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -76,6 +77,15 @@ jobs:
             "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | head -5 || echo "accel-check unavailable"
             echo '```'
           } | tee logs/host.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Free memory for emulator
+        run: |
+          pkill -f GradleDaemon || true
+          pkill -f KotlinCompileDaemon || true
+          sleep 3
+          free -m
+          echo "---" 
+          ps -eo rss,comm --sort=-rss | head -8
+
       - name: Emulator steps
         id: emu
         uses: reactivecircus/android-emulator-runner@v2
@@ -110,6 +120,8 @@ jobs:
               cat "$f" >> logs/job.log
             done
             tail -c 300 logs/job.log > logs/job-tail.txt || true
+            grep -inE 'error|fail|kvm|cannot|denied|boot|abort|oom|killed' logs/job.log | head -400 > logs/emu-errors.txt || true
+            tail -n 250 logs/job.log > logs/emu-tail.txt || true
           fi
           git config user.email "ci@users.noreply.github.com"
           git config user.name "ci"
