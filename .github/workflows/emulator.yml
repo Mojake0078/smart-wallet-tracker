@@ -52,13 +52,26 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: KVM check
+        run: |
+          {
+            echo "## KVM / host check"
+            echo ""
+            echo '```'
+            ls -l /dev/kvm 2>&1 || echo "NO /dev/kvm"
+            echo "vmx/svm flags: $(grep -cE '(vmx|svm)' /proc/cpuinfo)"
+            echo "nproc: $(nproc)"
+            free -m | head -2
+            "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | head -5 || echo "accel-check unavailable"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Emulator steps
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
-          target: default
+          api-level: 30
+          target: aosp_atd
           arch: x86_64
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 1200
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
           script: bash .github/scripts/emulator-steps.sh
