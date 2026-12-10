@@ -57,7 +57,7 @@ jobs:
 
       - name: Flutter test
         run: |
-          set -o pipefail
+          set -euo pipefail
           {
             echo "## flutter test"
             echo '```'
