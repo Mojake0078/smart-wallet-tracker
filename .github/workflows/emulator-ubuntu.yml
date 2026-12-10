@@ -54,12 +54,12 @@ jobs:
           flutter pub get
 
       - name: Flutter test
-        continue-on-error: true
         run: |
+          set -o pipefail
           {
             echo "## flutter test"
             echo '```'
-            flutter test --reporter expanded 2>&1 | tail -80
+            flutter test --reporter expanded 2>&1 | tee /tmp/flutter-test.log | tail -100
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
