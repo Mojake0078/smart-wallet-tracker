@@ -1,0 +1,60 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/main.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  test('same last four digits can belong to separate banks safely', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    await db.addAccount(
+      bankName: 'CIB',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 2000,
+    );
+
+    final accounts = await db.getAccounts();
+    expect(accounts, hasLength(2));
+
+    const sms =
+        'تم خصم مبلغ 100.00 جم من بطاقتك ***1234 لدى CARREFOUR. رصيدك الحالي 900.00 جم';
+    expect(await db.processIncomingSms('NBE', sms), isTrue);
+    expect(await db.processIncomingSms('NBE', sms), isFalse);
+
+    final updated = await db.getAccounts();
+    final nbe = updated.singleWhere((a) => a['bank_name'] == 'NBE');
+    final cib = updated.singleWhere((a) => a['bank_name'] == 'CIB');
+    expect((nbe['balance'] as num).toDouble(), 900);
+    expect((cib['balance'] as num).toDouble(), 2000);
+
+    final transactions = await db.getTransactions();
+    expect(transactions, hasLength(1));
+    expect(transactions.single['account_id'], nbe['id']);
+  });
+
+  test('credit limit is not parsed as a cash balance', () {
+    final parsed = EgyptSmsParser.parse(
+      'CIB',
+      'Your credit card XXX-4456 was charged for EGP3399. Your available limit is now 23002',
+    );
+    expect(parsed, isNotNull);
+    expect(parsed!.last4Digits, '4456');
+    expect(parsed.newBalance, isNull);
+    expect(parsed.newAvailableCredit, 23002);
+  });
+
+  test('Arabic and Persian numerals and decimal separator normalize', () {
+    expect(EgyptSmsParser.normalizeTo123('١٢٣٤٫٥٦'), '1234.56');
+    expect(EgyptSmsParser.normalizeTo123('۱۲۳۴٫۵۶'), '1234.56');
+  });
+}
