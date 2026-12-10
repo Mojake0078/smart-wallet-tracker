@@ -1,0 +1,146 @@
+name: emulator-macos
+on:
+  workflow_dispatch:
+jobs:
+  emulator:
+    runs-on: macos-14
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14'
+      - name: Gradle wrapper and local.properties
+        run: |
+          cd "$RUNNER_TEMP" && mkdir -p wrapgen && cd wrapgen
+          echo "rootProject.name = 'wrapgen'" > settings.gradle
+          gradle wrapper --gradle-version 8.14 --distribution-type bin
+          cp -r gradlew gradlew.bat gradle "$GITHUB_WORKSPACE/android/"
+          chmod +x "$GITHUB_WORKSPACE/android/gradlew"
+          echo "flutter.sdk=$FLUTTER_ROOT" > "$GITHUB_WORKSPACE/android/local.properties"
+          echo "sdk.dir=$ANDROID_HOME" >> "$GITHUB_WORKSPACE/android/local.properties"
+      - name: Flutter version and dependencies
+        run: |
+          flutter --version
+          flutter pub get
+      - name: Flutter test
+        continue-on-error: true
+        run: |
+          {
+            echo "## flutter test"
+            echo '```'
+            flutter test --reporter expanded 2>&1 | tail -120
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build release APK
+        run: flutter build apk --release
+      - name: Show APK
+        run: |
+          ls -l build/app/outputs/flutter-apk/
+          sha256sum build/app/outputs/flutter-apk/app-release.apk || true
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: warn
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: KVM check
+        run: |
+          mkdir -p logs
+          {
+            echo "## KVM / host check"
+            echo ""
+            echo '```'
+            ls -l /dev/kvm 2>&1 || echo "NO /dev/kvm"
+            echo "vmx/svm flags: $(grep -cE '(vmx|svm)' /proc/cpuinfo)"
+            echo "nproc: $(nproc)"
+            free -m | head -2
+            "$ANDROID_HOME/emulator/emulator" -version 2>&1 | head -3
+            "$ANDROID_HOME/emulator/emulator" -accel-check 2>&1 | head -5 || echo "accel-check unavailable"
+            echo '```'
+          } | tee logs/host.txt >> "$GITHUB_STEP_SUMMARY"
+      - name: Free memory for emulator
+        run: |
+          pkill -f GradleDaemon || true
+          pkill -f KotlinCompileDaemon || true
+          sleep 3
+          free -m
+          echo "---" 
+          ps -eo rss,comm --sort=-rss | head -8
+
+      - name: Emulator steps
+        id: emu
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: arm64-v8a
+          profile: pixel_6
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
+          script: bash .github/scripts/emulator-steps.sh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Save CI diagnostics
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p logs shots
+          job_id=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
+            | jq -r '.jobs[] | select(.name == "emulator") | .id' | head -1)
+          echo "job_id=$job_id run_id=$GITHUB_RUN_ID" >> logs/jobid.txt
+          if [ -n "$job_id" ]; then
+            curl -sSL -H "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/jobs/$job_id/logs" -o /tmp/joblog.zip || true
+            ls -l /tmp/joblog.zip >> logs/jobid.txt || true
+            rm -rf /tmp/joblog && mkdir -p /tmp/joblog
+            unzip -o -q /tmp/joblog.zip -d /tmp/joblog || true
+            for f in /tmp/joblog/*; do
+              echo "===== $(basename "$f")" >> logs/job.log
+              cat "$f" >> logs/job.log
+            done
+            tail -c 300 logs/job.log > logs/job-tail.txt || true
+            grep -inE 'error|fail|kvm|cannot|denied|boot|abort|oom|killed' logs/job.log | head -400 > logs/emu-errors.txt || true
+            tail -n 250 logs/job.log > logs/emu-tail.txt || true
+          fi
+          git config user.email "ci@users.noreply.github.com"
+          git config user.name "ci"
+          git checkout -B ci-shots
+          git add -f logs shots || true
+          git commit -m "ci diagnostics run $GITHUB_RUN_ID" || echo "nothing to commit"
+          git push -f origin ci-shots
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots/
+          if-no-files-found: warn
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logs
+          path: logs/
+          if-no-files-found: warn
