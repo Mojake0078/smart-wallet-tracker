@@ -49,6 +49,15 @@ class MonthlyExpenseBars extends StatelessWidget {
   }
 }
 
+/// Left edge of the bar for [index] out of a row that reads right to left.
+///
+/// The app runs in RTL, but a CustomPainter does not inherit Directionality:
+/// without this the oldest month sits on the left, which reads as the newest
+/// month in Arabic. Index 0 is the first month of the series and belongs at the
+/// right edge.
+double slotLeftFor(int index, double slot, double barWidth, double width) =>
+    width - slot * (index + 1) + (slot - barWidth) / 2;
+
 class _MonthlyBarsPainter extends CustomPainter {
   _MonthlyBarsPainter(this.series, this.labelStyle);
 
@@ -74,7 +83,7 @@ class _MonthlyBarsPainter extends CustomPainter {
       final MonthSummary m = series[i];
       final double ratio = maxValue == 0 ? 0 : m.expenseNet / maxValue;
       final double barHeight = chartHeight * ratio;
-      final double left = slot * i + (slot - barWidth) / 2;
+      final double left = slotLeftFor(i, slot, barWidth, size.width);
       final Rect rect = Rect.fromLTWH(left, chartHeight - barHeight, barWidth, barHeight);
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, const Radius.circular(4)),
@@ -84,7 +93,8 @@ class _MonthlyBarsPainter extends CustomPainter {
         text: TextSpan(text: kArabicMonths[m.month.month - 1].substring(0, 3), style: monthStyle),
         textDirection: TextDirection.rtl,
       )..layout(maxWidth: slot);
-      label.paint(canvas, Offset(slot * i + (slot - label.width) / 2, chartHeight + 4));
+      label.paint(canvas,
+          Offset(slotLeftFor(i, slot, barWidth, size.width) + (barWidth - label.width) / 2, chartHeight + 4));
     }
   }
 
