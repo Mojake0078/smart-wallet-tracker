@@ -78,8 +78,6 @@ flutter build apk --release
 أكبر 3 بحصة الأصول من القطاع المصرفي بنهاية 2025: الأهلي 35.21٪، بنك مصر 16.31٪، CIB 5.95٪.
 المصدر: قائمة First Bank لأكبر البنوك في الحصة السوقية للأصول بنهاية 2025 (1 يونيو 2026) — https://www.firstbankeg.com/44582
 
-مهم: مفيش ترتيب مرقّم للعشرة (الأسماء بس) لأن المراكز 4 و7 و8 مش متأكدة من مصدر مستقل.
-
 ## English
 Flutter app for tracking Egyptian bank and digital wallet SMS/notifications (`NBE`, `CIB`, `BM`, `QNB`, `VF-Cash`, `InstaPay`) with local `SQLite` storage, `123` digit normalization, and `JSON` backup/restore while keeping the exact dark and light UI design.
 
