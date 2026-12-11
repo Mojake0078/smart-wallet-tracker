@@ -317,6 +317,34 @@ class DatabaseService {
     }
   }
 
+  /// عدد المعاملات المرتبطة بحساب — بتتعرض في تأكيد الحذف قبل ما المستخدم
+  /// يوافق، عشان يعرف حجم اللي بيروح.
+  Future<int> countTransactionsForAccount(int accountId) async {
+    final db = await instance.database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
+      [accountId],
+    );
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// بتحذف الحساب وكل معاملاته في معاملة ذرية واحدة: يا الاتنين يتحذفوا، يا
+  /// ولا حاجة. وبترجّع عدد المعاملات اللي اتحذفت.
+  Future<int> deleteAccountCascade(int accountId) async {
+    final db = await instance.database;
+    return db.transaction<int>((txn) async {
+      final rows = await txn.rawQuery(
+        'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
+        [accountId],
+      );
+      final count = (rows.first['c'] as int?) ?? 0;
+      await txn.delete('transactions',
+          where: 'account_id = ?', whereArgs: [accountId]);
+      await txn.delete('accounts', where: 'id = ?', whereArgs: [accountId]);
+      return count;
+    });
+  }
+
   Future<bool> processIncomingSms(
     String sender,
     String rawSms, {
@@ -1927,6 +1955,47 @@ IconButton(
     );
   }
 
+  /// تأكيد حذف حساب: بيقول للمستخدم عدد المعاملات اللي هتتحذف معاه قبل ما يوافق.
+  Future<void> _confirmDeleteAccount(Map<String, dynamic> account) async {
+    final int accountId = account['id'] as int;
+    final int linked =
+        await DatabaseService.instance.countTransactionsForAccount(accountId);
+    if (!mounted) return;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف الحساب'),
+          content: Text(
+            'هيتحذف «${account['bank_name']} — ***${account['last4']}» '
+            'ومعاه $linked معاملة مرتبطة بيه.\n\n'
+            'الحذف نهائي ومش ممكن الرجوع فيه.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    final int deleted =
+        await DatabaseService.instance.deleteAccountCascade(accountId);
+    await _refreshData();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('اتحذف الحساب و$deleted معاملة مرتبطة بيه.')),
+      );
+    }
+  }
+
   Widget _buildWalletTab() {
     final cards = accounts.where((a) => a['account_type'].toString().contains('card')).toList();
     final otherAccounts = accounts.where((a) => !a['account_type'].toString().contains('card')).toList();
@@ -1956,7 +2025,16 @@ IconButton(
               itemBuilder: (context, index) => _buildRealistic3DCard(cards[index]),
             ),
           ),
-          const SizedBox(height: 24),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'اضغط مطوّل على البطاقة لحذفها، أو على أيقونة الحذف في قائمة الحسابات.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+          ),
+          const SizedBox(height: 18),
         ],
 
         if (accounts.isEmpty)
@@ -1995,22 +2073,43 @@ IconButton(
                     child: Icon(Icons.account_balance, color: colors[1]),
                   ),
                   const SizedBox(width: 12),
+                  // المبلغ تحت اسم الحساب مش جنبه: على 320dp كان بيزاحم
+                  // الاسم والتلميح على نفس السطر فيتقطّعوا.
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(acc['bank_name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                        const SizedBox(height: 4),
+                        Text(acc['bank_name'],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 14)),
+                        const SizedBox(height: 2),
                         Text('ينتهي بـ: ***${acc['last4']} • متصل تلقائياً',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                color: AppColors.secondaryText(context), fontSize: 11)),
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11)),
+                        const SizedBox(height: 4),
+                        Text(
+                          formatMoney(acc['balance'] as num),
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
                       ],
                     ),
                   ),
-                  Text(
-                    formatMoney(acc['balance'] as num),
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  IconButton(
+                    tooltip: 'حذف الحساب',
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 32, height: 32),
+                    icon: Icon(Icons.delete_outline,
+                        size: 20, color: AppColors.debit(context)),
+                    onPressed: () => _confirmDeleteAccount(acc),
                   ),
                 ],
               ),
@@ -2022,6 +2121,16 @@ IconButton(
 
   Widget _buildRealistic3DCard(Map<String, dynamic> card) {
     final gradientColors = _getBankGradient(card['bank_name']);
+    // الضغط المطوّل على البطاقة بيفتح تأكيد الحذف؛ وفيه سطر تلميح تحت
+    // الكاروسيل بيقول للمستخدم كده.
+    return GestureDetector(
+      onLongPress: () => _confirmDeleteAccount(card),
+      child: _buildCardSurface(card, gradientColors),
+    );
+  }
+
+  Widget _buildCardSurface(
+      Map<String, dynamic> card, List<Color> gradientColors) {
     return Container(
       margin: const EdgeInsets.only(left: 12),
       padding: const EdgeInsets.all(20),
