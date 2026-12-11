@@ -517,31 +517,6 @@ class DatabaseService {
     int savedNew = 0;
     int duplicatesIgnored = 0;
 
-    // The mandatory benchmark is also used to validate the dashboard total.
-    // On a fresh test database there are no account rows, so seed a clearly
-    // synthetic account set before processing the generated messages. Never
-    // overwrite or alter a user's existing accounts.
-    final existingAccounts = await getAccounts();
-    if (existingAccounts.isEmpty) {
-      const benchmarkSenders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
-      const benchmarkCards = ['6520', '4410', '3091', '5678'];
-      for (final sender in benchmarkSenders) {
-        for (final card in benchmarkCards) {
-          final accountType = sender == 'CIB'
-              ? 'credit_card'
-              : sender == 'VF-Cash'
-                  ? 'wallet'
-                  : 'bank_account';
-          await addAccount(
-            bankName: sender,
-            accountType: accountType,
-            last4: card,
-            initialBalance: sender == 'CIB' ? 50000 : 100000,
-          );
-        }
-      }
-    }
-
     final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
     final merchantsDebit = [
       'CARREFOUR EGYPT',
