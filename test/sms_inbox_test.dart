@@ -53,6 +53,14 @@ void main() {
     expect(fresh.map((InboxSms s) => s.body).toList(), <String>['أ', 'ج']);
   });
 
+  test('message identifiers are deterministic and distinguish exact bodies', () {
+    final first = parseInbox(_line('CIB', 'تم خصم 250.00')).single;
+    final same = parseInbox(_line('CIB', 'تم خصم 250.00')).single;
+    final different = parseInbox(_line('CIB', 'تم خصم 251.00')).single;
+    expect(first.id, same.id);
+    expect(first.id, isNot(different.id));
+  });
+
   test('the same message written twice is imported once', () {
     final String one = _line('CIB', 'تم خصم 250.00');
     final List<InboxSms> inbox = parseInbox('$one\n$one\n');
