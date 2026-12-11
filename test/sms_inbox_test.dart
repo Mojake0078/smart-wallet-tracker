@@ -35,6 +35,10 @@ void main() {
     expect(() => parseInbox(jsonl), throwsFormatException);
   });
 
+  test('rejects a valid JSON value that is not an object', () {
+    expect(() => parseInbox('[]\\n'), throwsFormatException);
+  });
+
   test('accepts a complete final JSON record without a trailing newline', () {
     final List<InboxSms> got = parseInbox(_line('CIB', 'رسالة مكتملة'));
     expect(got.single.body, 'رسالة مكتملة');
