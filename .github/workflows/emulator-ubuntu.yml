@@ -73,6 +73,10 @@ jobs:
           set -euxo pipefail
           flutter test --reporter expanded
 
+      - name: Android SMS inbox unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon
+
       - name: Build release APK
         run: flutter build apk --release
 
