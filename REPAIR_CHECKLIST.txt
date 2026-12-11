@@ -140,7 +140,7 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 - معالجة/استعادة السطر الأخير المبتور في JSONL دون إسقاط رسالة مؤكدة أو حذف بيانات غير معالجة.
 - التحقق من إعداد AndroidManifest وعدم تشغيل Receiver في عملية منفصلة بما يغيّر ضمانات المزامنة (تمت مراجعة manifest ولم يوجد process منفصل).
 - تشخيص سبب عدم تخصيص runner (runner_id=0)؛ لا يمكن تحديد السبب من بيانات الوظيفة وحدها. توصي وثائق GitHub بفحص سجل التشغيل/التعليقات، وتجربة workflow تشخيصي صغير، واستخدام ACTIONS_RUNNER_DEBUG عند توفر logs. المصادر: https://docs.github.com/en/actions/how-tos/troubleshoot-workflows وhttps://docs.github.com/en/actions/how-tos/monitor-workflows/enable-debug-logging
-- تشغيل اختبارات Flutter وAndroid فعلياً، ثم تحديث حالات البنود إلى [متحقق] فقط عند وجود دليل.
+- تشغيل اختبارات Flutter وAndroid فعلياً على أحدث commit. يوجد دليل تاريخي من Run #49 على نجاح focused/full Flutter tests وبناء APK، لكن Emulator steps فشلت بـ exit 124؛ يلزم إعادة الاختبارات على الكود الحالي ومعالجة timeout المحاكي.
 - استكمال مراجعة سلامة البيانات المالية، النسخ الاحتياطي، الواجهة، الأداء، وبناء APK والتجربة على جهاز حقيقي.
 
 ملاحظة حالة:
@@ -152,4 +152,6 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 
 13. [منفذ - 2026-12-11] بعد إصلاح استيراد File في MainActivity.kt، أُضيف FileOutputStream مع fd.sync() في SmsInboxStore.append. الكوميتات: 362d4dbb6e41aa34b40cb507bb41fd2eb17397d و1c8db7e9b7e3b2a23da94a50dc906566c79bf252.
 14. [قيد التحقق - 2026-12-11] إعادة فحص Run #117 بعد تحديث الكود: ما زال runner_id=0 وsteps=[]؛ فشل تخصيص runner وليس فشل اختبار برمجي ظاهر.
-15. [معلق - 2026-12-11] فحص PR body أظهر وصف تحقق سابق يقول إن الاختبارات المركزة والكاملة وبناء APK نجحت في تشغيل أقدم (#48661617570)، بينما المحاكي كان غير مؤكد. يلزم فتح هذا التشغيل القديم والتحقق من أدلته قبل اعتماد هذه النتائج كحالة راهنة.
+15. [متحقق - تشغيل سابق فقط، 2026-12-10] فتحنا تفاصيل Run #49 / ID 48661617570 وسجل الوظيفة 149563726719: focused parser tests نجحت، وFull Flutter test suite نجحت، وBuild release APK نجح، وتم رفع APK بحجم 21.2MB. لكن تشغيل المحاكي فشل: flutter drive انتهى exit 124، ومحاولة fallback flutter test انتهت exit 124؛ لذلك هذا لا يثبت نجاح اختبار المحاكي. لا نعمم نجاح التشغيل السابق على التعديلات الحالية. رابط التشغيل: https://github.com/Mojake0078/smart-wallet-tracker/actions/runs/48661617570 .
+
+16. [متحقق - تشغيل سابق فقط، 2026-12-10] سجل Run #49 يوضح أن مرحلة Flutter tests ومرحلة Build release APK نجحتا، بينما فشلت مرحلة Emulator steps بسبب timeout (flutter drive exit 124 ثم fallback flutter test exit 124). لا تُسجل مرحلة المحاكي كنجاح. تم استخراج الدليل من Job logs ID 149563726719.
