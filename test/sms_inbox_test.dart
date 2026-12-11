@@ -25,11 +25,19 @@ void main() {
     expect(got.first.parts, 1);
   });
 
-  test('drops a torn last line instead of throwing', () {
+  test('rejects a torn last line so the caller cannot acknowledge the batch', () {
     final String jsonl = '${_line('CIB', 'رسالة كاملة')}\n{"sender":"NBE","body":"ناق';
-    final List<InboxSms> got = parseInbox(jsonl);
-    expect(got.length, 1);
-    expect(got.single.body, 'رسالة كاملة');
+    expect(() => parseInbox(jsonl), throwsFormatException);
+  });
+
+  test('rejects a malformed complete line instead of silently dropping it', () {
+    final String jsonl = '${_line('CIB', 'رسالة كاملة')}\nnot-json\n';
+    expect(() => parseInbox(jsonl), throwsFormatException);
+  });
+
+  test('accepts a complete final JSON record without a trailing newline', () {
+    final List<InboxSms> got = parseInbox(_line('CIB', 'رسالة مكتملة'));
+    expect(got.single.body, 'رسالة مكتملة');
   });
 
   test('drops empty bodies and blank lines', () {
