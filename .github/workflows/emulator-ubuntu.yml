@@ -65,6 +65,7 @@ jobs:
           set -euxo pipefail
           flutter test test/bank_formats_test.dart --reporter expanded
           flutter test test/financial_integrity_test.dart --reporter expanded
+          flutter test test/database_migration_test.dart --reporter expanded
           flutter test test/parser_accuracy_test.dart --reporter expanded
 
       - name: Full Flutter test suite
