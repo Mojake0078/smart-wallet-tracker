@@ -44,10 +44,8 @@ flutter {
 
 dependencies {
     testImplementation "junit:junit:4.13.2"
-    // Robolectric pulls in bouncycastle, and jetifier cannot rewrite those
-    // jars ("Unsupported class file major version 65"), which broke
-    // ./gradlew testDebugUnitTest. The SMS inbox store test does no crypto.
-    testImplementation("org.robolectric:robolectric:4.13") {
-        exclude group: 'org.bouncycastle'
-    }
+    // Robolectric needs bouncycastle at runtime, so it stays on the test
+    // classpath; gradle.properties skips it in jetifier instead, because
+    // jetifier cannot rewrite Java 21 class files.
+    testImplementation "org.robolectric:robolectric:4.13"
 }
