@@ -733,7 +733,6 @@ class NotificationTrackerService {
   ];
   static Function? _onNewTransactionCallback;
   static StreamSubscription<dynamic>? _notificationSubscription;
-  static bool _isListening = false;
 
   // Never open Android Settings during app startup. Notification access is
   // special access and requires a user action; prompting during initialization
@@ -765,7 +764,6 @@ class NotificationTrackerService {
     if (!isGranted) {
       await _notificationSubscription?.cancel();
       _notificationSubscription = null;
-      _isListening = false;
       return false;
     }
     if (_notificationSubscription != null) return true;
@@ -780,13 +778,12 @@ class NotificationTrackerService {
       final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
       if (isSaved) _onNewTransactionCallback?.call();
     }, onError: (Object error, StackTrace stackTrace) {
+      // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
+      // بتتكتب ومحدش بيقراها.
       debugPrint('Notification stream error: $error');
-      _isListening = false;
     }, onDone: () {
       _notificationSubscription = null;
-      _isListening = false;
     });
-    _isListening = true;
     return true;
   }
 }
