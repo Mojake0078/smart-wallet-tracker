@@ -100,6 +100,40 @@ void main() {
     expect(await db.getTransactions(), hasLength(1));
   });
 
+  test('historical SMS keeps event time separate from import time and sorts chronologically', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+    final newerEvent = DateTime.utc(2026, 12, 10, 18);
+    final olderEvent = DateTime.utc(2026, 12, 9, 9);
+
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: newerEvent), isTrue);
+    final arrivalStarted = DateTime.now().subtract(const Duration(seconds: 2));
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: olderEvent), isTrue);
+    final arrivalEnded = DateTime.now().add(const Duration(seconds: 2));
+
+    final transactions = await db.getTransactions();
+    expect(transactions, hasLength(2));
+    expect(transactions.first['received_at'], newerEvent.toIso8601String());
+    expect(transactions.last['received_at'], olderEvent.toIso8601String());
+
+    final importedAt = DateTime.parse(transactions.last['created_at'] as String);
+    expect(importedAt.isAfter(arrivalStarted), isTrue);
+    expect(importedAt.isBefore(arrivalEnded), isTrue);
+    expect(importedAt, isNot(olderEvent));
+  });
+
+  test('same SMS event timestamp is deduplicated across separate import attempts', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+    final eventTime = DateTime.utc(2026, 12, 10, 12, 30);
+
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isTrue);
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
+    expect(await db.getTransactions(), hasLength(1));
+  });
+
   test('Banque Misr sender matching requires a distinct bank alias', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
