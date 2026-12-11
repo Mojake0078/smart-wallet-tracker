@@ -100,6 +100,38 @@ void main() {
     expect(await db.getTransactions(), hasLength(1));
   });
 
+  test('Banque Misr sender matching requires a distinct bank alias', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'Banque Misr',
+      accountType: 'bank_account',
+      last4: '7788',
+      initialBalance: 1000,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 7788';
+    expect(await db.processIncomingSms('ALBM_ALERT', sms), isTrue);
+    final afterUnrelatedSender = (await db.getAccounts()).single;
+    expect((afterUnrelatedSender['balance'] as num).toDouble(), 1000);
+    expect((await db.getTransactions()).single['account_id'], isNull);
+  });
+
+  test('Banque Misr explicit sender alias matches its account', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'Banque Misr',
+      accountType: 'bank_account',
+      last4: '7788',
+      initialBalance: 1000,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 7788';
+    expect(await db.processIncomingSms('BM', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 900);
+    expect((await db.getTransactions()).single['account_id'], account['id']);
+  });
+
   test('credit limit is not parsed as a cash balance', () {
     final parsed = EgyptSmsParser.parse(
       'CIB',
