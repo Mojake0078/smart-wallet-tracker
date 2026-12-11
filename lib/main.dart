@@ -1382,6 +1382,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         actions: [
+if (kDebugMode)
 IconButton(
   tooltip: 'اختبار إلزامي لـ 1000 رسالة',
   iconSize: 22,
@@ -1434,6 +1435,7 @@ IconButton(
       : const Icon(Icons.sync),
   onPressed: _syncExistingSmsInbox,
 ),
+if (kDebugMode)
 IconButton(
   tooltip: 'مُحاكي الرسائل البنكية (14 تجربة)',
   iconSize: 22,
@@ -1665,7 +1667,7 @@ IconButton(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('لا توجد معاملات بعد. اضغط على أيقونة المختبر (🧪) أو اختبار 1000 رسالة (⚡) بالأعلى.'),
+              child: Text('لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.'),
             ),
           )
         else
