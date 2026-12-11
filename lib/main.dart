@@ -235,49 +235,56 @@ class DatabaseService {
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
-          await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
-          await db.execute('''
-            CREATE TABLE accounts (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              bank_name TEXT NOT NULL,
-              account_type TEXT NOT NULL,
-              last4 TEXT NOT NULL,
-              balance REAL NOT NULL
-            )
-          ''');
-          await db.execute('''
-            INSERT INTO accounts (id, bank_name, account_type, last4, balance)
-            SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
-          ''');
-          await db.execute('DROP TABLE accounts_v1');
-          // Rebuild transactions: raw message text alone is not a safe global key.
-          await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
-          await db.execute('''
-            CREATE TABLE transactions (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              account_id INTEGER,
-              title TEXT NOT NULL,
-              type TEXT NOT NULL,
-              amount REAL NOT NULL,
-              category TEXT NOT NULL,
-              raw_sms TEXT NOT NULL,
-              source_sender TEXT,
-              received_at TEXT,
-              dedupe_key TEXT UNIQUE,
-              created_at TEXT NOT NULL
-            )
-          ''');
-          await db.execute('''
-            INSERT INTO transactions
-              (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
-            SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
-            FROM transactions_v1
-          ''');
-          await db.execute('DROP TABLE transactions_v1');
+          await migrateV1ToV2(db);
         }
       },
     );
     return _database!;
+  }
+
+
+  @visibleForTesting
+  static Future<void> migrateV1ToV2(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
+    await db.execute('''
+      CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bank_name TEXT NOT NULL,
+        account_type TEXT NOT NULL,
+        last4 TEXT NOT NULL,
+        balance REAL NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO accounts (id, bank_name, account_type, last4, balance)
+      SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
+    ''');
+    await db.execute('DROP TABLE accounts_v1');
+
+    // Rebuild transactions: raw message text alone is not a safe global key.
+    await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
+    await db.execute('''
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER,
+        title TEXT NOT NULL,
+        type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        raw_sms TEXT NOT NULL,
+        source_sender TEXT,
+        received_at TEXT,
+        dedupe_key TEXT UNIQUE,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO transactions
+        (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
+      SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
+      FROM transactions_v1
+    ''');
+    await db.execute('DROP TABLE transactions_v1');
   }
 
   Future<void> addAccount({
