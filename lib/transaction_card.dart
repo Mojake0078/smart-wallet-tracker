@@ -131,7 +131,10 @@ class TransactionCard extends StatelessWidget {
           ),
           SizedBox(height: _u(1.8)),
           _fact('التاجر', data.merchant ?? 'مش مقروء', valueKey: const Key('tx-merchant')),
-          _fact('التاريخ', data.dateText ?? 'مش مقروء'),
+          // المحلل مش بيستخرج تاريخ الرسالة نفسها، فاللي معانا هو وقت تسجيل
+          // الرسالة (أو تاريخها لو جت من مزامنة الصندوق). التسمية لازم تقول
+          // الحقيقة دي، وتاريخ البنك نفسه ظاهر في «الرسالة الأصلية» تحت.
+          _fact('التاريخ المسجّل', data.dateText ?? 'مش مقروء'),
           _fact('آخر ٤ أرقام', data.last4 == null ? 'مش مقروء' : '•••• ${data.last4}'),
           if (data.availableLimit != null)
             _fact('الرصيد المتاح', formatMoney(data.availableLimit!)),
