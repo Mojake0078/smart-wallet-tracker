@@ -77,6 +77,36 @@ void main() {
     expect(EgyptSmsParser.normalizeTo123('۱۲۳۴٫۵۶'), '1234.56');
   });
 
+  test('incoming InstaPay transfer is categorized as transfer, not generic income', () {
+    final parsed = EgyptSmsParser.parse(
+      'InstaPay',
+      'You have received an Instant Transfer of EGP 3,000.00 from sara.m@instapay to your account ***4512 on 10/12/2026. Ref: 610948990',
+    );
+    expect(parsed, isNotNull);
+    expect(parsed!.type, 'credit');
+    expect(parsed.category, 'تحويلات');
+  });
+
+  test('Vodafone Cash sender matches VF-Cash wallet without card suffix', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'VF-Cash',
+      accountType: 'wallet',
+      last4: '0000',
+      initialBalance: 1499,
+    );
+
+    const sms = 'تم استلام مبلغ 1,200 جنيه من رقم 01098765432. رصيدك الحالي في فودافون كاش هو 2,699 جنيه.';
+    expect(await db.processIncomingSms('VF-Cash', sms), isTrue);
+
+    final accounts = await db.getAccounts();
+    expect((accounts.single['balance'] as num).toDouble(), 2699);
+    final txs = await db.getTransactions();
+    expect(txs.single['category'], 'تحويلات');
+    expect(txs.single['account_id'], accounts.single['id']);
+  });
+
   test('1000-message benchmark does not create fake accounts in user data', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
