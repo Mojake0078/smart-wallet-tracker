@@ -904,7 +904,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (wasSaved) saved++;
         }
         // Acknowledge only after every row in the batch has been processed.
-        await channel.invokeMethod<bool>('ackInbox');
+        // Stop if deletion fails; the durable pending batch can be retried later.
+        final acknowledged = await channel.invokeMethod<bool>('ackInbox');
+        if (acknowledged != true) {
+          throw StateError('SMS inbox batch acknowledgement failed');
+        }
       }
     } catch (error) {
       // Keep the pending batch on disk so it can be retried next launch.
