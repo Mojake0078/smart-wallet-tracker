@@ -58,6 +58,16 @@ internal object SmsBatchEncoder {
 }
 
 /**
+ * Encodes [parts] and appends them to the durable queue in [dir]. Kept out of
+ * the receiver so the storage path can be tested on a plain JVM.
+ */
+internal fun persistSmsBatch(dir: java.io.File, parts: List<SmsPart>) {
+    val lines = SmsBatchEncoder.encode(parts)
+    if (lines.isEmpty()) return
+    SmsInboxStore.appendTo(dir, lines)
+}
+
+/**
  * Receives SMS_RECEIVED and appends one JSON line per message to
  * files/sms_inbox.jsonl in the app's private storage.
  *
@@ -114,9 +124,7 @@ class SmsReceiver : BroadcastReceiver() {
      * batch silently.
      */
     internal fun persist(context: Context, parts: List<SmsPart>) {
-        val lines = SmsBatchEncoder.encode(parts)
-        if (lines.isEmpty()) return
-        SmsInboxStore.append(context, lines)
+        persistSmsBatch(context.filesDir, parts)
     }
 
     private fun SmsMessage.toPart(): SmsPart? {
