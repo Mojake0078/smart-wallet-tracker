@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -570,6 +571,7 @@ class NotificationTrackerService {
     'com.egyptianbanks.instapay',
   ];
   static Function? _onNewTransactionCallback;
+  static StreamSubscription<dynamic>? _notificationSubscription;
   static bool _isListening = false;
 
   // Never open Android Settings during app startup. Notification access is
@@ -599,11 +601,16 @@ class NotificationTrackerService {
     } catch (error) {
       debugPrint('Notification access status unavailable: $error');
     }
-    if (!isGranted) return false;
-    if (_isListening) return true;
-    _isListening = true;
+    if (!isGranted) {
+      await _notificationSubscription?.cancel();
+      _notificationSubscription = null;
+      _isListening = false;
+      return false;
+    }
+    if (_notificationSubscription != null) return true;
 
-    NotificationListenerService.notificationsStream.listen((event) async {
+    _notificationSubscription =
+        NotificationListenerService.notificationsStream.listen((event) async {
       if (event.packageName == null || !_allowedApps.contains(event.packageName)) {
         return;
       }
@@ -611,7 +618,14 @@ class NotificationTrackerService {
       final body = event.content ?? '';
       final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
       if (isSaved) _onNewTransactionCallback?.call();
+    }, onError: (Object error, StackTrace stackTrace) {
+      debugPrint('Notification stream error: $error');
+      _isListening = false;
+    }, onDone: () {
+      _notificationSubscription = null;
+      _isListening = false;
     });
+    _isListening = true;
     return true;
   }
 }
