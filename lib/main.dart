@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
@@ -848,6 +849,15 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'محفظتي الذكية',
+      // من غير كده نصوص النظام جوه التطبيق (قائمة النسخ واللصق، وتسميات
+      // قارئ الشاشة) بتظهر بالإنجليزي رغم إن الواجهة كلها عربي.
+      locale: const Locale('ar'),
+      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
         brightness: Brightness.light,
@@ -1818,6 +1828,11 @@ IconButton(
     );
   }
 
+  /// عنوان قسم موحّد: نفس المقاس والمسافات في كل أقسام الشاشة، عشان التسلسل
+  /// البصري ما يختلفش من قسم لقسم.
+  Widget _sectionTitle(String title) => Text(title,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
+
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
     final expenseTxs = transactions.where((t) => t['type'] == 'debit').toList();
     double sumFood = 0, sumTransfers = 0, sumBills = 0, sumOther = 0;
@@ -1837,9 +1852,21 @@ IconButton(
     }
 
     double totalCat = sumFood + sumTransfers + sumBills + sumOther;
-    List<double> ringPercentages = totalCat > 0
-        ? [sumFood / totalCat, sumTransfers / totalCat, sumBills / totalCat, sumOther / totalCat]
-        : [0.35, 0.25, 0.22, 0.18];
+    // قبل كده لما مكنش فيه مصاريف كانت الحلقة بتعرض توزيع وهمي (35/25/22/18)
+    // كأنه بيانات حقيقية. دلوقتي بتفضل فاضية، والليجند بيقول «—».
+    final List<int> ringPercents;
+    if (totalCat > 0) {
+      final int p0 = (sumFood / totalCat * 100).round();
+      final int p1 = (sumTransfers / totalCat * 100).round();
+      final int p2 = (sumBills / totalCat * 100).round();
+      // الأخير بيكمّل لـ100 عشان المجموع ما يطلعش 99% أو 101% بسبب التقريب.
+      final int p3 = math.max(0, 100 - p0 - p1 - p2);
+      ringPercents = <int>[p0, p1, p2, p3];
+    } else {
+      ringPercents = const <int>[0, 0, 0, 0];
+    }
+    final List<double> ringPercentages =
+        ringPercents.map((p) => p / 100).toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1955,7 +1982,7 @@ IconButton(
         ),
         const SizedBox(height: 22),
 
-        const Text('تحليل المصاريف الشهرية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        _sectionTitle('تحليل المصاريف الشهرية'),
         const SizedBox(height: 4),
         Text(
           'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
@@ -1988,10 +2015,18 @@ IconButton(
               final legend = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildLegendItem('طعام وبقالة', '${(ringPercentages[0] * 100).round()}%', const Color(0xFF10B981)),
-                  _buildLegendItem('تحويلات إنستاباي', '${(ringPercentages[1] * 100).round()}%', const Color(0xFF3B82F6)),
-                  _buildLegendItem('فواتير واتصالات', '${(ringPercentages[2] * 100).round()}%', const Color(0xFFF59E0B)),
-                  _buildLegendItem('تسوق وأخرى', '${(ringPercentages[3] * 100).round()}%', const Color(0xFFEF4444)),
+                  _buildLegendItem('طعام وبقالة',
+                      totalCat > 0 ? '${ringPercents[0]}%' : '—',
+                      const Color(0xFF10B981)),
+                  _buildLegendItem('تحويلات إنستاباي',
+                      totalCat > 0 ? '${ringPercents[1]}%' : '—',
+                      const Color(0xFF3B82F6)),
+                  _buildLegendItem('فواتير واتصالات',
+                      totalCat > 0 ? '${ringPercents[2]}%' : '—',
+                      const Color(0xFFF59E0B)),
+                  _buildLegendItem('تسوق وأخرى',
+                      totalCat > 0 ? '${ringPercents[3]}%' : '—',
+                      const Color(0xFFEF4444)),
                 ],
               );
               if (constraints.maxWidth < 250) {
@@ -2017,7 +2052,7 @@ IconButton(
         MonthCompareCard(transactions: transactions),
         const SizedBox(height: 22),
 
-        const Text('أحدث المعاملات التلقائية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        _sectionTitle('أحدث المعاملات التلقائية'),
         const SizedBox(height: 10),
         if (transactions.isEmpty)
           Card(
@@ -2442,7 +2477,7 @@ IconButton(
                 style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12)),
           )
         else ...[
-          const Text('الحسابات والمحافظ المرتبطة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          _sectionTitle('الحسابات والمحافظ المرتبطة'),
           const SizedBox(height: 12),
         ],
         // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
@@ -2518,8 +2553,7 @@ IconButton(
 
         if (closedAccounts.isNotEmpty) ...[
           const SizedBox(height: 10),
-          const Text('حسابات مقفولة',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          _sectionTitle('حسابات مقفولة'),
           const SizedBox(height: 4),
           Text('أرقامها اتغيرت، ومعاملاتها القديمة محفوظة عليها.',
               style: TextStyle(
