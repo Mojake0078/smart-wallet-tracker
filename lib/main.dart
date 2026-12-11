@@ -747,6 +747,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool isSyncing = false;
   bool isOnline = false;
   bool isRunning1000Test = false;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
     {
@@ -865,16 +866,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return saved;
   }
 
-  void _monitorConnectivity() async {
-    final result = await Connectivity().checkConnectivity();
-    if (mounted) {
-      setState(() => isOnline = !result.contains(ConnectivityResult.none));
-    }
-    Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
+  Future<void> _monitorConnectivity() async {
+    final connectivity = Connectivity();
+    final result = await connectivity.checkConnectivity();
+    if (!mounted) return;
+    setState(() => isOnline = !result.contains(ConnectivityResult.none));
+
+    // Avoid retaining duplicate listeners if connectivity monitoring is
+    // initialized more than once during this State's lifetime.
+    await _connectivitySubscription?.cancel();
+    if (!mounted) return;
+    _connectivitySubscription =
+        connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) {
       if (mounted) {
         setState(() => isOnline = !results.contains(ConnectivityResult.none));
       }
     });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_connectivitySubscription?.cancel());
+    _connectivitySubscription = null;
+    super.dispose();
   }
 
   Future<void> _refreshData() async {
