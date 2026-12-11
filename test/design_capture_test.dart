@@ -15,6 +15,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'db_isolation.dart';
+
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
   'x-slayer/notifications_event',
@@ -62,6 +64,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  setUpAll(isolateTestDatabases);
 
   setUpAll(() async {
     for (final name in _mockedChannels) {
