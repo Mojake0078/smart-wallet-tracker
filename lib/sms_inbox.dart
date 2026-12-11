@@ -31,14 +31,30 @@ class InboxSms {
   String toString() => 'InboxSms($sender, ${body.length} chars, $receivedAt)';
 }
 
-/// Parses the JSONL file. A torn last line (the app died mid-write) is dropped
-/// instead of throwing, so one bad write cannot block the whole inbox.
+/// Parses the JSONL file. A non-empty trailing fragment is treated as an
+/// integrity error: callers must not acknowledge/delete the durable batch,
+/// otherwise a torn SMS record could be silently lost.
 List<InboxSms> parseInbox(String jsonl) {
+  if (jsonl.isNotEmpty && !jsonl.endsWith('\\n')) {
+    final int lastNewline = jsonl.lastIndexOf('\\n');
+    final String tail = jsonl.substring(lastNewline + 1).trim();
+    if (tail.isNotEmpty) {
+      try {
+        final Object? decoded = json.decode(tail);
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Incomplete SMS inbox tail');
+        }
+      } on FormatException {
+        throw const FormatException('Incomplete SMS inbox tail; batch retained');
+      }
+    }
+  }
   final List<InboxSms> out = <InboxSms>[];
   for (final String raw in const LineSplitter().convert(jsonl)) {
     final String line = raw.trim();
-    if (line.isEmpty || !line.startsWith('{') || !line.endsWith('}')) {
-      continue;
+    if (line.isEmpty) continue;
+    if (!line.startsWith('{') || !line.endsWith('}')) {
+      throw const FormatException('Malformed SMS inbox record; batch retained');
     }
     try {
       final Object? decoded = json.decode(line);
@@ -56,9 +72,10 @@ List<InboxSms> parseInbox(String jsonl) {
         parts: (decoded['parts'] as num?)?.toInt() ?? 1,
         source: (decoded['source'] as String?) ?? 'sms_receiver',
       ));
-    } catch (_) {
-      // A malformed or partially written row must not block later messages.
-      continue;
+    } on FormatException {
+      rethrow;
+    } catch (error) {
+      throw FormatException('Invalid SMS inbox record; batch retained: $error');
     }
   }
   return out;
