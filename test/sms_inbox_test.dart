@@ -36,7 +36,7 @@ void main() {
   });
 
   test('rejects a valid JSON value that is not an object', () {
-    expect(() => parseInbox('[]\\n'), throwsFormatException);
+    expect(() => parseInbox('[]\n'), throwsFormatException);
   });
 
   test('accepts a complete final JSON record without a trailing newline', () {
