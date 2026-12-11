@@ -347,6 +347,7 @@ class DatabaseService {
           if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('banque misr') || bank.contains('مصر');
           if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
           if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
+          if (bank.isEmpty || senderKey.isEmpty) return false;
           return bank.contains(senderKey) || senderKey.contains(bank);
         }).toList();
         if (bankMatches.length == 1) matchedAccount = bankMatches.first;
