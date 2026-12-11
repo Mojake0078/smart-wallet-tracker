@@ -37,6 +37,7 @@ List<String> visibleTexts(WidgetTester tester) {
 }
 
 Future<void> startApp(WidgetTester tester) async {
+  _surfaceConverted = false;
   app.main();
   await settle(tester);
   await pumpUntil(
@@ -46,7 +47,33 @@ Future<void> startApp(WidgetTester tester) async {
   );
 }
 
-Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
+// The render surface has to be converted once per test, after the app starts.
+// Only the first test used to call it, so the simulator screenshots (04, 05)
+// failed with "Call convertFlutterSurfaceToImage() before taking a screenshot".
+bool _surfaceConverted = false;
+
+Future<void> ensureSurfaceConverted(
+  IntegrationTestWidgetsFlutterBinding binding,
+  WidgetTester tester,
+) async {
+  if (_surfaceConverted) return;
+  try {
+    await binding.convertFlutterSurfaceToImage();
+    _surfaceConverted = true;
+    await settle(tester);
+  } catch (e) {
+    print('CONVERT_SURFACE_FAILED: $e');
+  }
+}
+
+Future<void> shot(
+  IntegrationTestWidgetsFlutterBinding binding,
+  String name, {
+  WidgetTester? tester,
+}) async {
+  if (!_surfaceConverted && tester != null) {
+    await ensureSurfaceConverted(binding, tester);
+  }
   try {
     await binding.takeScreenshot(name);
     print('SHOT_OK $name');
@@ -81,13 +108,8 @@ void main() {
     print('STAGE app.main');
     await startApp(tester);
     print('STAGE convert-surface');
-    try {
-      await binding.convertFlutterSurfaceToImage();
-      await settle(tester);
-    } catch (e) {
-      print('CONVERT_SURFACE_FAILED: $e');
-    }
-    await shot(binding, '01-dashboard-before');
+    await ensureSurfaceConverted(binding, tester);
+    await shot(binding, '01-dashboard-before', tester: tester);
 
     print('STAGE tap-1000');
     expect(find.byTooltip('اختبار إلزامي لـ 1000 رسالة'), findsOneWidget);
@@ -100,14 +122,14 @@ void main() {
     await settle(tester);
     final report = visibleTexts(tester);
     print('RESULT_1000 >>> ${report.join(' || ')}');
-    await shot(binding, '02-report-1000');
+    await shot(binding, '02-report-1000', tester: tester);
     expect(find.textContaining('إجمالي الرسائل المختبرة'), findsOneWidget);
     expect(find.text('تقرير الاختبار الإلزامي (1000 رسالة)'), findsOneWidget);
 
     print('STAGE close-1000');
     await tester.tap(find.text('تم'));
     await settle(tester);
-    await shot(binding, '03-dashboard-after-1000');
+    await shot(binding, '03-dashboard-after-1000', tester: tester);
   });
 
   // The same 1000 messages as runMandatory1000SmsBenchmark, but delivered in
@@ -227,7 +249,7 @@ void main() {
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
     await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
     await settle(tester);
-    await shot(binding, '04-simulator-list');
+    await shot(binding, '04-simulator-list', tester: tester);
     print('STAGE run-all-14');
     expect(find.text('تشغيل الكل دفعة واحدة'), findsOneWidget);
     await tester.tap(find.text('تشغيل الكل دفعة واحدة'));
@@ -239,7 +261,7 @@ void main() {
     await settle(tester);
     final res = visibleTexts(tester).where((t) => t.contains('معاملة صالحة')).toList();
     print('RESULT_14 >>> ${res.join(' || ')}');
-    await shot(binding, '05-simulator-result');
+    await shot(binding, '05-simulator-result', tester: tester);
     expect(res.isNotEmpty, true);
   });
 
@@ -271,11 +293,11 @@ void main() {
     final after = visibleTexts(tester);
     print('SYNC_AFTER >>> ${after.join(' || ')}');
     expect(after.any((x) => x.contains('تمت مزامنة')), isTrue);
-    await shot(binding, '06-after-sync');
+    await shot(binding, '06-after-sync', tester: tester);
 
     print('STAGE tap-wallet');
     await tester.tap(find.text('المحفظة').last);
     await settle(tester);
-    await shot(binding, '07-wallet');
+    await shot(binding, '07-wallet', tester: tester);
   });
 }
