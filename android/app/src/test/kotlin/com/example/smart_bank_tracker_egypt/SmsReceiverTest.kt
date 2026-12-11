@@ -1,0 +1,80 @@
+package com.example.smart_bank_tracker_egypt
+
+import android.content.Context
+import android.content.Intent
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+
+/**
+ * Item 31/40 of REPAIR_CHECKLIST: the receiver writes the durable queue with no
+ * Activity and no Flutter engine attached. The force-stop, restart and
+ * storage-full cases still need a real device or emulator run.
+ *
+ * The queue semantics themselves are covered on a plain JVM by
+ * [SmsReceiverQueueTest]; this file only needs the Android runtime for the
+ * Context and the broadcast entry point.
+ */
+@RunWith(RobolectricTestRunner::class)
+class SmsReceiverTest {
+    private lateinit var context: Context
+    private lateinit var dir: File
+
+    @Before
+    fun setUp() {
+        context = RuntimeEnvironment.getApplication()
+        dir = context.filesDir
+        clearInboxFiles()
+    }
+
+    @After
+    fun tearDown() {
+        clearInboxFiles()
+    }
+
+    private fun records(): List<JSONObject> {
+        val file = File(dir, InboxStore.SOURCE)
+        if (!file.exists()) return emptyList()
+        return file.readLines().filter { it.isNotBlank() }.map { JSONObject(it) }
+    }
+
+    @Test
+    fun anIncomingMessageIsPersistedWithoutAnyActivity() {
+        SmsReceiver().persist(
+            context,
+            listOf(SmsPart("CIB", 1_765_000_000_000L, "تم خصم 250.00 ج.م من حسابك 6520"))
+        )
+
+        val out = records()
+        assertEquals(1, out.size)
+        assertEquals("CIB", out[0].getString("sender"))
+        assertEquals("sms_receiver", out[0].getString("source"))
+    }
+
+    @Test
+    fun aNonSmsIntentIsIgnored() {
+        SmsReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
+
+        assertFalse(File(dir, InboxStore.SOURCE).exists())
+    }
+
+    @Test
+    fun anSmsIntentWithoutSegmentsDoesNotCrashOrWrite() {
+        SmsReceiver().onReceive(context, Intent("android.provider.Telephony.SMS_RECEIVED"))
+
+        assertFalse(File(dir, InboxStore.SOURCE).exists())
+    }
+
+    private fun clearInboxFiles() {
+        listOf(InboxStore.SOURCE, InboxStore.PENDING, InboxStore.STAGING).forEach { name ->
+            File(dir, name).delete()
+        }
+    }
+}
