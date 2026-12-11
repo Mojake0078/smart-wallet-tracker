@@ -73,6 +73,46 @@ void main() {
     expect(first.id, isNot(different.id));
   });
 
+  test('identifiers carry a Base64url payload that round-trips the exact body', () {
+    const bodies = <String>[
+      'تم خصم 250.00 ج.م من حسابك 6520',
+      'CIB: Your card 4456 was charged for EGP 3,399.00',
+      'body with a newline\nand | pipe and ?query=1&x=2',
+      'رموز مختلفة: ?>> ~~~',
+    ];
+    for (final body in bodies) {
+      final InboxSms sms = InboxSms(
+        sender: 'CIB',
+        body: body,
+        receivedAt: '2026-12-10T15:00:00.000+0200',
+        parts: 1,
+        source: 'sms_receiver',
+      );
+      final List<String> segments = sms.id.split('|');
+      expect(segments.length, 3, reason: 'id is sender|receivedAt|payload');
+      expect(segments.first, 'CIB');
+      expect(segments[1], '2026-12-10T15:00:00.000+0200');
+      final String payload = segments.last;
+      // Base64url never emits the standard-alphabet characters '+', '/'.
+      expect(payload, isNot(contains('+')));
+      expect(payload, isNot(contains('/')));
+      expect(utf8.decode(base64Url.decode(payload)), body);
+    }
+  });
+
+  test('Base64url is used where standard Base64 would emit + or /', () {
+    const String body = '??>';
+    final InboxSms sms = InboxSms(
+      sender: 'X',
+      body: body,
+      receivedAt: 't',
+      parts: 1,
+      source: 's',
+    );
+    expect(base64.encode(utf8.encode(body)), 'Pz8+');
+    expect(sms.id.split('|').last, 'Pz8-');
+  });
+
   test('the same message written twice is imported once', () {
     final String one = _line('CIB', 'تم خصم 250.00');
     final List<InboxSms> inbox = parseInbox('$one\n$one\n');
