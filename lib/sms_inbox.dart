@@ -59,7 +59,7 @@ List<InboxSms> parseInbox(String jsonl) {
     try {
       final Object? decoded = json.decode(line);
       if (decoded is! Map<String, dynamic>) {
-        continue;
+        throw const FormatException('SMS inbox record must be a JSON object');
       }
       final String body = (decoded['body'] as String?) ?? '';
       if (body.isEmpty) {
