@@ -132,6 +132,37 @@ void main() {
     expect((await db.getTransactions()).single['account_id'], account['id']);
   });
 
+  test('unknown sender substring cannot select an account', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'My Bank',
+      accountType: 'bank_account',
+      last4: '8899',
+      initialBalance: 2500,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 8899';
+    expect(await db.processIncomingSms('MY', sms), isTrue);
+    expect((await db.getAccounts()).single['balance'], 2500);
+    expect((await db.getTransactions()).single['account_id'], isNull);
+  });
+
+  test('unknown institution exact sender name can still match', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'My Bank',
+      accountType: 'bank_account',
+      last4: '8899',
+      initialBalance: 2500,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 8899';
+    expect(await db.processIncomingSms('My Bank', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 2400);
+    expect((await db.getTransactions()).single['account_id'], account['id']);
+  });
+
   test('credit limit is not parsed as a cash balance', () {
     final parsed = EgyptSmsParser.parse(
       'CIB',
