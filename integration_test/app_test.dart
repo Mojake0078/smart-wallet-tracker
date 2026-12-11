@@ -101,6 +101,10 @@ void main() {
     final report = visibleTexts(tester);
     print('RESULT_1000 >>> ${report.join(' || ')}');
     await shot(binding, '02-report-1000');
+    // takeScreenshot cannot copy pixels on this emulator, so the host-side
+    // adb screencap loop is what records this report. Hold it on screen long
+    // enough for that loop to catch it instead of closing it immediately.
+    await Future<void>.delayed(const Duration(seconds: 8));
     expect(find.textContaining('إجمالي الرسائل المختبرة'), findsOneWidget);
     expect(find.text('تقرير الاختبار الإلزامي (1000 رسالة)'), findsOneWidget);
 
