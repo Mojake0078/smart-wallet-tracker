@@ -4,10 +4,12 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import android.util.Log
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Receives SMS_RECEIVED and appends one JSON line per message to
@@ -20,31 +22,59 @@ import java.util.Locale
  * can be imported later through the app's explicit READ_SMS inbox-sync action;
  * they are not captured by this receiver.
  *
- * The receiver is started by the system broadcast, so it runs with no Flutter
- * engine attached.
- *
- * Multi-part messages (a long SMS split by the network) are joined here before
- * being written, so the parser sees one body.
- *
- * MainActivity exposes a rename-based drain/ack channel; Dart imports each
- * batch into SQLite before acknowledging it, so interrupted imports can retry.
+ * Disk I/O is performed off the receiver's main thread. A single-thread
+ * executor preserves the order of received broadcasts while goAsync keeps
+ * the process alive until each durable append has completed.
  */
 class SmsReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+
         val messages = try {
             Telephony.Sms.Intents.getMessagesFromIntent(intent)
-        } catch (e: Exception) {
-            null
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to decode incoming SMS broadcast", error)
+            return
         } ?: return
         if (messages.isEmpty()) return
 
-        val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
+        val lines = try {
+            encodeMessages(messages)
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to encode incoming SMS broadcast", error)
+            return
+        }
+        if (lines.isEmpty()) return
 
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        try {
+            diskExecutor.execute {
+                try {
+                    SmsInboxStore.append(appContext, lines)
+                } catch (error: Exception) {
+                    Log.e(TAG, "Unable to persist incoming SMS batch", error)
+                } finally {
+                    pendingResult.finish()
+                }
+            }
+        } catch (error: Exception) {
+            // If scheduling fails, finish the broadcast rather than leaking
+            // a pending result. The system SMS inbox remains the recovery path.
+            pendingResult.finish()
+            Log.e(TAG, "Unable to schedule SMS persistence", error)
+        }
+    }
+
+    private fun encodeMessages(messages: Array<android.telephony.SmsMessage>): String {
+        val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
         val lines = StringBuilder()
-        // group parts of the same message: same sender + same timestamp
-        val grouped = messages.groupBy { (it.originatingAddress ?: "") + "|" + it.timestampMillis }
+
+        // Group multipart segments by sender and timestamp before persisting.
+        val grouped = messages.groupBy {
+            (it.originatingAddress ?: "") + "|" + it.timestampMillis
+        }
         for ((_, parts) in grouped) {
             val body = parts.joinToString(separator = "") { it.messageBody ?: "" }
             if (body.isEmpty()) continue
@@ -54,10 +84,15 @@ class SmsReceiver : BroadcastReceiver() {
                 .put("received_at", stamp.format(Date(parts.first().timestampMillis)))
                 .put("parts", parts.size)
                 .put("source", "sms_receiver")
-            lines.append(json.toString()).append('\n')
+            lines.append(json.toString()).append('\\n')
         }
-        if (lines.isNotEmpty()) {
-            SmsInboxStore.append(context, lines.toString())
-        }
+        return lines.toString()
+    }
+
+    companion object {
+        private const val TAG = "SmartWalletSmsReceiver"
+
+        // One worker serializes writes from consecutive SMS broadcasts.
+        private val diskExecutor = Executors.newSingleThreadExecutor()
     }
 }
