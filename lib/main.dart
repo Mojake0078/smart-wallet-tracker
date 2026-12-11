@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'app_colors.dart';
+import 'contact_screen.dart';
+import 'crash_log.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
 import 'money_format.dart';
@@ -25,6 +27,9 @@ import 'sms_inbox.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // سجل الأعطال: كل خطأ غير متوقع بيتكتب محلياً (من غير أي بيانات شخصية)
+  // عشان يبقى مع المستخدم حاجة يبعتها لو حصلت مشكلة.
+  CrashLogger.instance.install();
   runApp(const SmartBankTrackerApp());
 }
 
@@ -1760,6 +1765,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble()) -
             totalRefund);
 
+    CrashLogger.instance
+        .setScreen(_currentIndex == 0 ? 'الرئيسية' : 'المحفظة');
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -1776,6 +1783,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
         actions: [
+// إعدادات التطبيق: مكان واحد يجمع «اتصل بينا» وأي إعدادات جاية.
+PopupMenuButton<String>(
+  tooltip: 'إعدادات',
+  iconSize: actionIconSize,
+  padding: EdgeInsets.zero,
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
+  onSelected: (String value) {
+    if (value == 'contact') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
+      );
+    }
+  },
+  itemBuilder: (BuildContext context) => const <PopupMenuEntry<String>>[
+    PopupMenuItem<String>(value: 'contact', child: Text('اتصل بينا')),
+  ],
+),
 // أداة الاختبار اليدوي لازم توصل من أي موبايل، فمش بتختفي على الشاشات
 // الضيقة زي باقي أدوات التطوير.
 if (kDebugMode)
