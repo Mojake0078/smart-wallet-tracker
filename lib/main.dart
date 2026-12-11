@@ -1597,6 +1597,11 @@ IconButton(
         const SizedBox(height: 22),
 
         const Text('تحليل المصاريف الشهرية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(
+          'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
+          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
+        ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(16),
