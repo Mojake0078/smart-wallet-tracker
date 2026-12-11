@@ -36,6 +36,16 @@ List<String> visibleTexts(WidgetTester tester) {
   return out;
 }
 
+Future<void> startApp(WidgetTester tester) async {
+  app.main();
+  await settle(tester);
+  await pumpUntil(
+    tester,
+    () => find.byTooltip('مزامنة رسائل SMS').evaluate().isNotEmpty,
+    timeout: const Duration(seconds: 45),
+  );
+}
+
 Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
   try {
     await binding.takeScreenshot(name);
@@ -50,8 +60,7 @@ void main() {
 
   testWidgets('1000 message benchmark', (tester) async {
     print('STAGE app.main');
-    app.main();
-    await settle(tester);
+    await startApp(tester);
     print('STAGE convert-surface');
     try {
       await binding.convertFlutterSurfaceToImage();
@@ -176,7 +185,25 @@ void main() {
     print('DB_ROWS_PROGRESSIVE >>> ${rows.length}');
   });
 
+
+  testWidgets('identical bank SMS is imported only once', (tester) async {
+    const sender = 'CIB';
+    const sms = 'تم خصم مبلغ 123.45 جم من بطاقتك ***6520 لدى TEST MERCHANT بتاريخ 11/12/2026 [DEDUP-EXACT-TEST].';
+    await app.DatabaseService.instance.clearAllForTesting();
+
+    final first = await app.DatabaseService.instance.processIncomingSms(sender, sms);
+    final second = await app.DatabaseService.instance.processIncomingSms(sender, sms);
+    final rows = await app.DatabaseService.instance.getTransactions();
+
+    print('DEDUP_EXACT >>> first=$first second=$second rows=${rows.length}');
+    expect(first, isTrue);
+    expect(second, isFalse);
+    expect(rows.length, 1);
+  });
+
   testWidgets('14 scenario simulator', (tester) async {
+    print('STAGE app.main for simulator');
+    await startApp(tester);
     print('STAGE tap-simulator');
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
     await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
@@ -198,6 +225,8 @@ void main() {
   });
 
   testWidgets('inbox sync of an injected bank sms', (tester) async {
+    print('STAGE app.main for inbox sync');
+    await startApp(tester);
     final before = visibleTexts(tester);
     print('SYNC_BEFORE >>> ${before.take(8).join(' || ')}');
     print('STAGE tap-sync');
