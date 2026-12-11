@@ -480,8 +480,8 @@ class DatabaseService {
       final arrivalTime = DateTime.now();
       final eventTime = receivedAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
-      final dedupeKey = senderKey + '|' + parsed.normalizedRawSms + '|' +
-          (eventTime.millisecondsSinceEpoch ~/ 60000).toString();
+      final dedupeKey = '$senderKey|${parsed.normalizedRawSms}|'
+          '${eventTime.millisecondsSinceEpoch ~/ 60000}';
       final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
       final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
       final existing = await txn.query(
@@ -511,7 +511,7 @@ class DatabaseService {
         final senderKey = sender.toLowerCase();
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-          final hasAlias = (String alias) =>
+          bool hasAlias(String alias) =>
               RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
                   .hasMatch(senderKey);
           if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
@@ -675,8 +675,8 @@ class DatabaseService {
                 ? backupDedupeKey
                 : senderFromBackup.isEmpty
                     ? null
-                    : senderFromBackup + '|' + normSms + '|' +
-                        ((DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000).toString();
+                    : '$senderFromBackup|$normSms|'
+                        '${(DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000}';
             final id = await txn.insert(
               'transactions',
               {
