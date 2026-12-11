@@ -77,20 +77,45 @@ void main() {
     expect(EgyptSmsParser.normalizeTo123('۱۲۳۴٫۵۶'), '1234.56');
   });
 
-  test('mandatory 1000-message benchmark seeds accounts on an empty database', () async {
+  test('1000-message benchmark does not create fake accounts in user data', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
 
     final report = await db.runMandatory1000SmsBenchmark();
     final accounts = await db.getAccounts();
-    final cashTotal = calculateCashBalance(accounts);
+
+    expect(report['total_tested'], 1000);
+    expect(report['saved_new'], 900);
+    expect(accounts, isEmpty);
+  });
+
+  test('cash total excludes available credit with benchmark account data', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    const senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+    const cards = ['6520', '4410', '3091', '5678'];
+    for (final sender in senders) {
+      for (final card in cards) {
+        await db.addAccount(
+          bankName: sender,
+          accountType: sender == 'CIB'
+              ? 'credit_card'
+              : sender == 'VF-Cash'
+                  ? 'wallet'
+                  : 'bank_account',
+          last4: card,
+          initialBalance: sender == 'CIB' ? 50000 : 100000,
+        );
+      }
+    }
+    final report = await db.runMandatory1000SmsBenchmark();
+    final accounts = await db.getAccounts();
 
     expect(report['total_tested'], 1000);
     expect(report['saved_new'], 900);
     expect(accounts, hasLength(24));
-    expect(cashTotal, greaterThan(0));
-    expect(accounts.where((account) => account['account_type'] == 'credit_card'),
-        hasLength(4));
+    expect(calculateCashBalance(accounts), greaterThan(0));
+    expect(accounts.where((a) => a['account_type'] == 'credit_card'), hasLength(4));
   });
   test('backup restore rolls back accounts when a later transaction is invalid', () async {
     final db = DatabaseService.instance;
