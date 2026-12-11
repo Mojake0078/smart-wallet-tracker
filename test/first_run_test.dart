@@ -14,7 +14,7 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   test('a fresh install starts with no accounts at all', () async {
-    await app.DatabaseService.closeForTesting();
+    await app.DatabaseService.closeSingletonForTesting();
     final String dbPath =
         p.join(await getDatabasesPath(), 'smart_wallet_egypt_approved.db');
     final File dbFile = File(dbPath);
