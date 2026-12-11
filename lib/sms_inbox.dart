@@ -35,8 +35,8 @@ class InboxSms {
 /// integrity error: callers must not acknowledge/delete the durable batch,
 /// otherwise a torn SMS record could be silently lost.
 List<InboxSms> parseInbox(String jsonl) {
-  if (jsonl.isNotEmpty && !jsonl.endsWith('\\n')) {
-    final int lastNewline = jsonl.lastIndexOf('\\n');
+  if (jsonl.isNotEmpty && !jsonl.endsWith('\n')) {
+    final int lastNewline = jsonl.lastIndexOf('\n');
     final String tail = jsonl.substring(lastNewline + 1).trim();
     if (tail.isNotEmpty) {
       try {
