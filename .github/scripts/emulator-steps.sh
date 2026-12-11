@@ -28,6 +28,10 @@ say "- pre-test install: $(basename "$APK")"
 adb install -r "$APK" > logs/pretest-install.log 2>&1
 cat logs/pretest-install.log >> "$S"
 adb shell pm grant "$PKG" android.permission.READ_SMS 2>&1 | tee -a logs/grant.log || true
+# SMS_RECEIVED is a separate dangerous permission from READ_SMS. Grant both
+# so the manifest receiver can be exercised by the emulator's injected SMS.
+adb shell pm grant "$PKG" android.permission.RECEIVE_SMS 2>&1 | tee -a logs/grant.log || true
+adb shell dumpsys package "$PKG" | grep -E 'READ_SMS|RECEIVE_SMS' | tee -a logs/grant.log || true
 
 # clear any leftover system dialogs
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
