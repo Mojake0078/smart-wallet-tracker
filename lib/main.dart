@@ -362,7 +362,7 @@ class DatabaseService {
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
           final hasAlias = (String alias) =>
-              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|$)')
+              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
                   .hasMatch(senderKey);
           if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
             return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
@@ -794,6 +794,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool isSyncing = false;
   bool isOnline = false;
   bool isRunning1000Test = false;
+  // أول تحميل من قاعدة البيانات: قبل ما يخلص، الشاشة كانت بتعرض أصفار
+  // لحظة، وده كان بيبين للمستخدم إن رصيده صفر.
+  bool isInitialLoading = true;
+  String? loadErrorMessage;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
@@ -877,6 +881,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _initServices() async {
     await _refreshData();
+    if (mounted) setState(() => isInitialLoading = false);
     await _drainNativeSmsInbox();
     await _refreshData();
     _monitorConnectivity();
@@ -943,13 +948,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _refreshData() async {
-    final loadedAccounts = await DatabaseService.instance.getAccounts();
-    final loadedTxs = await DatabaseService.instance.getTransactions();
-    if (mounted) {
-      setState(() {
-        accounts = loadedAccounts;
-        transactions = loadedTxs;
-      });
+    try {
+      final loadedAccounts = await DatabaseService.instance.getAccounts();
+      final loadedTxs = await DatabaseService.instance.getTransactions();
+      if (mounted) {
+        setState(() {
+          accounts = loadedAccounts;
+          transactions = loadedTxs;
+          loadErrorMessage = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('REFRESH_FAILED >>> $e');
+      if (mounted) setState(() => loadErrorMessage = 'تعذر قراءة بياناتك المحفوظة.');
     }
   }
 
@@ -1533,9 +1544,63 @@ IconButton(
           BottomNavigationBarItem(icon: Icon(Icons.account_balance_wallet), label: 'المحفظة'),
         ],
       ),
-      body: _currentIndex == 0
-          ? _buildHomeTab(totalBalance, totalIncome, totalExpense)
-          : _buildWalletTab(),
+      body: isInitialLoading
+          ? _buildLoadingState()
+          : loadErrorMessage != null && accounts.isEmpty && transactions.isEmpty
+              ? _buildErrorState(loadErrorMessage!)
+              : _currentIndex == 0
+                  ? _buildHomeTab(totalBalance, totalIncome, totalExpense)
+                  : _buildWalletTab(),
+    );
+  }
+
+  // حالة التحميل الأولي: تمنع ظهور أرصدة صفرية قبل ما البيانات توصل.
+  Widget _buildLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          const SizedBox(height: 14),
+          Text('بيتم تحميل بياناتك المحفوظة...',
+              style: TextStyle(
+                  fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color)),
+        ],
+      ),
+    );
+  }
+
+  // حالة الخطأ: بتوضح إن القراءة فشلت وبتدي المستخدم إعادة محاولة بدل شاشة فاضية.
+  Widget _buildErrorState(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 36, color: Color(0xFFEF4444)),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () async {
+                setState(() {
+                  isInitialLoading = true;
+                  loadErrorMessage = null;
+                });
+                await _refreshData();
+                if (mounted) setState(() => isInitialLoading = false);
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1861,8 +1926,6 @@ IconButton(
           const SizedBox(height: 24),
         ],
 
-        const Text('الحسابات والمحافظ المرتبطة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 12),
         if (accounts.isEmpty)
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -1871,8 +1934,18 @@ IconButton(
               child: Text('اضغط على "+ إضافة حساب أو بطاقة بنكية" بالأعلى لربط بطاقاتك.'),
             ),
           )
-        else
-          ...(otherAccounts.isNotEmpty ? otherAccounts : accounts).map((acc) {
+        else if (otherAccounts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4),
+            child: Text('كل حساباتك بطاقات بنكية، ومعروضة فوق.',
+                style: TextStyle(color: Colors.grey, fontSize: 12)),
+          )
+        else ...[
+          const Text('الحسابات والمحافظ المرتبطة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 12),
+        ],
+        // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
+        ...otherAccounts.map((acc) {
             final colors = _getBankGradient(acc['bank_name']);
             return Container(
               margin: const EdgeInsets.only(bottom: 12),
@@ -1963,30 +2036,47 @@ IconButton(
                 ),
               ),
               const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    card['account_type'] == 'credit_card' ? 'الحد الائتماني المتاح' : 'رصيد الحساب',
-                    style: const TextStyle(color: Colors.white70, fontSize: 11),
-                  ),
-                  Text(
-                    '${(card['balance'] as num).toDouble().toStringAsFixed(2)} ج.م',
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21),
-                  ),
-                ],
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      card['account_type'] == 'credit_card' ? 'الحد الائتماني المتاح' : 'رصيد الحساب',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 11),
+                    ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        '${(card['balance'] as num).toDouble().toStringAsFixed(2)} ج.م',
+                        textDirection: TextDirection.ltr,
+                        maxLines: 1,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '****  ****  ****  ${card['last4']}',
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(color: Colors.white, letterSpacing: 2, fontSize: 15),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    '****  ****  ****  ${card['last4']}',
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                    style: const TextStyle(color: Colors.white, letterSpacing: 2, fontSize: 15),
+                  ),
+                ),
               ),
+              const SizedBox(width: 8),
               const Text('12/28', style: TextStyle(color: Colors.white70, fontSize: 12)),
             ],
           ),
