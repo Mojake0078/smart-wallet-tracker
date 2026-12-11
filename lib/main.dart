@@ -316,12 +316,12 @@ class DatabaseService {
     _database = null;
   }
 
-  /// بتقفل الاتصال وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان تحاكي
-  /// أول تشغيل على جهاز نضيف.
+  /// بتقفل اتصال السنجلتون وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان
+  /// تحاكي أول تشغيل على جهاز نضيف. الاتصال بقى per-instance عشان الاختبار
+  /// يفتح قاعدة معزولة، فالثابت ده بيقفل النسخة اللي التطبيق شغال عليها.
   @visibleForTesting
-  static Future<void> closeForTesting() async {
-    await _database?.close();
-    _database = null;
+  static Future<void> closeSingletonForTesting() async {
+    await instance.closeForTesting();
   }
 
   @visibleForTesting
