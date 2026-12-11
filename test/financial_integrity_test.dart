@@ -7,6 +7,16 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  test('home cash total excludes available credit on credit cards', () {
+    final total = calculateCashBalance(<Map<String, dynamic>>[
+      <String, dynamic>{'account_type': 'bank_account', 'balance': 1200.0},
+      <String, dynamic>{'account_type': 'wallet', 'balance': 300.0},
+      <String, dynamic>{'account_type': 'credit_card', 'balance': 8500.0},
+      <String, dynamic>{'account_type': 'debit_card', 'balance': 500.0},
+    ]);
+    expect(total, 2000.0);
+  });
+
   test('same last four digits can belong to separate banks safely', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
