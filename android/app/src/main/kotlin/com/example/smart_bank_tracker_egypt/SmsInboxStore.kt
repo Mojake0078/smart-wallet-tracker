@@ -45,8 +45,12 @@ object SmsInboxStore {
         val source = File(context.filesDir, SOURCE)
         val pending = File(context.filesDir, PENDING)
         if (!pending.exists() && source.exists()) {
-            if (!source.renameTo(pending)) {
-                throw IllegalStateException("Unable to move SMS inbox into processing queue")
+            try {
+                // Keep the queue-to-processing handoff on the same atomic
+                // rename primitive used by append; both files share filesDir.
+                Os.rename(source.absolutePath, pending.absolutePath)
+            } catch (error: Exception) {
+                throw IllegalStateException("Unable to move SMS inbox into processing queue", error)
             }
         }
         return if (pending.exists()) pending.readText() else ""
