@@ -878,6 +878,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _initServices() async {
     await _refreshData();
     await _drainNativeSmsInbox();
+    await _catchUpInboxOnStartup();
     await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
@@ -907,6 +908,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
       debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
     return result.saved;
+  }
+
+  /// Imports bank SMS from the system inbox that are not in the database yet.
+  ///
+  /// Android delivers no SMS_RECEIVED broadcast to a package that was
+  /// force-stopped or has never been launched, so the durable queue never sees
+  /// those messages. The system inbox still holds them, and the dedupe key
+  /// stops a message the queue already imported from being stored twice. It
+  /// runs on every launch, so it stays silent and bounded.
+  Future<void> _catchUpInboxOnStartup() async {
+    try {
+      if (await Permission.sms.status != PermissionStatus.granted) return;
+      final List<SmsMessage> messages = await SmsQuery().querySms(
+        kinds: [SmsQueryKind.inbox],
+        count: 200,
+      );
+      var saved = 0;
+      for (final SmsMessage message in messages) {
+        final bool wasSaved = await DatabaseService.instance.processIncomingSms(
+          message.address ?? '',
+          message.body ?? '',
+          receivedAt: message.date,
+          isHistoricalImport: true,
+        );
+        if (wasSaved) saved++;
+      }
+      if (saved > 0) {
+        debugPrint('Startup inbox catch-up imported $saved SMS');
+      }
+    } catch (error) {
+      debugPrint('Startup inbox catch-up failed: $error');
+    }
   }
 
   Future<void> _monitorConnectivity() async {
