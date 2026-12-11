@@ -1,5 +1,6 @@
 package com.example.smart_bank_tracker_egypt
 
+import android.system.Os
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
@@ -29,9 +30,13 @@ object SmsInboxStore {
             output.write(lines.toByteArray(StandardCharsets.UTF_8))
             output.fd.sync()
         }
-        if (!temp.renameTo(file)) {
+        try {
+            // Os.rename maps to the platform rename syscall. Because both paths
+            // are in filesDir, replacement is atomic on the same filesystem.
+            Os.rename(temp.absolutePath, file.absolutePath)
+        } catch (error: Exception) {
             temp.delete()
-            throw IllegalStateException("Unable to atomically replace SMS inbox")
+            throw IllegalStateException("Unable to atomically replace SMS inbox", error)
         }
     }
 
