@@ -49,16 +49,22 @@ Future<void> expectTextsEventually(
   bool Function(List<String> texts) condition, {
   Duration timeout = const Duration(seconds: 30),
   required String what,
+  Future<String> Function()? onTimeoutDetails,
 }) async {
   final Stopwatch elapsed = Stopwatch()..start();
   while (elapsed.elapsed < timeout) {
     if (condition(visibleTexts(tester))) return;
     await tester.pump(const Duration(milliseconds: 200));
   }
+  final List<String> seen = visibleTexts(tester);
+  if (condition(seen)) return;
+  final String details =
+      onTimeoutDetails == null ? '' : '\n${await onTimeoutDetails()}';
   expect(
-    condition(visibleTexts(tester)),
+    false,
     isTrue,
-    reason: 'waited ${timeout.inSeconds}s and the message never appeared: $what',
+    reason: 'waited ${timeout.inSeconds}s and the message never appeared: $what'
+        '\nvisible texts (${seen.length}): ${seen.join(' | ')}$details',
   );
 }
 
@@ -281,18 +287,27 @@ void main() {
     // path left once the app was force-stopped or the database was cleared.
     // Both run after the first frame, so wait for the result.
     //
-    // The transaction is listed on the wallet tab; the home dashboard shows
-    // aggregates only (totals and category shares), so the merchant name never
-    // appears there. Open the wallet before looking for it.
-    print('STAGE tap-wallet-first');
-    await tester.tap(find.text('المحفظة').last);
-    await settle(tester);
+    // "أحدث المعاملات التلقائية" on the home tab is where a transaction's
+    // title and amount are rendered (main.dart _buildHomeTab), so the list is
+    // read there; the wallet tab shows accounts and cards, not transactions.
     await expectTextsEventually(
       tester,
       (List<String> texts) =>
           texts.any((String x) => x.contains('250')) &&
           texts.any((String x) => x.contains('CARREFOUR')),
       what: 'the injected CIB 250.00 EGP CARREFOUR SMS was never imported',
+      onTimeoutDetails: () async {
+        final List<Map<String, Object?>> rows =
+            await app.DatabaseService.instance.getTransactions();
+        final List<String> matches = rows
+            .where((Map<String, Object?> row) =>
+                row.toString().contains('CARREFOUR') ||
+                row.toString().contains('250'))
+            .map((Map<String, Object?> row) => row.toString())
+            .toList();
+        return 'DB rows: ${rows.length}; rows matching 250/CARREFOUR: ${matches.length}'
+            '${matches.isEmpty ? '' : ' -> ${matches.first}'}';
+      },
     );
     final before = visibleTexts(tester);
     print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
@@ -313,6 +328,7 @@ void main() {
     await shot(binding, '06-after-sync');
 
     print('STAGE tap-wallet');
+    await tester.tap(find.text('المحفظة').last);
     await settle(tester);
     await shot(binding, '07-wallet');
   });
