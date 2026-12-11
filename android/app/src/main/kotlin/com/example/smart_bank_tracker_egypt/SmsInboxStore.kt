@@ -1,64 +1,149 @@
 package com.example.smart_bank_tracker_egypt
 
-import android.system.Os
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 
 /**
- * Serializes SMS queue append/drain/ack operations in the app process.
- * The manifest does not assign either component to a separate android:process.
+ * File primitives used by [InboxStore].
+ *
+ * They are a seam for the failure paths the queue has to survive: a write, a
+ * rename or a delete failing because the volume is full, unmounted or
+ * read-only. Production uses [SystemInboxFileOps]; tests inject failures.
  */
-object SmsInboxStore {
-    private const val SOURCE = "sms_inbox.jsonl"
-    private const val PENDING = "sms_inbox.processing.jsonl"
+internal interface InboxFileOps {
+    /** Writes [payload] to [temp] after copying the current queue in [existing]. */
+    fun writeTemp(temp: File, existing: File?, payload: ByteArray)
 
-    @Synchronized
-    fun append(context: Context, lines: String) {
-        if (lines.isEmpty()) return
-        val file = File(context.filesDir, SOURCE)
-        file.parentFile?.mkdirs()
-        // Replace the queue atomically instead of appending directly. A process
-        // death during a direct append could leave a torn final JSONL record.
-        // Build the complete next file beside the destination, fsync it, then
-        // rename it over the old queue so readers see either version, never a
-        // partially appended record.
-        val temp = File(context.filesDir, "$SOURCE.tmp")
+    fun rename(from: File, to: File)
+
+    fun delete(file: File): Boolean
+}
+
+internal object SystemInboxFileOps : InboxFileOps {
+    override fun writeTemp(temp: File, existing: File?, payload: ByteArray) {
         FileOutputStream(temp, false).use { output ->
-            if (file.exists()) file.inputStream().use { input -> input.copyTo(output) }
-            output.write(lines.toByteArray(StandardCharsets.UTF_8))
+            if (existing != null && existing.exists()) {
+                existing.inputStream().use { input -> input.copyTo(output) }
+            }
+            output.write(payload)
+            // fsync before the rename, so a power loss cannot leave the new
+            // name pointing at an empty or half-written queue.
             output.fd.sync()
-        }
-        try {
-            // Os.rename maps to the platform rename syscall. Because both paths
-            // are in filesDir, replacement is atomic on the same filesystem.
-            Os.rename(temp.absolutePath, file.absolutePath)
-        } catch (error: Exception) {
-            temp.delete()
-            throw IllegalStateException("Unable to atomically replace SMS inbox", error)
         }
     }
 
-    @Synchronized
-    fun take(context: Context): String {
-        val source = File(context.filesDir, SOURCE)
-        val pending = File(context.filesDir, PENDING)
+    override fun rename(from: File, to: File) {
+        // File.renameTo is rename(2) on Android. Both paths live in filesDir,
+        // so the replacement is atomic and a reader sees either the old queue
+        // or the new one in full, never a half-written record.
+        if (!from.renameTo(to)) {
+            throw IOException("rename failed: ${from.name} -> ${to.name}")
+        }
+    }
+
+    override fun delete(file: File): Boolean = file.delete()
+}
+
+/**
+ * The durable SMS queue in app-private storage.
+ *
+ * [SOURCE] receives records from the receiver. [take] moves it to [PENDING],
+ * which is what the Dart side is importing, so a process death between the
+ * handoff and the acknowledgement cannot lose the batch. New records keep
+ * arriving in [SOURCE] while a batch sits in [PENDING].
+ */
+internal class InboxStore(
+    private val dir: File,
+    private val ops: InboxFileOps = SystemInboxFileOps,
+) {
+    private val source = File(dir, SOURCE)
+    private val pending = File(dir, PENDING)
+    private val staging = File(dir, STAGING)
+
+    /**
+     * Appends [lines] by building the next queue beside the destination and
+     * renaming it into place. A torn final JSONL record is therefore never
+     * visible, and a failed write leaves the previous queue untouched.
+     */
+    fun append(lines: String) {
+        if (lines.isEmpty()) return
+        dir.mkdirs()
+        val payload = lines.toByteArray(StandardCharsets.UTF_8)
+        try {
+            ops.writeTemp(staging, source.takeIf { it.exists() }, payload)
+        } catch (error: Exception) {
+            discardStaging()
+            throw IllegalStateException("Unable to write SMS inbox staging file", error)
+        }
+        try {
+            ops.rename(staging, source)
+        } catch (error: Exception) {
+            discardStaging()
+            throw IllegalStateException("Unable to atomically replace SMS inbox", error)
+        }
+        if (!source.exists()) {
+            discardStaging()
+            throw IllegalStateException("Unable to atomically replace SMS inbox")
+        }
+    }
+
+    /** Hands the queue to [PENDING] and returns it, or returns the batch still in [PENDING]. */
+    fun take(): String {
         if (!pending.exists() && source.exists()) {
             try {
-                // Keep the queue-to-processing handoff on the same atomic
-                // rename primitive used by append; both files share filesDir.
-                Os.rename(source.absolutePath, pending.absolutePath)
+                ops.rename(source, pending)
             } catch (error: Exception) {
                 throw IllegalStateException("Unable to move SMS inbox into processing queue", error)
+            }
+            if (!pending.exists()) {
+                throw IllegalStateException("Unable to move SMS inbox into processing queue")
             }
         }
         return if (pending.exists()) pending.readText() else ""
     }
 
-    @Synchronized
-    fun acknowledge(context: Context): Boolean {
-        val pending = File(context.filesDir, PENDING)
-        return !pending.exists() || pending.delete()
+    /** Deletes the processed batch. False means it is still on disk for a retry. */
+    fun acknowledge(): Boolean {
+        if (!pending.exists()) return true
+        return try {
+            ops.delete(pending)
+        } catch (error: Exception) {
+            false
+        }
     }
+
+    private fun discardStaging() {
+        try {
+            ops.delete(staging)
+        } catch (error: Exception) {
+            // Best effort: the next append overwrites a leftover staging file.
+        }
+    }
+
+    internal companion object {
+        const val SOURCE = "sms_inbox.jsonl"
+        const val PENDING = "sms_inbox.processing.jsonl"
+        const val STAGING = "sms_inbox.jsonl.tmp"
+    }
+}
+
+/**
+ * Serializes SMS queue append/drain/ack operations in the app process.
+ * The manifest does not assign either component to a separate android:process,
+ * so one monitor covers every writer and reader of the queue.
+ */
+object SmsInboxStore {
+    @Synchronized
+    fun append(context: Context, lines: String) {
+        InboxStore(context.filesDir).append(lines)
+    }
+
+    @Synchronized
+    fun take(context: Context): String = InboxStore(context.filesDir).take()
+
+    @Synchronized
+    fun acknowledge(context: Context): Boolean = InboxStore(context.filesDir).acknowledge()
 }
