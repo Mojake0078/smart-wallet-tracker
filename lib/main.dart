@@ -408,8 +408,11 @@ class DatabaseService {
           updated = parsed.newAvailableCredit!;
         } else if (!isCreditCard && parsed.newBalance != null &&
             parsed.newBalance! >= 0) {
+          // Accept the SMS balance only when it closely agrees with the
+          // balance derived from this transaction. A broad amount-based
+          // tolerance can silently import stale balances from old messages.
           final diff = (parsed.newBalance! - updated).abs();
-          if (diff <= parsed.amount * 2 + 5) updated = parsed.newBalance!;
+          if (diff <= 5.0) updated = parsed.newBalance!;
         }
         await txn.update('accounts', {'balance': updated},
             where: 'id = ?', whereArgs: [accountId]);
