@@ -193,6 +193,51 @@ void main() {
     expect((account['balance'] as num).toDouble(), 5250);
   });
 
+  test('stale debit balance in SMS is ignored', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234. رصيدك الحالي 950.00 جم';
+    expect(await db.processIncomingSms('NBE', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 900);
+  });
+
+  test('stale credit balance in SMS is ignored', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    const sms = 'تم إضافة مبلغ 100.00 جم إلى حسابك ***1234. رصيدك الحالي 1050.00 جم';
+    expect(await db.processIncomingSms('NBE', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 1100);
+  });
+
+  test('matching SMS balance is accepted within five pounds', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234. رصيدك الحالي 900.02 جم';
+    expect(await db.processIncomingSms('NBE', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 900.02);
+  });
+
   test('credit limit is not parsed as a cash balance', () {
     final parsed = EgyptSmsParser.parse(
       'CIB',
