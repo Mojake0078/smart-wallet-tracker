@@ -44,9 +44,30 @@ adb shell settings get secure enabled_notification_listeners | tr -d '\\r' | tee
 
 # Inject a bank SMS only after the installed receiver can receive it.
 adb emu sms send 01012345678 "CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR. الرصيد المتاح 4750.00 EGP" 2>&1 | tee logs/sms.log || true
-sleep 6
+
+# The console SMS command returns before Android has written the row, and the
+# integration test asserts on what the app imported. Poll for the row so the
+# test judges the app's import path instead of racing the harness. If the row
+# never lands, fail here: a run where the SMS was never delivered says nothing
+# about the app, and must not be reported as an app failure.
+inbox_rows() { adb shell content query --uri content://sms/inbox 2>/dev/null | grep -c 'address=' 2>/dev/null || true; }
+sms_start=$SECONDS
+sms_deadline=$((sms_start + 60))
+inbox_count=0
+while : ; do
+  inbox_count=$(inbox_rows); inbox_count=${inbox_count:-0}
+  [ "$inbox_count" -gt 0 ] && break
+  if [ "$SECONDS" -ge "$sms_deadline" ]; then
+    say "- SMS DELIVERY FAILED: adb emu sms send returned the following but no row appeared in content://sms/inbox within 60s. The injected message was never delivered, so this run cannot judge the app import path."
+    cat logs/sms.log >> "$S" 2>/dev/null || true
+    adb shell content query --uri content://sms/inbox 2>&1 | tail -3 | tee -a logs/inbox.log || true
+    exit 1
+  fi
+  sleep 3
+done
+say "- inbox wait: $((SECONDS - sms_start))s, rows=$inbox_count"
 adb shell content query --uri content://sms/inbox 2>&1 | tail -3 | tee -a logs/inbox.log || true
-say "- inbox rows: $(adb shell content query --uri content://sms/inbox 2>/dev/null | wc -l | tr -d ' ')"
+say "- inbox rows: $inbox_count"
 
 DEV=$(adb devices | awk 'NR==2{print $1}')
 say "- drive target device: $DEV"
