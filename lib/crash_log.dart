@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -281,6 +282,38 @@ class FileSaveCrashLogTransport extends CrashLogTransport {
     );
     return path != null;
   }
+}
+
+/// الافتراضي بعد قرار محمد: بيجهّز ملف السجل ويسلّمه لشيت المشاركة في النظام،
+/// فيختار هو: Issue على GitHub، أو أي تطبيق تاني. مفيش إرسال تلقائي.
+class ShareSheetCrashLogTransport extends CrashLogTransport {
+  const ShareSheetCrashLogTransport({this.share});
+
+  /// محقونة في الاختبارات عشان منفتحش شيت حقيقي.
+  final Future<void> Function(List<XFile> files, String subject)? share;
+
+  @override
+  String get label => 'جهّز السجل للمشاركة';
+
+  @override
+  Future<bool> deliver(BuildContext context, String log) async {
+    final DateTime now = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    final String name = 'crash-log-${now.year}${two(now.month)}${two(now.day)}'
+        '-${two(now.hour)}${two(now.minute)}.txt';
+    final Directory dir = await Directory.systemTemp.createTemp('crash-log');
+    final File file = File(p.join(dir.path, name));
+    await file.writeAsString(log, flush: true);
+    final Future<void> Function(List<XFile>, String) doShare =
+        share ?? _shareViaSystem;
+    await doShare(<XFile>[XFile(file.path, mimeType: 'text/plain')],
+        'سجل أعطال محفظتي الذكية');
+    return true;
+  }
+}
+
+Future<void> _shareViaSystem(List<XFile> files, String subject) {
+  return Share.shareXFiles(files, subject: subject);
 }
 
 /// بديل: نسخ السجل للحافظة (لما مفيش ملف ينفع).

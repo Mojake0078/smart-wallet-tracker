@@ -31,11 +31,17 @@ class ContactDestination {
   bool get isSet => kind != ContactKind.unset && value.trim().isNotEmpty;
 }
 
-/// الوجهة الحالية — **فاضية عن قصد** لحد ما القرار يجي.
-const ContactDestination kContactDestination = ContactDestination.unset();
+/// وجهة التواصل: صفحة إنشاء Issue جديدة في ريبو المشروع العام.
+/// محمد اختار GitHub Issues مش بريد. اتأكدت إن Issues مفعّلة على الريبو
+/// (`has_issues: true` من GitHub API) وإن المسار `issues/new` موجود — الزائر
+/// غير المسجل بيتحوّل لتسجيل الدخول مع `return_to` للمسار ده، مش 404.
+const ContactDestination kContactDestination = ContactDestination.url(
+  'https://github.com/Mojake0078/smart-wallet-tracker/issues/new',
+);
 
 class ContactScreen extends StatefulWidget {
-  const ContactScreen({super.key, this.transport = const FileSaveCrashLogTransport()});
+  const ContactScreen(
+      {super.key, this.transport = const ShareSheetCrashLogTransport()});
 
   /// طريقة توصيل السجل — قابلة للتبديل (ملف / حافظة / mailto بعدين).
   final CrashLogTransport transport;
@@ -98,8 +104,9 @@ class _ContactScreenState extends State<ContactScreen> {
                         TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                 const SizedBox(height: 8),
                 Text(
-                  'ابعتلنا أي مشكلة أو اقتراح. لو التطبيق عمل حاجة غريبة، ابعت '
-                  'سجل الأعطال معاك — بيخلينا نلاقي السبب أسرع بكتير.',
+                  'أي مشكلة أو اقتراح: افتح Issue جديدة على GitHub واكتب اللي '
+                  'حصل. ولو التطبيق عمل حاجة غريبة، ارفق سجل الأعطال معاك — '
+                  'بيخلينا نلاقي السبب أسرع بكتير.',
                   style: TextStyle(
                       color: AppColors.secondaryText(context), fontSize: 12),
                 ),
@@ -125,7 +132,8 @@ class _ContactScreenState extends State<ContactScreen> {
                 Text(
                   'بيتسجل محلياً على تليفونك: وقت العطل، إصدار التطبيق، الخطأ، '
                   'وآخر شاشة كنت فيها. مفيش فيه أي رسالة أو رقم حساب أو مبلغ — '
-                  'الأرقام كلها بتتشال قبل ما يتكتب.',
+                  'الأرقام كلها بتتشال قبل ما يتكتب. الزرار بجهّز الملف ويفتح '
+                  'شيت المشاركة، وإنت اللي بتختار تبعته فين.',
                   style: TextStyle(
                       color: AppColors.secondaryText(context), fontSize: 12),
                 ),
@@ -152,7 +160,7 @@ class _ContactScreenState extends State<ContactScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'مفيش حاجة بتتبعت لوحدها — إنت اللي بتختار تبعت ولا لأ.',
+                  'مفيش حاجة بتتبعت لوحدها: بنجهّز الملف بس، والمشاركة بإيدك.',
                   style: TextStyle(
                       color: AppColors.secondaryText(context), fontSize: 11),
                 ),
