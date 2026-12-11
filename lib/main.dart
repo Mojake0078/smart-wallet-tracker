@@ -249,7 +249,10 @@ class DatabaseService {
       // timeout SQLite fails the second writer immediately with "database is
       // locked" instead of waiting for the first one to finish.
       onConfigure: (db) async {
-        await db.execute('PRAGMA busy_timeout = 5000');
+        // PRAGMA لازم rawQuery: على Android، execute بيرمي
+        // «Queries can be performed using SQLiteDatabase query or rawQuery
+        // methods only» وده بيمنع فتح قاعدة البيانات على الجهاز خالص.
+        await db.rawQuery('PRAGMA busy_timeout = 5000');
       },
       onCreate: (db, version) async {
         await db.execute('''
@@ -617,7 +620,12 @@ class DatabaseService {
       throw const FormatException('Invalid backup root');
     }
     // أي ملف JSON تاني مينفعش يتحسب نسخة فاضية ويقول للمستخدم «تم الاسترداد».
-    if (decoded['app'] != 'SmartBankTrackerEgypt') {
+    // النسخ القديمة (والاختبارات) مابتكتبش مفتاح app، فعلامة النسخة كافية لو
+    // الملف فيه accounts أو transactions.
+    final bool looksLikeBackup = decoded['app'] == 'SmartBankTrackerEgypt' ||
+        decoded['accounts'] is List ||
+        decoded['transactions'] is List;
+    if (!looksLikeBackup) {
       throw const FormatException('Not a SmartWallet backup file');
     }
     final db = await database;
