@@ -247,23 +247,30 @@ void main() {
     print('STAGE app.main for inbox sync');
     await startApp(tester);
     final before = visibleTexts(tester);
-    print('SYNC_BEFORE >>> ${before.take(8).join(' || ')}');
+    print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
+
+    // The emulator script installs the APK before sending the test SMS. The
+    // receiver must persist that broadcast while the app is stopped; startup
+    // then drains the native JSONL queue into SQLite before this widget test.
+    expect(
+      before.any((x) => x.contains('250')) &&
+          before.any((x) => x.contains('CARREFOUR')),
+      isTrue,
+      reason: 'The SMS injected after APK installation must be imported from the native inbox',
+    );
+
     print('STAGE tap-sync');
     expect(find.byTooltip('مزامنة رسائل SMS'), findsOneWidget);
     await tester.tap(find.byTooltip('مزامنة رسائل SMS'));
     await pumpUntil(
       tester,
-      () {
-        final t = visibleTexts(tester);
-        return t.any((x) => x.contains('250')) ||
-            t.any((x) => x.contains('CARREFOUR')) ||
-            t.any((x) => x.contains('تمت مزامنة'));
-      },
+      () => visibleTexts(tester).any((x) => x.contains('تمت مزامنة')),
       timeout: const Duration(seconds: 90),
     );
     await settle(tester);
     final after = visibleTexts(tester);
     print('SYNC_AFTER >>> ${after.join(' || ')}');
+    expect(after.any((x) => x.contains('تمت مزامنة')), isTrue);
     await shot(binding, '06-after-sync');
 
     print('STAGE tap-wallet');
