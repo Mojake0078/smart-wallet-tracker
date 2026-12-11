@@ -280,6 +280,13 @@ void main() {
     // and startup also catches up from the system inbox, which is the only
     // path left once the app was force-stopped or the database was cleared.
     // Both run after the first frame, so wait for the result.
+    //
+    // The transaction is listed on the wallet tab; the home dashboard shows
+    // aggregates only (totals and category shares), so the merchant name never
+    // appears there. Open the wallet before looking for it.
+    print('STAGE tap-wallet-first');
+    await tester.tap(find.text('المحفظة').last);
+    await settle(tester);
     await expectTextsEventually(
       tester,
       (List<String> texts) =>
@@ -306,7 +313,6 @@ void main() {
     await shot(binding, '06-after-sync');
 
     print('STAGE tap-wallet');
-    await tester.tap(find.text('المحفظة').last);
     await settle(tester);
     await shot(binding, '07-wallet');
   });
