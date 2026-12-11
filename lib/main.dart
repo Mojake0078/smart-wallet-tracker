@@ -324,7 +324,10 @@ class DatabaseService {
     if (parsed == null) return false;
     final db = await instance.database;
     return db.transaction((txn) async {
-      final eventTime = receivedAt ?? DateTime.now();
+      // receivedAt is the SMS event timestamp supplied by Android/inbox.
+      // created_at records when this app actually imported the message.
+      final arrivalTime = DateTime.now();
+      final eventTime = receivedAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
       final dedupeKey = senderKey + '|' + parsed.normalizedRawSms + '|' +
           (eventTime.millisecondsSinceEpoch ~/ 60000).toString();
@@ -395,7 +398,7 @@ class DatabaseService {
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
-        'created_at': eventTime.toIso8601String(),
+        'created_at': arrivalTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       if (matchedAccount != null) {
@@ -428,7 +431,12 @@ class DatabaseService {
 
   Future<List<Map<String, dynamic>>> getTransactions() async {
     final db = await instance.database;
-    return await db.query('transactions', orderBy: 'id DESC');
+    // Historical imports may arrive after newer messages; show event chronology,
+    // not insertion order. Legacy rows fall back to their preserved created_at.
+    return await db.query(
+      'transactions',
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
   }
 
   Future<String> exportBackupJson() async {
