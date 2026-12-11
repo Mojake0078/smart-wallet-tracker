@@ -66,4 +66,35 @@ void main() {
     expect(EgyptSmsParser.normalizeTo123('١٢٣٤٫٥٦'), '1234.56');
     expect(EgyptSmsParser.normalizeTo123('۱۲۳۴٫۵۶'), '1234.56');
   });
+  test('backup restore rolls back accounts when a later transaction is invalid', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+
+    const backup = '''
+    {
+      "accounts": [
+        {
+          "id": 71,
+          "bank_name": "NBE",
+          "account_type": "bank_account",
+          "last4": "7788",
+          "balance": 1250.0
+        }
+      ],
+      "transactions": [
+        {
+          "title": "Invalid amount",
+          "type": "debit",
+          "amount": "not-a-number",
+          "raw_sms": "test sms"
+        }
+      ]
+    }
+    ''';
+
+    await expectLater(db.restoreBackupJson(backup), throwsA(anything));
+    expect(await db.getAccounts(), isEmpty);
+    expect(await db.getTransactions(), isEmpty);
+  });
+
 }
