@@ -359,7 +359,7 @@ class DatabaseService {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
           if (senderKey.contains('nbe')) return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي');
           if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
-          if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('banque misr') || bank.contains('مصر');
+          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || RegExp(r'(^|[^a-z])bm([^a-z]|$)').hasMatch(senderKey)) return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('مصر');
           if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
           if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
           if (bank.isEmpty || senderKey.isEmpty) return false;
