@@ -120,12 +120,15 @@ class EgyptSmsParser {
     final amount = double.tryParse(amountText.replaceAll(',', '')) ?? 0.0;
     if (amount <= 0) return null;
 
+    // The trailing (?!\d) matters: without it the first four digits of a phone
+    // number (01098765432) were read as a card suffix, which then blocked the
+    // wallet match and left the transaction attached to no account.
     final cardMatch = RegExp(
       r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
       caseSensitive: false,
     ).firstMatch(sms) ??
         RegExp(
-          r'(?:على|من|إلى|لحسابكم|لحسابك)\s+(?:\*+)?(\d{4})(?!\d)',
+          r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
           caseSensitive: false,
         ).firstMatch(sms);
     final last4 = cardMatch?.group(1);
@@ -160,6 +163,17 @@ class EgyptSmsParser {
     } else if (phoneMatch != null) {
       merchant = phoneMatch.group(1)!;
     }
+    // A balance clause after the merchant name is not part of the name.
+    merchant = merchant
+        .replaceAll(
+          RegExp(
+            r'\s*(?:رصيدك|رصيد|الرصيد|المتاح|Available|Avl|Balance|Limit).*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'[.,،؛:\s]+$'), '')
+        .trim();
 
     final category = _classifyCategory(merchant, sms, type);
 
@@ -206,15 +220,31 @@ class EgyptSmsParser {
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._init();
-  static Database? _database;
+  // Per-instance handle so a test can open an isolated database without
+  // touching the singleton the running app uses.
+  Database? _database;
   DatabaseService._init();
 
   Future<Database> get database async {
     if (_database != null) return _database!;
     final dbPath = await getDatabasesPath();
-    _database = await openDatabase(
-      p.join(dbPath, 'smart_wallet_egypt_approved.db'),
+    _database = await _openAt(p.join(dbPath, 'smart_wallet_egypt_approved.db'));
+    return _database!;
+  }
+
+  static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
+      path,
       version: 3,
+      // Tests open the same in-memory path more than once and must get a
+      // separate database each time; the app keeps one cached handle.
+      singleInstance: singleInstance,
+      // Two test files can reach the same database file at once, and the app
+      // itself can import SMS while a backup is running. Without a busy
+      // timeout SQLite fails the second writer immediately with "database is
+      // locked" instead of waiting for the first one to finish.
+      onConfigure: (db) async {
+        await db.execute('PRAGMA busy_timeout = 5000');
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
@@ -252,10 +282,38 @@ class DatabaseService {
           await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
         }
       },
-    );
-    return _database!;
+  );
+
+  /// Opens a database that belongs to this instance alone. Tests use an
+  /// in-memory database by default so they never read or write the user's
+  /// real accounts.
+  @visibleForTesting
+  static Future<DatabaseService> openForTesting({String? path}) async {
+    final service = DatabaseService._init();
+    service._database =
+        await _openAt(path ?? inMemoryDatabasePath, singleInstance: path != null);
+    return service;
   }
 
+  @visibleForTesting
+  Future<void> createAccount({
+    required String bankName,
+    required String accountType,
+    required String last4,
+    required double initialBalance,
+  }) =>
+      addAccount(
+        bankName: bankName,
+        accountType: accountType,
+        last4: last4,
+        initialBalance: initialBalance,
+      );
+
+  @visibleForTesting
+  Future<void> closeForTesting() async {
+    await _database?.close();
+    _database = null;
+  }
 
   /// بتقفل الاتصال وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان تحاكي
   /// أول تشغيل على جهاز نضيف.
@@ -315,7 +373,7 @@ class DatabaseService {
     required String last4,
     required double initialBalance,
   }) async {
-    final db = await instance.database;
+    final db = await database;
     final normalizedLast4 = EgyptSmsParser.normalizeTo123(last4).trim();
     final existing = await db.query(
       'accounts',
@@ -414,7 +472,7 @@ class DatabaseService {
   }) async {
     final parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return false;
-    final db = await instance.database;
+    final db = await database;
     return db.transaction((txn) async {
       // receivedAt is the SMS event timestamp supplied by Android/inbox.
       // created_at records when this app actually imported the message.
@@ -520,12 +578,12 @@ class DatabaseService {
   }
 
   Future<List<Map<String, dynamic>>> getAccounts() async {
-    final db = await instance.database;
+    final db = await database;
     return await db.query('accounts');
   }
 
   Future<List<Map<String, dynamic>>> getTransactions() async {
-    final db = await instance.database;
+    final db = await database;
     // Historical imports may arrive after newer messages; show event chronology,
     // not insertion order. Legacy rows fall back to their preserved created_at.
     return await db.query(
@@ -556,7 +614,7 @@ class DatabaseService {
     if (decoded['app'] != 'SmartBankTrackerEgypt') {
       throw const FormatException('Not a SmartWallet backup file');
     }
-    final db = await instance.database;
+    final db = await database;
     return db.transaction((txn) async {
       int restoredCount = 0;
       final restoredAccountIds = <int, int>{};
@@ -646,7 +704,7 @@ class DatabaseService {
   }
 
   Future<void> clearAllForTesting() async {
-    final db = await instance.database;
+    final db = await database;
     await db.delete('transactions');
     await db.delete('accounts');
   }
@@ -1831,39 +1889,13 @@ IconButton(
       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
 
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
-    final expenseTxs = transactions.where((t) => t['type'] == 'debit').toList();
-    double sumFood = 0, sumTransfers = 0, sumBills = 0, sumOther = 0;
-
-    for (var tx in expenseTxs) {
-      double amt = (tx['amount'] as num).toDouble();
-      String cat = tx['category'] as String;
-      if (cat.contains('طعام')) {
-        sumFood += amt;
-      } else if (cat.contains('تحويلات')) {
-        sumTransfers += amt;
-      } else if (cat.contains('فواتير')) {
-        sumBills += amt;
-      } else {
-        sumOther += amt;
-      }
-    }
-
-    double totalCat = sumFood + sumTransfers + sumBills + sumOther;
-    // قبل كده لما مكنش فيه مصاريف كانت الحلقة بتعرض توزيع وهمي (35/25/22/18)
-    // كأنه بيانات حقيقية. دلوقتي بتفضل فاضية، والليجند بيقول «—».
-    final List<int> ringPercents;
-    if (totalCat > 0) {
-      final int p0 = (sumFood / totalCat * 100).round();
-      final int p1 = (sumTransfers / totalCat * 100).round();
-      final int p2 = (sumBills / totalCat * 100).round();
-      // الأخير بيكمّل لـ100 عشان المجموع ما يطلعش 99% أو 101% بسبب التقريب.
-      final int p3 = math.max(0, 100 - p0 - p1 - p2);
-      ringPercents = <int>[p0, p1, p2, p3];
-    } else {
-      ringPercents = const <int>[0, 0, 0, 0];
-    }
-    final List<double> ringPercentages =
-        ringPercents.map((p) => p / 100).toList();
+    // المصاريف بتتجمّع للشهر الحالي بس، زي عنوان الكارت، والفئات من تصنيف
+    // الرسائل نفسه. لما مفيش مصاريف الشهر ده الحصص تبقى صفر بدل نسب وهمية.
+    final shares = categoryShares(transactions);
+    final ringPercentages = shares.percentages;
+    final hasRingData = shares.hasData;
+    final List<int> ringPercents =
+        ringPercentages.map((p) => (p * 100).round()).toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -1982,7 +2014,9 @@ IconButton(
         _sectionTitle('تحليل المصاريف الشهرية'),
         const SizedBox(height: 4),
         Text(
-          'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
+          hasRingData
+              ? 'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك'
+              : 'مفيش مصاريف مسجلة الشهر ده',
           style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
         ),
         const SizedBox(height: 12),
@@ -2013,16 +2047,16 @@ IconButton(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildLegendItem('طعام وبقالة',
-                      totalCat > 0 ? '${ringPercents[0]}%' : '—',
+                      hasRingData ? '${ringPercents[0]}%' : '—',
                       const Color(0xFF10B981)),
                   _buildLegendItem('تحويلات إنستاباي',
-                      totalCat > 0 ? '${ringPercents[1]}%' : '—',
+                      hasRingData ? '${ringPercents[1]}%' : '—',
                       const Color(0xFF3B82F6)),
                   _buildLegendItem('فواتير واتصالات',
-                      totalCat > 0 ? '${ringPercents[2]}%' : '—',
+                      hasRingData ? '${ringPercents[2]}%' : '—',
                       const Color(0xFFF59E0B)),
                   _buildLegendItem('تسوق وأخرى',
-                      totalCat > 0 ? '${ringPercents[3]}%' : '—',
+                      hasRingData ? '${ringPercents[3]}%' : '—',
                       const Color(0xFFEF4444)),
                 ],
               );
