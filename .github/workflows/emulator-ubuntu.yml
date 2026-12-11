@@ -2,7 +2,7 @@ name: emulator-ubuntu
 on:
   workflow_dispatch:
   push:
-    branches: [fix/financial-integrity-p0, 'work/checklist-*']
+    branches: [fix/financial-integrity-p0, 'work/checklist-*', 'release/*']
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -59,6 +59,11 @@ jobs:
         run: |
           flutter --version
           flutter pub get
+
+      # The analyzer claim has to be provable from a run, not from a local
+      # session. This gates: a warning in lib/ is a real warning.
+      - name: Flutter analyze
+        run: flutter analyze lib/
 
       # This job exists to install the APK, run the integration test and
       # capture screenshots. Unit suites run in their own workflow and gate
