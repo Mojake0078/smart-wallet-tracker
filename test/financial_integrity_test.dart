@@ -76,6 +76,22 @@ void main() {
     expect(EgyptSmsParser.normalizeTo123('١٢٣٤٫٥٦'), '1234.56');
     expect(EgyptSmsParser.normalizeTo123('۱۲۳۴٫۵۶'), '1234.56');
   });
+
+  test('mandatory 1000-message benchmark seeds accounts on an empty database', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+
+    final report = await db.runMandatory1000SmsBenchmark();
+    final accounts = await db.getAccounts();
+    final cashTotal = calculateCashBalance(accounts);
+
+    expect(report['total_tested'], 1000);
+    expect(report['saved_new'], 900);
+    expect(accounts, hasLength(24));
+    expect(cashTotal, greaterThan(0));
+    expect(accounts.where((account) => account['account_type'] == 'credit_card'),
+        hasLength(4));
+  });
   test('backup restore rolls back accounts when a later transaction is invalid', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
