@@ -464,6 +464,12 @@ class DatabaseService {
     if (decoded['transactions'] is List) {
       for (var tx in decoded['transactions']) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
+          if (tx['account_id'] is num &&
+              !restoredAccountIds.containsKey((tx['account_id'] as num).toInt())) {
+            throw const FormatException(
+              'Backup transaction references an account that is missing from the backup',
+            );
+          }
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
