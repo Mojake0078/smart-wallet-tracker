@@ -189,6 +189,25 @@ void main() {
     expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
     expect(await db.getTransactions(), hasLength(1));
   });
+  
+  test('retrying an unacknowledged SMS batch does not apply its balance twice', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
+    final eventTime = DateTime.utc(2026, 12, 10, 12, 30);
+
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isTrue);
+    // Simulate a stop before ackInbox and retrying the same durable batch.
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
+    expect((await db.getAccounts()).single['balance'], 900);
+    expect(await db.getTransactions(), hasLength(1));
+  });
 
   test('Banque Misr sender matching requires a distinct bank alias', () async {
     final db = DatabaseService.instance;
