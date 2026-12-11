@@ -1,6 +1,11 @@
 name: emulator-ubuntu
 on:
   workflow_dispatch:
+    inputs:
+      update_goldens:
+        description: 'Regenerate ui_capture golden baselines and upload them'
+        type: boolean
+        default: false
   push:
     branches: [fix/financial-integrity-p0, 'work/checklist-*']
 jobs:
@@ -59,6 +64,20 @@ jobs:
         run: |
           flutter --version
           flutter pub get
+
+      - name: Generate ui_capture goldens
+        if: inputs.update_goldens
+        run: |
+          flutter test --update-goldens test/ui_capture_test.dart --reporter expanded
+          ls -l test/shots/
+          sha256sum test/shots/home-*.png || true
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.update_goldens
+        with:
+          name: ui-capture-goldens
+          path: test/shots/home-*.png
+          if-no-files-found: error
 
       - name: Focused parser tests
         run: |
