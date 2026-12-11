@@ -273,6 +273,8 @@ void main() {
   testWidgets('14 scenario simulator', (tester) async {
     print('STAGE app.main for simulator');
     await startApp(tester);
+    print('STAGE convert-surface for simulator');
+    await ensureSurfaceConverted(binding, tester);
     print('STAGE tap-simulator');
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
     await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));

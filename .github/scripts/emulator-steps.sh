@@ -185,6 +185,13 @@ say "- device ready before drive (state=$state boot=$boot)"
 # travel through the driver's onScreenshot callback), but it also needs the
 # tool's log reader to survive the attach, and that is what died in run 6.
 # --verbose records the adb command and its error for next time.
+# In-test screenshots work on a GPU-capable image (pixel_6 / API 34): the
+# driver writes shots/0N-*.png. On an image without one (aosp_atd), the in-app
+# takeScreenshot path fails with 'Could not copy the pixels, result was 3', so
+# a slow host-side loop is kept as a fallback only. A 1s loop here produced
+# 190 files / 91 MB per run, which is why it is not the default.
+mkdir -p shots
+
 say "- drive start: $(date -u +%H:%M:%S)"
 : > logs/drive.log
 stdbuf -oL -eL timeout -k 30 1500 flutter drive \
@@ -212,6 +219,8 @@ if [ "$DRIVE_RC" -ne 0 ]; then
   wait "$CAP_PID" 2>/dev/null || true
   say "- fallback exit: $FB_RC at $(date -u +%H:%M:%S)"
 fi
+
+say "- shots=$(ls shots | wc -l | tr -d ' ')"
 
 # keep the device's own view of what happened: a crash or an OOM shows here
 adb devices > logs/devices.txt 2>&1 || true
