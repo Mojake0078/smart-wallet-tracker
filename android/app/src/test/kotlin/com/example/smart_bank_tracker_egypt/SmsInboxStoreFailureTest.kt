@@ -1,6 +1,5 @@
 package com.example.smart_bank_tracker_egypt
 
-import android.content.Context
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -8,20 +7,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 
 /**
  * Item 41/43 of REPAIR_CHECKLIST: the queue must survive a failing write, a
  * failing rename and a failing delete without losing a record or leaving a
- * torn file behind. Failures are injected through [InboxFileOps].
+ * torn file behind. Failures are injected through [InboxFileOps]; this runs on
+ * a plain JVM against a temporary directory, so it needs no device.
  */
-@RunWith(RobolectricTestRunner::class)
 class SmsInboxStoreFailureTest {
-    private lateinit var context: Context
     private lateinit var dir: File
     private lateinit var ops: ToggleableFileOps
 
@@ -48,15 +44,13 @@ class SmsInboxStoreFailureTest {
 
     @Before
     fun setUp() {
-        context = RuntimeEnvironment.getApplication()
-        dir = context.filesDir
-        clearInboxFiles()
+        dir = Files.createTempDirectory("sms-inbox").toFile()
         ops = ToggleableFileOps()
     }
 
     @After
     fun tearDown() {
-        clearInboxFiles()
+        dir.deleteRecursively()
     }
 
     private fun record(id: Int): String = """{"id":$id}""" + "\n"
@@ -174,11 +168,5 @@ class SmsInboxStoreFailureTest {
         val store = InboxStore(dir, ops)
         store.append("")
         assertFalse(File(dir, InboxStore.SOURCE).exists())
-    }
-
-    private fun clearInboxFiles() {
-        listOf(InboxStore.SOURCE, InboxStore.PENDING, InboxStore.STAGING).forEach { name ->
-            File(dir, name).delete()
-        }
     }
 }
