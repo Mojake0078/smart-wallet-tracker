@@ -83,7 +83,14 @@ class SafeJournal {
       final body = raw.substring(0, sep);
       final crc = int.tryParse(raw.substring(sep + 1));
       if (crc == null || crc != _crc(body)) continue;
-      final Object? decoded = jsonDecode(body);
+      // A CRC-valid but malformed JSON record must not prevent later
+      // durable records from being replayed.
+      Object? decoded;
+      try {
+        decoded = jsonDecode(body);
+      } on FormatException {
+        continue;
+      }
       if (decoded is! Map<String, dynamic>) continue;
       final id = decoded['id'];
       if (id is! String) continue;
