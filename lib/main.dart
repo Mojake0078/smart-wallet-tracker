@@ -169,9 +169,9 @@ class EgyptSmsParser {
 
   static String _classifyCategory(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
-    if (type == 'credit') return 'دخل واسترداد';
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
       return 'تحويلات';
+    if (type == 'credit') return 'دخل واسترداد';
     }
     if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
       return 'طعام وبقالة';
@@ -353,8 +353,8 @@ class DatabaseService {
       } else if (parsed.bankCode.contains('VF-CASH') ||
           parsed.bankCode.contains('VODAFONE')) {
         final wallets = await txn.query('accounts',
-            where: '(bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
-            whereArgs: ['%فودافون%', '%Vodafone%', 'wallet'], limit: 2);
+            where: '(bank_name LIKE ? OR bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
+            whereArgs: ['%فودافون%', '%Vodafone%', '%VF-Cash%', 'wallet'], limit: 2);
         if (wallets.length == 1) matchedAccount = wallets.first;
       }
       // No account suffix means no automatic balance mutation: do not guess.
