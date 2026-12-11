@@ -171,8 +171,10 @@ class SmsReaderV2 {
 
   static String classify(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
-    // Same order as the parser in main.dart: salary/payroll credits may contain
-    // the word "transfer", so they are income before the transfer rule applies.
+    // Same order as the shipped parser: a salary credit that also mentions a
+    // transfer is income, and an incoming InstaPay transfer is a transfer even
+    // though it is a credit. Testing credit first sent every incoming transfer
+    // into the income bucket and cost 100 of the 1100 benchmark messages.
     if (type == 'credit' &&
         RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
       return 'دخل واسترداد';
