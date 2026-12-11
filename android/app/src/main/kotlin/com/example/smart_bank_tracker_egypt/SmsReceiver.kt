@@ -13,10 +13,15 @@ import java.util.Locale
  * Receives SMS_RECEIVED and appends one JSON line per message to
  * files/sms_inbox.jsonl in the app's private storage.
  *
- * The point of writing to disk instead of holding the message in memory: an SMS
- * that arrives while the app is closed, or after it was force-stopped, must not
- * be lost. The receiver is started by the system broadcast, so it runs with no
- * Flutter engine attached.
+ * This receiver can persist messages while the app process is not running,
+ * provided Android is still allowed to deliver broadcasts to the app.
+ * Android suppresses these broadcasts after a force-stop until the user
+ * launches the app again. Such messages remain in the system SMS inbox and
+ * can be imported later through the app's explicit READ_SMS inbox-sync action;
+ * they are not captured by this receiver.
+ *
+ * The receiver is started by the system broadcast, so it runs with no Flutter
+ * engine attached.
  *
  * Multi-part messages (a long SMS split by the network) are joined here before
  * being written, so the parser sees one body.
