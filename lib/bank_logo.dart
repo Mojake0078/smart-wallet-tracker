@@ -12,6 +12,7 @@ class BankLogoAsset {
     required this.number,
     required this.asset,
     this.needsLightPlate = false,
+    this.wideMark = false,
     this.note = '',
   });
 
@@ -19,34 +20,40 @@ class BankLogoAsset {
   final int number;
   final String asset;
   final bool needsLightPlate;
+
+  /// True when the mark is a wide wordmark: in a 36x36 square it would render
+  /// under 12px tall and stop being readable, so it gets a plate twice as wide
+  /// (72x36). Measured from the file's own pixel size (see manifest.json).
+  final bool wideMark;
+
   final String note;
 }
 
 const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
-  1: BankLogoAsset(number: 1, asset: 'assets/logos/bank-01.png'),
-  3: BankLogoAsset(number: 3, asset: 'assets/logos/bank-03.png'),
-  5: BankLogoAsset(number: 5, asset: 'assets/logos/bank-05.png'),
-  7: BankLogoAsset(number: 7, asset: 'assets/logos/bank-07.png', needsLightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
-  8: BankLogoAsset(number: 8, asset: 'assets/logos/bank-08.png', note: 'SVG أبيض بالكامل (fill=#FFFFFF) — لازم خلفية داكنة وراه'),
-  11: BankLogoAsset(number: 11, asset: 'assets/logos/bank-11.png'),
+  1: BankLogoAsset(number: 1, asset: 'assets/logos/bank-01.png', wideMark: true, needsLightPlate: true, note: 'نص أسود + شعار ذهبي — بيختفي على البلاطة الغامقة'),
+  3: BankLogoAsset(number: 3, asset: 'assets/logos/bank-03.png', wideMark: true),
+  5: BankLogoAsset(number: 5, asset: 'assets/logos/bank-05.png', wideMark: true),
+  7: BankLogoAsset(number: 7, asset: 'assets/logos/bank-07.png', wideMark: true, needsLightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
+  8: BankLogoAsset(number: 8, asset: 'assets/logos/bank-08.png', wideMark: true, note: 'SVG أبيض بالكامل (fill=#FFFFFF) — لازم خلفية داكنة وراه'),
+  11: BankLogoAsset(number: 11, asset: 'assets/logos/bank-11.png', wideMark: true),
   13: BankLogoAsset(number: 13, asset: 'assets/logos/bank-13.png'),
-  14: BankLogoAsset(number: 14, asset: 'assets/logos/bank-14.png'),
+  14: BankLogoAsset(number: 14, asset: 'assets/logos/bank-14.png', wideMark: true),
   19: BankLogoAsset(number: 19, asset: 'assets/logos/bank-19.png'),
-  20: BankLogoAsset(number: 20, asset: 'assets/logos/bank-20.png'),
+  20: BankLogoAsset(number: 20, asset: 'assets/logos/bank-20.png', wideMark: true),
   21: BankLogoAsset(number: 21, asset: 'assets/logos/bank-21.png'),
-  22: BankLogoAsset(number: 22, asset: 'assets/logos/bank-22.png'),
-  23: BankLogoAsset(number: 23, asset: 'assets/logos/bank-23.png'),
+  22: BankLogoAsset(number: 22, asset: 'assets/logos/bank-22.png', wideMark: true),
+  23: BankLogoAsset(number: 23, asset: 'assets/logos/bank-23.png', needsLightPlate: true),
   24: BankLogoAsset(number: 24, asset: 'assets/logos/bank-24.png'),
-  25: BankLogoAsset(number: 25, asset: 'assets/logos/bank-25.png'),
+  25: BankLogoAsset(number: 25, asset: 'assets/logos/bank-25.png', wideMark: true, needsLightPlate: true),
   28: BankLogoAsset(number: 28, asset: 'assets/logos/bank-28.png', note: 'favicon ١٦px مكبّر — ضبابي، مش الشعار الكامل'),
-  29: BankLogoAsset(number: 29, asset: 'assets/logos/bank-29.png'),
-  30: BankLogoAsset(number: 30, asset: 'assets/logos/bank-30.png'),
-  31: BankLogoAsset(number: 31, asset: 'assets/logos/bank-31.png'),
-  32: BankLogoAsset(number: 32, asset: 'assets/logos/bank-32.png'),
-  34: BankLogoAsset(number: 34, asset: 'assets/logos/bank-34.png'),
+  29: BankLogoAsset(number: 29, asset: 'assets/logos/bank-29.png', wideMark: true),
+  30: BankLogoAsset(number: 30, asset: 'assets/logos/bank-30.png', wideMark: true, needsLightPlate: true),
+  31: BankLogoAsset(number: 31, asset: 'assets/logos/bank-31.png', wideMark: true),
+  32: BankLogoAsset(number: 32, asset: 'assets/logos/bank-32.png', wideMark: true),
+  34: BankLogoAsset(number: 34, asset: 'assets/logos/bank-34.png', wideMark: true),
   35: BankLogoAsset(number: 35, asset: 'assets/logos/bank-35.png'),
-  36: BankLogoAsset(number: 36, asset: 'assets/logos/bank-36.png'),
-  37: BankLogoAsset(number: 37, asset: 'assets/logos/bank-37.png', needsLightPlate: true, note: 'شعار غامق على شفاف - محتاج خلفية فاتحة'),
+  36: BankLogoAsset(number: 36, asset: 'assets/logos/bank-36.png', wideMark: true),
+  37: BankLogoAsset(number: 37, asset: 'assets/logos/bank-37.png', wideMark: true, needsLightPlate: true, note: 'الملف شبه فاضي (٥ بكسل ظاهرة من ٣٠٥×٤٨) — محتاج أصل جديد'),
 };
 
 /// Draws a bank's logo on the plate its colours need, or the fallback letters
@@ -100,5 +107,99 @@ class BankLogo extends StatelessWidget {
         filterQuality: FilterQuality.high,
       ),
     );
+  }
+}
+
+
+/// The 36x36 square a wallet account row shows. Exactly three states and no
+/// fourth: the bank's own logo, a 2-3 letter monogram, or the first Arabic
+/// letter of the name. Never an empty square and never a generic bank icon —
+/// that is what made every bank look the same.
+///
+/// A wordmark too wide to read in a square (`BankLogoAsset.wideMark`) gets a
+/// plate twice as wide (72x36 at the default size) so the real logo still
+/// reads; everything else stays a 36x36 square. The square is never empty and
+/// never shows a generic bank icon.
+class BankLogoBadge extends StatelessWidget {
+  const BankLogoBadge({
+    super.key,
+    required this.number,
+    required this.monogram,
+    required this.arabicName,
+    this.size = 36,
+    this.dark = false,
+  });
+
+  /// The bank's number in the Central Bank of Egypt register, when we know it.
+  final int? number;
+
+  /// Two or three Latin letters for the monogram state, or '' when the name
+  /// carries no Latin at all.
+  final String monogram;
+
+  /// The Arabic name the row prints, used for the first-letter state.
+  final String arabicName;
+
+  final double size;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final BankLogoAsset? logo = number == null ? null : kBankLogos[number];
+    final bool wide = logo != null && logo.wideMark;
+    final Color plate = logo == null
+        ? (dark ? const Color(0xFF263338) : const Color(0xFFF2F4F5))
+        : (logo.needsLightPlate
+            ? const Color(0xFFF7F7F7)
+            : const Color(0xFF16202A));
+    return Container(
+      key: const Key('account-logo-square'),
+      width: wide ? size * 2 : size,
+      height: size,
+      clipBehavior: Clip.antiAlias,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: plate,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: logo == null ? _letters(plate) : _logo(logo),
+    );
+  }
+
+  Widget _logo(BankLogoAsset asset) {
+    return Padding(
+      padding: EdgeInsets.all(size * 0.12),
+      child: Image.asset(
+        asset.asset,
+        key: Key('logo-$number'),
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+      ),
+    );
+  }
+
+  Widget _letters(Color plate) {
+    final String text = monogram.isNotEmpty ? monogram : _firstArabic();
+    final bool lightPlate = plate.computeLuminance() > 0.5;
+    return Text(
+      text,
+      key: const Key('account-logo-letters'),
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      style: TextStyle(
+        color: lightPlate ? const Color(0xFF16202A) : Colors.white,
+        fontSize: text.length <= 1 ? size * 0.46 : size * 0.33,
+        fontWeight: FontWeight.bold,
+        letterSpacing: 0.5,
+      ),
+    );
+  }
+
+  String _firstArabic() {
+    for (final int unit in arabicName.trim().runes) {
+      final String ch = String.fromCharCode(unit);
+      if (RegExp(r'[\u0600-\u06FF]').hasMatch(ch)) return ch;
+    }
+    return '؟';
   }
 }
