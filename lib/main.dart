@@ -319,6 +319,7 @@ class DatabaseService {
     String sender,
     String rawSms, {
     DateTime? receivedAt,
+    bool isHistoricalImport = false,
   }) async {
     final parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return false;
@@ -401,13 +402,10 @@ class DatabaseService {
         'created_at': arrivalTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
-      // An SMS imported well after its event time is historical inbox data.
-      // Its debit/credit may already be reflected in the user's current balance,
-      // so keep the transaction but do not replay it against that balance.
-      final isDelayedImport =
-          arrivalTime.difference(eventTime) > const Duration(seconds: 90);
-
-      if (matchedAccount != null && !isDelayedImport) {
+      // Only the explicit historical inbox-sync path skips balance mutation.
+      // A delayed live SMS must still be applied; event age alone cannot tell
+      // whether its effect is already reflected in the current balance.
+      if (matchedAccount != null && !isHistoricalImport) {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
@@ -981,6 +979,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           msg.address ?? '',
           msg.body ?? '',
           receivedAt: msg.date,
+          isHistoricalImport: true,
         );
         if (saved) processedCount++;
       }
