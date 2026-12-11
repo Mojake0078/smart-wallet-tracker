@@ -229,6 +229,13 @@ class DatabaseService {
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
+      // Two test files can reach the same database file at once, and the app
+      // itself can import SMS while a backup is running. Without a busy
+      // timeout SQLite fails the second writer immediately with "database is
+      // locked" instead of waiting for the first one to finish.
+      onConfigure: (db) async {
+        await db.execute('PRAGMA busy_timeout = 5000');
+      },
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
