@@ -77,7 +77,9 @@ List<MonthTotal> monthlyTotals(
     order.add(m);
   }
   for (final tx in transactions) {
-    final raw = tx['created_at'];
+    // A message imported later (inbox sync) still belongs to the month it
+    // happened in, so the event time wins over the import time.
+    final raw = tx['received_at'] ?? tx['created_at'];
     if (raw == null) continue;
     final when = DateTime.tryParse(raw.toString());
     if (when == null) continue;
@@ -97,6 +99,62 @@ List<MonthTotal> monthlyTotals(
   return order
       .map((m) => MonthTotal(m, income[m]!, expense[m]!, refund[m]!))
       .toList();
+}
+
+/// حصص فئات المصروف في شهر واحد، للدايرة اللي في الرئيسية.
+///
+/// الفئات متطابقة مع تصنيف الرسائل: طعام، تحويلات، فواتير، والباقي «تسوق
+/// وأخرى». الشهر الافتراضي هو الشهر الحالي، والحصة صفر لما مفيش مصاريف —
+/// مفيش أرقام وهمية بتتعرض بدل البيانات الناقصة.
+class CategoryShares {
+  const CategoryShares({
+    required this.food,
+    required this.transfers,
+    required this.bills,
+    required this.other,
+  });
+
+  final double food;
+  final double transfers;
+  final double bills;
+  final double other;
+
+  double get total => food + transfers + bills + other;
+
+  bool get hasData => total > 0;
+
+  /// حصة كل فئة من إجمالي مصروف الشهر، بترتيب: طعام، تحويلات، فواتير، أخرى.
+  List<double> get percentages => hasData
+      ? <double>[food / total, transfers / total, bills / total, other / total]
+      : <double>[0, 0, 0, 0];
+}
+
+CategoryShares categoryShares(
+  List<Map<String, dynamic>> transactions, {
+  DateTime? now,
+}) {
+  final today = now ?? DateTime.now();
+  double food = 0, transfers = 0, bills = 0, other = 0;
+  for (final tx in transactions) {
+    if (tx['type'] != 'debit') continue;
+    final raw = tx['received_at'] ?? tx['created_at'];
+    if (raw == null) continue;
+    final when = DateTime.tryParse(raw.toString());
+    if (when == null) continue;
+    if (when.year != today.year || when.month != today.month) continue;
+    final amount = (tx['amount'] as num?)?.toDouble() ?? 0;
+    final category = (tx['category'] ?? '').toString();
+    if (category.contains('طعام')) {
+      food += amount;
+    } else if (category.contains('تحويلات')) {
+      transfers += amount;
+    } else if (category.contains('فواتير')) {
+      bills += amount;
+    } else {
+      other += amount;
+    }
+  }
+  return CategoryShares(food: food, transfers: transfers, bills: bills, other: other);
 }
 
 /// كارت مقارنة الشهور: دخل ومصروف واسترداد وصافي لكل شهر، والمقارنة على الصافي.

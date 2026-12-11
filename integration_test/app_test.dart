@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -37,6 +39,7 @@ List<String> visibleTexts(WidgetTester tester) {
 }
 
 Future<void> startApp(WidgetTester tester) async {
+  _surfaceConverted = false;
   app.main();
   await settle(tester);
   await pumpUntil(
@@ -46,7 +49,33 @@ Future<void> startApp(WidgetTester tester) async {
   );
 }
 
-Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
+// The render surface has to be converted once per test, after the app starts.
+// Only the first test used to call it, so the simulator screenshots (04, 05)
+// failed with "Call convertFlutterSurfaceToImage() before taking a screenshot".
+bool _surfaceConverted = false;
+
+Future<void> ensureSurfaceConverted(
+  IntegrationTestWidgetsFlutterBinding binding,
+  WidgetTester tester,
+) async {
+  if (_surfaceConverted) return;
+  try {
+    await binding.convertFlutterSurfaceToImage();
+    _surfaceConverted = true;
+    await settle(tester);
+  } catch (e) {
+    print('CONVERT_SURFACE_FAILED: $e');
+  }
+}
+
+Future<void> shot(
+  IntegrationTestWidgetsFlutterBinding binding,
+  String name, {
+  WidgetTester? tester,
+}) async {
+  if (!_surfaceConverted && tester != null) {
+    await ensureSurfaceConverted(binding, tester);
+  }
   try {
     await binding.takeScreenshot(name);
     print('SHOT_OK $name');
@@ -81,13 +110,8 @@ void main() {
     print('STAGE app.main');
     await startApp(tester);
     print('STAGE convert-surface');
-    try {
-      await binding.convertFlutterSurfaceToImage();
-      await settle(tester);
-    } catch (e) {
-      print('CONVERT_SURFACE_FAILED: $e');
-    }
-    await shot(binding, '01-dashboard-before');
+    await ensureSurfaceConverted(binding, tester);
+    await shot(binding, '01-dashboard-before', tester: tester);
 
     print('STAGE tap-1000');
     expect(find.byTooltip('اختبار إلزامي لـ 1000 رسالة'), findsOneWidget);
@@ -100,14 +124,14 @@ void main() {
     await settle(tester);
     final report = visibleTexts(tester);
     print('RESULT_1000 >>> ${report.join(' || ')}');
-    await shot(binding, '02-report-1000');
+    await shot(binding, '02-report-1000', tester: tester);
     expect(find.textContaining('إجمالي الرسائل المختبرة'), findsOneWidget);
     expect(find.text('تقرير الاختبار الإلزامي (1000 رسالة)'), findsOneWidget);
 
     print('STAGE close-1000');
     await tester.tap(find.text('تم'));
     await settle(tester);
-    await shot(binding, '03-dashboard-after-1000');
+    await shot(binding, '03-dashboard-after-1000', tester: tester);
   });
 
   // The same 1000 messages as runMandatory1000SmsBenchmark, but delivered in
@@ -227,7 +251,7 @@ void main() {
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
     await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
     await settle(tester);
-    await shot(binding, '04-simulator-list');
+    await shot(binding, '04-simulator-list', tester: tester);
     print('STAGE run-all-14');
     expect(find.text('تشغيل الكل دفعة واحدة'), findsOneWidget);
     await tester.tap(find.text('تشغيل الكل دفعة واحدة'));
@@ -239,7 +263,7 @@ void main() {
     await settle(tester);
     final res = visibleTexts(tester).where((t) => t.contains('معاملة صالحة')).toList();
     print('RESULT_14 >>> ${res.join(' || ')}');
-    await shot(binding, '05-simulator-result');
+    await shot(binding, '05-simulator-result', tester: tester);
     expect(res.isNotEmpty, true);
   });
 
@@ -271,11 +295,120 @@ void main() {
     final after = visibleTexts(tester);
     print('SYNC_AFTER >>> ${after.join(' || ')}');
     expect(after.any((x) => x.contains('تمت مزامنة')), isTrue);
-    await shot(binding, '06-after-sync');
+    await shot(binding, '06-after-sync', tester: tester);
 
     print('STAGE tap-wallet');
     await tester.tap(find.text('المحفظة').last);
     await settle(tester);
-    await shot(binding, '07-wallet');
+    await shot(binding, '07-wallet', tester: tester);
   });
+
+  // Checklist item 29. Android's SQLite is not the host's: locking, journal
+  // mode and concurrency behave differently, so the concurrency claim has to
+  // be proven on the emulator image, not only in the host unit test.
+  testWidgets('android sqlite: concurrent import, read and backup', (tester) async {
+    final db = app.DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 100000,
+    );
+
+    final stopwatch = Stopwatch()..start();
+    final imports = <Future<bool>>[
+      for (var i = 0; i < 120; i++)
+        db.processIncomingSms(
+          'NBE',
+          'تم خصم مبلغ ${1 + i}.00 جم من بطاقتك ***1234 لدى MERCHANT$i',
+          receivedAt: DateTime.utc(2026, 12, 10).add(Duration(minutes: i)),
+        ),
+    ];
+    final reads = <Future<void>>[
+      for (var i = 0; i < 20; i++)
+        db.getTransactions().then((rows) => rows.length),
+    ];
+    final backups = <Future<String>>[for (var i = 0; i < 3; i++) db.exportBackupJson()];
+
+    final saved = await Future.wait(imports);
+    await Future.wait(reads);
+    final exported = await Future.wait(backups);
+    stopwatch.stop();
+
+    final rows = await db.getTransactions();
+    final keys = rows.map((r) => r['dedupe_key']).toSet();
+    final spent = rows.fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+    final balance = (await db.getAccounts()).single['balance'];
+
+    print('VOLUME29 >>> saved=${saved.where((ok) => ok).length} rows=${rows.length} '
+        'unique_keys=${keys.length} balance=$balance spent=$spent '
+        'ms=${stopwatch.elapsedMilliseconds}');
+
+    expect(saved.where((ok) => ok).length, 120);
+    expect(rows, hasLength(120));
+    expect(keys, hasLength(120));
+    expect((balance as num).toDouble(), 100000 - spent);
+    final parsed = jsonDecode(exported.first) as Map<String, dynamic>;
+    expect((parsed['transactions'] as List), hasLength(120));
+  }, timeout: const Timeout(Duration(minutes: 6)));
+
+  // Checklist item 30. A large backup restored through the real device
+  // database: every row lands, the totals match, and a second restore of the
+  // same file adds nothing.
+  testWidgets('android sqlite: restore 1000 transactions', (tester) async {
+    final db = app.DatabaseService.instance;
+    await db.clearAllForTesting();
+
+    final rows = <Map<String, dynamic>>[
+      for (var i = 0; i < 1000; i++)
+        <String, dynamic>{
+          'id': i + 1,
+          'account_id': 1,
+          'title': 'MERCHANT $i',
+          'type': i.isEven ? 'debit' : 'credit',
+          'amount': 10.0 + i,
+          'category': 'مصاريف عامة',
+          'raw_sms': 'bulk sms $i',
+          'source_sender': 'nbe',
+          'received_at': DateTime.utc(2026, 1, 1).add(Duration(minutes: i)).toIso8601String(),
+          'dedupe_key': 'nbe|bulk sms $i|$i',
+          'created_at': DateTime.utc(2026, 1, 2).toIso8601String(),
+        },
+    ];
+    final backup = jsonEncode(<String, dynamic>{
+      'accounts': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 1,
+          'bank_name': 'NBE',
+          'account_type': 'bank_account',
+          'last4': '1234',
+          'balance': 5000.0,
+        }
+      ],
+      'transactions': rows,
+    });
+
+    final stopwatch = Stopwatch()..start();
+    final restored = await db.restoreBackupJson(backup);
+    final secondRestore = await db.restoreBackupJson(backup);
+    stopwatch.stop();
+
+    final stored = await db.getTransactions();
+    final debits = rows
+        .where((r) => r['type'] == 'debit')
+        .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+    final storedDebits = stored
+        .where((r) => r['type'] == 'debit')
+        .fold<double>(0, (sum, r) => sum + (r['amount'] as num).toDouble());
+
+    print('VOLUME30 >>> restored=$restored second=$secondRestore rows=${stored.length} '
+        'debits=$debits stored_debits=$storedDebits ms=${stopwatch.elapsedMilliseconds}');
+
+    expect(restored, 1000);
+    expect(secondRestore, 0);
+    expect(stored, hasLength(1000));
+    expect(storedDebits, debits);
+    expect((await db.getAccounts()).single['balance'], 5000.0);
+  }, timeout: const Timeout(Duration(minutes: 6)));
 }
