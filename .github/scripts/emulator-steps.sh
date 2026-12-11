@@ -108,9 +108,9 @@ adb shell am force-stop "$PKG" > /dev/null 2>&1 || true
 # 1000-message report and the dashboard after it. A 3s adb loop covers all
 # three moments; the report dialog is only on screen for a few seconds.
 mkdir -p shots
-( while : ; do adb exec-out screencap -p > "shots/adb-$(date -u +%H%M%S).png" 2>/dev/null || true; sleep 3; done ) &
+( while : ; do adb exec-out screencap -p > "shots/adb-$(date -u +%H%M%S).png" 2>/dev/null || true; sleep 1; done ) &
 CAP_PID=$!
-say "- screencap loop: pid=$CAP_PID cadence=3s"
+say "- screencap loop: pid=$CAP_PID cadence=1s"
 
 say "- drive start: $(date -u +%H:%M:%S)"
 : > logs/drive.log
