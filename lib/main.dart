@@ -887,34 +887,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<int> _drainNativeSmsInbox() async {
     const channel = MethodChannel('smart_wallet/sms_inbox');
-    var saved = 0;
-    try {
-      // A previous interrupted batch is retried before any newer batch.
-      for (var batch = 0; batch < 100; batch++) {
-        final jsonl = await channel.invokeMethod<String>('takeInbox');
-        if (jsonl == null || jsonl.trim().isEmpty) break;
-        final messages = parseInbox(jsonl);
-        for (final message in messages) {
-          final receivedAt = DateTime.tryParse(message.receivedAt);
-          final wasSaved = await DatabaseService.instance.processIncomingSms(
-            message.sender,
-            message.body,
-            receivedAt: receivedAt,
-          );
-          if (wasSaved) saved++;
-        }
-        // Acknowledge only after every row in the batch has been processed.
-        // Stop if deletion fails; the durable pending batch can be retried later.
-        final acknowledged = await channel.invokeMethod<bool>('ackInbox');
-        if (acknowledged != true) {
-          throw StateError('SMS inbox batch acknowledgement failed');
-        }
-      }
-    } catch (error) {
+    // A previous interrupted batch is retried before any newer batch. The loop
+    // itself lives in sms_inbox.dart so its failure behaviour is unit tested.
+    final result = await drainInbox(
+      take: () => channel.invokeMethod<String>('takeInbox'),
+      acknowledge: () async =>
+          await channel.invokeMethod<bool>('ackInbox') == true,
+      importSms: (InboxSms message) =>
+          DatabaseService.instance.processIncomingSms(
+        message.sender,
+        message.body,
+        receivedAt: DateTime.tryParse(message.receivedAt),
+      ),
+    );
+    if (result.error != null) {
       // Keep the pending batch on disk so it can be retried next launch.
-      debugPrint('Native SMS inbox sync failed: $error');
+      debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (result.stoppedOnAckFailure) {
+      debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
-    return saved;
+    return result.saved;
   }
 
   Future<void> _monitorConnectivity() async {

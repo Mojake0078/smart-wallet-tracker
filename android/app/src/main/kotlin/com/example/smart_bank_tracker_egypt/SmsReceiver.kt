@@ -4,12 +4,58 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
+import android.telephony.SmsMessage
 import android.util.Log
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+
+/** One SMS segment exactly as the platform delivered it. */
+internal data class SmsPart(
+    val address: String,
+    val timestampMillis: Long,
+    val body: String,
+)
+
+/**
+ * Turns the segments of one broadcast into the JSONL records kept in the
+ * durable queue.
+ *
+ * Segments that share a sender and a timestamp are one multipart message and
+ * become a single record; segments from different senders stay separate even
+ * when they arrive in the same millisecond. The record keeps the operator's
+ * timestamp and the source that produced it, not the moment the app imported it.
+ */
+internal object SmsBatchEncoder {
+    const val SOURCE = "sms_receiver"
+    private const val STAMP_PATTERN = "yyyy-MM-dd'T'HH:mm:ss.SSSZ"
+
+    fun encode(parts: List<SmsPart>): String {
+        if (parts.isEmpty()) return ""
+        val stamp = SimpleDateFormat(STAMP_PATTERN, Locale.US)
+        val grouped = LinkedHashMap<String, MutableList<SmsPart>>()
+        for (part in parts) {
+            val key = part.address + "|" + part.timestampMillis
+            grouped.getOrPut(key) { mutableListOf() }.add(part)
+        }
+        val lines = StringBuilder()
+        for (segments in grouped.values) {
+            val body = segments.joinToString(separator = "") { it.body }
+            if (body.isEmpty()) continue
+            val first = segments.first()
+            val json = JSONObject()
+                .put("sender", first.address)
+                .put("body", body)
+                .put("received_at", stamp.format(Date(first.timestampMillis)))
+                .put("parts", segments.size)
+                .put("source", SOURCE)
+            lines.append(json.toString()).append('\n')
+        }
+        return lines.toString()
+    }
+}
 
 /**
  * Receives SMS_RECEIVED and appends one JSON line per message to
@@ -39,20 +85,15 @@ class SmsReceiver : BroadcastReceiver() {
         } ?: return
         if (messages.isEmpty()) return
 
-        val lines = try {
-            encodeMessages(messages)
-        } catch (error: Exception) {
-            Log.e(TAG, "Unable to encode incoming SMS broadcast", error)
-            return
-        }
-        if (lines.isEmpty()) return
+        val parts = messages.mapNotNull { message -> message.toPart() }
+        if (parts.isEmpty()) return
 
         val pendingResult = goAsync()
         val appContext = context.applicationContext
         try {
             diskExecutor.execute {
                 try {
-                    SmsInboxStore.append(appContext, lines)
+                    persist(appContext, parts)
                 } catch (error: Exception) {
                     Log.e(TAG, "Unable to persist incoming SMS batch", error)
                 } finally {
@@ -67,26 +108,21 @@ class SmsReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun encodeMessages(messages: Array<android.telephony.SmsMessage>): String {
-        val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
-        val lines = StringBuilder()
+    /**
+     * Writes [parts] to the durable queue. Runs off the receiver's main thread;
+     * a failure propagates so the caller can log it instead of dropping the
+     * batch silently.
+     */
+    internal fun persist(context: Context, parts: List<SmsPart>) {
+        val lines = SmsBatchEncoder.encode(parts)
+        if (lines.isEmpty()) return
+        SmsInboxStore.append(context, lines)
+    }
 
-        // Group multipart segments by sender and timestamp before persisting.
-        val grouped = messages.groupBy {
-            (it.originatingAddress ?: "") + "|" + it.timestampMillis
-        }
-        for ((_, parts) in grouped) {
-            val body = parts.joinToString(separator = "") { it.messageBody ?: "" }
-            if (body.isEmpty()) continue
-            val json = JSONObject()
-                .put("sender", parts.first().originatingAddress ?: "")
-                .put("body", body)
-                .put("received_at", stamp.format(Date(parts.first().timestampMillis)))
-                .put("parts", parts.size)
-                .put("source", "sms_receiver")
-            lines.append(json.toString()).append('\n')
-        }
-        return lines.toString()
+    private fun SmsMessage.toPart(): SmsPart? {
+        val body = messageBody ?: return null
+        if (body.isEmpty()) return null
+        return SmsPart(originatingAddress ?: "", timestampMillis, body)
     }
 
     companion object {
