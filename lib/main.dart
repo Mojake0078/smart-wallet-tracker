@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'app_colors.dart';
 import 'money_format.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -1100,9 +1101,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const Text('النسخ الاحتياطي واسترداد الرسائل',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'يعمل التطبيق أوفلاين 100% لحماية بياناتك. يمكنك نسخ سجل رسائلك وحساباتك احتياطياً أو استردادها في أي وقت.',
-                style: TextStyle(color: Colors.grey, fontSize: 12),
+                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -1165,9 +1166,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       }
                     }
                   },
-                  icon: const Icon(Icons.restore, color: Color(0xFF10B981)),
-                  label: const Text('استرداد الرسائل والحسابات الآن (Restore)',
-                      style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+                  icon: Icon(Icons.restore, color: AppColors.credit(context)),
+                  label: Text('استرداد الرسائل والحسابات الآن (Restore)',
+                      style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -1834,12 +1835,13 @@ IconButton(
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: (isCredit ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withOpacity(0.15),
+                      color: (isCredit ? AppColors.credit(context) : AppColors.debit(context))
+                          .withOpacity(0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       isCredit ? Icons.arrow_downward : Icons.arrow_upward,
-                      color: isCredit ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                      color: isCredit ? AppColors.credit(context) : AppColors.debit(context),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1850,7 +1852,8 @@ IconButton(
                         Text(tx['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         const SizedBox(height: 4),
                         Text('${tx['category']} • رسالة SMS',
-                            style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context), fontSize: 11)),
                       ],
                     ),
                   ),
@@ -1860,7 +1863,7 @@ IconButton(
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
-                      color: isCredit ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                      color: isCredit ? AppColors.credit(context) : AppColors.debit(context),
                     ),
                   ),
                 ],
@@ -1894,7 +1897,11 @@ IconButton(
             ),
           ),
           const SizedBox(width: 6),
-          Text(percent, style: TextStyle(color: color, fontWeight: FontWeight.bold, fontSize: 12)),
+          Text(percent,
+              style: TextStyle(
+                  color: AppColors.secondaryText(context),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12)),
         ],
       ),
     );
@@ -1914,9 +1921,9 @@ IconButton(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onPressed: _showAddCardDialog,
-          icon: const Icon(Icons.add_card, color: Color(0xFF10B981)),
-          label: const Text('+ إضافة حساب أو بطاقة بنكية',
-              style: TextStyle(color: Color(0xFF10B981), fontWeight: FontWeight.bold)),
+          icon: Icon(Icons.add_card, color: AppColors.credit(context)),
+          label: Text('+ إضافة حساب أو بطاقة بنكية',
+              style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
         ),
         const SizedBox(height: 20),
 
@@ -1941,10 +1948,10 @@ IconButton(
             ),
           )
         else if (otherAccounts.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text('كل حساباتك بطاقات بنكية، ومعروضة فوق.',
-                style: TextStyle(color: Colors.grey, fontSize: 12)),
+                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12)),
           )
         else ...[
           const Text('الحسابات والمحافظ المرتبطة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -1975,7 +1982,8 @@ IconButton(
                         Text(acc['bank_name'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
                         const SizedBox(height: 4),
                         Text('ينتهي بـ: ***${acc['last4']} • متصل تلقائياً',
-                            style: const TextStyle(color: Colors.grey, fontSize: 11)),
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context), fontSize: 11)),
                       ],
                     ),
                   ),
