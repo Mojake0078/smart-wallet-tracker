@@ -81,7 +81,7 @@ void main() {
       }
     }
     crc = (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF;
-    File(path).writeAsStringSync('$malformed|$crc\\n', mode: FileMode.append);
+    File(path).writeAsStringSync('$malformed|$crc\n', mode: FileMode.append);
 
     final after = SafeJournal(path);
     after.append(JournalRecord('after', <String, dynamic>{'amount': 2}));
