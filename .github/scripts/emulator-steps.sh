@@ -24,7 +24,9 @@ adb shell pm grant $PKG android.permission.READ_SMS 2>&1 | tee -a logs/grant.log
 # Notification access cannot be granted from inside the app: without this the
 # app opens the system Notification access screen on first launch, goes to the
 # background, and the widget test waits forever for a frame that never comes.
-adb shell cmd notification allow_listener notification.listener.service.NotificationListener >> logs/grant.log 2>&1 || true
+LISTENER_COMPONENT="com.example.smart_bank_tracker_egypt/notification.listener.service.NotificationListener"
+adb shell cmd notification allow_listener "$LISTENER_COMPONENT" >> logs/grant.log 2>&1 || true
+adb shell settings get secure enabled_notification_listeners | tr -d '\\r' | tee -a logs/grant.log
 
 # put one real bank sms in the device inbox before the tests
 adb emu sms send 01012345678 "CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR. الرصيد المتاح 4750.00 EGP" 2>&1 | tee logs/sms.log || true
