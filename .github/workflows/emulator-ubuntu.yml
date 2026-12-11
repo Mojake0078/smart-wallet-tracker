@@ -64,7 +64,6 @@ jobs:
       # capture screenshots. Unit suites run in their own workflow and gate
       # there, so a red unit test must not stop the emulator from starting.
       - name: Focused parser tests
-        continue-on-error: true
         run: |
           set -euxo pipefail
           flutter test test/bank_formats_test.dart --reporter expanded
@@ -73,13 +72,11 @@ jobs:
           flutter test test/parser_accuracy_test.dart --reporter expanded
 
       - name: Full Flutter test suite
-        continue-on-error: true
         run: |
           set -euxo pipefail
           flutter test --reporter expanded
 
       - name: Android SMS inbox unit tests
-        continue-on-error: true
         working-directory: android
         run: ./gradlew testDebugUnitTest --no-daemon
 
@@ -116,6 +113,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Emulator steps
+        if: always()
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
