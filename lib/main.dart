@@ -569,28 +569,39 @@ class NotificationTrackerService {
     'com.android.mms',
     'com.egyptianbanks.instapay',
   ];
+  static Function? _onNewTransactionCallback;
+  static bool _isListening = false;
+
+  // Never open Android Settings during app startup. Notification access is
+  // special access and requires a user action; prompting during initialization
+  // can background the app and block startup/integration tests indefinitely.
+  static Future<bool> requestAccess() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      await NotificationListenerService.requestPermission();
+    } catch (error) {
+      debugPrint('Notification access request failed: $error');
+    }
+    return _attachListenerIfGranted();
+  }
 
   static Future<void> initialize(Function onNewTransactionCallback) async {
-    // NotificationListenerService is Android-only. Keep non-Android test and
-    // preview hosts from throwing during widget initialization.
     if (!Platform.isAndroid) return;
-    // The plugin's platform channel can answer with null instead of a bool
-    // (seen on the API 34 emulator: "type 'Null' is not a subtype of type
-    // 'FutureOr<bool>'"), and a refused or unanswered notification-access
-    // prompt must not stop the app from starting.
+    _onNewTransactionCallback = onNewTransactionCallback;
+    await _attachListenerIfGranted();
+  }
+
+  static Future<bool> _attachListenerIfGranted() async {
+    if (!Platform.isAndroid) return false;
     bool isGranted = false;
     try {
       isGranted = await NotificationListenerService.isPermissionGranted();
-    } catch (_) {
-      isGranted = false;
+    } catch (error) {
+      debugPrint('Notification access status unavailable: $error');
     }
-    if (!isGranted) {
-      try {
-        await NotificationListenerService.requestPermission();
-      } catch (_) {
-        // permission stays ungranted; the SMS path keeps working
-      }
-    }
+    if (!isGranted) return false;
+    if (_isListening) return true;
+    _isListening = true;
 
     NotificationListenerService.notificationsStream.listen((event) async {
       if (event.packageName == null || !_allowedApps.contains(event.packageName)) {
@@ -598,11 +609,10 @@ class NotificationTrackerService {
       }
       final sender = event.title ?? 'Unknown';
       final body = event.content ?? '';
-      bool isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
-      if (isSaved) {
-        onNewTransactionCallback();
-      }
+      final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
+      if (isSaved) _onNewTransactionCallback?.call();
     });
+    return true;
   }
 }
 
@@ -1381,6 +1391,22 @@ IconButton(
   constraints: const BoxConstraints.tightFor(width: 38, height: 38),
   icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
   onPressed: widget.onToggleTheme,
+),
+IconButton(
+  tooltip: 'تفعيل قراءة إشعارات التطبيقات',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: const Icon(Icons.notifications_active_outlined),
+  onPressed: () async {
+    final granted = await NotificationTrackerService.requestAccess();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(granted
+          ? 'تم تفعيل قراءة إشعارات التطبيقات'
+          : 'لم يتم تفعيل صلاحية الإشعارات')),
+    );
+  },
 ),
 IconButton(
   tooltip: 'مزامنة رسائل SMS',
