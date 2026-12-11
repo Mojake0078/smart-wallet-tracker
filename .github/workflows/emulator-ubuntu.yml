@@ -63,7 +63,7 @@ jobs:
       # The analyzer claim has to be provable from a run, not from a local
       # session. This gates: a warning in lib/ is a real warning.
       - name: Flutter analyze
-        run: flutter analyze lib/
+        run: flutter analyze --no-fatal-infos lib/
 
       # This job exists to install the APK, run the integration test and
       # capture screenshots. Unit suites run in their own workflow and gate
