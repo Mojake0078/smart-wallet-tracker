@@ -21,9 +21,16 @@ adb shell settings put global animator_duration_scale 0 || true
 say "- device: $(adb shell getprop ro.build.version.release | tr -d '\r') (API $(adb shell getprop ro.build.version.sdk | tr -d '\r'))"
 say "- focus at start: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus)"
 
-# clear any leftover system dialogs and pre-grant the SMS permission
+# Install the APK before injecting SMS so SmsReceiver is registered when
+# Android dispatches SMS_RECEIVED. Sending before installation silently tests
+# only the system inbox query, not the app's durable native queue.
+say "- pre-test install: $(basename "$APK")"
+adb install -r "$APK" > logs/pretest-install.log 2>&1
+cat logs/pretest-install.log >> "$S"
+adb shell pm grant "$PKG" android.permission.READ_SMS 2>&1 | tee -a logs/grant.log || true
+
+# clear any leftover system dialogs
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
-adb shell pm grant $PKG android.permission.READ_SMS 2>&1 | tee -a logs/grant.log || true
 # Notification access is optional and is requested only after an explicit
 # user action. Pre-grant it here so notification handling can be exercised
 # without an Android Settings screen interrupting the integration test.
@@ -31,7 +38,7 @@ LISTENER_COMPONENT="com.example.smart_bank_tracker_egypt/notification.listener.s
 adb shell cmd notification allow_listener "$LISTENER_COMPONENT" >> logs/grant.log 2>&1 || true
 adb shell settings get secure enabled_notification_listeners | tr -d '\\r' | tee -a logs/grant.log
 
-# put one real bank sms in the device inbox before the tests
+# Inject a bank SMS only after the installed receiver can receive it.
 adb emu sms send 01012345678 "CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR. الرصيد المتاح 4750.00 EGP" 2>&1 | tee logs/sms.log || true
 sleep 6
 adb shell content query --uri content://sms/inbox 2>&1 | tail -3 | tee -a logs/inbox.log || true
@@ -65,10 +72,8 @@ say "- device ready before drive (state=$state boot=$boot)"
 # only later, so install the release APK the previous step built. Release and
 # debug are signed with the same key, so the drive's install replaces it in
 # place and keeps the granted SMS permission.
-say "- launch probe: installing $(basename "$APK")"
-adb install -r "$APK" > logs/probe-install.log 2>&1 || true
-say "- launch probe install: $(tail -1 logs/probe-install.log)"
-adb shell pm grant "$PKG" android.permission.READ_SMS >> logs/grant.log 2>&1 || true
+say "- launch probe: using APK installed before SMS injection"
+say "- launch probe install: $(tail -1 logs/pretest-install.log)"
 adb logcat -c > /dev/null 2>&1 || true
 say "- launch probe: am start $PKG/.MainActivity"
 adb shell am start -W -n "$PKG/.MainActivity" >> "$S" 2>&1 || true
