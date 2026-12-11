@@ -7,6 +7,9 @@ S="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 
 say() { echo "$*" >> "$S"; echo "$*"; }
 
+# Preserve useful diagnostics even when a guarded step aborts early.
+trap 'rc=$?; say "- emulator script exit: $rc"; mkdir -p logs shots; adb devices > logs/exit-devices.txt 2>&1 || true; adb logcat -d -v threadtime 2>logs/exit-logcat-error.txt | tail -n 12000 > logs/exit-logcat.txt || true; adb exec-out screencap -p > shots/exit-screen.png 2>/dev/null || true; exit "$rc"' EXIT
+
 say "## Emulator run"
 say ""
 say "- apk: $(wc -c < "$APK" | tr -d ' ') bytes"
