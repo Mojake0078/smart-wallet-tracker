@@ -37,8 +37,6 @@ class SmsReceiver : BroadcastReceiver() {
         if (messages.isEmpty()) return
 
         val stamp = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.US)
-        val file = File(context.filesDir, "sms_inbox.jsonl")
-        file.parentFile?.mkdirs()
 
         val lines = StringBuilder()
         // group parts of the same message: same sender + same timestamp
@@ -55,7 +53,7 @@ class SmsReceiver : BroadcastReceiver() {
             lines.append(json.toString()).append('\n')
         }
         if (lines.isNotEmpty()) {
-            file.appendText(lines.toString())
+            SmsInboxStore.append(context, lines.toString())
         }
     }
 }
