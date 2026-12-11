@@ -169,10 +169,11 @@ class EgyptSmsParser {
 
   static String _classifyCategory(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
+    // Transfer keywords take precedence over the generic credit type.
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
       return 'تحويلات';
-    if (type == 'credit') return 'دخل واسترداد';
     }
+    if (type == 'credit') return 'دخل واسترداد';
     if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
       return 'طعام وبقالة';
     }
