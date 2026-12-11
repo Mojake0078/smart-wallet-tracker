@@ -112,7 +112,7 @@ class EgyptSmsParser {
     if (amount <= 0) return null;
 
     final cardMatch = RegExp(
-      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(\d{4})',
+      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
       caseSensitive: false,
     ).firstMatch(sms) ??
         RegExp(
@@ -362,7 +362,7 @@ class DatabaseService {
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
           final hasAlias = (String alias) =>
-              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|$)')
+              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
                   .hasMatch(senderKey);
           if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
             return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
