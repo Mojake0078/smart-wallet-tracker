@@ -85,6 +85,7 @@ jobs:
         run: flutter build apk --release
 
       - name: Show APK
+        if: always()
         run: |
           ls -l build/app/outputs/flutter-apk/
           sha256sum build/app/outputs/flutter-apk/app-release.apk || true
@@ -99,6 +100,7 @@ jobs:
           retention-days: 1
 
       - name: Host facts
+        if: always()
         run: |
           {
             echo "## host"
