@@ -9,6 +9,8 @@
 // is shown as «مش مقروء» instead of a guess.
 import 'package:flutter/material.dart';
 
+import 'money_format.dart';
+
 import 'bank_card_theme.dart';
 
 /// Direction of the money.
@@ -44,19 +46,8 @@ class TransactionCardData {
   final String rawText;
 
   /// `47,700.00` style grouping, always two decimals, no currency symbol.
-  String get amountText {
-    final String fixed = amount.abs().toStringAsFixed(2);
-    final List<String> parts = fixed.split('.');
-    final String whole = parts[0];
-    final StringBuffer out = StringBuffer();
-    for (int i = 0; i < whole.length; i++) {
-      if (i > 0 && (whole.length - i) % 3 == 0) {
-        out.write(',');
-      }
-      out.write(whole[i]);
-    }
-    return '$out.${parts[1]}';
-  }
+  /// التنسيق نفسه اللي بيستخدمه باقي التطبيق في `money_format.dart`.
+  String get amountText => formatMoney(amount.abs(), withCurrency: false);
 }
 
 /// A single transaction card. Sizes are fractions of the available width so it
@@ -143,7 +134,7 @@ class TransactionCard extends StatelessWidget {
           _fact('التاريخ', data.dateText ?? 'مش مقروء'),
           _fact('آخر ٤ أرقام', data.last4 == null ? 'مش مقروء' : '•••• ${data.last4}'),
           if (data.availableLimit != null)
-            _fact('الرصيد المتاح', '${_grouped(data.availableLimit!)} ج.م'),
+            _fact('الرصيد المتاح', formatMoney(data.availableLimit!)),
           if (data.rawText.isNotEmpty) ...<Widget>[
             SizedBox(height: _u(1.6)),
             Divider(color: const Color(0xFF2C3639), height: _u(1.2)),
@@ -201,17 +192,4 @@ class TransactionCard extends StatelessWidget {
     return arabic > latin;
   }
 
-  static String _grouped(double v) {
-    final String fixed = v.toStringAsFixed(2);
-    final List<String> parts = fixed.split('.');
-    final String whole = parts[0];
-    final StringBuffer out = StringBuffer();
-    for (int i = 0; i < whole.length; i++) {
-      if (i > 0 && (whole.length - i) % 3 == 0) {
-        out.write(',');
-      }
-      out.write(whole[i]);
-    }
-    return '$out.${parts[1]}';
-  }
 }

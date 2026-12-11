@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'money_format.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import 'package:notification_listener_service/notification_listener_service.dart';
@@ -1439,6 +1440,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // على الشاشات الضيقة (320dp) الأيقونات بتاكل مساحة العنوان، فبنضغطها
+    // بدل ما العنوان يتقص حرفين.
+    final bool compactHeader = MediaQuery.sizeOf(context).width < 380;
+    final double actionSize = compactHeader ? 32 : 38;
+    final double actionIconSize = compactHeader ? 19 : 22;
     double totalBalance = calculateCashBalance(accounts);
     // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
     // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
@@ -1461,22 +1467,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
         elevation: 0,
         toolbarHeight: 56,
         titleSpacing: 8,
-        title: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              (_currentIndex == 0 ? 'مرحباً، أحمد' : 'الحسابات والبطاقات البنكية'),
-              maxLines: 1,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
-            ),
-          ),
+        // FittedBox.scaleDown كان بيعصر العنوان لحد ما يبقى غير مقروء على 320dp
+        // لما الأدوات بتاخد مساحة الهيدر كلها؛ القص بالنقط أوضح بكتير.
+        title: Text(
+          (_currentIndex == 0 ? 'مرحباً، أحمد' : 'الحسابات والبطاقات البنكية'),
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
         actions: [
-if (kDebugMode)
+if (kDebugMode && !compactHeader)
 IconButton(
   tooltip: 'اختبار إلزامي لـ 1000 رسالة',
-  iconSize: 22,
+  iconSize: actionIconSize,
   padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
   icon: isRunning1000Test
       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
       : const Icon(Icons.speed, color: Color(0xFF10B981)),
@@ -1484,25 +1490,25 @@ IconButton(
 ),
 IconButton(
   tooltip: 'النسخ الاحتياطي واسترداد الرسائل',
-  iconSize: 22,
+  iconSize: actionIconSize,
   padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
   icon: const Icon(Icons.cloud_sync_outlined, color: Color(0xFF10B981)),
   onPressed: _showBackupRestoreModal,
 ),
 IconButton(
   tooltip: 'تبديل الوضع الليلي والنهاري',
-  iconSize: 22,
+  iconSize: actionIconSize,
   padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
   icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
   onPressed: widget.onToggleTheme,
 ),
 IconButton(
   tooltip: 'تفعيل قراءة إشعارات التطبيقات',
-  iconSize: 22,
+  iconSize: actionIconSize,
   padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
   icon: const Icon(Icons.notifications_active_outlined),
   onPressed: () async {
     final granted = await NotificationTrackerService.requestAccess();
@@ -1516,20 +1522,20 @@ IconButton(
 ),
 IconButton(
   tooltip: 'مزامنة رسائل SMS',
-  iconSize: 22,
+  iconSize: actionIconSize,
   padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
   icon: isSyncing
       ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
       : const Icon(Icons.sync),
   onPressed: _syncExistingSmsInbox,
 ),
-if (kDebugMode)
+if (kDebugMode && !compactHeader)
 IconButton(
   tooltip: 'مُحاكي الرسائل البنكية (14 تجربة)',
-  iconSize: 22,
+  iconSize: actionIconSize,
   padding: EdgeInsets.zero,
-  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
   icon: const Icon(Icons.science, color: Colors.amber),
   onPressed: _showSmsSimulatorModal,
 )
@@ -1652,7 +1658,7 @@ IconButton(
               const Text('إجمالي الرصيد المتاح', style: TextStyle(color: Colors.white70, fontSize: 13)),
               const SizedBox(height: 6),
               Text(
-                '${totalBalance.toStringAsFixed(2)} ج.م',
+                formatMoney(totalBalance),
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white),
               ),
@@ -1675,7 +1681,7 @@ IconButton(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: Text('إضافة: +${income.toStringAsFixed(0)} ج.م',
+                              child: Text('إضافة: +${formatMoney(income, decimals: false)}',
                                   style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -1700,7 +1706,7 @@ IconButton(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: Text('خصم: -${expense.toStringAsFixed(0)} ج.م',
+                              child: Text('خصم: -${formatMoney(expense, decimals: false)}',
                                   style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -1849,7 +1855,7 @@ IconButton(
                     ),
                   ),
                   Text(
-                    '${isCredit ? '+' : '-'}${(tx['amount'] as num).toDouble().toStringAsFixed(2)}',
+                    '${isCredit ? '+' : '-'}${formatMoney(tx['amount'] as num, withCurrency: false)}',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -1974,7 +1980,7 @@ IconButton(
                     ),
                   ),
                   Text(
-                    '${(acc['balance'] as num).toDouble().toStringAsFixed(2)} ج.م',
+                    formatMoney(acc['balance'] as num),
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   ),
@@ -2051,7 +2057,7 @@ IconButton(
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        '${(card['balance'] as num).toDouble().toStringAsFixed(2)} ج.م',
+                        formatMoney(card['balance'] as num),
                         textDirection: TextDirection.ltr,
                         maxLines: 1,
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 21),
