@@ -65,4 +65,31 @@ void main() {
     expect(pending.length, 3);
     expect(size < 2000, isTrue);
   });
+  test('a CRC-valid malformed JSON row does not block later journal records', () {
+    final dir = Directory.systemTemp.createTempSync('journal_bad_json_test');
+    final path = '${dir.path}/inbox.journal';
+    final journal = SafeJournal(path);
+    journal.append(JournalRecord('before', <String, dynamic>{'amount': 1}));
+    journal.close();
+
+    const malformed = '{not-json';
+    var crc = 0xFFFFFFFF;
+    for (final unit in malformed.codeUnits) {
+      crc ^= unit;
+      for (var i = 0; i < 8; i++) {
+        crc = (crc & 1) == 1 ? (crc >> 1) ^ 0xEDB88320 : crc >> 1;
+      }
+    }
+    crc = (crc ^ 0xFFFFFFFF) & 0xFFFFFFFF;
+    File(path).writeAsStringSync('$malformed|$crc\\n', mode: FileMode.append);
+
+    final after = SafeJournal(path);
+    after.append(JournalRecord('after', <String, dynamic>{'amount': 2}));
+    final replayed = after.replay();
+    after.close();
+    dir.deleteSync(recursive: true);
+
+    expect(replayed.map((record) => record.id).toList(), <String>['before', 'after']);
+  });
+
 }
