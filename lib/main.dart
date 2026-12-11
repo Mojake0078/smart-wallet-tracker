@@ -8,7 +8,9 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
 import 'app_colors.dart';
+import 'bank_card_theme.dart';
 import 'money_format.dart';
+import 'transaction_card.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
 import 'package:notification_listener_service/notification_listener_service.dart';
@@ -2028,7 +2030,9 @@ IconButton(
         else
           ...transactions.map((tx) {
             final isCredit = tx['type'] == 'credit';
-            return Container(
+            return GestureDetector(
+              onTap: () => _showTransactionDetail(tx),
+              child: Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
@@ -2072,6 +2076,7 @@ IconButton(
                     ),
                   ),
                 ],
+              ),
               ),
             );
           }),
@@ -2151,6 +2156,100 @@ IconButton(
         SnackBar(content: Text('اتحذف الحساب و$deleted معاملة مرتبطة بيه.')),
       );
     }
+  }
+
+  /// لون/اسم البنك اللي بيتعرض في بطاقة المعاملة، من مُرسل الرسالة.
+  /// لو المُرسل مش معروف بنستخدم اسم الحساب نفسه، وما بنخترعش هوية بنك.
+  BankCardTheme _bankThemeForTransaction(
+      Map<String, dynamic> tx, Map<String, dynamic>? account) {
+    final String sender =
+        (tx['source_sender'] ?? '').toString().trim().toLowerCase();
+    String? id;
+    if (sender.contains('cib')) {
+      id = 'cib';
+    } else if (sender.contains('nbe')) {
+      id = 'nbe';
+    } else if (sender.contains('bm') ||
+        sender.contains('misr') ||
+        sender.contains('مصر')) {
+      id = 'banque_misr';
+    } else if (sender.contains('qnb')) {
+      id = 'qnb';
+    } else if (sender.contains('instapay') || sender.contains('ipn')) {
+      id = 'instapay';
+    } else if (sender.contains('vf') || sender.contains('vodafone')) {
+      id = 'vodafone_cash';
+    } else if (sender.contains('alex')) {
+      id = 'alex_bank';
+    }
+    final BankCardTheme? known = id == null ? null : kBankCardThemes[id];
+    if (known != null) return known;
+    final String label =
+        (account?['bank_name'] ?? tx['source_sender'] ?? 'غير معروف').toString();
+    return BankCardTheme(
+      id: 'unknown',
+      nameAr: label,
+      nameEn: label,
+      primary: const Color(0xFF37474F),
+      secondary: const Color(0xFF263238),
+      pattern: CardPattern.diagonalLines,
+      logoLetters: label.length <= 3 ? label : label.substring(0, 3),
+      source: ThemeSource.estimate,
+      sourceNote: 'مفيش هوية محفوظة للمُرسل ده، فاستخدمنا لون محايد.',
+    );
+  }
+
+  /// تفاصيل المعاملة: بتفتح بطاقة المعاملة الكاملة (نفس الرسالة الأصلية
+  /// والأرقام زي ما البنك بعتها) بدل ما الصف المختصر يخبي حاجة.
+  Future<void> _showTransactionDetail(Map<String, dynamic> tx) async {
+    Map<String, dynamic>? account;
+    for (final a in accounts) {
+      if (a['id'] == tx['account_id']) {
+        account = a;
+        break;
+      }
+    }
+    final DateTime? when = DateTime.tryParse(
+        (tx['received_at'] ?? tx['created_at'] ?? '').toString());
+    String two(int v) => v.toString().padLeft(2, '0');
+    final TransactionCardData data = TransactionCardData(
+      bankTheme: _bankThemeForTransaction(tx, account),
+      amount: (tx['amount'] as num).toDouble(),
+      direction:
+          tx['type'] == 'credit' ? TxDirection.income : TxDirection.expense,
+      merchant: tx['title']?.toString(),
+      dateText:
+          when == null ? null : '${two(when.day)}/${two(when.month)}/${when.year}',
+      timeText: when == null ? null : '${two(when.hour)}:${two(when.minute)}',
+      last4: account?['last4']?.toString(),
+      rawText: (tx['raw_sms'] ?? '').toString(),
+    );
+    final double cardWidth = MediaQuery.sizeOf(context).width - 32;
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('تفاصيل المعاملة',
+                  style:
+                      TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 12),
+              TransactionCard(data: data, width: cardWidth),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   /// تعديل حساب: لو الأرقام زي ما هي بنعدّل في مكانه، ولو اتغيرت بنقفل القديم
