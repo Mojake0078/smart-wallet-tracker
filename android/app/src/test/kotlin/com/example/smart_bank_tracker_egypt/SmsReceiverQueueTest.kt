@@ -7,13 +7,17 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 import java.io.File
 import java.nio.file.Files
 
 /**
  * Item 31/42 of REPAIR_CHECKLIST: what the receiver writes to the durable queue
- * while the app is closed. Runs on a plain JVM against a temporary directory.
+ * while the app is closed. Uses a temporary directory, and Robolectric for the
+ * real org.json implementation.
  */
+@RunWith(RobolectricTestRunner::class)
 class SmsReceiverQueueTest {
     private lateinit var dir: File
 
