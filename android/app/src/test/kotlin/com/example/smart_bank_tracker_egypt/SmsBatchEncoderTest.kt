@@ -4,12 +4,16 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * Item 32/33/42 of REPAIR_CHECKLIST: multipart assembly, the original
  * timestamp and source, and messages from different senders in the same
- * millisecond. Pure JVM logic, no Android runtime needed.
+ * millisecond. Runs under Robolectric because the encoder uses org.json, whose
+ * android.jar stub throws in a plain unit test.
  */
+@RunWith(RobolectricTestRunner::class)
 class SmsBatchEncoderTest {
 
     private fun records(parts: List<SmsPart>): List<JSONObject> =
