@@ -3,10 +3,13 @@ import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import 'db_isolation.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+  setUpAll(isolateTestDatabases);
 
   test('v1 to v2 migration preserves records and initializes new metadata', () async {
     final db = await databaseFactory.openDatabase(
