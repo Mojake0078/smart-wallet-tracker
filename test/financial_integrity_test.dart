@@ -123,6 +123,41 @@ void main() {
     expect(importedAt, isNot(olderEvent));
   });
 
+  test('delayed historical debit is saved without replaying against current balance', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 900,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
+    final oldEvent = DateTime.now().subtract(const Duration(days: 2));
+
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: oldEvent), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 900);
+    final transaction = (await db.getTransactions()).single;
+    expect(transaction['received_at'], oldEvent.toIso8601String());
+    expect(transaction['account_id'], account['id']);
+  });
+
+  test('recent SMS still updates account balance normally', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
+
+    expect(await db.processIncomingSms('NBE', sms), isTrue);
+    expect((await db.getAccounts()).single['balance'], 900);
+  });
+
   test('same SMS event timestamp is deduplicated across separate import attempts', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
