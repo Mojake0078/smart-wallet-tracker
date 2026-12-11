@@ -30,12 +30,12 @@ class SmsInboxStoreTest {
 
     @Test
     fun newMessagesRemainQueuedWhenAnOlderBatchIsBeingProcessed() {
-        SmsInboxStore.append(context, """{"body":"old"}\n""")
+        SmsInboxStore.append(context, """{"body":"old"}""" + "\n")
         val firstBatch = SmsInboxStore.take(context)
         assertTrue(firstBatch.contains("\"old\""))
 
         // A new SMS arrives after take() moved the old queue to processing.
-        SmsInboxStore.append(context, """{"body":"new"}\n""")
+        SmsInboxStore.append(context, """{"body":"new"}""" + "\n")
 
         // Acknowledging the old batch must not delete the newly arrived SMS.
         assertTrue(SmsInboxStore.acknowledge(context))
@@ -46,7 +46,7 @@ class SmsInboxStoreTest {
 
     @Test
     fun unacknowledgedBatchIsReturnedAgainForRecovery() {
-        SmsInboxStore.append(context, """{"body":"retry"}\n""")
+        SmsInboxStore.append(context, """{"body":"retry"}""" + "\n")
 
         val firstRead = SmsInboxStore.take(context)
         val secondRead = SmsInboxStore.take(context)
@@ -61,7 +61,7 @@ class SmsInboxStoreTest {
         try {
             val futures = (0 until 40).map { index ->
                 workers.submit {
-                    SmsInboxStore.append(context, """{"id":$index}\n""")
+                    SmsInboxStore.append(context, """{"id":$index}""" + "\n")
                 }
             }
             futures.forEach { it.get(10, TimeUnit.SECONDS) }
@@ -76,7 +76,7 @@ class SmsInboxStoreTest {
             .toList()
         assertEquals(40, records.size)
         assertEquals((0 until 40).toSet(), records.map { record ->
-            Regex(""""id":(\\d+)""").find(record)!!.groupValues[1].toInt()
+            Regex(""""id":(\d+)""").find(record)!!.groupValues[1].toInt()
         }.toSet())
     }
 
