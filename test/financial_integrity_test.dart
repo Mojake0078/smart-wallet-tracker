@@ -189,6 +189,43 @@ void main() {
   });
 
 
+  test('backup restore rejects transactions linked to missing accounts atomically', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+
+    const backup = '''
+    {
+      "accounts": [
+        {
+          "id": 71,
+          "bank_name": "NBE",
+          "account_type": "bank_account",
+          "last4": "7788",
+          "balance": 1250.0
+        }
+      ],
+      "transactions": [
+        {
+          "account_id": 999,
+          "title": "Orphan transaction",
+          "type": "debit",
+          "amount": 100.0,
+          "category": "مصاريف عامة",
+          "raw_sms": "test sms",
+          "created_at": "2026-12-10T12:00:00.000"
+        }
+      ]
+    }
+    ''';
+
+    await expectLater(
+      db.restoreBackupJson(backup),
+      throwsA(isA<FormatException>()),
+    );
+    expect(await db.getAccounts(), isEmpty);
+    expect(await db.getTransactions(), isEmpty);
+  });
+
   test('backup export and restore preserves accounts and transaction links', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
