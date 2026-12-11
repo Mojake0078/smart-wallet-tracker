@@ -44,5 +44,8 @@ flutter {
 
 dependencies {
     testImplementation "junit:junit:4.13.2"
+    // Robolectric needs bouncycastle at runtime, so it stays on the test
+    // classpath; gradle.properties skips it in jetifier instead, because
+    // jetifier cannot rewrite Java 21 class files.
     testImplementation "org.robolectric:robolectric:4.13"
 }
