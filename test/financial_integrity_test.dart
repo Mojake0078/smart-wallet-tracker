@@ -146,8 +146,9 @@ void main() {
   });
 
   test('delayed live SMS still updates balance when not a historical inbox import', () async {
-    final db = await DatabaseService.openForTesting();
-    await db.createAccount(
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
       bankName: 'NBE',
       accountType: 'bank_account',
       last4: '1234',
@@ -161,7 +162,6 @@ void main() {
       receivedAt: oldEvent,
     ), isTrue);
     expect((await db.getAccounts()).single['balance'], 900);
-    await db.closeForTesting();
   });
 
   test('recent SMS still updates account balance normally', () async {
