@@ -84,7 +84,7 @@ class SmsReceiver : BroadcastReceiver() {
                 .put("received_at", stamp.format(Date(parts.first().timestampMillis)))
                 .put("parts", parts.size)
                 .put("source", "sms_receiver")
-            lines.append(json.toString()).append('\\n')
+            lines.append(json.toString()).append('\n')
         }
         return lines.toString()
     }
