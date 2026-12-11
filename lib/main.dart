@@ -338,12 +338,14 @@ class DatabaseService {
         limit: 1,
       );
       if (existing.isNotEmpty) return false;
-      // Keep exact-body protection for records created before sender metadata existed.
+      // Legacy rows have no sender identity. Only suppress a matching body
+      // when its preserved creation time is near this SMS; a global text-only
+      // match can hide a legitimate transaction from another bank or date.
       final legacy = await txn.query(
         'transactions',
         columns: ['id'],
-        where: 'raw_sms = ? AND source_sender IS NULL',
-        whereArgs: [parsed.normalizedRawSms],
+        where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
+        whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
       if (legacy.isNotEmpty) return false;
