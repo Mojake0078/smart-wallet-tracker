@@ -42,32 +42,6 @@ LISTENER_COMPONENT="com.example.smart_bank_tracker_egypt/notification.listener.s
 adb shell cmd notification allow_listener "$LISTENER_COMPONENT" >> logs/grant.log 2>&1 || true
 adb shell settings get secure enabled_notification_listeners | tr -d '\\r' | tee -a logs/grant.log
 
-# Inject a bank SMS only after the installed receiver can receive it.
-adb emu sms send 01012345678 "CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR. الرصيد المتاح 4750.00 EGP" 2>&1 | tee logs/sms.log || true
-sleep 6
-adb shell content query --uri content://sms/inbox 2>&1 | tail -3 | tee -a logs/inbox.log || true
-say "- inbox rows: $(adb shell content query --uri content://sms/inbox 2>/dev/null | wc -l | tr -d ' ')"
-
-DEV=$(adb devices | awk 'NR==2{print $1}')
-say "- drive target device: $DEV"
-
-# The APK builds leave gradle daemons holding memory; the emulator needs it
-# more, and an OOM here kills the device in the middle of the test.
-(cd android && ./gradlew --stop) > /dev/null 2>&1 || true
-pkill -f GradleDaemon > /dev/null 2>&1 || true
-sleep 2
-
-# Fail fast when the device is not up: otherwise flutter drive waits out its
-# whole timeout on a dead emulator and the run looks like a slow test.
-state=$(adb get-state 2>&1 | tr -d '\r')
-boot=$(adb shell getprop sys.boot_completed 2>&1 | tr -d '\r')
-if [ "$state" != "device" ] || [ "$boot" != "1" ]; then
-  say "- ABORT before drive: adb state=$state boot_completed=$boot"
-  adb devices >> "$S" 2>&1 || true
-  exit 1
-fi
-say "- device ready before drive (state=$state boot=$boot)"
-
 # Probe the app itself before spending the drive's 40-minute budget on it:
 # flutter drive installs the APK and then waits silently for the VM service,
 # so a launch crash looks exactly like a hang. Starting the activity here and
@@ -92,7 +66,48 @@ if [ -z "$probe_pid" ]; then
   say '```'
   exit 1
 fi
-adb shell am force-stop "$PKG" > /dev/null 2>&1 || true
+
+# Leave the package launched but with no process before injecting the SMS.
+# Android delivers no implicit broadcast to a package in the stopped state,
+# and a package stays in that state until it is launched once - a freshly
+# installed app is. am force-stop would put it back into that state, so the
+# process is backgrounded and killed instead: the SMS_RECEIVED broadcast then
+# starts the receiver in a new process, which is the path the durable queue
+# exists for.
+adb shell input keyevent KEYCODE_HOME > /dev/null 2>&1 || true
+sleep 2
+adb shell am kill "$PKG" > /dev/null 2>&1 || true
+sleep 2
+say "- receiver target: pid after kill=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+
+# Inject the bank SMS only now: the receiver is registered, the package is out
+# of the stopped state, and no process is running to drain the queue first.
+adb emu sms send 01012345678 "CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR. الرصيد المتاح 4750.00 EGP" 2>&1 | tee logs/sms.log || true
+sleep 6
+adb shell content query --uri content://sms/inbox 2>&1 | tail -3 | tee -a logs/inbox.log || true
+say "- inbox rows: $(adb shell content query --uri content://sms/inbox 2>/dev/null | wc -l | tr -d ' ')"
+say "- receiver process after SMS: pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')"
+
+DEV=$(adb devices | awk 'NR==2{print $1}')
+say "- drive target device: $DEV"
+
+# The APK builds leave gradle daemons holding memory; the emulator needs it
+# more, and an OOM here kills the device in the middle of the test.
+(cd android && ./gradlew --stop) > /dev/null 2>&1 || true
+pkill -f GradleDaemon > /dev/null 2>&1 || true
+sleep 2
+
+# Fail fast when the device is not up: otherwise flutter drive waits out its
+# whole timeout on a dead emulator and the run looks like a slow test.
+state=$(adb get-state 2>&1 | tr -d '\r')
+boot=$(adb shell getprop sys.boot_completed 2>&1 | tr -d '\r')
+if [ "$state" != "device" ] || [ "$boot" != "1" ]; then
+  say "- ABORT before drive: adb state=$state boot_completed=$boot"
+  adb devices >> "$S" 2>&1 || true
+  exit 1
+fi
+say "- device ready before drive (state=$state boot=$boot)"
+
 
 # the whole test run happens inside the app process, driven by WidgetTester
 # stdbuf keeps the drive output line-buffered so the CI log shows progress
