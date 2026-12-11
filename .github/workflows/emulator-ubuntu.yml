@@ -60,6 +60,9 @@ jobs:
           flutter --version
           flutter pub get
 
+      # This job exists to install the APK, run the integration test and
+      # capture screenshots. Unit suites run in their own workflow and gate
+      # there, so a red unit test must not stop the emulator from starting.
       - name: Focused parser tests
         run: |
           set -euxo pipefail
@@ -110,6 +113,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Emulator steps
+        if: always()
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -127,12 +131,13 @@ jobs:
 
       - name: Post-emulator diagnostics
         if: always()
+        timeout-minutes: 10
         run: |
           {
             echo "## post-emulator diagnostics"
             echo '```'
-            adb devices 2>&1 || true
-            adb shell getprop sys.boot_completed 2>&1 || true
+            timeout 60 adb devices 2>&1 || true
+            timeout 60 adb shell getprop sys.boot_completed 2>&1 || true
             ls -la "$RUNNER_TEMP" 2>&1 | head -40
             find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' -printf '%p %s bytes\n' 2>&1 | head -20
             for f in $(find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' 2>/dev/null | head -4); do
@@ -144,15 +149,16 @@ jobs:
 
       - name: Capture final emulator diagnostics
         if: always()
+        timeout-minutes: 10
         run: |
           mkdir -p diagnostics
           {
             echo "utc=$(date -u +%FT%TZ)"
             echo "runner_temp=$RUNNER_TEMP"
-            adb devices -l 2>&1 || true
-            adb shell getprop sys.boot_completed 2>&1 || true
-            adb shell pidof com.example.smart_bank_tracker_egypt 2>&1 || true
-            adb logcat -d -v threadtime 2>&1 | tail -n 12000 || true
+            timeout 60 adb devices -l 2>&1 || true
+            timeout 60 adb shell getprop sys.boot_completed 2>&1 || true
+            timeout 60 adb shell pidof com.example.smart_bank_tracker_egypt 2>&1 || true
+            timeout 120 adb logcat -d -v threadtime 2>&1 | tail -n 12000 || true
             find logs shots -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>&1 || true
           } > diagnostics/final-emulator-diagnostics.txt
 
@@ -176,6 +182,7 @@ jobs:
 
       - name: Trim logs
         if: always()
+        timeout-minutes: 5
         run: bash .github/scripts/trim-logs.sh logs
 
       - name: Upload logs
