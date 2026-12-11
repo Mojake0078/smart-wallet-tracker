@@ -2,10 +2,12 @@ package com.example.smart_bank_tracker_egypt
 
 import android.content.Context
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.charset.StandardCharsets
 
 /**
  * Serializes SMS queue append/drain/ack operations in the app process.
- * SmsReceiver and MainActivity run in the same Android application process.
+ * The manifest does not assign either component to a separate android:process.
  */
 object SmsInboxStore {
     private const val SOURCE = "sms_inbox.jsonl"
@@ -16,7 +18,11 @@ object SmsInboxStore {
         if (lines.isEmpty()) return
         val file = File(context.filesDir, SOURCE)
         file.parentFile?.mkdirs()
-        file.appendText(lines)
+        FileOutputStream(file, true).use { output ->
+            output.write(lines.toByteArray(StandardCharsets.UTF_8))
+            // Flush the queue record to storage before the receiver returns.
+            output.fd.sync()
+        }
     }
 
     @Synchronized
