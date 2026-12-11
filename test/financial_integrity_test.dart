@@ -188,4 +188,70 @@ void main() {
     expect(await db.getTransactions(), isEmpty);
   });
 
+
+  test('backup export and restore preserves accounts and transaction links', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '7788',
+      initialBalance: 1250,
+    );
+
+    const sms =
+        'تم خصم مبلغ 100.00 جم من بطاقتك ***7788 لدى CARREFOUR. رصيدك الحالي 1150.00 جم';
+    expect(
+      await db.processIncomingSms(
+        'NBE',
+        sms,
+        receivedAt: DateTime.utc(2026, 12, 10, 12),
+      ),
+      isTrue,
+    );
+
+    final originalAccounts = await db.getAccounts();
+    final originalTransactions = await db.getTransactions();
+    final backup = await db.exportBackupJson();
+    await db.clearAllForTesting();
+
+    final restoredCount = await db.restoreBackupJson(backup);
+    final restoredAccounts = await db.getAccounts();
+    final restoredTransactions = await db.getTransactions();
+
+    expect(restoredCount, 1);
+    expect(restoredAccounts, hasLength(1));
+    expect(restoredTransactions, hasLength(1));
+    expect(restoredAccounts.single['bank_name'], originalAccounts.single['bank_name']);
+    expect(restoredAccounts.single['balance'], originalAccounts.single['balance']);
+    expect(restoredTransactions.single['raw_sms'], originalTransactions.single['raw_sms']);
+    expect(restoredTransactions.single['source_sender'], 'nbe');
+    expect(restoredTransactions.single['account_id'], restoredAccounts.single['id']);
+  });
+
+  test('restoring the same backup twice does not duplicate transactions', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'CIB',
+      accountType: 'credit_card',
+      last4: '4456',
+      initialBalance: 23002,
+    );
+    expect(
+      await db.processIncomingSms(
+        'CIB',
+        'Your credit card XXX-4456 was charged for EGP3399. Your available limit is now 19603',
+        receivedAt: DateTime.utc(2026, 12, 10, 13),
+      ),
+      isTrue,
+    );
+    final backup = await db.exportBackupJson();
+    await db.clearAllForTesting();
+
+    expect(await db.restoreBackupJson(backup), 1);
+    expect(await db.restoreBackupJson(backup), 0);
+    expect(await db.getAccounts(), hasLength(1));
+    expect(await db.getTransactions(), hasLength(1));
+  });
 }
