@@ -968,22 +968,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _syncExistingSmsInbox() async {
     setState(() => isSyncing = true);
-    var permission = await Permission.sms.status;
-    if (!permission.isGranted) {
-      permission = await Permission.sms.request();
-    }
-
-    if (permission.isPermanentlyDenied) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('إذن قراءة الرسائل مرفوض نهائياً؛ يرجى تفعيله من إعدادات التطبيق.')),
-        );
+    // من غير finally، أي استثناء من قراءة صندوق الرسائل (بيحصل على أجهزة
+    // معينة) كان بيسيب أيقونة المزامنة بتلف للأبد ومن غير أي رسالة.
+    try {
+      var permission = await Permission.sms.status;
+      if (!permission.isGranted) {
+        permission = await Permission.sms.request();
       }
-      setState(() => isSyncing = false);
-      return;
-    }
 
-    if (permission.isGranted) {
+      if (permission.isPermanentlyDenied) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('إذن قراءة الرسائل مرفوض نهائياً؛ يرجى تفعيله من إعدادات التطبيق.')),
+          );
+        }
+        return;
+      }
+
+      if (!permission.isGranted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('مزامنة الرسائل محتاجة إذن قراءة الرسائل.')),
+          );
+        }
+        return;
+      }
+
       final SmsQuery query = SmsQuery();
       final List<SmsMessage> messages = await query.querySms(
         kinds: [SmsQueryKind.inbox],
@@ -1007,8 +1017,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SnackBar(content: Text('تمت مزامنة $processedCount معاملة بنكية جديدة!')),
         );
       }
+    } catch (e) {
+      debugPrint('SYNC_FAILED >>> $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('فشلت مزامنة الرسائل. جرّب تاني، ولو المشكلة استمرت اقفل التطبيق وافتحه.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isSyncing = false);
     }
-    setState(() => isSyncing = false);
   }
 
   Future<void> _runMandatory1000MessagesTest() async {
