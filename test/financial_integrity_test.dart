@@ -61,6 +61,45 @@ void main() {
     expect(await db.getTransactions(), hasLength(2));
   });
 
+  test('legacy duplicate protection is limited to the original time window', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+    final oldTime = DateTime.utc(2020, 1, 1);
+    final database = await db.database;
+    await database.insert('transactions', {
+      'title': 'CARREFOUR',
+      'type': 'debit',
+      'amount': 100.0,
+      'category': 'مصاريف عامة',
+      'raw_sms': sms,
+      'created_at': oldTime.toIso8601String(),
+    });
+    expect(
+      await db.processIncomingSms('CIB', sms, receivedAt: DateTime.utc(2026, 12, 11)),
+      isTrue,
+    );
+    expect(await db.getTransactions(), hasLength(2));
+  });
+
+  test('legacy duplicate inside the time window is still suppressed', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+    final eventTime = DateTime.utc(2026, 12, 11, 12);
+    final database = await db.database;
+    await database.insert('transactions', {
+      'title': 'CARREFOUR',
+      'type': 'debit',
+      'amount': 100.0,
+      'category': 'مصاريف عامة',
+      'raw_sms': sms,
+      'created_at': eventTime.toIso8601String(),
+    });
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
+    expect(await db.getTransactions(), hasLength(1));
+  });
+
   test('credit limit is not parsed as a cash balance', () {
     final parsed = EgyptSmsParser.parse(
       'CIB',
