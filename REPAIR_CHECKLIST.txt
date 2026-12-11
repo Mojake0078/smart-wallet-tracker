@@ -4,7 +4,7 @@
 Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 آخر تحديث: 2026-12-11
 نظام التوثيق: سجل مركزي تراكمي؛ يُحدّث بعد كل أمر/دفعة تنفيذ، مع فصل التنفيذ عن التحقق.
-آخر commit موثق: f08246e (HEAD لفرع fix/financial-integrity-p0 عند تحديث هذه القائمة، 2026-12-11 22:47)
+آخر commit موثق: 58ea74d (HEAD لفرع fix/financial-integrity-p0 قبل تحديث هذه القائمة، 2026-12-11 23:40)
 
 مفتاح الحالة:
 [جزئي] توجد تعديلات/اختبارات أو مراجعة، لكن لم يثبت اكتمالها وتشغيلها بنجاح.
@@ -53,7 +53,7 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 35. [جزئي] نقل ملف الانتظار إلى ملف processing ثم حذفه بعد المعالجة.
 36. [جزئي] إعادة معالجة ملف processing عند انقطاع التطبيق قبل التأكيد.
 37. [جزئي] إيقاف حلقة الاستيراد عند فشل ackInbox بدلاً من الدوران على الدفعة نفسها.
-38. [جزئي] إضافة مزامنة داخل العملية بين الكتابة والنقل والتأكيد عبر SmsInboxStore؛ تحتاج اختبار Android فعلي/محاكي.
+38. [قيد التحقق - 2026-12-11] إضافة مزامنة داخل العملية بين الكتابة والنقل والتأكيد عبر SmsInboxStore. الدليل الجزئي: Run #187 / ID 48878755894 (work/checklist-finance، commit 7e19a61) الخطوة 13 «Android SMS inbox unit tests» نجحت، أي أن SmsInboxStoreTest مرّ على CI. لم يُثبت بعد على محاكي/جهاز: فروع ui/tests/sms ما زالت تفشل في نفس الخطوة (#184، #185، #186)، وخطوة المحاكي على #187 لم تكن قد انتهت وقت التحديث.
 39. [معلق] اختبار وصول رسائل متزامنة أثناء takeInbox وackInbox للتأكد من عدم فقدها.
 40. [معلق] اختبار تشغيل BroadcastReceiver وMainActivity في ظروف الإغلاق وإعادة التشغيل وامتلاء التخزين.
 41. [قيد التحقق] منع تأكيد دفعة تحتوي سجل JSONL تالفاً، مع كتابة ذرية للملف؛ يلزم اختبار Android فعلي/محاكي وفحص سلوك rename على التخزين المستهدف.
@@ -85,24 +85,25 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 63. [جزئي] اختبارات سلامة مالية؛ ملف financial_integrity_test.dart يحتوي حالياً 31 اختباراً.
 64. [جزئي] اختبارات sms_inbox.dart، بما فيها JSONL والرسائل المكررة والأداء.
 65. [جزئي] اختبارات ترحيل قاعدة البيانات.
-66. [جزئي - 2026-12-11] تشغيل جميع اختبارات Flutter محلياً أو عبر CI والتأكد من نجاحها. الدليل: Run #160 (work/checklist-tests، commit 54db512) الخطوة 12 «Full Flutter test suite» نجحت 97/97. لكن ليست خضراء على كل الفروع: Run #163 (work/checklist-ui، bf56e8e) 92/96، Run #164 (work/checklist-sms، 45e0093) 99/103، وعلى هذا الفرع Run #162 (f08246e) تفشل الخطوة 11 «Focused parser tests» قبل تشغيل أي اختبار.
-67. [جزئي - 2026-12-11] تشغيل اختبارات Android Emulator والتقاط السجلات والصور. الدليل: Run #16 (ID 48867886784، work/checklist-tests، 54db512) شغّل المحاكي فعلاً ورفع اللوجات، لكن اختبارات الجهاز: 4 نجحت و1 فشل («inbox sync of an injected bank sms»، integration_test/app_test.dart:255)، فانتهت الخطوة 15 «Emulator steps» بـfailure. الصور ناقصة: takeScreenshot فشل («Could not copy the pixels, result was 3») وadb screencap أنتج صورتين فقط (shots/adb-202746.png وshots/adb-202756.png)؛ لقطة تقرير 1000 رسالة غير موجودة.
-68. [منفذ - 2026-12-11] إنتاج APK إصدار وتثبيته وتشغيله والتحقق من عدم وجود أخطاء. الدليل: Run #16 الخطوات 9 و10 و11 (Build release APK / Show APK / Upload APK) نجحت: build/app/outputs/flutter-apk/app-release.apk بحجم 21,052,195 بايت وsha256 e743bbcfddce61018f87212b185406db7310f005bb8e4757cac9102e044735fe. ثم adb install -r نجح، وam start أنتج pid=1662 والتطبيق ظل يعمل بدون crash. استثناء مسجَّل: اختبار integration لمسار واردات SMS فشل في نفس التشغيل (مسجَّل في بنود SMS وفي السجل)، فسلامة البناء والتثبيت والتشغيل مثبتة، ومسار SMS ليس كذلك.
+66. [جزئي - 2026-12-11] تشغيل جميع اختبارات Flutter محلياً أو عبر CI والتأكد من نجاحها. الدليل: Run #160 (work/checklist-tests، commit 54db512) الخطوة 12 «Full Flutter test suite» نجحت 97/97. لكن ليست خضراء على كل الفروع: Run #163 (work/checklist-ui، bf56e8e) 92/96، Run #164 (work/checklist-sms، 45e0093) 99/103، وعلى هذا الفرع Run #162 (f08246e) تفشل الخطوة 11 «Focused parser tests» قبل تشغيل أي اختبار. تحديث 2026-12-11: Run #187 (work/checklist-finance، 7e19a61) الخطوتان 11 «Focused parser tests» و12 «Full Flutter test suite» نجحتا. لكنه ليس أخضر على كل الفروع: #185 (work/checklist-tests، 91e7eab) فشل في الخطوة 12 بعد 12 ثانية، و#184 (ui) فشل في 13، و#186 (sms) فشل في 13.
+67. [جزئي - 2026-12-11] تشغيل اختبارات Android Emulator والتقاط السجلات والصور. الدليل: Run #16 (ID 48867886784، work/checklist-tests، 54db512) شغّل المحاكي فعلاً ورفع اللوجات، لكن اختبارات الجهاز: 4 نجحت و1 فشل («inbox sync of an injected bank sms»، integration_test/app_test.dart:255)، فانتهت الخطوة 15 «Emulator steps» بـfailure. الصور ناقصة: takeScreenshot فشل («Could not copy the pixels, result was 3») وadb screencap أنتج صورتين فقط (shots/adb-202746.png وshots/adb-202756.png)؛ لقطة تقرير 1000 رسالة غير موجودة. تحديث 2026-12-11: في التشغيلات #184 و#185 و#186 جرت الخطوة 18 «Emulator steps» فعلاً بفضل if: always() لكنها انتهت failure، ثم علقت الخطوة 20 «Capture final emulator diagnostics» أكثر من 15 دقيقة ولم تُرفع أي أرتيفاكتات (screenshots/logs) لهذه التشغيلات الثلاثة. في #187 (finance) جرت الخطوة 18 وكانت قيد التشغيل وقت التحديث.
+72. [جزئي - 2026-12-11] التحقق من ترميز معرفات SMS باستخدام Base64url. الدليل: اختبار التثبيت موجود على work/checklist-tests (commit d7911f7) ويمر داخل Run #160 الخطوة 12 (97/97)، لكنه غير مثبت على هذا الفرع ولا على work/checklist-ui أو work/checklist-sms.
+73. [معلق] تحقق نهائي من تثبيت التطبيق وتشغيله على جهاز Android حقيقي. لا يوجد جهاز متصل، والمحاكي لا يُعد بديلاً عن جهاز حقيقي.
+68. [منفذ - 2026-12-11] إنتاج APK إصدار وتثبيته وتشغيله والتحقق من عدم وجود أخطاء. الدليل: Run #16 الخطوات 9 و10 و11 (Build release APK / Show APK / Upload APK) نجحت: build/app/outputs/flutter-apk/app-release.apk بحجم 21,052,195 بايت وsha256 e743bbcfddce61018f87212b185406db7310f005bb8e4757cac9102e044735fe. ثم adb install -r نجح، وam start أنتج pid=1662 والتطبيق ظل يعمل بدون crash. استثناء مسجَّل: اختبار integration لمسار واردات SMS فشل في نفس التشغيل (مسجَّل في بنود SMS وفي السجل)، فسلامة البناء والتثبيت والتشغيل مثبتة، ومسار SMS ليس كذلك. تحديث 2026-12-11: Run #187 / ID 48878755894 (work/checklist-finance، 7e19a61) الخطوات 14 «Build release APK» و15 «Show APK» و16 «Upload APK» و17 «Host facts» نجحت كلها، والأرتيفاكت apk مرفوع بحجم 20,881,642 بايت (artifact id 16570924300).
 69. [منفذ - 2026-12-11] جمع ثلاث لقطات للمحاكي: قبل الاختبار، تقرير 1000 رسالة، وبعد الاختبار. الصور محفوظة في test/shots/: 01-dashboard-before.png (لوحة التحكم قبل الاختبار، إجمالي مصروف 250 ج.م)، 02-report-1000.png (تقرير الاختبار الإلزامي: 1000 رسالة، 900 صالحة ومحللة، 100 مستبعدة OTP/مرفوضة، 900 معاملة جديدة محفوظة، 0 مكررة، زمن التنفيذ 73172 مللي ثانية)، 03-dashboard-after-1000.png (لوحة التحكم بعد الاختبار، صافي -151750 ج.م وتوزيع فئات 34% / 17% / 50%). مصدر الصور: فرع ci-shots عند commit 268fd018efda2395ec330f363d5ae2f8710151b5 (الفرع حُذف بعد حفظ الصور في هذا الفرع). ملاحظة 2026-12-11: لقطات تشغيل Run #16 على المحاكي نجحت منها اثنتان فقط عبر adb (shots/adb-202746.png وshots/adb-202756.png)؛ لقطة تقرير 1000 رسالة لم تُلتقط لأن takeScreenshot فشل، والـrun المخصص لالتقاط الثلاث هو #18 على 77d8a69.
 70. [منفذ - 2026-12-11] اختبار سيناريو 1000 رسالة. الدليل: Run #16 (ID 48867886784) الخطوة 15 «Emulator steps»، سطر اللوج: RESULT_PROGRESSIVE total=1000 parsed_valid=900 filtered_out=100 saved_new=900 duplicates_ignored=0 elapsed_ms=22571.
 71. [منفذ - 2026-12-11] إصلاح مشكلة totalBalance بقيمة 0.00 في سيناريو 1000 رسالة. الدليل: نفس التشغيل Run #16، سطر RESULT_1000 يعرض «إجمالي الرصيد المتاح || 1924681.50 ج.م» مع صافي ديسمبر -151500 ج.م، أي أن الرصيد لم يظهر 0.00.
-72. [جزئي - 2026-12-11] التحقق من ترميز معرفات SMS باستخدام Base64url. الدليل: اختبار التثبيت موجود على work/checklist-tests (commit d7911f7) ويمر داخل Run #160 الخطوة 12 (97/97)، لكنه غير مثبت على هذا الفرع ولا على work/checklist-ui أو work/checklist-sms.
-73. [معلق] تحقق نهائي من تثبيت التطبيق وتشغيله على جهاز Android حقيقي. لا يوجد جهاز متصل، والمحاكي لا يُعد بديلاً عن جهاز حقيقي.
 
 سادساً: حالة CI الحالية
 - الحجب القديم (فشل قبل تخصيص runner) انتهى بعد تحويل المستودع إلى public في 2026-12-11؛ التشغيلات الآن تُسند لها runners وتنفّذ الخطوات فعلياً.
-- هذا الفرع (fix/financial-integrity-p0): Run #162 / ID 48872480683 على f08246e — failure عند الخطوة 11 «Focused parser tests»: test/financial_integrity_test.dart:149 ينادي DatabaseService.openForTesting وهي غير معرّفة على هذا الفرع.
-- work/checklist-tests: Run #160 / ID 48866865219 على 54db512 — الخطوة 12 «Full Flutter test suite» نجحت 97/97، ثم failure عند الخطوة 13 «Android SMS inbox unit tests» بثلاثة assertion failures في SmsInboxStoreTest (سطور 35 و55 و77).
-- work/checklist-ui: Run #163 / ID 48872655714 على bf56e8e — failure عند الخطوة 12: 92/96، والفاشل ui_capture_test (320/360/411 dp، صور golden أساسية غير موجودة) وparser_v2_compare_test.
-- work/checklist-sms: Run #164 / ID 48872712812 على 45e0093 — failure عند الخطوة 12: 99/103، والفاشل parser_v2_compare_test وparser_accuracy_test واختباران في financial_integrity_test.
-- main: Run #154 / ID 48861563209 على c1941f3 — failure عند الخطوة 10 «Flutter test».
-- تشغيل المحاكي: Run #16 / ID 48867886784 على work/checklist-tests (54db512) — بناء APK نجح، والتثبيت والتشغيل نجحا، واختبار 1000 رسالة نجح، ثم failure عند الخطوة 15 «Emulator steps» بسبب فشل اختبار integration «inbox sync of an injected bank sms» (app_test.dart:255).
-- قيد إجرائي: دفع تعديلات ملفات .github/workflows عبر الـtoken المخصص مرفوض (نطاق workflow غير ممنوح)، لذلك تُعدَّل ملفات workflow من واجهة GitHub.
+- إصلاح workflow المحاكي (2026-12-11): continue-on-error أُزيل من خطوات الاختبار (كان موجوداً على work/checklist-ui وحده)، وأُضيف if: always() على «Emulator steps» على ui (b440dec) وsms (0b57605) وfinance (7e19a61) وtests (91e7eab)، وأُضيف مشغّل push للفرع work/checklist-* على tests. الدليل: Run #185 ولّد نفسه بالـpush trigger، وفي #184/#185/#186/#187 جرت «Emulator steps» بعد فشل خطوات الاختبار.
+- work/checklist-finance: Run #187 / ID 48878755894 على 7e19a61 — الخطوات 11-17 كلها success: Focused parser tests، Full Flutter test suite، Android SMS inbox unit tests، Build release APK، Show APK، Upload APK (apk بحجم 20,881,642 بايت)، Host facts. الخطوة 18 «Emulator steps» كانت قيد التشغيل وقت هذا التحديث.
+- work/checklist-ui: Run #184 / ID 48876781057 على b440dec — failure الخطوة 13 «Android SMS inbox unit tests» (21:14:15→21:15:56)، وتخطي 14/15/17، ثم failure الخطوة 18 «Emulator steps» (21:15:56→21:18:17)، ثم تعليق الخطوة 20 «Capture final emulator diagnostics» من 21:18:17 بدون timeout.
+- work/checklist-tests: Run #185 / ID 48878600441 على 91e7eab — failure الخطوة 12 «Full Flutter test suite» بعد 12 ثانية (21:25:15→21:25:27)، وتخطي 13-17، ثم failure الخطوة 18 (21:25:27→21:27:26)، ثم تعليق الخطوة 20.
+- work/checklist-sms: Run #186 / ID 48878703665 على 0b57605 — failure الخطوة 13 (21:26:11→21:27:53)، وتخطي 14/15/17، ثم failure الخطوة 18 (21:27:53→21:29:53)، ثم تعليق الخطوة 20.
+- تشغيلات سابقة للسياق: #163 (ui، bf56e8e) 92/96، #164 (sms، 45e0093) 99/103، #162 (P0، f08246e) فشل في الخطوة 11، #154 (main، c1941f3) فشل في «Flutter test»، #16 (tests، 54db512) نجح في بناء وتثبيت APK وسيناريو 1000 رسالة وفشل في اختبار integration.
+- قيد إجرائي 1: دفع تعديلات ملفات .github/workflows عبر الـtoken المخصص مرفوض (نطاق workflow غير ممنوح)، لذلك تُعدَّل ملفات workflow من واجهة GitHub.
+- قيد إجرائي 2: الخطوة 20 «Capture final emulator diagnostics» تعلّقت في #184/#185/#186 بعد فشل المحاكي، فلم تُرفع أرتيفاكتات screenshots/logs لأي منها؛ تحتاج timeout صريح على أوامر adb.
 - لا تدمج PR #3 قبل نجاح التحقق ومراجعة البنود الحرجة.
 
 ملخص الحالة:
@@ -131,6 +132,7 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 4. [منفذ - 2026-12-11] إضافة/تحديث اختبارات financial_integrity_test.dart؛ العدد المسجل في آخر مراجعة 31 اختباراً. لا يوجد إثبات في سجل CI الحالي على نجاح تشغيلها.
 5. [معلق - 2026-12-11] مصدر إضافي طلب المستخدم إدراجه: https://chatgpt.com/s/t_6b1c332615e48191bde77dc9401894a2 . تعذرت قراءة محتوى الرابط من جلسة العمل الحالية؛ لا تُستنتج بنوده ولا تُضاف بالتخمين. يلزم توفير نص المحادثة أو رابط/نسخة قابلة للقراءة، ثم استخراج جميع الإصلاحات والقرارات والمهام منها وإدراجها هنا مع الحفاظ على مصدرها.
 6. [متحقق جزئياً - 2026-12-11] تشخيص بيانات Run #114: GitHub API أظهر runner_id=0 وrunner_name فارغاً وsteps=[]، ما يعني أن المهمة لم تصل إلى runner. السبب الجذري (سعة/قيود/سياسة/خلل تخصيص) غير محسوم. المراجع: https://github.com/Mojake0078/smart-wallet-tracker/actions/runs/48835170040 ونتائج GitHub API.
+7. [منفذ - 2026-12-11] إصلاح workflow المحاكي على أربعة فروع: إزالة continue-on-error من خطوات الاختبار (كانت على work/checklist-ui فقط)، وإضافة if: always() على «Emulator steps» في ui (b440dec) وsms (0b57605) وfinance (7e19a61) وtests (91e7eab)، وإضافة مشغّل push للفرع work/checklist-* على tests. الدليل: Run #185 ولّد نفسه بالـpush trigger، وفي #184/#185/#186/#187 جرت «Emulator steps» بعد فشل خطوات الاختبار.
 
 خطة العمل المتبقية ذات الأولوية:
 - اختبار SmsInboxStore تحت append متزامن مع takeInbox وackInbox، بما في ذلك الانقطاع وإعادة التشغيل.
