@@ -135,12 +135,33 @@ void main() {
     const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
     final oldEvent = DateTime.now().subtract(const Duration(days: 2));
 
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: oldEvent), isTrue);
+    expect(await db.processIncomingSms('NBE', sms, receivedAt: oldEvent,
+        isHistoricalImport: true,
+      ), isTrue);
     final account = (await db.getAccounts()).single;
     expect((account['balance'] as num).toDouble(), 900);
     final transaction = (await db.getTransactions()).single;
     expect(transaction['received_at'], oldEvent.toIso8601String());
     expect(transaction['account_id'], account['id']);
+  });
+
+  test('delayed live SMS still updates balance when not a historical inbox import', () async {
+    final db = await DatabaseService.openForTesting();
+    await db.createAccount(
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
+    final oldEvent = DateTime.now().subtract(const Duration(hours: 2));
+    const sms = 'تم خصم مبلغ 100.00 جم من حسابك رقم 1234';
+    expect(await db.processIncomingSms(
+      'NBE',
+      sms,
+      receivedAt: oldEvent,
+    ), isTrue);
+    expect((await db.getAccounts()).single['balance'], 900);
+    await db.closeForTesting();
   });
 
   test('recent SMS still updates account balance normally', () async {
