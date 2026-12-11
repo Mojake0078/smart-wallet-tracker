@@ -18,10 +18,20 @@ object SmsInboxStore {
         if (lines.isEmpty()) return
         val file = File(context.filesDir, SOURCE)
         file.parentFile?.mkdirs()
-        FileOutputStream(file, true).use { output ->
+        // Replace the queue atomically instead of appending directly. A process
+        // death during a direct append could leave a torn final JSONL record.
+        // Build the complete next file beside the destination, fsync it, then
+        // rename it over the old queue so readers see either version, never a
+        // partially appended record.
+        val temp = File(context.filesDir, "$SOURCE.tmp")
+        FileOutputStream(temp, false).use { output ->
+            if (file.exists()) file.inputStream().use { input -> input.copyTo(output) }
             output.write(lines.toByteArray(StandardCharsets.UTF_8))
-            // Flush the queue record to storage before the receiver returns.
             output.fd.sync()
+        }
+        if (!temp.renameTo(file)) {
+            temp.delete()
+            throw IllegalStateException("Unable to atomically replace SMS inbox")
         }
     }
 
