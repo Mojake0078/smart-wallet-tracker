@@ -401,7 +401,13 @@ class DatabaseService {
         'created_at': arrivalTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
-      if (matchedAccount != null) {
+      // An SMS imported well after its event time is historical inbox data.
+      // Its debit/credit may already be reflected in the user's current balance,
+      // so keep the transaction but do not replay it against that balance.
+      final isDelayedImport =
+          arrivalTime.difference(eventTime) > const Duration(seconds: 90);
+
+      if (matchedAccount != null && !isDelayedImport) {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
