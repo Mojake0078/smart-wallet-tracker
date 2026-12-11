@@ -6,6 +6,11 @@ plugins {
 
 android {
     namespace = "com.example.smart_bank_tracker_egypt"
+
+    // Robolectric needs the Android manifest and resources in local unit tests.
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
     compileSdk = 34
     ndkVersion = flutter.ndkVersion
 
