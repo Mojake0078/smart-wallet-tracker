@@ -123,15 +123,12 @@ adb shell am force-stop "$PKG" > /dev/null 2>&1 || true
 # travel through the driver's onScreenshot callback), but it also needs the
 # tool's log reader to survive the attach, and that is what died in run 6.
 # --verbose records the adb command and its error for next time.
-# Screenshot the device for the whole run, not just the fallback. The in-app
-# takeScreenshot path fails on this emulator ('Could not copy the pixels,
-# result was 3'), and item 69 needs the dashboard before the benchmark, the
-# 1000-message report and the dashboard after it. A 3s adb loop covers all
-# three moments; the report dialog is only on screen for a few seconds.
+# In-test screenshots work on a GPU-capable image (pixel_6 / API 34): the
+# driver writes shots/0N-*.png. On an image without one (aosp_atd), the in-app
+# takeScreenshot path fails with 'Could not copy the pixels, result was 3', so
+# a slow host-side loop is kept as a fallback only. A 1s loop here produced
+# 190 files / 91 MB per run, which is why it is not the default.
 mkdir -p shots
-( while : ; do adb exec-out screencap -p > "shots/adb-$(date -u +%H%M%S).png" 2>/dev/null || true; sleep 1; done ) &
-CAP_PID=$!
-say "- screencap loop: pid=$CAP_PID cadence=1s"
 
 say "- drive start: $(date -u +%H:%M:%S)"
 : > logs/drive.log
@@ -150,17 +147,18 @@ say "- drive exit: $DRIVE_RC at $(date -u +%H:%M:%S)"
 if [ "$DRIVE_RC" -ne 0 ]; then
   say "- falling back to flutter test (numbers only)"
   mkdir -p shots
+  ( while : ; do adb exec-out screencap -p > "shots/adb-$(date -u +%H%M%S).png" 2>/dev/null || true; sleep 10; done ) &
+  CAP_PID=$!
   : > logs/fallback.log
   stdbuf -oL -eL timeout -k 30 1500 flutter test integration_test/app_test.dart \
     -d "$DEV" --no-pub 2>&1 | tee -a logs/fallback.log
   FB_RC=${PIPESTATUS[0]}
-  : # screencap loop keeps running until the end of the step
+  kill "$CAP_PID" > /dev/null 2>&1 || true
+  wait "$CAP_PID" 2>/dev/null || true
   say "- fallback exit: $FB_RC at $(date -u +%H:%M:%S)"
 fi
 
-kill "$CAP_PID" > /dev/null 2>&1 || true
-wait "$CAP_PID" 2>/dev/null || true
-say "- screencap loop stopped, shots=$(ls shots | wc -l | tr -d ' ')"
+say "- shots=$(ls shots | wc -l | tr -d ' ')"
 
 # keep the device's own view of what happened: a crash or an OOM shows here
 adb devices > logs/devices.txt 2>&1 || true
