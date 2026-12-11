@@ -10,6 +10,7 @@ import 'package:file_picker/file_picker.dart';
 
 import 'app_colors.dart';
 import 'bank_card_theme.dart';
+import 'manual_tests_screen.dart';
 import 'money_format.dart';
 import 'transaction_card.dart';
 import 'package:sqflite/sqflite.dart';
@@ -1775,6 +1776,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
         ),
         actions: [
+// أداة الاختبار اليدوي لازم توصل من أي موبايل، فمش بتختفي على الشاشات
+// الضيقة زي باقي أدوات التطوير.
+if (kDebugMode)
+IconButton(
+  tooltip: 'قائمة الاختبار اليدوي',
+  iconSize: actionIconSize,
+  padding: EdgeInsets.zero,
+  constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
+  icon: const Icon(Icons.fact_check_outlined, color: Color(0xFF38BDF8)),
+  onPressed: _openManualTests,
+),
 if (kDebugMode && !compactHeader)
 IconButton(
   tooltip: 'اختبار إلزامي لـ 1000 رسالة',
@@ -2247,6 +2259,15 @@ IconButton(
         SnackBar(content: Text('اتحذف الحساب و$deleted معاملة مرتبطة بيه.')),
       );
     }
+  }
+
+  /// فتح قائمة الاختبار اليدوي. الحراسة جوه الدالة نفسها، وkDebugMode ثابت
+  /// وقت الترجمة، فالكود ده بيتشال من نسخة release بالكامل.
+  void _openManualTests() {
+    if (!kDebugMode) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ManualTestsScreen()),
+    );
   }
 
   /// لون/اسم البنك اللي بيتعرض في بطاقة المعاملة، من مُرسل الرسالة.
