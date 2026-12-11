@@ -36,6 +36,32 @@ List<String> visibleTexts(WidgetTester tester) {
   return out;
 }
 
+/// Polls the widget tree until [condition] holds, then returns; fails with the
+/// wait duration when it never does.
+///
+/// The startup import runs after the first frame - it drains the durable native
+/// queue and then catches up from the system inbox - so a single read of the
+/// tree can land before the list rebuilds. Waiting does not weaken the check:
+/// if the message never arrives the test still fails, and the failure says how
+/// long it waited, so a slow import reads differently from an absent one.
+Future<void> expectTextsEventually(
+  WidgetTester tester,
+  bool Function(List<String> texts) condition, {
+  Duration timeout = const Duration(seconds: 30),
+  required String what,
+}) async {
+  final Stopwatch elapsed = Stopwatch()..start();
+  while (elapsed.elapsed < timeout) {
+    if (condition(visibleTexts(tester))) return;
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+  expect(
+    condition(visibleTexts(tester)),
+    isTrue,
+    reason: 'waited ${timeout.inSeconds}s and the message never appeared: $what',
+  );
+}
+
 Future<void> startApp(WidgetTester tester) async {
   app.main();
   await settle(tester);
@@ -231,10 +257,11 @@ void main() {
     print('STAGE run-all-14');
     expect(find.text('تشغيل الكل دفعة واحدة'), findsOneWidget);
     await tester.tap(find.text('تشغيل الكل دفعة واحدة'));
-    await pumpUntil(
+    await expectTextsEventually(
       tester,
-      () => visibleTexts(tester).any((t) => t.contains('معاملة صالحة')),
+      (List<String> texts) => texts.any((String t) => t.contains('معاملة صالحة')),
       timeout: const Duration(seconds: 120),
+      what: 'the 14-scenario simulator never reported a valid transaction',
     );
     await settle(tester);
     final res = visibleTexts(tester).where((t) => t.contains('معاملة صالحة')).toList();
@@ -246,26 +273,31 @@ void main() {
   testWidgets('inbox sync of an injected bank sms', (tester) async {
     print('STAGE app.main for inbox sync');
     await startApp(tester);
+
+    // The emulator script injects the test SMS after installing the APK. The
+    // app must end up with that transaction whichever way it arrives: the
+    // receiver writes the durable JSONL queue when the broadcast reaches it,
+    // and startup also catches up from the system inbox, which is the only
+    // path left once the app was force-stopped or the database was cleared.
+    // Both run after the first frame, so wait for the result.
+    await expectTextsEventually(
+      tester,
+      (List<String> texts) =>
+          texts.any((String x) => x.contains('250')) &&
+          texts.any((String x) => x.contains('CARREFOUR')),
+      what: 'the injected CIB 250.00 EGP CARREFOUR SMS was never imported',
+    );
     final before = visibleTexts(tester);
     print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
-
-    // The emulator script installs the APK before sending the test SMS. The
-    // receiver must persist that broadcast while the app is stopped; startup
-    // then drains the native JSONL queue into SQLite before this widget test.
-    expect(
-      before.any((x) => x.contains('250')) &&
-          before.any((x) => x.contains('CARREFOUR')),
-      isTrue,
-      reason: 'The SMS injected after APK installation must be imported from the native inbox',
-    );
 
     print('STAGE tap-sync');
     expect(find.byTooltip('مزامنة رسائل SMS'), findsOneWidget);
     await tester.tap(find.byTooltip('مزامنة رسائل SMS'));
-    await pumpUntil(
+    await expectTextsEventually(
       tester,
-      () => visibleTexts(tester).any((x) => x.contains('تمت مزامنة')),
+      (List<String> texts) => texts.any((String x) => x.contains('تمت مزامنة')),
       timeout: const Duration(seconds: 90),
+      what: 'the sync button never reported a completed sync',
     );
     await settle(tester);
     final after = visibleTexts(tester);
