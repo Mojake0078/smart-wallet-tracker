@@ -123,7 +123,7 @@ List<Case> _build(int perTemplate) {
       amount: amt,
       type: 'credit',
       last4: card,
-      category: 'دخل واسترداد',
+      category: 'تحويلات',
     ));
 
     cases.add(Case(
