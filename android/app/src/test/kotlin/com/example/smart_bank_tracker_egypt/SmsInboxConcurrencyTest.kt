@@ -1,15 +1,13 @@
 package com.example.smart_bank_tracker_egypt
 
-import android.content.Context
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import java.io.File
+import java.nio.file.Files
 import java.util.Collections
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -18,24 +16,21 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Item 38/39 of REPAIR_CHECKLIST: messages that arrive while a batch is being
- * taken and acknowledged must not be lost. This is an in-process test of the
- * queue contract; the real broadcast path still needs a device/emulator run.
+ * taken and acknowledged must not be lost, and the in-process lock must
+ * serialize writers and the drainer. Runs on a plain JVM; the real broadcast
+ * path still needs a device or emulator run.
  */
-@RunWith(RobolectricTestRunner::class)
 class SmsInboxConcurrencyTest {
-    private lateinit var context: Context
     private lateinit var dir: File
 
     @Before
     fun setUp() {
-        context = RuntimeEnvironment.getApplication()
-        dir = context.filesDir
-        clearInboxFiles()
+        dir = Files.createTempDirectory("sms-inbox-concurrency").toFile()
     }
 
     @After
     fun tearDown() {
-        clearInboxFiles()
+        dir.deleteRecursively()
     }
 
     private fun idOf(record: String): Int =
@@ -53,7 +48,7 @@ class SmsInboxConcurrencyTest {
         try {
             val drainFuture = drainer.submit {
                 while (true) {
-                    val batch = SmsInboxStore.take(context)
+                    val batch = SmsInboxStore.takeFrom(dir)
                     if (batch.isBlank()) {
                         if (writingDone.get()) break
                         Thread.sleep(1)
@@ -63,15 +58,15 @@ class SmsInboxConcurrencyTest {
                         if (!seen.add(idOf(record))) duplicates.incrementAndGet()
                     }
                     // Acknowledge only after the whole batch was consumed.
-                    assertTrue("acknowledge failed", SmsInboxStore.acknowledge(context))
+                    assertTrue("acknowledge failed", SmsInboxStore.acknowledgeIn(dir))
                 }
             }
 
             val futures = (0 until 4).map { writer ->
                 writers.submit {
                     for (index in 0 until total / 4) {
-                        SmsInboxStore.append(
-                            context,
+                        SmsInboxStore.appendTo(
+                            dir,
                             """{"id":${writer * (total / 4) + index}}""" + "\n"
                         )
                     }
@@ -94,27 +89,27 @@ class SmsInboxConcurrencyTest {
 
     @Test
     fun aMessageThatArrivesWhileABatchIsPendingIsKeptForTheNextBatch() {
-        SmsInboxStore.append(context, """{"id":1}""" + "\n")
-        val pendingBatch = SmsInboxStore.take(context)
+        SmsInboxStore.appendTo(dir, """{"id":1}""" + "\n")
+        val pendingBatch = SmsInboxStore.takeFrom(dir)
         assertTrue(pendingBatch.contains("\"id\":1"))
 
         // New SMS arrive while the first batch is still being imported.
-        SmsInboxStore.append(context, """{"id":2}""" + "\n")
-        SmsInboxStore.append(context, """{"id":3}""" + "\n")
+        SmsInboxStore.appendTo(dir, """{"id":2}""" + "\n")
+        SmsInboxStore.appendTo(dir, """{"id":3}""" + "\n")
 
         // Acknowledging the first batch must not delete the newer records.
-        assertTrue(SmsInboxStore.acknowledge(context))
-        val nextBatch = SmsInboxStore.take(context)
+        assertTrue(SmsInboxStore.acknowledgeIn(dir))
+        val nextBatch = SmsInboxStore.takeFrom(dir)
         val ids = nextBatch.lineSequence().filter { it.isNotBlank() }.map { idOf(it) }.toSet()
         assertEquals(setOf(2, 3), ids)
     }
 
     @Test
     fun repeatedTakeWithoutAcknowledgeReturnsTheSameBatch() {
-        SmsInboxStore.append(context, """{"id":7}""" + "\n")
+        SmsInboxStore.appendTo(dir, """{"id":7}""" + "\n")
 
-        val first = SmsInboxStore.take(context)
-        val second = SmsInboxStore.take(context)
+        val first = SmsInboxStore.takeFrom(dir)
+        val second = SmsInboxStore.takeFrom(dir)
 
         assertEquals(first, second)
         assertTrue(first.contains("\"id\":7"))
@@ -122,20 +117,14 @@ class SmsInboxConcurrencyTest {
 
     @Test
     fun theHandoffMovesTheQueueAndTheAcknowledgeDeletesIt() {
-        SmsInboxStore.append(context, """{"id":9}""" + "\n")
+        SmsInboxStore.appendTo(dir, """{"id":9}""" + "\n")
 
-        assertEquals("""{"id":9}""" + "\n", SmsInboxStore.take(context))
-        assertTrue("the source queue is moved, not copied",
-            !File(dir, InboxStore.SOURCE).exists())
+        assertEquals("""{"id":9}""" + "\n", SmsInboxStore.takeFrom(dir))
+        assertFalse("the source queue is moved, not copied",
+            File(dir, InboxStore.SOURCE).exists())
         assertTrue(File(dir, InboxStore.PENDING).exists())
 
-        assertTrue(SmsInboxStore.acknowledge(context))
-        assertTrue(!File(dir, InboxStore.PENDING).exists())
-    }
-
-    private fun clearInboxFiles() {
-        listOf(InboxStore.SOURCE, InboxStore.PENDING, InboxStore.STAGING).forEach { name ->
-            File(dir, name).delete()
-        }
+        assertTrue(SmsInboxStore.acknowledgeIn(dir))
+        assertFalse(File(dir, InboxStore.PENDING).exists())
     }
 }
