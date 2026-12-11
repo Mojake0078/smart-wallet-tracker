@@ -21,9 +21,9 @@ say "- focus at start: $(adb shell dumpsys window 2>/dev/null | grep -m1 mCurren
 # clear any leftover system dialogs and pre-grant the SMS permission
 adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1 || true
 adb shell pm grant $PKG android.permission.READ_SMS 2>&1 | tee -a logs/grant.log || true
-# Notification access cannot be granted from inside the app: without this the
-# app opens the system Notification access screen on first launch, goes to the
-# background, and the widget test waits forever for a frame that never comes.
+# Notification access is optional and is requested only after an explicit
+# user action. Pre-grant it here so notification handling can be exercised
+# without an Android Settings screen interrupting the integration test.
 LISTENER_COMPONENT="com.example.smart_bank_tracker_egypt/notification.listener.service.NotificationListener"
 adb shell cmd notification allow_listener "$LISTENER_COMPONENT" >> logs/grant.log 2>&1 || true
 adb shell settings get secure enabled_notification_listeners | tr -d '\\r' | tee -a logs/grant.log
