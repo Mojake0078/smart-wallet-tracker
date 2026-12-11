@@ -1047,6 +1047,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _refreshData();
     if (mounted) setState(() => isInitialLoading = false);
     await _drainNativeSmsInbox();
+    await _catchUpInboxOnStartup();
     await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
@@ -1056,34 +1057,58 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<int> _drainNativeSmsInbox() async {
     const channel = MethodChannel('smart_wallet/sms_inbox');
-    var saved = 0;
+    // A previous interrupted batch is retried before any newer batch. The loop
+    // itself lives in sms_inbox.dart so its failure behaviour is unit tested.
+    final result = await drainInbox(
+      take: () => channel.invokeMethod<String>('takeInbox'),
+      acknowledge: () async =>
+          await channel.invokeMethod<bool>('ackInbox') == true,
+      importSms: (InboxSms message) =>
+          DatabaseService.instance.processIncomingSms(
+        message.sender,
+        message.body,
+        receivedAt: DateTime.tryParse(message.receivedAt),
+      ),
+    );
+    if (result.error != null) {
+      // Keep the pending batch on disk so it can be retried next launch.
+      debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (result.stoppedOnAckFailure) {
+      debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
+    }
+    return result.saved;
+  }
+
+  /// Imports bank SMS from the system inbox that are not in the database yet.
+  ///
+  /// Android delivers no SMS_RECEIVED broadcast to a package that was
+  /// force-stopped or has never been launched, so the durable queue never sees
+  /// those messages. The system inbox still holds them, and the dedupe key
+  /// stops a message the queue already imported from being stored twice. It
+  /// runs on every launch, so it stays silent and bounded.
+  Future<void> _catchUpInboxOnStartup() async {
     try {
-      // A previous interrupted batch is retried before any newer batch.
-      for (var batch = 0; batch < 100; batch++) {
-        final jsonl = await channel.invokeMethod<String>('takeInbox');
-        if (jsonl == null || jsonl.trim().isEmpty) break;
-        final messages = parseInbox(jsonl);
-        for (final message in messages) {
-          final receivedAt = DateTime.tryParse(message.receivedAt);
-          final wasSaved = await DatabaseService.instance.processIncomingSms(
-            message.sender,
-            message.body,
-            receivedAt: receivedAt,
-          );
-          if (wasSaved) saved++;
-        }
-        // Acknowledge only after every row in the batch has been processed.
-        // Stop if deletion fails; the durable pending batch can be retried later.
-        final acknowledged = await channel.invokeMethod<bool>('ackInbox');
-        if (acknowledged != true) {
-          throw StateError('SMS inbox batch acknowledgement failed');
-        }
+      if (await Permission.sms.status != PermissionStatus.granted) return;
+      final List<SmsMessage> messages = await SmsQuery().querySms(
+        kinds: [SmsQueryKind.inbox],
+        count: 200,
+      );
+      var saved = 0;
+      for (final SmsMessage message in messages) {
+        final bool wasSaved = await DatabaseService.instance.processIncomingSms(
+          message.address ?? '',
+          message.body ?? '',
+          receivedAt: message.date,
+          isHistoricalImport: true,
+        );
+        if (wasSaved) saved++;
+      }
+      if (saved > 0) {
+        debugPrint('Startup inbox catch-up imported $saved SMS');
       }
     } catch (error) {
-      // Keep the pending batch on disk so it can be retried next launch.
-      debugPrint('Native SMS inbox sync failed: $error');
+      debugPrint('Startup inbox catch-up failed: $error');
     }
-    return saved;
   }
 
   Future<void> _monitorConnectivity() async {
