@@ -169,7 +169,12 @@ class EgyptSmsParser {
 
   static String _classifyCategory(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
-    // Transfer keywords take precedence over the generic credit type.
+    // Salary/payroll credits may contain the word "transfer"; classify them
+    // as income before applying the broader transfer rule.
+    if (type == 'credit' &&
+        RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
+      return 'دخل واسترداد';
+    }
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
       return 'تحويلات';
     }
