@@ -173,3 +173,5 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 26. [منفذ - 2026-12-11] تصحيح test/sms_inbox_test.dart: اختبار رفض JSON غير الكائني كان يمرر backslash+n حرفياً، فأصبح الآن يمرر newline فعلياً حتى يغطي المسار الصحيح. commit: 01d86280139fff0cb96ef27f9b83bcc85480d64e. لم تُشغّل الاختبارات بعد؛ لا يُعد الإصلاح متحققاً قبل ظهور نتيجة تشغيل.
 
 27. [معلق - 2026-12-11] بعد commits تصحيح newline (bf285ac7 و01d86280) لم يُعثر على Workflow run مرتبط بأحدث تحديث checklist commit 20cd95e93609e34ecfca92eacc886257b6cf4b03 عند الاستعلام عن حدث pull_request؛ لذلك لا توجد نتيجة تشغيل حديثة تثبت الاختبارات. يلزم تشغيل/استعادة CI أو تنفيذ flutter test محلياً، ثم توثيق النتيجة الفعلية.
+
+28. [منفذ - 2026-12-11] توحيد handoff من sms_inbox.jsonl إلى sms_inbox.processing.jsonl في SmsInboxStore.take باستخدام android.system.Os.rename بدلاً من File.renameTo، مع تغليف الخطأ وإبقاء المصدر دون ack عند الفشل. الهدف استخدام نفس rename syscall الذري داخل filesDir في append وtake. commit: ef9d03bdd826890f5af8964384529731aa1f89eb. يلزم اختبار Android فعلي/محاكي، بما فيه وجود pending سابق وفشل النقل؛ لا يوجد تحقق تشغيل حتى الآن.
