@@ -163,6 +163,36 @@ void main() {
     expect((await db.getTransactions()).single['account_id'], account['id']);
   });
 
+  test('credit card uses available credit and ignores cash balance field', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'CIB',
+      accountType: 'credit_card',
+      last4: '4456',
+      initialBalance: 10000,
+    );
+    const sms = 'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
+    expect(await db.processIncomingSms('CIB', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 9750);
+  });
+
+  test('credit card refund increases available credit when limit is absent', () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'CIB',
+      accountType: 'credit_card',
+      last4: '4456',
+      initialBalance: 5000,
+    );
+    const sms = 'Refund of EGP250.00 to your credit card ending with 4456';
+    expect(await db.processIncomingSms('CIB', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 5250);
+  });
+
   test('credit limit is not parsed as a cash balance', () {
     final parsed = EgyptSmsParser.parse(
       'CIB',
