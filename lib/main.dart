@@ -20,6 +20,17 @@ void main() async {
   runApp(const SmartBankTrackerApp());
 }
 
+/// Cash-like funds shown in the home total. Available credit is a borrowing
+/// limit, not money held in a bank account or wallet, so it is excluded.
+double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) {
+  return accounts
+      .where((account) => account['account_type'] != 'credit_card')
+      .fold<double>(0.0, (sum, account) {
+        final balance = account['balance'];
+        return sum + (balance is num ? balance.toDouble() : 0.0);
+      });
+}
+
 class ParsedSmsResult {
   final String bankCode;
   final String type;
@@ -1351,7 +1362,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    double totalBalance = accounts.fold(0.0, (sum, item) => sum + (item['balance'] as num).toDouble());
+    double totalBalance = calculateCashBalance(accounts);
     // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
     // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
     double totalIncome = transactions
