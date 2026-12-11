@@ -5,6 +5,8 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+
 import 'app_colors.dart';
 import 'money_format.dart';
 import 'package:sqflite/sqflite.dart';
@@ -26,6 +28,8 @@ void main() async {
 /// limit, not money held in a bank account or wallet, so it is excluded.
 double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) {
   return accounts
+      // الحساب المقفول رصيده اتنقل للحساب الجديد، فلو اتحسب تاني الرصيد يتضاعف.
+      .where((account) => account['closed_at'] == null)
       .where((account) => account['account_type'] != 'credit_card')
       .fold<double>(0.0, (sum, account) {
         final balance = account['balance'];
@@ -207,7 +211,7 @@ class DatabaseService {
     final dbPath = await getDatabasesPath();
     _database = await openDatabase(
       p.join(dbPath, 'smart_wallet_egypt_approved.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE accounts (
@@ -215,7 +219,8 @@ class DatabaseService {
             bank_name TEXT NOT NULL,
             account_type TEXT NOT NULL,
             last4 TEXT NOT NULL,
-            balance REAL NOT NULL
+            balance REAL NOT NULL,
+            closed_at TEXT
           )
         ''');
 
@@ -239,11 +244,23 @@ class DatabaseService {
         if (oldVersion < 2) {
           await migrateV1ToV2(db);
         }
+        if (oldVersion < 3) {
+          // الحساب المقفول بيفضل موجود بمعاملاته، وclosed_at هي اللي بتعلّمه.
+          await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
+        }
       },
     );
     return _database!;
   }
 
+
+  /// بتقفل الاتصال وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان تحاكي
+  /// أول تشغيل على جهاز نضيف.
+  @visibleForTesting
+  static Future<void> closeForTesting() async {
+    await _database?.close();
+    _database = null;
+  }
 
   @visibleForTesting
   static Future<void> migrateV1ToV2(DatabaseExecutor db) async {
@@ -315,6 +332,47 @@ class DatabaseService {
         'balance': initialBalance,
       });
     }
+  }
+
+  /// تعديل رصيد/اسم حساب من غير ما نلمس أرقامه.
+  Future<void> updateAccountDetails({
+    required int accountId,
+    required String bankName,
+    required double balance,
+  }) async {
+    final db = await instance.database;
+    await db.update(
+      'accounts',
+      {'bank_name': bankName.trim(), 'balance': balance},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+  }
+
+  /// تغيير أرقام تعريف الحساب: بيقفل القديم (بمعاملاته التاريخية زي ما هي) ويفتح
+  /// حساب جديد بنفس الرصيد. بيرجّع id الحساب الجديد.
+  Future<int> replaceAccountWithNewIdentity({
+    required int accountId,
+    required String bankName,
+    required String accountType,
+    required String last4,
+    required double balance,
+  }) async {
+    final db = await instance.database;
+    return db.transaction<int>((txn) async {
+      await txn.update(
+        'accounts',
+        {'closed_at': DateTime.now().toIso8601String()},
+        where: 'id = ? AND closed_at IS NULL',
+        whereArgs: [accountId],
+      );
+      return txn.insert('accounts', {
+        'bank_name': bankName.trim(),
+        'account_type': accountType,
+        'last4': EgyptSmsParser.normalizeTo123(last4).trim(),
+        'balance': balance,
+      });
+    });
   }
 
   /// عدد المعاملات المرتبطة بحساب — بتتعرض في تأكيد الحذف قبل ما المستخدم
@@ -491,6 +549,10 @@ class DatabaseService {
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid backup root');
     }
+    // أي ملف JSON تاني مينفعش يتحسب نسخة فاضية ويقول للمستخدم «تم الاسترداد».
+    if (decoded['app'] != 'SmartBankTrackerEgypt') {
+      throw const FormatException('Not a SmartWallet backup file');
+    }
     final db = await instance.database;
     return db.transaction((txn) async {
       int restoredCount = 0;
@@ -587,6 +649,11 @@ class DatabaseService {
   }
 
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
+    // أداة تطوير بس، وبترمي بدل ما تزرع حسابات تجريبية في نسخة release.
+    // kDebugMode ثابت وقت الترجمة، فالفرع ده بيتشال من نسخة release أصلاً.
+    if (!kDebugMode) {
+      throw StateError('Mandatory 1000-message benchmark is debug-only');
+    }
     final stopwatch = Stopwatch()..start();
     const int targetCount = 1000;
     int parsedValid = 0;
@@ -1060,6 +1127,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _runMandatory1000MessagesTest() async {
+    if (!kDebugMode) return;
     if (isRunning1000Test) return;
     setState(() => isRunning1000Test = true);
     try {
@@ -1124,6 +1192,82 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
+  /// حفظ النسخة الاحتياطية في ملف يختار المستخدم مكانه (منتقي النظام)، عشان
+  /// تفضل معاه بعد إعادة تثبيت التطبيق. مفيش أي صلاحية إضافية: منتقي النظام
+  /// (SAF) هو اللي بيمنح الوصول للملف المختار بس.
+  Future<void> _exportBackupToFile() async {
+    try {
+      final String backupJson =
+          await DatabaseService.instance.exportBackupJson();
+      final DateTime now = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      final String fileName =
+          'smart-wallet-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
+      final String? savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'احفظ النسخة الاحتياطية',
+        fileName: fileName,
+        type: FileType.any,
+        bytes: Uint8List.fromList(utf8.encode(backupJson)),
+      );
+      if (savedPath == null) return; // المستخدم قفل النافذة من غير ما يحفظ.
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'اتحفظت النسخة الاحتياطية في «$fileName». احتفظ بالملف في مكان تقدر توصله بعد إعادة التثبيت.')),
+      );
+    } catch (e) {
+      debugPrint('BACKUP_SAVE_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر حفظ ملف النسخة الاحتياطية. جرّب تاني.')),
+      );
+    }
+  }
+
+  /// استعادة النسخة الاحتياطية من ملف اختاره المستخدم.
+  Future<void> _restoreBackupFromFile() async {
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        dialogTitle: 'اختار ملف النسخة الاحتياطية',
+        type: FileType.any,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return; // اتلغى الاختيار.
+      final PlatformFile picked = result.files.first;
+      String content;
+      if (picked.bytes != null) {
+        content = utf8.decode(picked.bytes!);
+      } else if (picked.path != null) {
+        content = await File(picked.path!).readAsString();
+      } else {
+        throw const FormatException('الملف مش مقروء');
+      }
+      final int count =
+          await DatabaseService.instance.restoreBackupJson(content);
+      await _refreshData();
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم استرداد $count رسالة وحساب من الملف بنجاح!')),
+      );
+    } on FormatException catch (e) {
+      debugPrint('BACKUP_RESTORE_BAD_FILE >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('الملف ده مش نسخة احتياطية صالحة للتطبيق.')),
+      );
+    } catch (e) {
+      debugPrint('BACKUP_RESTORE_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر استرداد النسخة الاحتياطية. جرّب تاني.')),
+      );
+    }
+  }
+
   void _showBackupRestoreModal() {
     final restoreController = TextEditingController();
     showModalBottomSheet(
@@ -1150,7 +1294,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(
-                'يعمل التطبيق أوفلاين 100% لحماية بياناتك. يمكنك نسخ سجل رسائلك وحساباتك احتياطياً أو استردادها في أي وقت.',
+                'النسخة الاحتياطية ملف تحفظه في أي مكان تحبه (الملفات، بطاقة الذاكرة، Drive). '
+                'لو مسحت التطبيق أو غيّرت الموبايل، تختار الملف ده وتستعيد منه كل حساباتك ورسائلك.',
                 style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12),
               ),
               const SizedBox(height: 16),
@@ -1162,21 +1307,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     backgroundColor: const Color(0xFF10B981),
                     foregroundColor: Colors.white,
                   ),
-                  onPressed: () async {
-                    final backupJson = await DatabaseService.instance.exportBackupJson();
-                    await Clipboard.setData(ClipboardData(text: backupJson));
-                    if (mounted) {
-                      Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('تم نسخ النسخة الاحتياطية (JSON) إلى الحافظة بنجاح!')),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.copy_all),
-                  label: const Text('نسخ النسخة الاحتياطية للحافظة (Export)'),
+                  onPressed: _exportBackupToFile,
+                  icon: const Icon(Icons.save_alt),
+                  label: const Text('حفظ نسخة احتياطية في ملف (JSON)'),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF10B981)),
+                  ),
+                  onPressed: _restoreBackupFromFile,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('استعادة من ملف'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text('أو الصق كود النسخة الاحتياطية يدوياً:',
+                  style: TextStyle(
+                      color: AppColors.secondaryText(context), fontSize: 12)),
+              const SizedBox(height: 8),
               TextField(
                 controller: restoreController,
                 maxLines: 3,
@@ -1227,6 +1380,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _showSmsSimulatorModal() {
+    // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kDebugMode، والده حزام
+    // تاني لو حد نادى الدالة من مكان تاني.
+    if (!kDebugMode) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1258,7 +1414,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           foregroundColor: Colors.white,
                         ),
                         onPressed: () async {
-                          if (accounts.isEmpty) {
+                          // حسابات تجريبية للتطوير بس: ممنوعة تماماً في release.
+                          if (kDebugMode && accounts.isEmpty) {
                             await DatabaseService.instance.addAccount(
                               bankName: 'البنك التجاري الدولي - CIB',
                               accountType: 'credit_card',
@@ -1996,9 +2153,143 @@ IconButton(
     }
   }
 
+  /// تعديل حساب: لو الأرقام زي ما هي بنعدّل في مكانه، ولو اتغيرت بنقفل القديم
+  /// ونفتح واحد جديد — بعد ما نقول للمستخدم بالحرف إيه اللي هيحصل.
+  Future<void> _showEditAccountDialog(Map<String, dynamic> account) async {
+    final TextEditingController last4Controller =
+        TextEditingController(text: account['last4'].toString());
+    final TextEditingController balanceController = TextEditingController(
+        text: (account['balance'] as num).toDouble().toStringAsFixed(2));
+
+    final bool? proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعديل الحساب'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: last4Controller,
+                keyboardType: TextInputType.number,
+                maxLength: 4,
+                decoration: const InputDecoration(
+                  labelText: 'آخر 4 أرقام',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: balanceController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'الرصيد / الحد المتاح',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (proceed != true) return;
+
+    final int accountId = account['id'] as int;
+    final String oldLast4 = account['last4'].toString();
+    final String newLast4 =
+        EgyptSmsParser.normalizeTo123(last4Controller.text).trim();
+    final double balance =
+        double.tryParse(balanceController.text.trim()) ?? 0.0;
+    if (newLast4.length != 4) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('آخر 4 أرقام لازم تكون 4 أرقام.')),
+        );
+      }
+      return;
+    }
+
+    if (newLast4 == oldLast4) {
+      await DatabaseService.instance.updateAccountDetails(
+        accountId: accountId,
+        bankName: account['bank_name'].toString(),
+        balance: balance,
+      );
+      await _refreshData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اتحدث الحساب.')),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تغيير أرقام الحساب'),
+          content: Text(
+            'هيتقفل «${account['bank_name']} — ***$oldLast4» ومعاملاته القديمة '
+            'تفضل عليه زي ما هي، وهيتفتح حساب جديد بـ***$newLast4 بنفس الرصيد '
+            '— يعني عدد الحسابات هيزيد واحد.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('تمام'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+
+    await DatabaseService.instance.replaceAccountWithNewIdentity(
+      accountId: accountId,
+      bankName: account['bank_name'].toString(),
+      accountType: account['account_type'].toString(),
+      last4: newLast4,
+      balance: balance,
+    );
+    await _refreshData();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'اتقفل الحساب القديم واتفتح حساب جديد بـ***$newLast4.')),
+      );
+    }
+  }
+
   Widget _buildWalletTab() {
-    final cards = accounts.where((a) => a['account_type'].toString().contains('card')).toList();
-    final otherAccounts = accounts.where((a) => !a['account_type'].toString().contains('card')).toList();
+    final openAccounts =
+        accounts.where((a) => a['closed_at'] == null).toList();
+    final closedAccounts =
+        accounts.where((a) => a['closed_at'] != null).toList();
+    final cards = openAccounts
+        .where((a) => a['account_type'].toString().contains('card'))
+        .toList();
+    final otherAccounts = openAccounts
+        .where((a) => !a['account_type'].toString().contains('card'))
+        .toList();
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -2102,6 +2393,16 @@ IconButton(
                     ),
                   ),
                   IconButton(
+                    tooltip: 'تعديل الحساب',
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 32, height: 32),
+                    icon: Icon(Icons.edit_outlined,
+                        size: 20, color: AppColors.secondaryText(context)),
+                    onPressed: () => _showEditAccountDialog(acc),
+                  ),
+                  IconButton(
                     tooltip: 'حذف الحساب',
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
@@ -2115,6 +2416,60 @@ IconButton(
               ),
             );
           }),
+
+        if (closedAccounts.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          const Text('حسابات مقفولة',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text('أرقامها اتغيرت، ومعاملاتها القديمة محفوظة عليها.',
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11)),
+          const SizedBox(height: 10),
+          ...closedAccounts.map((acc) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: AppColors.secondaryText(context).withOpacity(0.25)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${acc['bank_name']} — ***${acc['last4']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13)),
+                        const SizedBox(height: 2),
+                        Text('مقفول — معاملاته محفوظة',
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف الحساب ومعاملاته',
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 32, height: 32),
+                    icon: Icon(Icons.delete_outline,
+                        size: 20, color: AppColors.debit(context)),
+                    onPressed: () => _confirmDeleteAccount(acc),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
       ],
     );
   }

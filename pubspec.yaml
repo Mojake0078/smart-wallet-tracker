@@ -15,6 +15,9 @@ dependencies:
   flutter_sms_inbox: ^1.0.3
   permission_handler: ^11.3.1
   connectivity_plus: ^6.0.5
+  # حفظ/استعادة النسخة الاحتياطية كملف عبر منتقي النظام (SAF) — بدون أي
+  # صلاحية إضافية.
+  file_picker: ^8.1.7
 
 dev_dependencies:
   flutter_test:
