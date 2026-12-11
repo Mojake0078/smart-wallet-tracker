@@ -23,8 +23,9 @@ class InboxSms {
   final int parts;
   final String source;
 
-  /// Stable id for de-duplication: sender + timestamp + body hash.
-  String get id => '$sender|$receivedAt|${body.hashCode}';
+  /// Deterministic id for de-duplication across app launches and platforms.
+  /// Base64url encodes the exact UTF-8 body, avoiding runtime-dependent hashes.
+  String get id => '$sender|$receivedAt|${base64Url.encode(utf8.encode(body))}';
 
   @override
   String toString() => 'InboxSms($sender, ${body.length} chars, $receivedAt)';
