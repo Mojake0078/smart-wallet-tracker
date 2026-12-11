@@ -3,7 +3,6 @@ package com.example.smart_bank_tracker_egypt
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.io.File
 
 class MainActivity : FlutterActivity() {
 
@@ -13,18 +12,8 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "inboxPath" -> result.success(File(filesDir, "sms_inbox.jsonl").absolutePath)
-                    "takeInbox" -> {
-                        val source = File(filesDir, "sms_inbox.jsonl")
-                        val pending = File(filesDir, "sms_inbox.processing.jsonl")
-                        if (!pending.exists() && source.exists()) {
-                            source.renameTo(pending)
-                        }
-                        result.success(if (pending.exists()) pending.readText() else "")
-                    }
-                    "ackInbox" -> {
-                        val pending = File(filesDir, "sms_inbox.processing.jsonl")
-                        result.success(if (pending.exists()) pending.delete() else true)
-                    }
+                    "takeInbox" -> result.success(SmsInboxStore.take(this))
+                    "ackInbox" -> result.success(SmsInboxStore.acknowledge(this))
                     else -> result.notImplemented()
                 }
             }
