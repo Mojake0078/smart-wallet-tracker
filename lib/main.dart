@@ -357,13 +357,23 @@ class DatabaseService {
         final senderKey = sender.toLowerCase();
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-          if (senderKey.contains('nbe')) return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي');
-          if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
-          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || RegExp(r'(^|[^a-z])bm([^a-z]|$)').hasMatch(senderKey)) return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('مصر');
-          if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
-          if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
+          final hasAlias = (String alias) =>
+              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|$)')
+                  .hasMatch(senderKey);
+          if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
+            return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
+          }
+          if (hasAlias('cib') || senderKey.contains('commercial international') || senderKey.contains('التجاري الدولي')) {
+            return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
+          }
+          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || hasAlias('bm')) {
+            return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('بنك مصر') || bank == 'مصر';
+          }
+          if (hasAlias('qnb') || senderKey.contains('qatar national')) return bank.contains('qnb') || bank.contains('قطر');
+          if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) return bank.contains('mashreq') || bank.contains('المشرق');
           if (bank.isEmpty || senderKey.isEmpty) return false;
-          return bank.contains(senderKey) || senderKey.contains(bank);
+          // Unknown institutions may match only by exact sender/bank name.
+          return bank.trim() == senderKey.trim();
         }).toList();
         if (bankMatches.length == 1) matchedAccount = bankMatches.first;
       } else if (parsed.bankCode.contains('VF-CASH') ||
