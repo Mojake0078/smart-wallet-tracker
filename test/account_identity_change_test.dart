@@ -17,7 +17,7 @@ void main() {
   final db = app.DatabaseService.instance;
 
   Future<String> freshDatabasePath() async {
-    await app.DatabaseService.closeForTesting();
+    await app.DatabaseService.closeSingletonForTesting();
     final String path =
         p.join(await getDatabasesPath(), 'smart_wallet_egypt_approved.db');
     final File file = File(path);
