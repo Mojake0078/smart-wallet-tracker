@@ -92,3 +92,99 @@ List<InboxSms> newOnly(List<InboxSms> inbox, Set<String> alreadySeen) {
   }
   return fresh;
 }
+
+/// The result of one drain pass over the native queue.
+class InboxDrainResult {
+  const InboxDrainResult({
+    this.saved = 0,
+    this.batches = 0,
+    this.error,
+    this.stoppedOnAckFailure = false,
+  });
+
+  /// Records the importer reported as new.
+  final int saved;
+
+  /// Batches imported and acknowledged.
+  final int batches;
+
+  /// The failure that stopped the pass, or null when it ended cleanly.
+  final Object? error;
+
+  /// True when the pass stopped because the batch could not be acknowledged.
+  final bool stoppedOnAckFailure;
+
+  /// True when the queue was drained without an error.
+  bool get isClean => error == null && !stoppedOnAckFailure;
+
+  @override
+  String toString() =>
+      'InboxDrainResult(saved: $saved, batches: $batches, error: $error, '
+      'stoppedOnAckFailure: $stoppedOnAckFailure)';
+}
+
+/// Drains the native SMS queue until it is empty.
+///
+/// [take] returns the pending JSONL batch, [acknowledge] deletes it and
+/// [importSms] stores one record. A batch is acknowledged only after every
+/// record in it has been imported, and a torn or malformed batch is never
+/// acknowledged: that would drop the good records sharing the file. When
+/// [acknowledge] fails the pass stops instead of taking the same pending batch
+/// again in a loop, and the batch stays on disk for the next launch.
+Future<InboxDrainResult> drainInbox({
+  required Future<String?> Function() take,
+  required Future<bool> Function() acknowledge,
+  required Future<bool> Function(InboxSms sms) importSms,
+  int maxBatches = 100,
+}) async {
+  var saved = 0;
+  var batches = 0;
+  while (batches < maxBatches) {
+    final String? jsonl;
+    try {
+      jsonl = await take();
+    } catch (error) {
+      return InboxDrainResult(saved: saved, batches: batches, error: error);
+    }
+    if (jsonl == null || jsonl.trim().isEmpty) {
+      return InboxDrainResult(saved: saved, batches: batches);
+    }
+    final List<InboxSms> messages;
+    try {
+      messages = parseInbox(jsonl);
+    } catch (error) {
+      // The batch stays on disk for inspection and retry.
+      return InboxDrainResult(saved: saved, batches: batches, error: error);
+    }
+    batches++;
+    for (final InboxSms message in messages) {
+      try {
+        if (await importSms(message)) {
+          saved++;
+        }
+      } catch (error) {
+        // Do not acknowledge a batch that was only partly imported.
+        return InboxDrainResult(saved: saved, batches: batches, error: error);
+      }
+    }
+    final bool acknowledged;
+    try {
+      acknowledged = await acknowledge();
+    } catch (error) {
+      return InboxDrainResult(
+        saved: saved,
+        batches: batches,
+        error: error,
+        stoppedOnAckFailure: true,
+      );
+    }
+    if (!acknowledged) {
+      return InboxDrainResult(
+        saved: saved,
+        batches: batches,
+        stoppedOnAckFailure: true,
+      );
+    }
+  }
+  return InboxDrainResult(saved: saved, batches: batches);
+}

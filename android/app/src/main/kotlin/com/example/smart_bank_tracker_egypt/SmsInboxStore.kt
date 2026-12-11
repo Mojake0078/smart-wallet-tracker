@@ -134,16 +134,28 @@ internal class InboxStore(
  * Serializes SMS queue append/drain/ack operations in the app process.
  * The manifest does not assign either component to a separate android:process,
  * so one monitor covers every writer and reader of the queue.
+ *
+ * The Context methods delegate to the directory methods below, so the same
+ * lock and the same file behaviour are exercised by plain JVM tests.
  */
 object SmsInboxStore {
-    @Synchronized
-    fun append(context: Context, lines: String) {
-        InboxStore(context.filesDir).append(lines)
+    private val lock = Any()
+
+    fun append(context: Context, lines: String) = appendTo(context.filesDir, lines)
+
+    fun take(context: Context): String = takeFrom(context.filesDir)
+
+    fun acknowledge(context: Context): Boolean = acknowledgeIn(context.filesDir)
+
+    internal fun appendTo(dir: File, lines: String) {
+        synchronized(lock) { InboxStore(dir).append(lines) }
     }
 
-    @Synchronized
-    fun take(context: Context): String = InboxStore(context.filesDir).take()
+    internal fun takeFrom(dir: File): String = synchronized(lock) {
+        InboxStore(dir).take()
+    }
 
-    @Synchronized
-    fun acknowledge(context: Context): Boolean = InboxStore(context.filesDir).acknowledge()
+    internal fun acknowledgeIn(dir: File): Boolean = synchronized(lock) {
+        InboxStore(dir).acknowledge()
+    }
 }
