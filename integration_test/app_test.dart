@@ -46,6 +46,22 @@ Future<void> startApp(WidgetTester tester) async {
   );
 }
 
+// takeScreenshot only works after the surface has been converted to an image.
+// Converting twice in the same process throws, and an emulator image without a
+// readable GPU surface fails the conversion itself, so this is guarded and
+// reported rather than aborting the test.
+Future<void> ensureSurface(
+  WidgetTester tester,
+  IntegrationTestWidgetsFlutterBinding binding,
+) async {
+  try {
+    await binding.convertFlutterSurfaceToImage();
+    await settle(tester);
+  } catch (e) {
+    print('CONVERT_SURFACE_FAILED: $e');
+  }
+}
+
 Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
   try {
     await binding.takeScreenshot(name);
@@ -81,12 +97,7 @@ void main() {
     print('STAGE app.main');
     await startApp(tester);
     print('STAGE convert-surface');
-    try {
-      await binding.convertFlutterSurfaceToImage();
-      await settle(tester);
-    } catch (e) {
-      print('CONVERT_SURFACE_FAILED: $e');
-    }
+    await ensureSurface(tester, binding);
     await shot(binding, '01-dashboard-before');
 
     print('STAGE tap-1000');
@@ -227,6 +238,8 @@ void main() {
   testWidgets('14 scenario simulator', (tester) async {
     print('STAGE app.main for simulator');
     await startApp(tester);
+    print('STAGE convert-surface for simulator');
+    await ensureSurface(tester, binding);
     print('STAGE tap-simulator');
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
     await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
@@ -263,6 +276,8 @@ void main() {
       reason: 'The SMS injected after APK installation must be imported from the native inbox',
     );
 
+    print('STAGE convert-surface for sync');
+    await ensureSurface(tester, binding);
     print('STAGE tap-sync');
     expect(find.byTooltip('مزامنة رسائل SMS'), findsOneWidget);
     await tester.tap(find.byTooltip('مزامنة رسائل SMS'));
