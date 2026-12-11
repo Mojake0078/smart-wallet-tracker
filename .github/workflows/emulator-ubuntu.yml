@@ -2,7 +2,7 @@ name: emulator-ubuntu
 on:
   workflow_dispatch:
   push:
-    branches: [fix/financial-integrity-p0]
+    branches: [fix/financial-integrity-p0, 'work/checklist-*']
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -60,6 +60,9 @@ jobs:
           flutter --version
           flutter pub get
 
+      # This job exists to install the APK, run the integration test and
+      # capture screenshots. Unit suites run in their own workflow and gate
+      # there, so a red unit test must not stop the emulator from starting.
       - name: Focused parser tests
         run: |
           set -euxo pipefail
@@ -110,6 +113,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Emulator steps
+        if: always()
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
