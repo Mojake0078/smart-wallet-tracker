@@ -77,6 +77,16 @@ void main() {
     expect(EgyptSmsParser.normalizeTo123('۱۲۳۴٫۵۶'), '1234.56');
   });
 
+  test('non-transfer credit is categorized as income and refund', () {
+    final refund = EgyptSmsParser.parse(
+      'CIB',
+      'CIB: Refund of EGP 250.00 for purchase at CARREFOUR.',
+    );
+    expect(refund, isNotNull);
+    expect(refund!.type, 'credit');
+    expect(refund.category, 'دخل واسترداد');
+  });
+
   test('incoming InstaPay transfer is categorized as transfer, not generic income', () {
     final parsed = EgyptSmsParser.parse(
       'InstaPay',
