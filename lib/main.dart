@@ -409,8 +409,9 @@ class DatabaseService {
       throw const FormatException('Invalid backup root');
     }
     final db = await instance.database;
-    int restoredCount = 0;
-    final restoredAccountIds = <int, int>{};
+    return db.transaction((txn) async {
+      int restoredCount = 0;
+      final restoredAccountIds = <int, int>{};
 
     if (decoded['accounts'] is List) {
       for (var acc in decoded['accounts']) {
@@ -418,14 +419,14 @@ class DatabaseService {
           final bankName = acc['bank_name'].toString();
           final accountType = (acc['account_type'] ?? 'bank_account').toString();
           final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
-          final existing = await db.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
+          final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
-            await db.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
           } else {
-            final newAccountId = await db.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            final newAccountId = await txn.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
             }
@@ -441,7 +442,7 @@ class DatabaseService {
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
           final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
-          final dup = await db.query(
+          final dup = await txn.query(
             'transactions',
             columns: ['id'],
             where: backupDedupeKey.isNotEmpty
@@ -463,7 +464,7 @@ class DatabaseService {
                     ? null
                     : senderFromBackup + '|' + normSms + '|' +
                         ((DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000).toString();
-            final id = await db.insert(
+            final id = await txn.insert(
               'transactions',
               {
                 'account_id': tx['account_id'] is num
@@ -486,7 +487,8 @@ class DatabaseService {
         }
       }
     }
-    return restoredCount;
+      return restoredCount;
+    });
   }
 
   Future<void> clearAllForTesting() async {
