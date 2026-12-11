@@ -171,8 +171,14 @@ class SmsReaderV2 {
 
   static String classify(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
-    if (type == 'credit') return 'دخل واسترداد';
+    // Same order as the parser in main.dart: salary/payroll credits may contain
+    // the word "transfer", so they are income before the transfer rule applies.
+    if (type == 'credit' &&
+        RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
+      return 'دخل واسترداد';
+    }
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) return 'تحويلات';
+    if (type == 'credit') return 'دخل واسترداد';
     if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
       return 'طعام وبقالة';
     }
