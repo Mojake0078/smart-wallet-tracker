@@ -234,7 +234,14 @@ class DatabaseService {
       // timeout SQLite fails the second writer immediately with "database is
       // locked" instead of waiting for the first one to finish.
       onConfigure: (db) async {
-        await db.execute('PRAGMA busy_timeout = 5000');
+        try {
+          // A PRAGMA is a query on Android's sqflite, not an update: execute()
+          // fails there with "Queries can be performed using ... query or
+          // rawQuery methods only". Never let it block opening the database.
+          await db.rawQuery('PRAGMA busy_timeout = 5000');
+        } catch (error) {
+          debugPrint('busy_timeout unavailable: $error');
+        }
       },
       onCreate: (db, version) async {
         await db.execute('''
