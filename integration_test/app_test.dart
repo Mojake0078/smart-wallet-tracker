@@ -59,6 +59,25 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('1000 message benchmark', (tester) async {
+    // Seed synthetic accounts in the emulator test database explicitly.
+    // The production benchmark must never manufacture accounts in a user's DB.
+    await app.DatabaseService.instance.clearAllForTesting();
+    const senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+    const cards = ['6520', '4410', '3091', '5678'];
+    for (final sender in senders) {
+      for (final card in cards) {
+        await app.DatabaseService.instance.addAccount(
+          bankName: sender,
+          accountType: sender == 'CIB'
+              ? 'credit_card'
+              : sender == 'VF-Cash'
+                  ? 'wallet'
+                  : 'bank_account',
+          last4: card,
+          initialBalance: sender == 'CIB' ? 50000 : 100000,
+        );
+      }
+    }
     print('STAGE app.main');
     await startApp(tester);
     print('STAGE convert-surface');
