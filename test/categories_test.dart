@@ -32,7 +32,10 @@ void main() {
     expect(DatabaseService.suggestCategorySlug('VODAFONE', 'شحن رصيد'), 'internet_mobile');
     expect(DatabaseService.suggestCategorySlug('InstaPay', 'transfer received'), 'transfers');
     expect(DatabaseService.suggestCategorySlug('CARREFOUR', 'purchase'), 'food');
-    expect(DatabaseService.suggestCategorySlug('NETFLIX', 'subscription'), 'entertainment');
+    expect(DatabaseService.suggestCategorySlug('NETFLIX', 'subscription'), 'subscriptions');
+    expect(DatabaseService.suggestCategorySlug('STARBUCKS', 'coffee'), 'coffee');
+    expect(DatabaseService.suggestCategorySlug('TALABAT', 'order'), 'restaurants');
+    expect(DatabaseService.suggestCategorySlug('VODAFONE CASH', 'top up'), 'mobile_wallet');
     expect(DatabaseService.suggestCategorySlug('SOMETHING ELSE', 'no keyword here'), isNull);
     expect(DatabaseService.suggestCategorySlug('NBE', 'تم إضافة راتب 15000'), 'income');
   });

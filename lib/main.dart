@@ -261,44 +261,277 @@ const List<TransactionCategory> kDefaultCategories = <TransactionCategory>[
   TransactionCategory(slug: 'other', nameAr: 'أخرى', nameEn: 'Other', iconKey: 'category'),
 ];
 
-/// The whole suggestion rule, in one place: category slug -> keywords that put
-/// a message in it. Order matters only inside the list; the first slug whose
-/// keyword appears in the merchant or the message wins, and `other` is the
-/// fallback that matches nothing.
-const Map<String, List<String>> kCategoryKeywords = <String, List<String>>{
-  // Salary first: a payroll message often mentions a transfer too, and income
-  // is the better answer there.
-  'income': <String>['راتب', 'مرتب', 'salary', 'payroll', 'مكافأة', 'bonus'],
-  'food': <String>[
-    'talabat', 'elmenus', 'breadfast', 'otlob', 'carrefour', 'spinneys',
-    'seoudi', 'bim', 'kazyon', 'metro market', 'مطعم', 'كافيه', 'سوبر ماركت', 'بقالة',
-  ],
-  'transport': <String>[
-    'uber', 'careem', 'indrive', 'swvl', 'blablacar', 'total', 'mobil',
-    'chillout', 'wataniya', 'بنزين', 'مواصلات', 'تاكسي', 'مترو',
-  ],
-  'bills': <String>[
-    'fawry', 'electricity', 'water', 'gas', 'كهرباء', 'مياه', 'غاز', 'فاتورة', 'مرافق',
-  ],
-  'internet_mobile': <String>[
-    'vodafone', 'orange', 'etisalat', 'we ', 'te data', 'internet',
-    'انترنت', 'إنترنت', 'شحن رصيد', 'باقة', 'داتا',
-  ],
-  'shopping': <String>[
-    'amazon', 'noon', 'jumia', 'zara', 'ikea', 'shein', 'b.tech', 'decathelon', 'تسوق',
-  ],
-  'health': <String>[
-    'pharmacy', 'صيدلية', 'مستشفى', 'hospital', 'عيادة', 'clinic', 'معمل', 'تحاليل', 'دكتور',
-  ],
-  'education': <String>[
-    'school', 'university', 'udemy', 'coursera', 'مدرسة', 'جامعة', 'كورس', 'دورة',
-  ],
-  'entertainment': <String>[
-    'netflix', 'spotify', 'shahid', 'cinema', 'سينما', 'playstation', 'anghami', 'ترفيه',
-  ],
-  'transfers': <String>[
-    'instapay', 'إنستاباي', 'انستاباي', 'ipn', '@instapay', 'تحويل',
-  ],
+/// The whole suggestion rule: one keyword per line, with the category it
+/// points at. Specific keywords come first, so a message that names a
+/// supermarket is groceries while one that names a restaurant is dining.
+///
+/// The value is the category slug. A slug the registry does not carry simply
+/// resolves to nothing, which is why a broad parent is always a safe answer.
+const Map<String, String> kKeywordToCategory = <String, String>{
+  // ---- income
+  'راتب': 'income',
+  'مرتب': 'income',
+  'salary': 'income',
+  'payroll': 'income',
+  'مكافأة': 'income',
+  'bonus': 'income',
+
+  // ---- coffee, before dining: a coffee shop is not a restaurant
+  'قهوة': 'coffee',
+  'كافيه': 'coffee',
+  'كوفي': 'coffee',
+  'starbucks': 'coffee',
+  'costa': 'coffee',
+  'espresso': 'coffee',
+  'قهوجي': 'coffee',
+
+  // ---- restaurants
+  'مطعم': 'restaurants',
+  'talabat': 'restaurants',
+  'elmenus': 'restaurants',
+  'otlob': 'restaurants',
+  'breadfast': 'restaurants',
+  'kfc': 'restaurants',
+  'mcdonald': 'restaurants',
+  'pizza': 'restaurants',
+  'buffet': 'restaurants',
+
+  // ---- groceries and food shops
+  'carrefour': 'food',
+  'spinneys': 'food',
+  'seoudi': 'food',
+  'bim': 'food',
+  'kazyon': 'food',
+  'metro market': 'food',
+  'سوبر ماركت': 'food',
+  'بقالة': 'food',
+  'خضار': 'food',
+  'جزارة': 'food',
+  'فرن': 'food',
+
+  // ---- mobile wallet, before the telecom rule: "فودافون كاش" is a wallet
+  'vodafone cash': 'mobile_wallet',
+  'فودافون كاش': 'mobile_wallet',
+  'محفظة': 'mobile_wallet',
+  'wallet': 'mobile_wallet',
+  'e-wallet': 'mobile_wallet',
+
+  // ---- internet and mobile
+  'vodafone': 'internet_mobile',
+  'orange': 'internet_mobile',
+  'etisalat': 'internet_mobile',
+  'we ': 'internet_mobile',
+  'te data': 'internet_mobile',
+  'internet': 'internet_mobile',
+  'انترنت': 'internet_mobile',
+  'إنترنت': 'internet_mobile',
+  'شحن رصيد': 'internet_mobile',
+  'باقة': 'internet_mobile',
+  'داتا': 'internet_mobile',
+
+  // ---- subscriptions
+  'netflix': 'subscriptions',
+  'spotify': 'subscriptions',
+  'shahid': 'subscriptions',
+  'anghami': 'subscriptions',
+  'youtube premium': 'subscriptions',
+  'اشتراك': 'subscriptions',
+
+  // ---- transport
+  'uber': 'transport',
+  'careem': 'transport',
+  'indrive': 'transport',
+  'swvl': 'transport',
+  'blablacar': 'transport',
+  'تاكسي': 'transport',
+  'مترو': 'transport',
+  'اتوبيس': 'transport',
+  'مواصلات': 'transport',
+
+  // ---- fuel, before car: a fuel brand is not a service visit
+  'بنزين': 'fuel',
+  'وقود': 'fuel',
+  'total': 'fuel',
+  'mobil': 'fuel',
+  'chillout': 'fuel',
+  'wataniya': 'fuel',
+  'تعاونية': 'fuel',
+
+  // ---- car upkeep
+  'صيانة': 'maintenance',
+  'service center': 'maintenance',
+  'زيت': 'maintenance',
+  'اطارات': 'maintenance',
+  'إطارات': 'maintenance',
+  'غسيل سيارة': 'maintenance',
+
+  // ---- car itself
+  'سيارة': 'car',
+  'car': 'car',
+  'vehicle': 'car',
+  'license': 'car',
+
+  // ---- bills and utilities
+  'fawry': 'bills',
+  'فاتورة': 'bills',
+  'bill': 'bills',
+  'كهرباء': 'utilities',
+  'electricity': 'utilities',
+  'مياه': 'utilities',
+  'water': 'utilities',
+  'غاز': 'utilities',
+  'gas': 'utilities',
+  'مرافق': 'utilities',
+
+  // ---- rent and installments
+  'ايجار': 'rent',
+  'إيجار': 'rent',
+  'rent': 'rent',
+  'قسط': 'installments',
+  'أقساط': 'installments',
+  'installment': 'installments',
+
+  // ---- shopping
+  'amazon': 'shopping',
+  'noon': 'shopping',
+  'jumia': 'shopping',
+  'shein': 'shopping',
+  'تسوق': 'shopping',
+  'shopping': 'shopping',
+  'zara': 'clothing',
+  'h&m': 'clothing',
+  'ملابس': 'clothing',
+  'احذية': 'clothing',
+  'أحذية': 'clothing',
+  'ikea': 'furniture',
+  'أثاث': 'furniture',
+  'اثاث': 'furniture',
+  'furniture': 'furniture',
+  'b.tech': 'electronics',
+  'electronics': 'electronics',
+  'إلكترونيات': 'electronics',
+  'الكترونيات': 'electronics',
+  'موبايل جديد': 'electronics',
+
+  // ---- home and household help
+  'منزل': 'home',
+  'home': 'home',
+  'سباك': 'home_help',
+  'كهربائي': 'home_help',
+  'نجار': 'home_help',
+  'مساعدة منزلية': 'home_help',
+  'شغالة': 'home_help',
+
+  // ---- health
+  'صيدلية': 'pharmacy',
+  'pharmacy': 'pharmacy',
+  'دواء': 'pharmacy',
+  'مستشفى': 'health',
+  'hospital': 'health',
+  'عيادة': 'health',
+  'clinic': 'health',
+  'معمل': 'health',
+  'تحاليل': 'health',
+  'دكتور': 'health',
+  'طبيب': 'health',
+
+  // ---- sport
+  'جيم': 'sports',
+  'gym': 'sports',
+  'رياضة': 'sports',
+  'fitness': 'sports',
+
+  // ---- education
+  'مدرسة': 'education',
+  'school': 'education',
+  'جامعة': 'education',
+  'university': 'education',
+  'كورس': 'education',
+  'دورة': 'education',
+  'udemy': 'education',
+  'coursera': 'education',
+  'كتب': 'education',
+
+  // ---- kids
+  'اطفال': 'kids',
+  'أطفال': 'kids',
+  'حضانة': 'kids',
+  'nursery': 'kids',
+  'مدرسة اطفال': 'kids',
+
+  // ---- entertainment and travel
+  'cinema': 'entertainment',
+  'سينما': 'entertainment',
+  'playstation': 'entertainment',
+  'ترفيه': 'entertainment',
+  'سفر': 'travel',
+  'travel': 'travel',
+  'طيران': 'travel',
+  'fly': 'travel',
+  'booking': 'travel',
+  'فندق': 'travel',
+  'hotel': 'travel',
+
+  // ---- personal care
+  'حلاق': 'personal_care',
+  'كوافير': 'personal_care',
+  'salon': 'personal_care',
+  'عناية': 'personal_care',
+  'spa': 'personal_care',
+
+  // ---- work and business
+  'عمل': 'work',
+  'business': 'business',
+  'شركة': 'business',
+  'مورد': 'business',
+
+  // ---- pets
+  'حيوانات': 'pets',
+  'vet': 'pets',
+  'بيطري': 'pets',
+  'pet': 'pets',
+
+  // ---- gifts and charity
+  'هدية': 'gifts',
+  'هدايا': 'gifts',
+  'gift': 'gifts',
+  'صدقة': 'charity',
+  'charity': 'charity',
+  'زكاة': 'zakat',
+  'جمعية': 'gam3eya',
+
+  // ---- insurance, taxes, loans, savings
+  'تأمين': 'insurance',
+  'insurance': 'insurance',
+  'ضرائب': 'taxes_fees',
+  'رسوم': 'taxes_fees',
+  'عمولة': 'taxes_fees',
+  'مصاريف ادارية': 'taxes_fees',
+  'قرض': 'loans',
+  'loan': 'loans',
+  'مدخرات': 'savings',
+  'توفير': 'savings',
+  'استثمار': 'investment',
+  'investment': 'investment',
+  'بورصة': 'investment',
+
+  // ---- transfers, ATM, card payment
+  'instapay': 'transfers',
+  'إنستاباي': 'transfers',
+  'انستاباي': 'transfers',
+  'ipn': 'transfers',
+  '@instapay': 'transfers',
+  'تحويل': 'transfers',
+  'atm': 'atm_withdrawal',
+  'سحب نقدي': 'atm_withdrawal',
+  'ماكينة': 'atm_withdrawal',
+  'سداد بطاقة': 'card_payment',
+  'card payment': 'card_payment',
+
+  // ---- family
+  'أسرة': 'family',
+  'اسرة': 'family',
+  'family': 'family',
 };
 
 class DatabaseService {
@@ -453,10 +686,8 @@ class DatabaseService {
   /// matches. Pure, so the rule is testable without a database.
   static String? suggestCategorySlug(String merchant, String rawSms) {
     final text = '${merchant.toLowerCase()} ${rawSms.toLowerCase()}';
-    for (final entry in kCategoryKeywords.entries) {
-      for (final keyword in entry.value) {
-        if (text.contains(keyword)) return entry.key;
-      }
+    for (final entry in kKeywordToCategory.entries) {
+      if (text.contains(entry.key.toLowerCase())) return entry.value;
     }
     return null;
   }
