@@ -28,6 +28,7 @@ class TransactionCardData {
     this.dateText,
     this.timeText,
     this.last4,
+    this.noAccountNumber = false,
     this.availableLimit,
     this.rawText = '',
   });
@@ -39,6 +40,10 @@ class TransactionCardData {
   final String? dateText;
   final String? timeText;
   final String? last4;
+
+  /// صح لما الرسالة نفسها مافهاش رقم حساب خالص. ساعتها «مش مقروء» غلط:
+  /// مفيش حاجة اتقريت غلط، الرسالة ما ذكرتش رقم من الأصل.
+  final bool noAccountNumber;
   final double? availableLimit;
 
   /// The message exactly as the bank sent it, kept so the user can check the
@@ -138,7 +143,17 @@ class TransactionCard extends StatelessWidget {
           // الرسالة (أو تاريخها لو جت من مزامنة الصندوق). التسمية لازم تقول
           // الحقيقة دي، وتاريخ البنك نفسه ظاهر في «الرسالة الأصلية» تحت.
           _fact('التاريخ المسجّل', data.dateText ?? 'مش مقروء'),
-          _fact('آخر ٤ أرقام', data.last4 == null ? 'مش مقروء' : '•••• ${data.last4}'),
+          _fact(
+              'آخر ٤ أرقام',
+              data.last4 == null
+                  ? (data.noAccountNumber
+                      ? 'الرسالة مافهاش رقم حساب'
+                      : 'مش مقروء')
+                  // ذيل فيه خانة مقنّعة بيتعرض زي ما هو (X675): النقط
+                  // قبله كانت هتخلي المقنّع يبان رقم مخفي تاني.
+                  : (RegExp(r'^\d+$').hasMatch(data.last4!)
+                      ? '•••• ${data.last4}'
+                      : data.last4!)),
           if (data.availableLimit != null)
             _fact('الرصيد المتاح', formatMoney(data.availableLimit!), money: true),
           if (data.rawText.isNotEmpty) ...<Widget>[

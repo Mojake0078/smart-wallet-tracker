@@ -94,7 +94,29 @@ class ParsedSmsResult {
   final String bankCode;
   final String type;
   final double amount;
+  /// آخر أربع خانات زي ما الرسالة كتبتها. أول خانة ممكن تكون مقنّعة فتبقى
+  /// «X675» مش «675»: المقنّع معلومة، ورميه بيخلّي الرقم يبان كامل وهو مش كامل.
   final String? last4Digits;
+
+  /// الأرقام الظاهرة بس من [last4Digits] — اللي بتتطابق معها الحسابات.
+  String? get tailDigits {
+    final String? tail = last4Digits;
+    if (tail == null) return null;
+    return RegExp(r'\d+').firstMatch(tail)?.group(0);
+  }
+
+  /// صح لما في الذيل خانة مقنّعة، والمطابقة ساعتها بالأرقام الظاهرة.
+  bool get tailIsMasked {
+    final String? tail = last4Digits;
+    return tail != null && !RegExp(r'^\d+$').hasMatch(tail);
+  }
+
+  /// وقت العملية كما كتبته الرسالة، لو كتبته. مش بديل عن وقت وصول الرسالة:
+  /// الاستيراد بيستخدمه بس لما الصندوق ما يدّيش وقت.
+  final DateTime? eventAt;
+
+  /// رقم مرجع العملية زي ما الرسالة كتبته (مثال: c2f8ce1b).
+  final String? reference;
   final double? newBalance;
   final double? newAvailableCredit;
   /// عنوان الصف: اسم تاجر سمّته الرسالة، أو نوع العملية لما الرسالة ما تسمّي حد.
@@ -112,6 +134,8 @@ class ParsedSmsResult {
     required this.type,
     required this.amount,
     this.last4Digits,
+    this.eventAt,
+    this.reference,
     this.newBalance,
     this.newAvailableCredit,
     required this.merchant,
@@ -220,7 +244,7 @@ class EgyptSmsParser {
     String? namedParty;
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
     final merchantMatch = RegExp(
-      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
+      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم|your account|account\b|ref\b)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
       caseSensitive: false,
     ).firstMatch(sms);
 
@@ -255,11 +279,51 @@ class EgyptSmsParser {
     final String category =
         categoryForLabel(label, merchant, sms, type, ownAccountTransfer);
 
+    // وقت العملية من نص الرسالة: «18-1-2026 10:48» (من غير صفر بادي)،
+    // «18/01/2026»، و«2026-01-18». الوقت اللي بعد التاريخ بيتقرا لوحده.
+    DateTime? eventAt;
+    final RegExpMatch? dateMatch = RegExp(
+      r'(?:(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}))|(?:(\d{4})-(\d{2})-(\d{2}))',
+    ).firstMatch(sms);
+    if (dateMatch != null) {
+      final int? year = int.tryParse(dateMatch.group(3) ?? dateMatch.group(4) ?? '');
+      final int? month = int.tryParse(dateMatch.group(2) ?? dateMatch.group(5) ?? '');
+      final int? day = int.tryParse(dateMatch.group(1) ?? dateMatch.group(6) ?? '');
+      if (year != null &&
+          month != null &&
+          day != null &&
+          year >= 2000 &&
+          year <= 2100 &&
+          month >= 1 &&
+          month <= 12 &&
+          day >= 1 &&
+          day <= 31) {
+        final DateTime dayOnly = DateTime(year, month, day);
+        if (dayOnly.day == day && dayOnly.month == month) {
+          final RegExpMatch? timeMatch = RegExp(r'\b(\d{1,2}):(\d{2})(?::\d{2})?\b')
+              .firstMatch(sms.substring(dateMatch.end));
+          final int hour = int.tryParse(timeMatch?.group(1) ?? '') ?? 0;
+          final int minute = int.tryParse(timeMatch?.group(2) ?? '') ?? 0;
+          eventAt = DateTime(year, month, day,
+              hour >= 0 && hour <= 23 ? hour : 0,
+              minute >= 0 && minute <= 59 ? minute : 0);
+        }
+      }
+    }
+
+    // رقم المرجع: «Ref. c2f8ce1b»، «برقم مرجعي FT26005ABCD3»، «رقم المعاملة 998877».
+    final String? reference = RegExp(
+      r'(?:Ref\.?|Reference|رقم مرجعي|برقم مرجعي|رقم المعاملة|المرجع)\s*[:#]?\s*([A-Za-z0-9]{6,})',
+      caseSensitive: false,
+    ).firstMatch(sms)?.group(1);
+
     return ParsedSmsResult(
       bankCode: sender.trim().isEmpty ? 'BANK' : sender.toUpperCase(),
       type: type,
       amount: amount,
       last4Digits: last4,
+      eventAt: eventAt,
+      reference: reference,
       newBalance: newBalance,
       newAvailableCredit: newAvailableCredit,
       merchant: merchant,
@@ -329,7 +393,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 10,
+      version: 11,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -382,7 +446,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             created_at TEXT NOT NULL,
             manual_account_choice INTEGER NOT NULL DEFAULT 0,
             sync_balance_excluded INTEGER NOT NULL DEFAULT 0,
-            category_rule TEXT
+            category_rule TEXT,
+            account_tail TEXT
           )
         ''');
         await _createSimulationProvenance(db);
@@ -422,6 +487,12 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await createReviewQueue(db);
         }
         if (oldVersion < 9) await _createSimulationProvenance(db);
+        if (oldVersion < 11) {
+          // آخر أربع خانات زي ما الرسالة كتبتهم، وفيهم المقنّع (X675).
+          // إضافة: الصفوف القديمة NULL وبتكمل بعرض رقم الحساب المرتبط.
+          await db.execute(
+              'ALTER TABLE transactions ADD COLUMN account_tail TEXT');
+        }
         if (oldVersion < 10) {
           // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
           // أنهي متجر. الاتنين إضافة: مفيش صف قديم بيتغيّر، وكل الصفوف
@@ -1157,7 +1228,16 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   ) {
     final open = accounts.where((account) => account['closed_at'] == null);
     if (parsed.last4Digits != null) {
-      final matches = open.where((a) => a['last4'] == parsed.last4Digits);
+      // ذيل فيه خانة مقنّعة («X675») بيتطابق بالأرقام الظاهرة: أي حساب
+      // آخره 675. الذيل الرقمي الكامل («6520») بيفضل مطابقة أربع أرقام
+      // بالظبط، فمفيش تخفيف على الصيغ الرقمية.
+      final bool maskedTail = parsed.tailIsMasked;
+      final String visibleTail = parsed.tailDigits ?? '';
+      final matches = open.where((a) {
+        final String stored = normalizeLast4('${a['last4']}');
+        if (!maskedTail) return stored == parsed.last4Digits;
+        return visibleTail.length >= 3 && stored.endsWith(visibleTail);
+      });
       final senderKey = sender.trim().toLowerCase();
       final bankMatches = matches.where((account) {
         final bank = (account['bank_name'] ?? '').toString().toLowerCase();
@@ -1282,7 +1362,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       // receivedAt is the SMS event timestamp supplied by Android/inbox.
       // created_at records when this app actually imported the message.
       final arrivalTime = DateTime.now();
-      final eventTime = receivedAt ?? arrivalTime;
+      // وقت وصول الرسالة من النظام هو الأصل. لما الصندوق ما يدّيش وقت،
+      // بنستخدم الوقت اللي الرسالة نفسها كتبته بدل «دلوقتي» اللي بيحط
+      // الرسالة القديمة في أول القايمة.
+      final eventTime = receivedAt ?? parsed.eventAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
       final namespace = simulator ? 'simulator|' : '';
       final dedupeKey = '$namespace$senderKey|${parsed.normalizedRawSms}|'
@@ -1324,6 +1407,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'category': category,
         'category_rule': appliedRule,
         'raw_sms': parsed.normalizedRawSms,
+        'account_tail': parsed.last4Digits,
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
@@ -4632,6 +4716,34 @@ class _DashboardScreenState extends State<DashboardScreen>
               (current['received_at'] ?? current['created_at'] ?? '')
                   .toString());
           String two(int v) => v.toString().padLeft(2, '0');
+          // آخر الأرقام اللي الرسالة كتبتها. الصفوف القديمة (قبل عمود
+          // account_tail) بتتحسب بإعادة قراءة نصها، عشان ما نسمّيهاش
+          // «الرسالة مافهاش رقم» وهي فيها.
+          final String? messageTail = (current['account_tail'] ??
+                  EgyptSmsParser.parse(
+                          '${current['source_sender'] ?? ''}',
+                          '${current['raw_sms'] ?? ''}')
+                      ?.last4Digits)
+              ?.toString();
+          // اقتراح ربط بلمسة واحدة: الذيل بيطابق حساب واحد مفتوح. التطبيق
+          // ما بيربطش لوحده — اسم المرسل مش دليل — بس بيقترح، والمستخدم هو
+          // اللي بيقرر. لو أكتر من حساب طابق، مفيش اقتراح.
+          Map<String, dynamic>? suggestedAccount() {
+            if (current['account_id'] != null) return null;
+            final String? tail = messageTail;
+            if (tail == null) return null;
+            final bool maskedTail = !RegExp(r'^\d+$').hasMatch(tail);
+            final String visible =
+                RegExp(r'\d+').firstMatch(tail)?.group(0) ?? '';
+            final List<Map<String, dynamic>> candidates = accounts.where((a) {
+              if (a['closed_at'] != null) return false;
+              final String stored = normalizeLast4('${a['last4']}');
+              if (!maskedTail) return stored == tail;
+              return visible.length >= 3 && stored.endsWith(visible);
+            }).toList();
+            return candidates.length == 1 ? candidates.single : null;
+          }
+
           final TransactionCardData data = TransactionCardData(
             bankTheme: _bankThemeForTransaction(current, account),
             amount: (current['amount'] as num).toDouble(),
@@ -4646,7 +4758,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 : '${two(when.day)}/${two(when.month)}/${when.year}',
             timeText:
                 when == null ? null : '${two(when.hour)}:${two(when.minute)}',
-            last4: account?['last4']?.toString(),
+            last4: messageTail ?? account?['last4']?.toString(),
+            noAccountNumber: messageTail == null && account == null,
             rawText: (current['raw_sms'] ?? '').toString(),
           );
 
@@ -4758,6 +4871,49 @@ class _DashboardScreenState extends State<DashboardScreen>
                       hint: account == null,
                     ),
                   ),
+                  if (suggestedAccount() != null) ...<Widget>[
+                    const SizedBox(height: 8),
+                    InkWell(
+                      key: const Key('tx-suggest-account'),
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => apply(setSheetState,
+                          accountId: suggestedAccount()!['id'] as int,
+                          label: 'الحساب'),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Icon(Icons.link,
+                                size: 18,
+                                color: Theme.of(context).colorScheme.primary),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'اربط بـ '
+                                '${bankDisplayName('${suggestedAccount()!['bank_name']}')}'
+                                ' • ${suggestedAccount()!['last4']}',
+                                style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold),
+                              ),
+                            ),
+                            Text('بلمسة',
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.secondaryText(context))),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
 
                   // التصنيف: أيقونة السجل في حبة ملوّنة.
