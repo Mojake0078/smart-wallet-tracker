@@ -120,9 +120,18 @@ void main() {
       await _settle(tester, frames: 4);
     }
 
-    // افتح أول معاملة من القائمة.
+    // افتح أول معاملة من القائمة. لازم نقرّبها الأول: الصف بيسقط تحت الشاشة
+    // لما الخط يبقى أطول، والتاب على حتة بره الـviewport مابيوصلش للصف —
+    // الورقة ما بتتفتحش والاختبار يعدّي لأن «CARREFOUR EGYPT» موجود كمان في
+    // قائمة التحليلات، فتتسجّل لقطة لشاشة تانية باسم الورقة.
+    await tester.ensureVisible(
+        find.text('CARREFOUR EGYPT', skipOffstage: false).first);
+    await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('CARREFOUR EGYPT').first);
     await _settle(tester, frames: 16);
+    // والورقة نفسها لازم تكون مفتوحة فعلًا قبل أي لقطة.
+    expect(find.text('تفاصيل المعاملة'), findsWidgets,
+        reason: 'الورقة ما اتفتحتش: التاب مالقاش الصف');
     _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-01-open.png');
 
