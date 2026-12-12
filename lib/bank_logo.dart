@@ -108,10 +108,13 @@ class BankLogo extends StatelessWidget {
       key: Key('logo-plate-$number'),
       width: height * 1.75,
       height: height,
-      padding: EdgeInsets.symmetric(horizontal: height * 0.16, vertical: height * 0.14),
+      // نفس مشكلة بلاطة الكارت: نصف القطر (0.24×height) كان أكبر من البادّة
+      // (0.16/0.14×height)، فقوس الزاوية كان بياكل الهامش. 0.30 فوق 0.22
+      // بيسيب هامش ظاهر على الأربع جهات.
+      padding: EdgeInsets.symmetric(horizontal: height * 0.30, vertical: height * 0.30),
       decoration: BoxDecoration(
         color: logo.needsLightPlate ? const Color(0xFFF7F7F7) : const Color(0xFF16202A),
-        borderRadius: BorderRadius.circular(height * 0.24),
+        borderRadius: BorderRadius.circular(height * 0.22),
         border: Border.all(color: Colors.white24, width: height * 0.012),
       ),
       child: Image.asset(
