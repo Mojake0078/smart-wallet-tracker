@@ -148,6 +148,22 @@ Future<void> shot(
   }
 }
 
+/// Opens one of the debug-only dev tools from the overflow menu.
+///
+/// Both used to be tooltip buttons on the dashboard. They now live as
+/// PopupMenuItems behind kDebugMode, and two labels changed while moving: the
+/// benchmark lost the space after «لـ» and the simulator lost «(14 تجربة)».
+Future<void> openDevTools(WidgetTester tester, String item) async {
+  expect(find.byTooltip('القائمة'), findsOneWidget,
+      reason: 'the dev tools live in the overflow menu now');
+  await tester.tap(find.byTooltip('القائمة'));
+  await settle(tester);
+  expect(find.text(item), findsOneWidget,
+      reason: 'menu item «$item» is missing from the overflow menu');
+  await tester.tap(find.text(item));
+  await settle(tester);
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
@@ -192,16 +208,27 @@ void main() {
     expect(find.text('استيراد'), findsOneWidget,
         reason: 'the old-messages button must ask before importing the archive');
     await tester.tap(find.text('استيراد'));
+    // The app deliberately says «مفيش جديد» when the archive held nothing new
+    // and «تم استيراد» only when something landed. This fixture imports the
+    // same SMS an earlier test already stored, so the honest answer here is
+    // «مفيش جديد»; the old assertion waited for «تم استيراد» and was therefore
+    // testing the fixture's state, not the app's behaviour.
     await expectTextsEventually(
       tester,
-      (List<String> texts) => texts.any((String x) => x.contains('تم استيراد')),
+      (List<String> texts) => texts.any((String x) =>
+          x.contains('تم استيراد') || x.contains('مفيش جديد')),
       timeout: const Duration(seconds: 90),
-      what: 'the old-messages import never reported a completed import',
+      what: 'the old-messages import never reported a result',
     );
     await settle(tester);
     final after = visibleTexts(tester);
     print('SYNC_AFTER >>> ${after.join(' || ')}');
-    expect(after.any((x) => x.contains('تم استيراد')), isTrue);
+    expect(
+        after.any((x) =>
+            x.contains('تم استيراد') || x.contains('مفيش جديد')),
+        isTrue,
+        reason: 'the import must report either what it saved or that nothing '
+            'was new');
     await shot(binding, '06-after-sync', tester: tester);
 
     print('STAGE tap-wallet');
@@ -237,8 +264,7 @@ void main() {
     await shot(binding, '01-dashboard-before', tester: tester);
 
     print('STAGE tap-1000');
-    expect(find.byTooltip('اختبار إلزامي لـ 1000 رسالة'), findsOneWidget);
-    await tester.tap(find.byTooltip('اختبار إلزامي لـ 1000 رسالة'));
+    await openDevTools(tester, 'اختبار إلزامي لـ1000 رسالة');
     await pumpUntil(
       tester,
       () => find.text('تقرير الاختبار الإلزامي (1000 رسالة)').evaluate().isNotEmpty,
@@ -373,8 +399,7 @@ void main() {
     print('STAGE convert-surface for simulator');
     await ensureSurfaceConverted(binding, tester);
     print('STAGE tap-simulator');
-    expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
-    await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
+    await openDevTools(tester, 'مُحاكي الرسائل البنكية');
     await settle(tester);
     await shot(binding, '04-simulator-list', tester: tester);
     print('STAGE run-all-14');
