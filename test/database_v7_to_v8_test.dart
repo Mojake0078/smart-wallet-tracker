@@ -26,12 +26,12 @@ void main() {
       pragma.map((Map<String, Object?> row) => row['name'] as String).toList()
         ..sort();
 
-  test('قاعدة 7 بتتفتح 8: الصفوف والأرصدة زي ما هي، والجدول الجديد فاضي', () async {
+  test('قاعدة 7 بتتفتح على الإصدار الحالي: الصفوف والأرصدة زي ما هي، والجدول الجديد فاضي', () async {
     final DatabaseService svc = DatabaseService.instance;
 
     // 1) ملف نسخة 7 حقيقي: السكيما الجديدة من غير جدول المراجعة، ورقم النسخة 7.
     final Database db = await svc.database;
-    expect(await db.getVersion(), 8);
+    expect(await db.getVersion(), 9);
     await db.execute('DROP TABLE sms_review_queue');
     await db.rawQuery('PRAGMA user_version = 7');
     expect(await db.getVersion(), 7,
@@ -61,6 +61,10 @@ void main() {
       isTrue,
     );
 
+    await db.execute('DROP TRIGGER simulator_transaction_linked');
+    await db.execute('DROP TRIGGER simulator_transaction_deleted');
+    await db.execute('DROP TABLE simulator_transactions');
+
     final List<Map<String, dynamic>> accountsBefore = await svc.getAccounts();
     final List<Map<String, dynamic>> txsBefore = await svc.getTransactions();
     final List<String> txColumnsBefore =
@@ -80,7 +84,7 @@ void main() {
     // 3) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
     final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 8);
+    expect(await upgraded.getVersion(), 9);
 
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
@@ -106,5 +110,7 @@ void main() {
     expect(table, hasLength(1), reason: 'جدول المراجعة مش موجود بعد الترقية');
     expect(await upgraded.query('sms_review_queue'), isEmpty);
     expect(await svc.pendingReviewCount(), 0);
+    expect(await upgraded.query('simulator_transactions'), isEmpty);
+    expect((await svc.previewSimulatorCleanup()).ids, isEmpty);
   });
 }
