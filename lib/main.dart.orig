@@ -1,0 +1,4236 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:convert';
+import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:file_picker/file_picker.dart';
+
+import 'analytics_breakdown.dart';
+import 'app_colors.dart';
+import 'bank_directory.dart';
+import 'bank_logo.dart';
+import 'bank_picker.dart';
+import 'card_chip.dart';
+import 'categories.dart';
+import 'contact_screen.dart';
+import 'crash_log_screen.dart';
+import 'crash_log.dart';
+import 'inbox_backlog.dart';
+import 'inbox_poll.dart';
+import 'last4.dart';
+import 'bank_card_theme.dart';
+import 'manual_tests_screen.dart';
+import 'money_format.dart';
+import 'operation_label.dart';
+import 'transaction_card.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:path/path.dart' as p;
+import 'package:notification_listener_service/notification_listener_service.dart';
+import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
+
+import 'month_compare.dart';
+import 'spending.dart';
+import 'settings_page.dart';
+import 'sms_inbox.dart';
+import 'transfer_rules.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // سجل الأعطال: كل خطأ غير متوقع بيتكتب محلياً (من غير أي بيانات شخصية)
+  // عشان يبقى مع المستخدم حاجة يبعتها لو حصلت مشكلة.
+  CrashLogger.instance.install();
+  runApp(const SmartBankTrackerApp());
+}
+
+/// Cash-like funds shown in the home total. Available credit is a borrowing
+/// limit, not money held in a bank account or wallet, so it is excluded.
+double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) {
+  return accounts
+      // الحساب المقفول رصيده اتنقل للحساب الجديد، فلو اتحسب تاني الرصيد يتضاعف.
+      .where((account) => account['closed_at'] == null)
+      .where((account) => account['account_type'] != 'credit_card')
+      .fold<double>(0.0, (sum, account) {
+        final balance = account['balance'];
+        return sum + (balance is num ? balance.toDouble() : 0.0);
+      });
+}
+
+class ParsedSmsResult {
+  final String bankCode;
+  final String type;
+  final double amount;
+  final String? last4Digits;
+  final double? newBalance;
+  final double? newAvailableCredit;
+  /// عنوان الصف: اسم تاجر سمّته الرسالة، أو نوع العملية لما الرسالة ما تسمّي حد.
+  final String merchant;
+  final String category;
+
+  /// نوع العملية اللي العنوان طالع منه، عشان الصف يعرف يخفي التصنيف في السطر
+  /// التاني لما يكون العنوان هو التصنيف نفسه.
+  final OperationKind operation;
+
+  final String normalizedRawSms;
+
+  ParsedSmsResult({
+    required this.bankCode,
+    required this.type,
+    required this.amount,
+    this.last4Digits,
+    this.newBalance,
+    this.newAvailableCredit,
+    required this.merchant,
+    required this.category,
+    this.operation = OperationKind.merchant,
+    required this.normalizedRawSms,
+  });
+}
+
+class EgyptSmsParser {
+  static String normalizeTo123(String input) {
+    const digits = {
+      '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+      '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+      '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
+      '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+    };
+    var out = input;
+    for (final entry in digits.entries) {
+      out = out.replaceAll(entry.key, entry.value);
+    }
+    return out.replaceAll('٫', '.').replaceAll('٬', ',');
+  }
+
+  static ParsedSmsResult? parse(String sender, String rawSms) {
+    final sms = normalizeTo123(rawSms)
+        .replaceAll(RegExp(r'[\u200e\u200f\u061c\u202a-\u202e]'), '')
+        .trim();
+    if (sms.isEmpty) return null;
+
+    if (RegExp(
+          r'(رمز التحقق|كود التفعيل|الرقم السري المتغير|لا تشارك|OTP|verification code|statement is generated|تم إصدار كشف حساب)',
+          caseSensitive: false,
+        ).hasMatch(sms)) {
+      return null;
+    }
+    if (RegExp(
+          r'(تم رفض|مرفوضة|فشل|Declined|Rejected|Failed)',
+          caseSensitive: false,
+        ).hasMatch(sms)) {
+      return null;
+    }
+
+    // A move between his own accounts names one of his accounts on both ends.
+    // The money leaves the account printed first, so it is a debit, and it is
+    // never income: the same money must not show up as earnings.
+    final ownAccountTransfer = isOwnAccountTransferText(sms);
+
+    String type = 'debit';
+    if (ownAccountTransfer) {
+      final toIndex = sms.indexOf(RegExp(r'إلى حساب|الى حساب|إلي حساب|to your'));
+      final tailIndex = RegExp(r'\*{2,}\s*(\d{4})|(\d{4})').firstMatch(sms)?.start ?? -1;
+      // The tail after "إلى حسابك" is the destination, so that one is money in.
+      type = (toIndex >= 0 && tailIndex > toIndex) ? 'credit' : 'debit';
+    } else if (RegExp(
+          r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|Refund|Reversal|Cashback|credited|received|Top-up|Deposit|Clearance|payment.*received)',
+          caseSensitive: false,
+        ).hasMatch(sms)) {
+      type = 'credit';
+    }
+
+    final amountMatch = RegExp(
+      r'(?:بمبلغ|مبلغ|قيد مبلغ|إضافة|خصم|سحب|شراء|دفع|رد|استقبلت|استلام مبلغ|تحويل مبلغ|بقيمة|قدره|for|of|Purchase of|Debit Alert:|Credit Alert:|Top-up Alert:|Refund Alert:|Fee Alert:|Bill Payment:|Recurring Payment:|Intl Purchase:)\s*(?:(EGP|USD|EUR|SAR)\s*)?([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+
+    // currency-first and currency-last layouts ("EGP450.00", "250.00 جم")
+    final amountText = amountMatch?.group(2) ??
+        RegExp(r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false).firstMatch(sms)?.group(1) ??
+        RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|EGP)', caseSensitive: false).firstMatch(sms)?.group(1);
+
+    if (amountText == null) return null;
+    final amount = double.tryParse(amountText.replaceAll(',', '')) ?? 0.0;
+    if (amount <= 0) return null;
+
+    // The trailing (?!\d) matters: without it the first four digits of a phone
+    // number (01098765432) were read as a card suffix, which then blocked the
+    // wallet match and left the transaction attached to no account.
+    final cardMatch = RegExp(
+      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
+      caseSensitive: false,
+    ).firstMatch(sms) ??
+        RegExp(
+          r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
+          caseSensitive: false,
+        ).firstMatch(sms);
+    // Masked tails the prefixes above miss: XXX-7655, ***-7655, ...7655,
+    // card ...7655, Arabic "بطاقتك XXX-7655". The masked run is three or more
+    // X, asterisks, bullets or dots, then an optional separator, then the four
+    // digits the account matcher needs.
+    final maskedTailMatch = RegExp(
+      r'[Xx*•.]{3,}\s*[-–—]?\s*(\d{4})(?!\d)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+    final last4 = cardMatch?.group(1) ?? maskedTailMatch?.group(1);
+
+    final cashBalanceMatch = RegExp(
+      r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+    final creditLimitMatch = RegExp(
+      r'(?:الحد الائتماني المتاح|المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+    final newBalance = cashBalanceMatch == null
+        ? null
+        : double.tryParse(cashBalanceMatch.group(1)!.replaceAll(',', ''));
+    final newAvailableCredit = creditLimitMatch == null
+        ? null
+        : double.tryParse(creditLimitMatch.group(1)!.replaceAll(',', ''));
+
+    // الاسم اللي الرسالة نفسها سمّته. المرسل مش مرشح هنا خالص: اسم البنك بيقول
+    // البنك، ومش اسم تاجر. ده اللي كان بيخلي الصف يكتب «NBE» مكان اسم المحل.
+    String? namedParty;
+    final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
+    final merchantMatch = RegExp(
+      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+
+    if (ipaMatch != null) {
+      namedParty = ipaMatch.group(1)!;
+    } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
+      namedParty = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
+    }
+    // A balance clause after the merchant name is not part of the name.
+    namedParty = namedParty
+        ?.replaceAll(
+          RegExp(
+            r'\s*(?:رصيدك|رصيد|الرصيد|المتاح|Available|Avl|Balance|Limit).*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'[.,،؛:\s]+$'), '')
+        .trim();
+    if (namedParty != null && namedParty.isEmpty) namedParty = null;
+
+    // العنوان من نص الرسالة بس: اسم تاجر لو الرسالة سمّته، وإلا نوع العملية
+    // («سحب ATM»، «مرتب»، «إيداع من 01098765432»، «خصم من الحساب»).
+    final OperationLabel label = operationLabelFor(
+      body: sms,
+      type: type,
+      namedParty: namedParty,
+      ownAccountTransfer: ownAccountTransfer,
+    );
+    final String merchant = label.title;
+
+    // السحب بيروح على تصنيفه في السجل («سحب ATM») بدل «مصاريف عامة»، والراتب
+    // على تصنيف الراتب. الباقي زي ما هو.
+    final String category = ownAccountTransfer
+        ? 'تحويلات'
+        : label.kind == OperationKind.atmWithdrawal
+            ? kAtmWithdrawalCategory
+            : label.kind == OperationKind.salary
+                ? kSalaryCategory
+                : _classifyCategory(merchant, sms, type);
+
+    return ParsedSmsResult(
+      bankCode: sender.trim().isEmpty ? 'BANK' : sender.toUpperCase(),
+      type: type,
+      amount: amount,
+      last4Digits: last4,
+      newBalance: newBalance,
+      newAvailableCredit: newAvailableCredit,
+      merchant: merchant,
+      category: category,
+      operation: label.kind,
+      normalizedRawSms: sms,
+    );
+  }
+
+  static String _classifyCategory(String merchant, String sms, String type) {
+    final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
+    // Salary/payroll credits may contain the word "transfer"; classify them
+    // as income before applying the broader transfer rule.
+    if (type == 'credit' &&
+        RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
+      return 'دخل واسترداد';
+    }
+    if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
+      return 'تحويلات';
+    }
+    if (type == 'credit') return 'دخل واسترداد';
+    if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
+      return 'طعام وبقالة';
+    }
+    if (RegExp(r'(vodafone|orange|etisalat|we|fawry|electricity|كهرباء|مياه|غاز|فاتورة|شحن)').hasMatch(text)) {
+      return 'فواتير واتصالات';
+    }
+    if (RegExp(r'(uber|careem|indrive|total|mobil|chillout|بنزين)').hasMatch(text)) {
+      return 'مواصلات ووقود';
+    }
+    if (RegExp(r'(amazon|noon|jumia|zara|b\.tech|ikea|netflix|spotify)').hasMatch(text)) {
+      return 'تسوق واشتراكات';
+    }
+    return 'مصاريف عامة';
+  }
+}
+
+class DatabaseService implements InboxImportStore {
+  static final DatabaseService instance = DatabaseService._init();
+  // Per-instance handle so a test can open an isolated database without
+  // touching the singleton the running app uses.
+  Database? _database;
+  DatabaseService._init();
+
+  Future<Database> get database async {
+    if (_database != null) return _database!;
+    final dbPath = await getDatabasesPath();
+    _database = await _openAt(p.join(dbPath, 'smart_wallet_egypt_approved.db'));
+    return _database!;
+  }
+
+  static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
+      path,
+      version: 5,
+      // Tests open the same in-memory path more than once and must get a
+      // separate database each time; the app keeps one cached handle.
+      singleInstance: singleInstance,
+      // Two test files can reach the same database file at once, and the app
+      // itself can import SMS while a backup is running. Without a busy
+      // timeout SQLite fails the second writer immediately with "database is
+      // locked" instead of waiting for the first one to finish.
+      onConfigure: (db) async {
+        // PRAGMA لازم rawQuery: على Android، execute بيرمي
+        // «Queries can be performed using SQLiteDatabase query or rawQuery
+        // methods only» وده بيمنع فتح قاعدة البيانات على الجهاز خالص.
+        await db.rawQuery('PRAGMA busy_timeout = 5000');
+      },
+      onCreate: (db, version) async {
+        await db.execute('''
+          CREATE TABLE accounts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bank_name TEXT NOT NULL,
+            account_type TEXT NOT NULL,
+            last4 TEXT NOT NULL,
+            balance REAL NOT NULL,
+            closed_at TEXT
+          )
+        ''');
+
+        await _createCustomCategories(db);
+
+        // مفتاح/قيمة لبيانات التطبيق اللي مش حساب ولا معاملة: دلوقتي علامة
+        // آخر استيراد من صندوق الرسائل.
+        await createAppMeta(db);
+
+        await db.execute('''
+          CREATE TABLE transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            account_id INTEGER,
+            title TEXT NOT NULL,
+            type TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            raw_sms TEXT NOT NULL,
+            source_sender TEXT,
+            received_at TEXT,
+            dedupe_key TEXT UNIQUE,
+            created_at TEXT NOT NULL
+          )
+        ''');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await migrateV1ToV2(db);
+        }
+        if (oldVersion < 3) {
+          // الحساب المقفول بيفضل موجود بمعاملاته، وclosed_at هي اللي بتعلّمه.
+          await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
+        }
+        if (oldVersion < 4) {
+          // تصنيفات المستخدم في جدول لوحدها. إضافة بس: مفيش عمود بيتغيّر
+          // ومفيش صف بيتلمس، فأي حساب قديم بيفتح زي ما هو.
+          await _createCustomCategories(db);
+        }
+        if (oldVersion < 5) {
+          // إضافة جدول بس: مفيش صف قديم بيتلمس. علامة آخر استيراد بتتولد
+          // عند أول فتح بعد الترقية، فالصندوق القديم بيفضل أرشيف.
+          await createAppMeta(db);
+        }
+      },
+  );
+
+  /// جدول مفتاح/قيمة لبيانات التطبيق الصغيرة اللي مالهاش مكان في جدول
+  /// الحسابات أو المعاملات. عامة عشان اختبار الترقية يشغّل نفس الخطوة على
+  /// قاعدة v4 زي ما التطبيق بيعمل بالظبط.
+  @visibleForTesting
+  static Future<void> createAppMeta(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// مفتاح علامة آخر استيراد من صندوق الرسائل في جدول app_meta.
+  static const String lastInboxImportKey = 'last_inbox_import_at';
+
+  @override
+  Future<DateTime?> lastInboxImportAt() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'app_meta',
+      columns: <String>['value'],
+      where: 'key = ?',
+      whereArgs: <Object?>[lastInboxImportKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return DateTime.tryParse((rows.first['value'] ?? '').toString());
+  }
+
+  @override
+  Future<void> setLastInboxImportAt(DateTime value) async {
+    final db = await database;
+    await db.insert(
+      'app_meta',
+      <String, Object?>{
+        'key': lastInboxImportKey,
+        'value': value.toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// جدول تصنيفات المستخدم. معرّف التصنيف المخصص بيبقى `custom_<id>` عشان
+  /// مايتلخبطش مع أي معرّف من الافتراضيين.
+  static Future<void> _createCustomCategories(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS custom_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        icon_code INTEGER,
+        parent TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// كل التصنيفات اللي المستخدم ضافها، الأحدث الأول.
+  Future<List<Map<String, dynamic>>> customCategories() async {
+    final db = await database;
+    return db.query('custom_categories', orderBy: 'id DESC');
+  }
+
+  /// بيضيف تصنيف باسم المستخدم. الاسم المتكرر بيرجع الصف الموجود بدل ما
+  /// يرمي استثناء، فمستخدم بيضيف نفس الاسم مرتين مابيشوفش خطأ.
+  Future<int> addCustomCategory(String name, {String? parent}) async {
+    final db = await database;
+    final String clean = name.trim();
+    if (clean.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'اسم التصنيف ما ينفعش يبقى فاضي');
+    }
+    final List<Map<String, dynamic>> existing = await db.query(
+      'custom_categories',
+      columns: <String>['id'],
+      where: 'name = ?',
+      whereArgs: <Object?>[clean],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return existing.first['id'] as int;
+    return db.insert('custom_categories', <String, Object?>{
+      'name': clean,
+      'parent': parent,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  /// Opens a database that belongs to this instance alone. Tests use an
+  /// in-memory database by default so they never read or write the user's
+  /// real accounts.
+  @visibleForTesting
+  static Future<DatabaseService> openForTesting({String? path}) async {
+    final service = DatabaseService._init();
+    service._database =
+        await _openAt(path ?? inMemoryDatabasePath, singleInstance: path != null);
+    return service;
+  }
+
+  /// الاختبارات اللي بتشغّل الشاشة الحقيقية بتستخدم نفس الـinstance، والـffi
+  /// بيحط ملف قاعدة البيانات في مسار واحد ثابت لكل الاختبارات. فلما سويتين
+  /// يشتغلوا في نفس الوقت (flutter test -j N) كل واحد فيهم بيمسح صفوف التاني
+  /// وهو شغال، واللقطة بتصوّر شاشة فاضية أو أرقام حد تاني. اللي بيشغّل
+  /// الشاشة بينادي الدالة دي في الأول، فكل سويت بيقعد على قاعدة في الذاكرة
+  /// لوحده ومفيش ملف مشترك خالص.
+  @visibleForTesting
+  static Future<void> useInMemoryDatabaseForTesting() async {
+    instance._database =
+        await _openAt(inMemoryDatabasePath, singleInstance: false);
+  }
+
+  @visibleForTesting
+  Future<void> createAccount({
+    required String bankName,
+    required String accountType,
+    required String last4,
+    required double initialBalance,
+  }) =>
+      addAccount(
+        bankName: bankName,
+        accountType: accountType,
+        last4: last4,
+        initialBalance: initialBalance,
+      );
+
+  @visibleForTesting
+  Future<void> closeForTesting() async {
+    await _database?.close();
+    _database = null;
+  }
+
+  /// بتقفل اتصال السنجلتون وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان
+  /// تحاكي أول تشغيل على جهاز نضيف. الاتصال بقى per-instance عشان الاختبار
+  /// يفتح قاعدة معزولة، فالثابت ده بيقفل النسخة اللي التطبيق شغال عليها.
+  @visibleForTesting
+  static Future<void> closeSingletonForTesting() async {
+    await instance.closeForTesting();
+  }
+
+  @visibleForTesting
+  static Future<void> migrateV1ToV2(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
+    await db.execute('''
+      CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bank_name TEXT NOT NULL,
+        account_type TEXT NOT NULL,
+        last4 TEXT NOT NULL,
+        balance REAL NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO accounts (id, bank_name, account_type, last4, balance)
+      SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
+    ''');
+    await db.execute('DROP TABLE accounts_v1');
+
+    // Rebuild transactions: raw message text alone is not a safe global key.
+    await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
+    await db.execute('''
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER,
+        title TEXT NOT NULL,
+        type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        raw_sms TEXT NOT NULL,
+        source_sender TEXT,
+        received_at TEXT,
+        dedupe_key TEXT UNIQUE,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO transactions
+        (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
+      SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
+      FROM transactions_v1
+    ''');
+    await db.execute('DROP TABLE transactions_v1');
+  }
+
+  Future<void> addAccount({
+    required String bankName,
+    required String accountType,
+    required String last4,
+    required double initialBalance,
+  }) async {
+    final db = await database;
+    final normalizedLast4 = normalizeLast4(last4);
+    final existing = await db.query(
+      'accounts',
+      columns: ['id'],
+      where: 'bank_name = ? AND account_type = ? AND last4 = ?',
+      whereArgs: [bankName.trim(), accountType, normalizedLast4],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) {
+      await db.update('accounts', {'balance': initialBalance},
+          where: 'id = ?', whereArgs: [existing.first['id']]);
+    } else {
+      await db.insert('accounts', {
+        'bank_name': bankName.trim(),
+        'account_type': accountType,
+        'last4': normalizedLast4,
+        'balance': initialBalance,
+      });
+    }
+  }
+
+  /// تعديل رصيد/اسم حساب من غير ما نلمس أرقامه.
+  Future<void> updateAccountDetails({
+    required int accountId,
+    required String bankName,
+    required double balance,
+  }) async {
+    final db = await database;
+    await db.update(
+      'accounts',
+      {'bank_name': bankName.trim(), 'balance': balance},
+      where: 'id = ?',
+      whereArgs: [accountId],
+    );
+  }
+
+  /// تغيير أرقام تعريف الحساب: بيقفل القديم (بمعاملاته التاريخية زي ما هي) ويفتح
+  /// حساب جديد بنفس الرصيد. بيرجّع id الحساب الجديد.
+  Future<int> replaceAccountWithNewIdentity({
+    required int accountId,
+    required String bankName,
+    required String accountType,
+    required String last4,
+    required double balance,
+  }) async {
+    final db = await database;
+    return db.transaction<int>((txn) async {
+      await txn.update(
+        'accounts',
+        {'closed_at': DateTime.now().toIso8601String()},
+        where: 'id = ? AND closed_at IS NULL',
+        whereArgs: [accountId],
+      );
+      return txn.insert('accounts', {
+        'bank_name': bankName.trim(),
+        'account_type': accountType,
+        'last4': normalizeLast4(last4),
+        'balance': balance,
+      });
+    });
+  }
+
+  /// عدد المعاملات المرتبطة بحساب — بتتعرض في تأكيد الحذف قبل ما المستخدم
+  /// يوافق، عشان يعرف حجم اللي بيروح.
+  Future<int> countTransactionsForAccount(int accountId) async {
+    final db = await database;
+    final rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
+      [accountId],
+    );
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// بتحذف الحساب وكل معاملاته في معاملة ذرية واحدة: يا الاتنين يتحذفوا، يا
+  /// ولا حاجة. وبترجّع عدد المعاملات اللي اتحذفت.
+  Future<int> deleteAccountCascade(int accountId) async {
+    final db = await database;
+    return db.transaction<int>((txn) async {
+      final rows = await txn.rawQuery(
+        'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
+        [accountId],
+      );
+      final count = (rows.first['c'] as int?) ?? 0;
+      await txn.delete('transactions',
+          where: 'account_id = ?', whereArgs: [accountId]);
+      await txn.delete('accounts', where: 'id = ?', whereArgs: [accountId]);
+      return count;
+    });
+  }
+
+  /// Imports one SMS. True when it was stored as a new transaction.
+  Future<bool> processIncomingSms(
+    String sender,
+    String rawSms, {
+    DateTime? receivedAt,
+    bool isHistoricalImport = false,
+  }) async {
+    final InboxImportOutcome outcome = await importSms(
+      sender,
+      rawSms,
+      receivedAt: receivedAt,
+      isHistoricalImport: isHistoricalImport,
+    );
+    return outcome == InboxImportOutcome.saved;
+  }
+
+  /// Imports one SMS and says what happened to it.
+  ///
+  /// The queue has to tell a duplicate from a record it could not read: a
+  /// duplicate is safe to acknowledge, a rejected record is not.
+  @override
+  Future<InboxImportOutcome> importSms(
+    String sender,
+    String rawSms, {
+    DateTime? receivedAt,
+    bool? isHistoricalImport,
+  }) async {
+    final bool historical = isHistoricalImport ?? false;
+    final parsed = EgyptSmsParser.parse(sender, rawSms);
+    if (parsed == null) return InboxImportOutcome.rejected;
+    final db = await database;
+    return db.transaction((txn) async {
+      // receivedAt is the SMS event timestamp supplied by Android/inbox.
+      // created_at records when this app actually imported the message.
+      final arrivalTime = DateTime.now();
+      final eventTime = receivedAt ?? arrivalTime;
+      final senderKey = sender.trim().toLowerCase();
+      final dedupeKey = '$senderKey|${parsed.normalizedRawSms}|'
+          '${eventTime.millisecondsSinceEpoch ~/ 60000}';
+      final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
+      final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
+      final existing = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: '(dedupe_key = ?) OR (source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?)',
+        whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
+        limit: 1,
+      );
+      if (existing.isNotEmpty) return InboxImportOutcome.duplicate;
+      // Legacy rows have no sender identity. Only suppress a matching body
+      // when its preserved creation time is near this SMS; a global text-only
+      // match can hide a legitimate transaction from another bank or date.
+      final legacy = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
+        whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
+        limit: 1,
+      );
+      if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
+
+      Map<String, dynamic>? matchedAccount;
+      if (parsed.last4Digits != null) {
+        final matches = await txn.query('accounts',
+            where: 'last4 = ?', whereArgs: [parsed.last4Digits]);
+        final senderKey = sender.toLowerCase();
+        final bankMatches = matches.where((account) {
+          final bank = (account['bank_name'] ?? '').toString().toLowerCase();
+          bool hasAlias(String alias) =>
+              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
+                  .hasMatch(senderKey);
+          if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
+            return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
+          }
+          if (hasAlias('cib') || senderKey.contains('commercial international') || senderKey.contains('التجاري الدولي')) {
+            return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
+          }
+          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || hasAlias('bm')) {
+            return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('بنك مصر') || bank == 'مصر';
+          }
+          if (hasAlias('qnb') || senderKey.contains('qatar national')) return bank.contains('qnb') || bank.contains('قطر');
+          if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) return bank.contains('mashreq') || bank.contains('المشرق');
+          if (bank.isEmpty || senderKey.isEmpty) return false;
+          // Unknown institutions may match only by exact sender/bank name.
+          return bank.trim() == senderKey.trim();
+        }).toList();
+        if (bankMatches.length == 1) matchedAccount = bankMatches.first;
+      } else if (parsed.bankCode.contains('VF-CASH') ||
+          parsed.bankCode.contains('VODAFONE')) {
+        final wallets = await txn.query('accounts',
+            where: '(bank_name LIKE ? OR bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
+            whereArgs: ['%فودافون%', '%Vodafone%', '%VF-Cash%', 'wallet'], limit: 2);
+        if (wallets.length == 1) matchedAccount = wallets.first;
+      }
+      // No account suffix means no automatic balance mutation: do not guess.
+
+      final txId = await txn.insert('transactions', {
+        'account_id': matchedAccount?['id'],
+        'title': parsed.merchant,
+        'type': parsed.type,
+        'amount': parsed.amount,
+        'category': parsed.category,
+        'raw_sms': parsed.normalizedRawSms,
+        'source_sender': senderKey,
+        'received_at': eventTime.toIso8601String(),
+        'dedupe_key': dedupeKey,
+        'created_at': arrivalTime.toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+
+      // Only the explicit historical inbox-sync path skips balance mutation.
+      // A delayed live SMS must still be applied; event age alone cannot tell
+      // whether its effect is already reflected in the current balance.
+      if (matchedAccount != null && !historical) {
+        final accountId = matchedAccount['id'] as int;
+        final current = (matchedAccount['balance'] as num).toDouble();
+        final isCreditCard = matchedAccount['account_type'] == 'credit_card';
+        var updated = current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
+        if (isCreditCard && parsed.newAvailableCredit != null &&
+            parsed.newAvailableCredit! >= 0) {
+          updated = parsed.newAvailableCredit!;
+        } else if (!isCreditCard && parsed.newBalance != null &&
+            parsed.newBalance! >= 0) {
+          // Accept the SMS balance only when it closely agrees with the
+          // balance derived from this transaction. A broad amount-based
+          // tolerance can silently import stale balances from old messages.
+          final diff = (parsed.newBalance! - updated).abs();
+          if (diff <= 5.0) updated = parsed.newBalance!;
+        }
+        await txn.update('accounts', {'balance': updated},
+            where: 'id = ?', whereArgs: [accountId]);
+      }
+      return txId > 0
+          ? InboxImportOutcome.saved
+          : InboxImportOutcome.rejected;
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getAccounts() async {
+    final db = await database;
+    return await db.query('accounts');
+  }
+
+  Future<List<Map<String, dynamic>>> getTransactions() async {
+    final db = await database;
+    // Historical imports may arrive after newer messages; show event chronology,
+    // not insertion order. Legacy rows fall back to their preserved created_at.
+    return await db.query(
+      'transactions',
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
+  }
+
+  Future<String> exportBackupJson() async {
+    final accs = await getAccounts();
+    final txs = await getTransactions();
+    final backupMap = {
+      'app': 'SmartBankTrackerEgypt',
+      'version': '1.1.0',
+      'exported_at': DateTime.now().toIso8601String(),
+      'accounts': accs,
+      'transactions': txs,
+    };
+    return const JsonEncoder.withIndent('  ').convert(backupMap);
+  }
+
+  Future<int> restoreBackupJson(String jsonString) async {
+    final decoded = jsonDecode(jsonString);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('Invalid backup root');
+    }
+    // أي ملف JSON تاني مينفعش يتحسب نسخة فاضية ويقول للمستخدم «تم الاسترداد».
+    // النسخ القديمة (والاختبارات) مابتكتبش مفتاح app، فعلامة النسخة كافية لو
+    // الملف فيه accounts أو transactions.
+    final bool looksLikeBackup = decoded['app'] == 'SmartBankTrackerEgypt' ||
+        decoded['accounts'] is List ||
+        decoded['transactions'] is List;
+    if (!looksLikeBackup) {
+      throw const FormatException('Not a SmartWallet backup file');
+    }
+    final db = await database;
+    return db.transaction((txn) async {
+      int restoredCount = 0;
+      final restoredAccountIds = <int, int>{};
+
+    if (decoded['accounts'] is List) {
+      for (var acc in decoded['accounts']) {
+        if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
+          final bankName = acc['bank_name'].toString();
+          final accountType = (acc['account_type'] ?? 'bank_account').toString();
+          final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
+          final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
+          if (existing.isNotEmpty) {
+            if (acc['id'] is num) {
+              restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
+            }
+            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+          } else {
+            final newAccountId = await txn.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            if (acc['id'] is num) {
+              restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
+            }
+          }
+        }
+      }
+    }
+
+    if (decoded['transactions'] is List) {
+      for (var tx in decoded['transactions']) {
+        if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
+          if (tx['account_id'] is num &&
+              !restoredAccountIds.containsKey((tx['account_id'] as num).toInt())) {
+            throw const FormatException(
+              'Backup transaction references an account that is missing from the backup',
+            );
+          }
+          final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
+          final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
+          final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
+          final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
+          final dup = await txn.query(
+            'transactions',
+            columns: ['id'],
+            where: backupDedupeKey.isNotEmpty
+                ? 'dedupe_key = ?'
+                : senderFromBackup.isNotEmpty
+                    ? 'source_sender = ? AND raw_sms = ? AND received_at = ?'
+                    : 'raw_sms = ? AND source_sender IS NULL',
+            whereArgs: backupDedupeKey.isNotEmpty
+                ? [backupDedupeKey]
+                : senderFromBackup.isNotEmpty
+                    ? [senderFromBackup, normSms, receivedAtText]
+                    : [normSms],
+            limit: 1,
+          );
+          if (dup.isEmpty) {
+            final generatedDedupeKey = backupDedupeKey.isNotEmpty
+                ? backupDedupeKey
+                : senderFromBackup.isEmpty
+                    ? null
+                    : '$senderFromBackup|$normSms|'
+                        '${(DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000}';
+            final id = await txn.insert(
+              'transactions',
+              {
+                'account_id': tx['account_id'] is num
+                    ? restoredAccountIds[(tx['account_id'] as num).toInt()]
+                    : null,
+                'title': tx['title'].toString(),
+                'type': tx['type'].toString(),
+                'amount': (tx['amount'] as num).toDouble(),
+                'category': (tx['category'] ?? 'مصاريف عامة').toString(),
+                'raw_sms': normSms,
+                'source_sender': senderFromBackup.isEmpty ? null : senderFromBackup,
+                'received_at': receivedAtText,
+                'dedupe_key': generatedDedupeKey,
+                'created_at': (tx['created_at'] ?? receivedAtText).toString(),
+              },
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+            if (id > 0) restoredCount++;
+          }
+        }
+      }
+    }
+      return restoredCount;
+    });
+  }
+
+  Future<void> clearAllForTesting() async {
+    final db = await database;
+    await db.delete('transactions');
+    await db.delete('accounts');
+    // المسح ده من جوه التطبيق: الجهاز متثبت من زمان والمستخدم بيمسح دلوقتي.
+    // فبدل ما العلامة تتمسح (وتبقى زي تثبيت جديد يرجّع الأرشيف)، بتتحرك
+    // لوقت المسح: اللي قبله مايرجعش، واللي بعده يتسجل عادي.
+    await db.insert(
+      'app_meta',
+      <String, Object?>{
+        'key': lastInboxImportKey,
+        'value': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
+    // أداة تطوير بس، وبترمي بدل ما تزرع حسابات تجريبية في نسخة release.
+    // kDebugMode ثابت وقت الترجمة، فالفرع ده بيتشال من نسخة release أصلاً.
+    if (!kDebugMode) {
+      throw StateError('Mandatory 1000-message benchmark is debug-only');
+    }
+    final stopwatch = Stopwatch()..start();
+    const int targetCount = 1000;
+    int parsedValid = 0;
+    int filteredOut = 0;
+    int savedNew = 0;
+    int duplicatesIgnored = 0;
+
+    final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+    final merchantsDebit = [
+      'CARREFOUR EGYPT',
+      'TALABAT EGYPT',
+      'AMAZON.EG',
+      'VODAFONE EGYPT',
+      'UBER EGYPT',
+      'ZARA EGYPT',
+    ];
+    final cards = ['6520', '4410', '3091', '5678'];
+
+    for (int i = 1; i <= targetCount; i++) {
+      String sender;
+      String sms;
+
+      if (i % 15 == 0) {
+        sender = 'NBE';
+        sms = 'رمز التحقق الخاص بك هو ${100000 + i} لإتمام عملية بمبلغ 500.00 جم. لا تشارك الرمز مع أحد.';
+      } else if (i % 20 == 0) {
+        sender = 'CIB';
+        sms = 'Declined: Transaction of EGP 1,500.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined.';
+      } else if (i % 5 == 0) {
+        sender = 'NBE';
+        final amt = (1000 + (i % 40) * 100).toStringAsFixed(2);
+        sms = 'تم إضافة مبلغ $amt جم إلى حسابك رقم ***3091 بتاريخ 10/12/2026 (تحويل راتب) [دفعة اختبار رقم $i].';
+      } else {
+        sender = senders[i % senders.length];
+        final merchant = merchantsDebit[i % merchantsDebit.length];
+        final card = cards[i % cards.length];
+        final amt = (120 + (i % 25) * 35.5).toStringAsFixed(2);
+        sms = 'تم خصم مبلغ $amt جم من بطاقتك ***$card لدى $merchant بتاريخ 10/12/2026 [رسالة اختبار رقم $i].';
+      }
+
+      final parsed = EgyptSmsParser.parse(sender, sms);
+      if (parsed == null) {
+        filteredOut++;
+        continue;
+      }
+      parsedValid++;
+
+      final wasSaved = await processIncomingSms(sender, sms);
+      if (wasSaved) {
+        savedNew++;
+      } else {
+        duplicatesIgnored++;
+      }
+    }
+
+    stopwatch.stop();
+    return {
+      'total_tested': targetCount,
+      'parsed_valid': parsedValid,
+      'filtered_out': filteredOut,
+      'saved_new': savedNew,
+      'duplicates_ignored': duplicatesIgnored,
+      'elapsed_ms': stopwatch.elapsedMilliseconds,
+    };
+  }
+
+  /// تعديل حقول معاملة واحدة. بيتبعت اللي اتغيّر بس، و`clearAccount` بتفصل
+  /// المعاملة عن الحساب. مش بتلمس رصيد أي حساب: الرصيد جاي من رسالة البنك.
+  Future<void> updateTransactionFields(
+    int transactionId, {
+    String? type,
+    int? accountId,
+    bool clearAccount = false,
+    String? title,
+    String? category,
+  }) async {
+    final Map<String, Object?> values = <String, Object?>{};
+    if (type != null && type.trim().isNotEmpty) values['type'] = type.trim();
+    if (clearAccount) {
+      values['account_id'] = null;
+    } else if (accountId != null) {
+      values['account_id'] = accountId;
+    }
+    if (title != null && title.trim().isNotEmpty) {
+      values['title'] = title.trim();
+    }
+    if (category != null && category.trim().isNotEmpty) {
+      values['category'] = category.trim();
+    }
+    if (values.isEmpty) return;
+    final db = await database;
+    await db.update('transactions', values,
+        where: 'id = ?', whereArgs: <Object?>[transactionId]);
+  }
+
+  /// إرجاع معاملة لحالتها قبل التعديل: بيكتب الحقول الأربعة زي ما كانت بالظبط،
+  /// بما فيها إنها ترجع «من غير حساب». ده اللي بيخلي «تراجع» يرجّع الصف
+  /// والمجاميع، مش الاسم بس.
+  Future<void> restoreTransactionFields(
+    int transactionId, {
+    required String type,
+    required String title,
+    required String category,
+    required int? accountId,
+  }) async {
+    final db = await database;
+    await db.update(
+      'transactions',
+      <String, Object?>{
+        'type': type,
+        'title': title,
+        'category': category,
+        'account_id': accountId,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[transactionId],
+    );
+  }
+}
+
+class NotificationTrackerService {
+  static const List<String> _allowedApps = [
+    'com.google.android.apps.messaging',
+    'com.samsung.android.messaging',
+    'com.android.mms',
+    'com.egyptianbanks.instapay',
+  ];
+  static Function? _onNewTransactionCallback;
+  static StreamSubscription<dynamic>? _notificationSubscription;
+
+  // Never open Android Settings during app startup. Notification access is
+  // special access and requires a user action; prompting during initialization
+  // can background the app and block startup/integration tests indefinitely.
+  static Future<bool> requestAccess() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      await NotificationListenerService.requestPermission();
+    } catch (error) {
+      debugPrint('Notification access request failed: $error');
+    }
+    return _attachListenerIfGranted();
+  }
+
+  static Future<void> initialize(Function onNewTransactionCallback) async {
+    if (!Platform.isAndroid) return;
+    _onNewTransactionCallback = onNewTransactionCallback;
+    await _attachListenerIfGranted();
+  }
+
+  static Future<bool> _attachListenerIfGranted() async {
+    if (!Platform.isAndroid) return false;
+    bool isGranted = false;
+    try {
+      isGranted = await NotificationListenerService.isPermissionGranted();
+    } catch (error) {
+      debugPrint('Notification access status unavailable: $error');
+    }
+    if (!isGranted) {
+      await _notificationSubscription?.cancel();
+      _notificationSubscription = null;
+      return false;
+    }
+    if (_notificationSubscription != null) return true;
+
+    _notificationSubscription =
+        NotificationListenerService.notificationsStream.listen((event) async {
+      if (event.packageName == null || !_allowedApps.contains(event.packageName)) {
+        return;
+      }
+      final sender = event.title ?? 'Unknown';
+      final body = event.content ?? '';
+      final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
+      if (isSaved) _onNewTransactionCallback?.call();
+    }, onError: (Object error, StackTrace stackTrace) {
+      // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
+      // بتتكتب ومحدش بيقراها.
+      debugPrint('Notification stream error: $error');
+    }, onDone: () {
+      _notificationSubscription = null;
+    });
+    return true;
+  }
+}
+
+class CategoryRingPainter extends CustomPainter {
+  final List<double> percentages;
+  final List<Color> colors;
+
+  CategoryRingPainter({required this.percentages, required this.colors});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = math.min(size.width / 2, size.height / 2) - 10;
+    const strokeWidth = 16.0;
+    double startAngle = -math.pi / 2;
+
+    final bgPaint = Paint()
+      ..color = Colors.grey.withOpacity(0.15)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, bgPaint);
+
+    for (int i = 0; i < percentages.length; i++) {
+      if (percentages[i] <= 0) continue;
+      final sweepAngle = 2 * math.pi * percentages[i];
+      final paint = Paint()
+        ..color = colors[i]
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round;
+
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle + 0.03,
+        math.max(0.02, sweepAngle - 0.06),
+        false,
+        paint,
+      );
+      startAngle += sweepAngle;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class SmartBankTrackerApp extends StatefulWidget {
+  const SmartBankTrackerApp({super.key});
+
+  @override
+  State<SmartBankTrackerApp> createState() => _SmartBankTrackerAppState();
+}
+
+class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
+  bool isDarkMode = true;
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'محفظتي الذكية',
+      // من غير كده نصوص النظام جوه التطبيق (قائمة النسخ واللصق، وتسميات
+      // قارئ الشاشة) بتظهر بالإنجليزي رغم إن الواجهة كلها عربي.
+      locale: const Locale('ar'),
+      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      theme: ThemeData(
+        brightness: Brightness.light,
+        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
+        cardColor: Colors.white,
+        primaryColor: const Color(0xFF065F46),
+      ),
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF0B1315),
+        cardColor: const Color(0xFF132024),
+        primaryColor: const Color(0xFF10B981),
+      ),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: DashboardScreen(
+          isDarkMode: isDarkMode,
+          onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
+        ),
+      ),
+    );
+  }
+}
+
+class DashboardScreen extends StatefulWidget {
+  final bool isDarkMode;
+  final VoidCallback onToggleTheme;
+
+  const DashboardScreen({
+    super.key,
+    required this.isDarkMode,
+    required this.onToggleTheme,
+  });
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+/// Subscribes to the receiver's queue events, calling [onMessage] for each one.
+///
+/// The native side emits as soon as a message is queued, so the app imports and
+/// refreshes while it is open instead of waiting for a restart. Stream errors
+/// are logged and do not stop the subscription.
+StreamSubscription<dynamic> listenForQueuedSms(
+  Stream<dynamic> events,
+  Future<void> Function() onMessage,
+) {
+  return events.listen(
+    (dynamic _) => unawaited(onMessage()),
+    onError: (Object error) {
+      debugPrint('SMS queue event stream error: $error');
+    },
+  );
+}
+
+/// True when returning to the foreground should drain the SMS queue.
+///
+/// The receiver only enqueues: while the app runs, nothing drains the queue, so
+/// a bank message that arrives with the app open would wait for a restart.
+bool shouldDrainInboxOnLifecycle(AppLifecycleState state) =>
+    state == AppLifecycleState.resumed;
+
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
+  StreamSubscription<dynamic>? _inboxEventsSubscription;
+
+  /// Imports anything the receiver queued, then refreshes the list.
+  ///
+  /// Nothing starts if the screen is already gone: an import that outlives the
+  /// widget keeps a database read open, and sqflite holds a ten second lock
+  /// timer while it waits.
+  Future<void> _importQueuedSms() async {
+    if (!mounted) return;
+    await _drainNativeSmsInbox();
+    if (mounted) await _refreshData();
+  }
+
+  /// One tick every five seconds, and never a second one on top of a run that
+  /// has not finished yet.
+  ///
+  /// The event channel covers the normal case; this is the fallback for a
+  /// missed or unavailable event, and it is why a queued record still appears
+  /// without the user touching anything. Five seconds keeps a bank message
+  /// feeling immediate without reading the queue file more than twelve times a
+  /// minute. The poller itself refuses to stack ticks, which is what used to
+  /// happen whenever the database was busy: every tick queued another read
+  /// behind the lock, each one holding a timeout timer of its own.
+  late final InboxPoller _inboxPoller =
+      InboxPoller(const Duration(seconds: 5), _importQueuedSms);
+
+  void _startInboxPolling() {
+    _inboxPoller.start();
+  }
+
+  void _stopInboxPolling() {
+    _inboxPoller.stop();
+  }
+  int _currentIndex = 0;
+  int _cardIndex = 0;
+  List<Map<String, dynamic>> accounts = [];
+  List<Map<String, dynamic>> transactions = [];
+  bool isSyncing = false;
+  bool isOnline = false;
+  bool isRunning1000Test = false;
+  // أول تحميل من قاعدة البيانات: قبل ما يخلص، الشاشة كانت بتعرض أصفار
+  // لحظة، وده كان بيبين للمستخدم إن رصيده صفر.
+  bool isInitialLoading = true;
+  String? loadErrorMessage;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+
+  final List<Map<String, String>> allTestMessages = [
+    {
+      'label': '1. خصم ATM (البنك الأهلي NBE)',
+      'sender': 'NBE',
+      'sms': 'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.'
+    },
+    {
+      'label': '2. إضافة راتب (البنك الأهلي NBE)',
+      'sender': 'NBE',
+      'sms': 'تم إضافة مبلغ 15,000.00 جم إلى حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 09:15 (تحويل راتب). رصيدك الحالي هو 33,450.00 جم.'
+    },
+    {
+      'label': '3. شراء بطاقة ائتمان (CIB - كارفور)',
+      'sender': 'CIB',
+      'sms': 'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.'
+    },
+    {
+      'label': '4. شراء أونلاين بطاقة خصم (QNB - أمازون)',
+      'sender': 'QNB',
+      'sms': 'تم خصم مبلغ 450.00 جم من بطاقة الخصم المباشر ***3321 مقابل عملية شراء عبر الإنترنت لدى AMAZON.EG بتاريخ 10/12/2026. رصيدك المتاح 11,360.00 جم.'
+    },
+    {
+      'label': '5. تغذية بطاقة مسبقة الدفع (بنك مصر)',
+      'sender': 'BM',
+      'sms': 'تم إيداع مبلغ 3,000.00 جنيه مصري في بطاقتك المنتهية بـ 7740 بتاريخ 10/12/2026 الساعة 11:05. الرصيد المتاح بالبطاقة الآن هو 3,120.00 جنيه مصري.'
+    },
+    {
+      'label': '6. استرداد أموال Refund (CIB - نون)',
+      'sender': 'CIB',
+      'sms': 'Refund Alert: EGP 450.00 from NOON.COM has been credited back to your card ending with 6520 on 10/12/2026. Available balance is EGP 49,209.50.'
+    },
+    {
+      'label': '7. عملية مرفوضة (يتم تجاهلها تلقائياً)',
+      'sender': 'CIB',
+      'sms': 'Declined: Transaction of EGP 5,000.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined due to insufficient funds.'
+    },
+    {
+      'label': '8. تحويل صادر إنستاباي (InstaPay)',
+      'sender': 'InstaPay',
+      'sms': 'تم تنفيذ معاملة تحويل لحظي بمبلغ 2,500.00 جم إلى ahmed.ali@instapay بنجاح. رقم المرجع 610948271.'
+    },
+    {
+      'label': '9. تحويل وارد إنستاباي (InstaPay)',
+      'sender': 'InstaPay',
+      'sms': 'You have received an Instant Transfer of EGP 3,000.00 from sara.m@instapay to your account ***4512 on 10/12/2026. Ref: 610948990.'
+    },
+    {
+      'label': '10. تحويل فودافون كاش (VF-Cash)',
+      'sender': 'VF-Cash',
+      'sms': 'تم تحويل مبلغ 500 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 1,499 جنيه.'
+    },
+    {
+      'label': '11. استلام فودافون كاش (VF-Cash)',
+      'sender': 'VF-Cash',
+      'sms': 'تم استلام مبلغ 1,200 جنيه من رقم 01098765432. رصيدك الحالي في فودافون كاش هو 2,699 جنيه.'
+    },
+    {
+      'label': '12. سداد فاتورة كهرباء (بنك مصر)',
+      'sender': 'BM',
+      'sms': 'تم خصم مبلغ 640.00 جنيه مصري من حسابك ***3091 سداد فاتورة كهرباء جنوب القاهرة بتاريخ 10/12/2026. رصيدك المتاح 13,560.00 جنيه مصري.'
+    },
+    {
+      'label': '13. طلب طعام (طلبات - Talabat)',
+      'sender': 'QNB',
+      'sms': 'Purchase of EGP 350.00 on card ***3321 at TALABAT EGYPT on 10/12/2026 21:05. Avl Bal: EGP 11,010.00.'
+    },
+    {
+      'label': '14. رسالة تحقق OTP (يتم تجاهلها بأمان)',
+      'sender': 'NBE',
+      'sms': 'رمز التحقق الخاص بك هو 849201 لإتمام عملية بمبلغ 5,000.00 جم. لا تشارك الرمز مع أحد.'
+    },
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _inboxEventsSubscription = listenForQueuedSms(
+      const EventChannel('smart_wallet/sms_inbox_events').receiveBroadcastStream(),
+      _importQueuedSms,
+    );
+    _startInboxPolling();
+    _initServices();
+  }
+
+  Future<void> _initServices() async {
+    await _loadCustomCategories();
+    await _refreshData();
+    if (mounted) setState(() => isInitialLoading = false);
+    await _drainNativeSmsInbox();
+    await _catchUpInboxOnStartup();
+    await _refreshData();
+    _monitorConnectivity();
+    await NotificationTrackerService.initialize(() async {
+      await _refreshData();
+    });
+  }
+
+  /// تحميل تصنيفات المستخدم في الذاكرة عشان `categoryFor` يعرفها في كل شاشة.
+  Future<void> _loadCustomCategories() async {
+    try {
+      final List<Map<String, dynamic>> rows =
+          await DatabaseService.instance.customCategories();
+      setCustomCategories(<AppCategory>[
+        for (final Map<String, dynamic> row in rows)
+          AppCategory(
+            id: 'custom_${row['id']}',
+            nameAr: (row['name'] ?? '').toString(),
+            nameEn: (row['name'] ?? '').toString(),
+            icon: Icons.label_outline,
+            color: const Color(0xFF64748B),
+            parent: row['parent']?.toString(),
+            matches: <String>[(row['name'] ?? '').toString()],
+          ),
+      ]);
+    } catch (_) {
+      // قاعدة بيانات قديمة أو مقفولة: المنتقي بيشتغل بالتصنيفات الافتراضية.
+    }
+  }
+
+  /// اسم تصنيف مستخدم بالفعل — سواء من الافتراضيين أو من تصنيفات المستخدم.
+  /// بنمنعه بدل ما نسمح إنه يغطي تصنيف موجود من غير ما حد يشوف.
+  bool _categoryNameTaken(String name) {
+    final String n = name.trim().toLowerCase();
+    if (n.isEmpty) return false;
+    for (final AppCategory c in kAllCategories) {
+      if (c.nameAr.trim().toLowerCase() == n ||
+          c.nameEn.trim().toLowerCase() == n) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// صف «+ تصنيف جديد» في المنتقي: بيسأل عن الاسم، بيحفظه، وبيرجّعه مختار.
+  Future<AppCategory?> _createCategoryFromPicker() async {
+    final TextEditingController controller = TextEditingController();
+    String? error;
+    final String? name = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setDialogState) {
+          void submit() {
+            final String clean = controller.text.trim();
+            if (clean.isEmpty) {
+              setDialogState(() => error = 'اكتب اسم للتصنيف');
+              return;
+            }
+            if (_categoryNameTaken(clean)) {
+              setDialogState(() => error = 'الاسم مستخدم');
+              return;
+            }
+            Navigator.pop(context, clean);
+          }
+
+          return AlertDialog(
+            title: const Text('تصنيف جديد'),
+            content: TextField(
+              key: const Key('new-category-name'),
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'اسم التصنيف',
+                errorText: error,
+              ),
+              onSubmitted: (String value) => submit(),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                key: const Key('new-category-save'),
+                onPressed: submit,
+                child: const Text('حفظ'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final String clean = (name ?? '').trim();
+    if (clean.isEmpty) return null;
+    await DatabaseService.instance.addCustomCategory(clean);
+    await _loadCustomCategories();
+    return categoryById('custom_${kCustomCategories.first.id.replaceAll('custom_', '')}');
+  }
+
+  Future<int> _drainNativeSmsInbox() async {
+    const channel = MethodChannel('smart_wallet/sms_inbox');
+    // A previous interrupted batch is retried before any newer batch. The loop
+    // itself lives in sms_inbox.dart so its failure behaviour is unit tested.
+    final result = await drainInbox(
+      take: () => channel.invokeMethod<String>('takeInbox'),
+      acknowledge: () async =>
+          await channel.invokeMethod<bool>('ackInbox') == true,
+      importSms: (InboxSms message) =>
+          DatabaseService.instance.importSms(
+        message.sender,
+        message.body,
+        receivedAt: DateTime.tryParse(message.receivedAt),
+      ),
+    );
+    if (result.error != null) {
+      // Keep the pending batch on disk so it can be retried next launch.
+      debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (result.hasRejected) {
+      // The batch is still on disk, so nothing is lost; name what could not be
+      // read so it can be fixed instead of disappearing.
+      debugPrint('SMS inbox kept ${result.rejected.length} unreadable message(s) '
+          'on disk: ${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
+    } else if (result.stoppedOnAckFailure) {
+      debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
+    }
+    return result.saved;
+  }
+
+  /// Imports bank SMS that arrived since the last launch and are not in the
+  /// database yet.
+  ///
+  /// Android delivers no SMS_RECEIVED broadcast to a package that was
+  /// force-stopped or has never been launched, so the durable queue never sees
+  /// those messages. The system inbox still holds them, and the dedupe key
+  /// stops a message the queue already imported from being stored twice.
+  ///
+  /// Only messages newer than the last import are taken. On a fresh install
+  /// the floor is the install time, so a message that arrives between install
+  /// and the first open is still imported; after an in-app wipe the floor is
+  /// the wipe, so the old inbox cannot come back. Either way the older inbox is
+  /// the archive: it stays behind «استيراد من الرسايل القديمة».
+  Future<void> _catchUpInboxOnStartup() async {
+    try {
+      final PermissionStatus status = await Permission.sms.status;
+      if (status != PermissionStatus.granted) {
+        // Worth a line: without it the inbox catch-up silently does nothing,
+        // which looks exactly like "the message was never imported".
+        debugPrint('Startup inbox catch-up skipped: sms permission is $status');
+        return;
+      }
+      final InboxImportSummary summary =
+          await _inboxImporter().importNewSinceLastRun();
+      if (summary.firstRun) {
+        debugPrint('Startup inbox catch-up: first launch on this install, '
+            'imported ${summary.saved} message(s) that arrived after install, '
+            'left ${summary.skippedOld} older one(s) behind the manual import');
+        return;
+      }
+      debugPrint('Startup inbox catch-up scanned ${summary.scanned} inbox SMS, '
+          'imported ${summary.saved}, duplicates ${summary.duplicates}, '
+          'not bank ${summary.notBank}, older than last import '
+          '${summary.skippedOld}');
+    } catch (error) {
+      debugPrint('Startup inbox catch-up failed: $error');
+    }
+  }
+
+  InboxBacklogImporter _inboxImporter() => InboxBacklogImporter(
+        store: DatabaseService.instance,
+        source: const _SystemInboxSource(),
+        firstInstallTime: _firstInstallTime,
+      );
+
+  /// وقت أول تثبيت التطبيق على الجهاز، من PackageManager. أول فتح بيستخدمه
+  /// كأرضية للاستيراد: رسالة وصلت بعد التثبيت جديدة، واللي قبله أرشيف.
+  /// لو النظام ماعطاش الرقم، بنرجع null والفتح الأول بيسيب الصندوق أرشيف.
+  Future<DateTime?> _firstInstallTime() async {
+    try {
+      const MethodChannel channel = MethodChannel('smart_wallet/sms_inbox');
+      final int? millis = await channel.invokeMethod<int>('firstInstallTime');
+      if (millis == null || millis <= 0) return null;
+      return DateTime.fromMillisecondsSinceEpoch(millis);
+    } catch (error) {
+      debugPrint('Install time unavailable: $error');
+      return null;
+    }
+  }
+
+  Future<void> _monitorConnectivity() async {
+    final connectivity = Connectivity();
+    final result = await connectivity.checkConnectivity();
+    if (!mounted) return;
+    setState(() => isOnline = !result.contains(ConnectivityResult.none));
+
+    // Avoid retaining duplicate listeners if connectivity monitoring is
+    // initialized more than once during this State's lifetime.
+    await _connectivitySubscription?.cancel();
+    if (!mounted) return;
+    _connectivitySubscription =
+        connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) {
+      if (mounted) {
+        setState(() => isOnline = !results.contains(ConnectivityResult.none));
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!shouldDrainInboxOnLifecycle(state)) {
+      _stopInboxPolling();
+      return;
+    }
+    // The receiver wrote the message to the queue while the app was open; import
+    // it now and refresh, so it never needs a restart to appear.
+    unawaited(_importQueuedSms());
+    _startInboxPolling();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_inboxEventsSubscription?.cancel());
+    _inboxEventsSubscription = null;
+    _inboxPoller.close();
+    unawaited(_connectivitySubscription?.cancel());
+    _connectivitySubscription = null;
+    super.dispose();
+  }
+
+  Future<void> _refreshData() async {
+    try {
+      final loadedAccounts = await DatabaseService.instance.getAccounts();
+      final loadedTxs = await DatabaseService.instance.getTransactions();
+      if (mounted) {
+        setState(() {
+          accounts = loadedAccounts;
+          transactions = loadedTxs;
+          loadErrorMessage = null;
+        });
+      }
+    } catch (e) {
+      debugPrint('REFRESH_FAILED >>> $e');
+      if (mounted) setState(() => loadErrorMessage = 'تعذر قراءة بياناتك المحفوظة.');
+    }
+  }
+
+  /// Imports the whole system inbox, old messages included, because the user
+  /// asked for it from «استيراد من الرسايل القديمة».
+  ///
+  /// The count it reports is what actually landed: pressing it twice adds
+  /// nothing the second time, and it says so.
+  Future<void> _importOldSmsInbox() async {
+    if (isSyncing) return;
+    final bool confirmed = await _confirmOldSmsImport();
+    if (!confirmed || !mounted) return;
+    setState(() => isSyncing = true);
+    // من غير finally، أي استثناء من قراءة صندوق الرسائل (بيحصل على أجهزة
+    // معينة) كان بيسيب أيقونة المزامنة بتلف للأبد ومن غير أي رسالة.
+    try {
+      var permission = await Permission.sms.status;
+      if (!permission.isGranted) {
+        permission = await Permission.sms.request();
+      }
+
+      if (permission.isPermanentlyDenied) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('إذن قراءة الرسائل مرفوض نهائياً؛ يرجى تفعيله من إعدادات التطبيق.')),
+          );
+        }
+        return;
+      }
+
+      if (!permission.isGranted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('استيراد الرسايل القديمة محتاج إذن قراءة الرسائل.')),
+          );
+        }
+        return;
+      }
+
+      // الطابور الداخلي الأول: رسالة وصلت والتطبيق مقفول ومكانتش في الصندوق
+      // لأي سبب بتتسجل هنا، والعدّاد بيضمها للرقم اللي المستخدم بيشوفه.
+      final int queued = await _drainNativeSmsInbox();
+      final InboxImportSummary backlog =
+          await _inboxImporter().importBacklog();
+      final InboxImportSummary summary = InboxImportSummary(
+        scanned: backlog.scanned,
+        saved: backlog.saved + queued,
+        duplicates: backlog.duplicates,
+        notBank: backlog.notBank,
+      );
+
+      await _refreshData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(oldSmsImportMessage(summary))),
+        );
+      }
+    } catch (e) {
+      debugPrint('SYNC_FAILED >>> $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('فشل استيراد الرسايل القديمة. جرّب تاني، ولو المشكلة استمرت اقفل التطبيق وافتحه.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isSyncing = false);
+    }
+  }
+
+  /// تأكيد قبل ما سنة رسايل تدخل السجل مرة واحدة. دوسة واحدة («استيراد»)
+  /// وبعدها بيبدأ، ومكتوب فيها إن الأرصدة الحالية مش هتتغير.
+  Future<bool> _confirmOldSmsImport() async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('استيراد من الرسايل القديمة'),
+          content: const Text(
+              'هيقرا الرسائل البنكية اللي في صندوق الرسائل ويضيف اللي مش متسجل. '
+              'القديم بيتضاف للسجل من غير ما يغيّر أرصدة حساباتك الحالية، '
+              'والرسايل اللي بتوصل من دلوقتي بتتسجل لوحدها.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('استيراد'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return confirmed ?? false;
+  }
+
+  Future<void> _runMandatory1000MessagesTest() async {
+    if (!kDebugMode) return;
+    if (isRunning1000Test) return;
+    setState(() => isRunning1000Test = true);
+    try {
+      final report = await DatabaseService.instance.runMandatory1000SmsBenchmark();
+      await _refreshData();
+      if (mounted) {
+        showDialog(
+          context: context,
+          builder: (context) => Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              title: const Text('تقرير الاختبار الإلزامي (1000 رسالة)'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('إجمالي الرسائل المختبرة: ${report['total_tested']} رسالة'),
+                  Text('رسائل صالحة ومحللة: ${report['parsed_valid']}'),
+                  Text('رسائل مستبعدة (OTP / مرفوضة): ${report['filtered_out']}'),
+                  Text('معاملات جديدة محفوظة: ${report['saved_new']}'),
+                  Text('رسائل مكررة تم منعها: ${report['duplicates_ignored']}'),
+                  Text('زمن التنفيذ: ${report['elapsed_ms']} مللي ثانية'),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('تم'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => isRunning1000Test = false);
+    }
+  }
+
+  Future<void> _confirmAndClearTestData() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تأكيد مسح البيانات'),
+          content: const Text('هل أنت متأكد من حذف جميع الحسابات والمعاملات المسجلة؟'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('مسح الكل', style: TextStyle(color: Colors.redAccent)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed == true) {
+      await DatabaseService.instance.clearAllForTesting();
+      await _refreshData();
+      if (mounted) Navigator.pop(context);
+    }
+  }
+
+  /// حفظ النسخة الاحتياطية في ملف يختار المستخدم مكانه (منتقي النظام)، عشان
+  /// تفضل معاه بعد إعادة تثبيت التطبيق. مفيش أي صلاحية إضافية: منتقي النظام
+  /// (SAF) هو اللي بيمنح الوصول للملف المختار بس.
+  Future<void> _exportBackupToFile() async {
+    try {
+      final String backupJson =
+          await DatabaseService.instance.exportBackupJson();
+      final DateTime now = DateTime.now();
+      String two(int v) => v.toString().padLeft(2, '0');
+      final String fileName =
+          'smart-wallet-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
+      final String? savedPath = await FilePicker.platform.saveFile(
+        dialogTitle: 'احفظ النسخة الاحتياطية',
+        fileName: fileName,
+        type: FileType.any,
+        bytes: Uint8List.fromList(utf8.encode(backupJson)),
+      );
+      if (savedPath == null) return; // المستخدم قفل النافذة من غير ما يحفظ.
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'اتحفظت النسخة الاحتياطية في «$fileName». احتفظ بالملف في مكان تقدر توصله بعد إعادة التثبيت.')),
+      );
+    } catch (e) {
+      debugPrint('BACKUP_SAVE_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر حفظ ملف النسخة الاحتياطية. جرّب تاني.')),
+      );
+    }
+  }
+
+  /// استعادة النسخة الاحتياطية من ملف اختاره المستخدم.
+  Future<void> _restoreBackupFromFile() async {
+    try {
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
+        dialogTitle: 'اختار ملف النسخة الاحتياطية',
+        type: FileType.any,
+        withData: true,
+      );
+      if (result == null || result.files.isEmpty) return; // اتلغى الاختيار.
+      final PlatformFile picked = result.files.first;
+      String content;
+      if (picked.bytes != null) {
+        content = utf8.decode(picked.bytes!);
+      } else if (picked.path != null) {
+        content = await File(picked.path!).readAsString();
+      } else {
+        throw const FormatException('الملف مش مقروء');
+      }
+      final int count =
+          await DatabaseService.instance.restoreBackupJson(content);
+      await _refreshData();
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم استرداد $count رسالة وحساب من الملف بنجاح!')),
+      );
+    } on FormatException catch (e) {
+      debugPrint('BACKUP_RESTORE_BAD_FILE >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('الملف ده مش نسخة احتياطية صالحة للتطبيق.')),
+      );
+    } catch (e) {
+      debugPrint('BACKUP_RESTORE_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر استرداد النسخة الاحتياطية. جرّب تاني.')),
+      );
+    }
+  }
+
+  void _showBackupRestoreModal() {
+    final restoreController = TextEditingController();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            top: 24,
+            left: 20,
+            right: 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('النسخ الاحتياطي واسترداد الرسائل',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(
+                'النسخة الاحتياطية ملف تحفظه في أي مكان تحبه (الملفات، بطاقة الذاكرة، Drive). '
+                'لو مسحت التطبيق أو غيّرت الموبايل، تختار الملف ده وتستعيد منه كل حساباتك ورسائلك.',
+                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: _exportBackupToFile,
+                  icon: const Icon(Icons.save_alt),
+                  label: const Text('حفظ نسخة احتياطية في ملف (JSON)'),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF10B981)),
+                  ),
+                  onPressed: _restoreBackupFromFile,
+                  icon: const Icon(Icons.file_open_outlined),
+                  label: const Text('استعادة من ملف'),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Text('أو الصق كود النسخة الاحتياطية يدوياً:',
+                  style: TextStyle(
+                      color: AppColors.secondaryText(context), fontSize: 12)),
+              const SizedBox(height: 8),
+              TextField(
+                controller: restoreController,
+                maxLines: 3,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(
+                  labelText: 'ألصق كود النسخة الاحتياطية (JSON) هنا للاسترداد',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 46,
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    side: const BorderSide(color: Color(0xFF10B981)),
+                  ),
+                  onPressed: () async {
+                    if (restoreController.text.trim().isNotEmpty) {
+                      try {
+                        int count = await DatabaseService.instance.restoreBackupJson(restoreController.text.trim());
+                        await _refreshData();
+                        if (mounted) {
+                          Navigator.pop(context);
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('تم استرداد $count رسالة وحساب بنجاح!')),
+                          );
+                        }
+                      } catch (e) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('صيغة النسخة الاحتياطية غير صحيحة.')),
+                          );
+                        }
+                      }
+                    }
+                  },
+                  icon: Icon(Icons.restore, color: AppColors.credit(context)),
+                  label: Text('استرداد الرسائل والحسابات الآن (Restore)',
+                      style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSmsSimulatorModal() {
+    // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kDebugMode، والده حزام
+    // تاني لو حد نادى الدالة من مكان تاني.
+    if (!kDebugMode) return;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.75,
+          maxChildSize: 0.9,
+          minChildSize: 0.5,
+          expand: false,
+          builder: (context, scrollController) => Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('مُحاكي رسائل البنوك والمحافظ (14 سيناريو واقعي)',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () async {
+                          // حسابات تجريبية للتطوير بس: ممنوعة تماماً في release.
+                          if (kDebugMode && accounts.isEmpty) {
+                            await DatabaseService.instance.addAccount(
+                              bankName: 'البنك التجاري الدولي - CIB',
+                              accountType: 'credit_card',
+                              last4: '6520',
+                              initialBalance: 47700.00,
+                            );
+                            await DatabaseService.instance.addAccount(
+                              bankName: 'البنك الأهلي المصري - NBE',
+                              accountType: 'debit_card',
+                              last4: '4410',
+                              initialBalance: 28450.00,
+                            );
+                            await DatabaseService.instance.addAccount(
+                              bankName: 'بنك مصر - Banque Misr',
+                              accountType: 'bank_account',
+                              last4: '3091',
+                              initialBalance: 14200.00,
+                            );
+                            await DatabaseService.instance.addAccount(
+                              bankName: 'فودافون كاش - VF-Cash',
+                              accountType: 'wallet',
+                              last4: '5678',
+                              initialBalance: 1499.00,
+                            );
+                          }
+                          int count = 0;
+                          for (var item in allTestMessages) {
+                            bool ok = await DatabaseService.instance.processIncomingSms(
+                              item['sender']!,
+                              item['sms']!,
+                            );
+                            if (ok) count++;
+                          }
+                          await _refreshData();
+                          if (mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('تم تنفيذ $count معاملة صالحة وتجاهل المرفوضة و OTP!')),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('تشغيل الكل دفعة واحدة'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'مسح بيانات التجربة',
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      onPressed: _confirmAndClearTestData,
+                    ),
+                  ],
+                ),
+                const Divider(),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollController,
+                    itemCount: allTestMessages.length,
+                    itemBuilder: (context, index) {
+                      final item = allTestMessages[index];
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        child: ListTile(
+                          title: Text(item['label']!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                          subtitle: Text(item['sms']!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                          trailing: const Icon(Icons.send, color: Color(0xFF10B981), size: 20),
+                          onTap: () async {
+                            bool saved = await DatabaseService.instance.processIncomingSms(
+                              item['sender']!,
+                              item['sms']!,
+                            );
+                            await _refreshData();
+                            if (mounted) {
+                              Navigator.pop(context);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(saved
+                                      ? 'تم تسجيل العملية وتحديث الرصيد بنجاح!'
+                                      : 'تم تجاهل الرسالة (مرفوضة أو OTP أو مكررة).'),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showAddCardDialog() {
+    String selectedBank = 'البنك التجاري الدولي - CIB';
+    String selectedType = 'credit_card';
+    final last4Controller = TextEditingController();
+    final balanceController = TextEditingController();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            top: 24,
+            left: 20,
+            right: 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('إضافة حساب أو بطاقة بنكية',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              // القائمة الكاملة من سجل البنك المركزي (37 بنك) مع لوجو لكل واحد،
+              // بدل القائمة القصيرة المكتوبة بالإيد اللي كانت بتعرض 6 بس.
+              StatefulBuilder(
+                builder: (BuildContext context, StateSetter setSheetState) {
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(4),
+                    onTap: () async {
+                      final BankEntry? picked = await showBankPicker(context);
+                      if (picked == null) return;
+                      setSheetState(() => selectedBank = bankEntryLabel(picked));
+                    },
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: 'البنك أو المحفظة',
+                        border: OutlineInputBorder(),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              selectedBank.isEmpty ? 'اختر البنك' : selectedBank,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: selectedBank.isEmpty
+                                    ? AppColors.secondaryText(context)
+                                    : null,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.arrow_drop_down,
+                              color: AppColors.secondaryText(context)),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedType,
+                decoration: const InputDecoration(
+                  labelText: 'نوع البطاقة / الحساب',
+                  border: OutlineInputBorder(),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'credit_card', child: Text('بطاقة ائتمان (Credit Card)')),
+                  DropdownMenuItem(value: 'debit_card', child: Text('بطاقة خصم مباشر (Debit Card)')),
+                  DropdownMenuItem(value: 'bank_account', child: Text('حساب بنكي جاري / توفير')),
+                  DropdownMenuItem(value: 'wallet', child: Text('محفظة إلكترونية')),
+                ],
+                onChanged: (val) => selectedType = val!,
+              ),
+              const SizedBox(height: 12),
+              // آخر 4 مش لازم أرقام: ممكن حروف أو خليط (A4B2)، وأرقام عربية
+              // كمان. التوحيد بيحصل عند الحفظ في normalizeLast4.
+              TextField(
+                controller: last4Controller,
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 4,
+                decoration: const InputDecoration(
+                  labelText: 'آخر 4 (مثال: 6520 أو A4B2)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              TextField(
+                controller: balanceController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'الرصيد المتاح / الحد الائتماني',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: () async {
+                    if (isValidLast4(last4Controller.text)) {
+                      await DatabaseService.instance.addAccount(
+                        bankName: selectedBank,
+                        accountType: selectedType,
+                        last4: last4Controller.text,
+                        initialBalance: double.tryParse(balanceController.text) ?? 0.0,
+                      );
+                      await _refreshData();
+                      if (mounted) Navigator.pop(context);
+                    }
+                  },
+                  child: const Text('حفظ وتفعيل الربط التلقائي', style: TextStyle(fontWeight: FontWeight.bold)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<Color> _getBankGradient(String bankName) {
+    if (bankName.contains('CIB')) return [const Color(0xFF0A2E5C), const Color(0xFF155799)];
+    if (bankName.contains('NBE') || bankName.contains('الأهلي')) return [const Color(0xFF064E3B), const Color(0xFF047857)];
+    if (bankName.contains('مصر')) return [const Color(0xFF881337), const Color(0xFFBE123C)];
+    if (bankName.contains('QNB')) return [const Color(0xFF581C87), const Color(0xFF7E22CE)];
+    if (bankName.contains('فودافون')) return [const Color(0xFF991B1B), const Color(0xFFDC2626)];
+    return [const Color(0xFF4C1D95), const Color(0xFF6D28D9)];
+  }
+
+  String _getCardTypeLabel(String type) {
+    switch (type) {
+      case 'credit_card':
+        return 'بطاقة ائتمان Titanium';
+      case 'debit_card':
+        return 'بطاقة خصم مباشر Platinum';
+      case 'wallet':
+        return 'محفظة إلكترونية';
+      default:
+        return 'حساب بنكي';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // على الشاشات الضيقة (320dp) الأيقونات بتاكل مساحة العنوان، فبنضغطها
+    // بدل ما العنوان يتقص حرفين.
+    final bool compactHeader = MediaQuery.sizeOf(context).width < 380;
+    final double actionSize = compactHeader ? 32 : 38;
+    final double actionIconSize = compactHeader ? 19 : 22;
+    double totalBalance = calculateCashBalance(accounts);
+    // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
+    // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
+    // A move between his own accounts is neither income nor spending.
+    final double totalIncome = sumIncome(transactions);
+    final double totalExpense = sumExpense(transactions);
+
+    CrashLogger.instance.setScreen(
+        const <String>['الرئيسية', 'التحليلات', 'الإعدادات'][_currentIndex]);
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        toolbarHeight: 56,
+        titleSpacing: 8,
+        // FittedBox.scaleDown كان بيعصر العنوان لحد ما يبقى غير مقروء على 320dp
+        // لما الأدوات بتاخد مساحة الهيدر كلها؛ القص بالنقط أوضح بكتير.
+        // مفيش اسم مستخدم في التحية: «مرحباً، أحمد» كان اسم ثابت في الكود
+        // مش اسم صاحب الموبايل.
+        title: Text(
+          const <String>['مرحباً', 'التحليلات', 'الإعدادات'][_currentIndex],
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
+        actions: [
+          // الشريط اتقصّ عن قصد: مزامنة، إشعارات، تبديل الوضع، والقائمة.
+          // القائمة كانت آخر أيقونة في شريط مزحوم بأدوات التطوير، فكانت
+          // بتتقص على 360dp ومحمد مكانش شايفها خالص. أدوات التطوير بقت جوه
+          // القائمة، فالشريط ثابت على 4 عناصر مهما كانت نسخة البناء.
+          IconButton(
+            tooltip: 'استيراد من الرسايل القديمة',
+            iconSize: actionIconSize,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
+            icon: isSyncing
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.sync),
+            onPressed: _importOldSmsInbox,
+          ),
+          IconButton(
+            tooltip: 'تفعيل قراءة إشعارات التطبيقات',
+            iconSize: actionIconSize,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
+            icon: const Icon(Icons.notifications_active_outlined),
+            onPressed: () async {
+              final granted = await NotificationTrackerService.requestAccess();
+              if (!mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(granted
+                    ? 'تم تفعيل قراءة إشعارات التطبيقات'
+                    : 'لم يتم تفعيل صلاحية الإشعارات')),
+              );
+            },
+          ),
+          IconButton(
+            tooltip: 'تبديل الوضع الليلي والنهاري',
+            iconSize: actionIconSize,
+            padding: EdgeInsets.zero,
+            constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
+            icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
+            onPressed: widget.onToggleTheme,
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'القائمة',
+            iconSize: actionIconSize,
+            padding: EdgeInsets.zero,
+            // ممنوع constraints هنا: في PopupMenuButton الـconstraints بتتحكم في
+            // مقاس القائمة نفسها مش في مقاس الزرار. لما كانت 32×32 القائمة
+            // كانت بتطلع شريحة 14px في ركن الشاشة — ده السبب إن «اتصل بينا»
+            // مكانش ظاهر خالص.
+            onSelected: (String value) {
+              switch (value) {
+                case 'settings':
+                  setState(() => _currentIndex = 2);
+                  break;
+                case 'contact':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
+                  );
+                  break;
+                case 'backup':
+                  _showBackupRestoreModal();
+                  break;
+                case 'crashlog':
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(builder: (_) => const CrashLogScreen()),
+                  );
+                  break;
+                case 'tests':
+                  _openManualTests();
+                  break;
+                case 'simulator':
+                  _showSmsSimulatorModal();
+                  break;
+                case 'bench':
+                  _runMandatory1000MessagesTest();
+                  break;
+              }
+            },
+            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                  value: 'settings', child: Text('الإعدادات')),
+              // «اتصل بينا» موجود في مكانين: هنا وفي الإعدادات. محمد قال إنه
+              // مش شايفه، فوجود بابين مقصود لحد ما يتأكد إنه بيوصل.
+              const PopupMenuItem<String>(
+                  value: 'contact', child: Text('اتصل بينا')),
+              const PopupMenuItem<String>(
+                  value: 'backup', child: Text('النسخ الاحتياطي والاسترداد')),
+              const PopupMenuItem<String>(
+                  value: 'crashlog', child: Text('سجل الأعطال')),
+              if (kDebugMode) ...<PopupMenuEntry<String>>[
+                const PopupMenuDivider(),
+                const PopupMenuItem<String>(
+                    value: 'tests', child: Text('قائمة الاختبار اليدوي')),
+                const PopupMenuItem<String>(
+                    value: 'simulator', child: Text('مُحاكي الرسائل البنكية')),
+                const PopupMenuItem<String>(
+                    value: 'bench', child: Text('اختبار إلزامي لـ1000 رسالة')),
+              ],
+            ],
+          ),
+        ],
+      ),
+      bottomNavigationBar: BottomNavigationBar(
+        currentIndex: _currentIndex,
+        onTap: (index) => setState(() => _currentIndex = index),
+        selectedItemColor: const Color(0xFF10B981),
+        type: BottomNavigationBarType.fixed,
+        items: const [
+          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'الرئيسية'),
+          BottomNavigationBarItem(icon: Icon(Icons.insights), label: 'التحليلات'),
+          BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
+        ],
+      ),
+      body: isInitialLoading
+          ? _buildLoadingState()
+          : loadErrorMessage != null && accounts.isEmpty && transactions.isEmpty
+              ? _buildErrorState(loadErrorMessage!)
+              : switch (_currentIndex) {
+                  0 => _buildHomeTab(totalBalance, totalIncome, totalExpense),
+                  1 => _buildAnalyticsTab(),
+                  _ => _buildSettingsTab(),
+                },
+    );
+  }
+
+  // حالة التحميل الأولي: تمنع ظهور أرصدة صفرية قبل ما البيانات توصل.
+  Widget _buildLoadingState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(strokeWidth: 3),
+          ),
+          const SizedBox(height: 14),
+          Text('بيتم تحميل بياناتك المحفوظة...',
+              style: TextStyle(
+                  fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color)),
+        ],
+      ),
+    );
+  }
+
+  // حالة الخطأ: بتوضح إن القراءة فشلت وبتدي المستخدم إعادة محاولة بدل شاشة فاضية.
+  Widget _buildErrorState(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline, size: 36, color: Color(0xFFEF4444)),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14)),
+            const SizedBox(height: 16),
+            OutlinedButton.icon(
+              onPressed: () async {
+                setState(() {
+                  isInitialLoading = true;
+                  loadErrorMessage = null;
+                });
+                await _refreshData();
+                if (mounted) setState(() => isInitialLoading = false);
+              },
+              icon: const Icon(Icons.refresh),
+              label: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// عنوان قسم موحّد: نفس المقاس والمسافات في كل أقسام الشاشة، عشان التسلسل
+  /// البصري ما يختلفش من قسم لقسم.
+  Widget _sectionTitle(String title) => Text(title,
+      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
+
+  /// شارة البنك في صف المعاملة: لوجو البنك نفسه على بلاطة.
+  ///
+  /// البلاطة مش زينة: أغلب لوجوهات البنوك حبر غامق أو أبيض بالكامل، وعلى صف
+  /// غامق اللوجو الغامق بيختفي واللوجو الأبيض بيبان. عشان كده كل لوجو بيقعد
+  /// على بلاطة لونه بتحدده `needsLightPlate` في `bank_logo.dart`، ومفيش لوجو
+  /// عريان على لون الصف. والمقاس 26 لأن الـ24 هو أرضية الوضوح مش أفضله.
+  ///
+  /// البنك اللي مالوش لوجو في السجل (فودافون كاش مثلاً، السجل فيه 37 بنك ومفيش
+  /// محافظ) بياخد الكود النصي بتاعه، فالمكان مايفضلش فاضي أبداً.
+  Widget _bankMark(String? sender) {
+    final String raw = (sender ?? '').trim();
+    if (raw.isEmpty) return const SizedBox.shrink();
+    final String letters = bankMarkLetters(raw);
+    if (letters.isEmpty) return const SizedBox.shrink();
+    return BankLogo(
+      number: bankNumberFor(raw) ?? 0,
+      height: 26,
+      fallbackLetters: letters,
+    );
+  }
+
+  Widget _buildHomeTab(double totalBalance, double income, double expense) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF064E3B), Color(0xFF0F766E)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF064E3B).withOpacity(0.35),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            children: [
+              const Text('إجمالي الرصيد المتاح', style: TextStyle(color: Colors.white70, fontSize: 13)),
+              const SizedBox(height: 6),
+              Text(
+                formatMoney(totalBalance),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.22),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.arrow_upward, color: Color(0xFF34D399), size: 16),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.center,
+                              child: Text('إضافة: +${formatMoney(income, decimals: false)}',
+                                  style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.22),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.arrow_downward, color: Color(0xFFF87171), size: 16),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.center,
+                              child: Text('خصم: -${formatMoney(expense, decimals: false)}',
+                                  style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  decoration: BoxDecoration(
+    color: Colors.black.withOpacity(0.32),
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: Colors.white.withOpacity(0.18)),
+  ),
+  child: Text('● تتبع الرسائل: نشط', style: TextStyle(color: const Color(0xFF6EE7B7), fontSize: 9, fontWeight: FontWeight.bold)),
+),
+                  Container(
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+  decoration: BoxDecoration(
+    color: Colors.black.withOpacity(0.32),
+    borderRadius: BorderRadius.circular(8),
+    border: Border.all(color: Colors.white.withOpacity(0.18)),
+  ),
+  child: Text(isOnline ? '● متصل (حفظ محلي آمن 100%)' : '● يعمل أوفلاين (آمن 100%)', style: TextStyle(color: (isOnline ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)), fontSize: 9, fontWeight: FontWeight.bold)),
+),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        _sectionTitle('بطاقاتك وحساباتك'),
+        const SizedBox(height: 12),
+        // المحفظة بقت جزء من الرئيسية: الكاروسيل وصفوف الحسابات وزر الإضافة
+        // كلهم هنا، مش في تبويب لوحدهم.
+        ..._walletSections(),
+        const SizedBox(height: 22),
+        _sectionTitle('أحدث المعاملات التلقائية'),
+        const SizedBox(height: 10),
+        if (transactions.isEmpty)
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.'),
+            ),
+          )
+        else
+          ...transactions.map((tx) {
+            final bool isCredit = tx['type'] == 'credit';
+            final bool isTransfer = tx['type'] == 'transfer';
+            final AppCategory cat =
+                categoryFor(tx['category']?.toString());
+            // التحويل بين حساباتك مش دخل ولا مصروف، فبياخد لون محايد ومن غير
+            // إشارة + أو -.
+            final Color amountColor = isTransfer
+                ? AppColors.secondaryText(context)
+                : (isCredit
+                    ? AppColors.credit(context)
+                    : AppColors.debit(context));
+            final String title = (tx['title'] ?? '').toString();
+            return GestureDetector(
+              onTap: () => _showTransactionDetail(tx),
+              child: Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: cat.color.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(cat.icon, color: cat.color, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // شارة البنك جنب الاسم على نفس السطر، مش مربع تاني في
+                        // أول الصف: المربع الكبير فضل لأيقونة التصنيف.
+                        Row(
+                          children: [
+                            _bankMark(tx['source_sender']?.toString()),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold, fontSize: 14)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        // السطر التاني مابيكررش العنوان: لما العنوان يكون نوع
+                        // العملية («سحب ATM») مفيش تصنيف تحتيه يتقال.
+                        Text(isOperationTitle(title) ? 'رسالة SMS' : '${cat.label} • رسالة SMS',
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context), fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '${isTransfer ? '' : (isCredit ? '+' : '-')}${formatMoney(tx['amount'] as num, withCurrency: false)}',
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: amountColor,
+                    ),
+                  ),
+                ],
+              ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  /// التحليلات: الأرقام والاتجاهات مش حركة اليوم. الحلقة ومقارنة الشهور
+  /// اتنقلوا هنا من الرئيسية عشان كل صفحة تبقى عن حاجة واحدة.
+  Widget _buildAnalyticsTab() {
+    // قسم التحليلات كله بيتكلم عن شهر واحد: مصاريف الشهر الحالي بس، بنفس
+    // التصنيفات اللي في categories.dart. الحلقة والترتيب تحت منها بيتحسبوا من
+    // نفس القائمة ونفس الإجمالي، فالرقم اللي في الحلقة هو نفسه اللي في الصف.
+    // قبل كده الحلقة كانت بتلمّ كل تصنيف بعد التالت في «أخرى»، فكانت بتقول
+    // 55% والصف تحتها يقول 51% لنفس التصنيف.
+    // قواعد الصرف في spending.dart: خصومات الشهر الحالي، والتحويل بين
+    // حساباتك مش منها. نفس الدالة بتغذّي الحلقة والترتيب.
+    final List<Map<String, dynamic>> monthDebits =
+        spendingTransactions(transactions);
+    final Map<String, double> spend = spendingByCategory(transactions);
+    // كارت الشهر هنا بيجاوب نفس سؤال القسم اللي تحته: الشهر الحالي، وإجمالي
+    // الخصومات اللي في الحلقة والترتيب. الاسترداد مش دخل: بيتخصم من المصروف،
+    // فبيظهر سطر لوحده والصافي = دخل − مصروف + استرداد. الأرقام دي للتحليلات
+    // بس؛ الرئيسية ليها مجاميعها.
+    final double monthIn = monthIncome(transactions);
+    final double monthOut = monthSpending(transactions);
+    final double monthRefundTotal = monthRefund(transactions);
+    final List<AppCategory> slices = kCategories
+        .where((AppCategory c) => (spend[c.id] ?? 0) > 0)
+        .toList()
+      ..sort((AppCategory a, AppCategory b) =>
+          (spend[b.id] ?? 0).compareTo(spend[a.id] ?? 0));
+    final List<double> amounts = <double>[
+      for (final AppCategory c in slices) spend[c.id] ?? 0
+    ];
+    final double totalCat =
+        amounts.fold(0.0, (double s, double v) => s + v);
+
+    // نفس تقريب الصفوف اللي تحت: (المبلغ / الإجمالي * 100).round()، عشان
+    // الرقم اللي في اللجند يطابق الرقم اللي في القائمة بالحرف.
+    final List<int> percents = <int>[
+      for (final double a in amounts)
+        totalCat <= 0 ? 0 : (a / totalCat * 100).round()
+    ];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _monthSummaryCard(monthIn, monthOut, monthRefundTotal),
+        const SizedBox(height: 22),
+        _sectionTitle('تحليل المصاريف الشهرية'),
+        const SizedBox(height: 4),
+        Text(
+          'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
+          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Theme.of(context).cardColor,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final ring = SizedBox(
+                width: 100,
+                height: 100,
+                child: CustomPaint(
+                  painter: CategoryRingPainter(
+                    percentages:
+                        percents.map((int p) => p / 100).toList(),
+                    colors: slices.map((AppCategory c) => c.color).toList(),
+                  ),
+                ),
+              );
+              final legend = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (var i = 0; i < slices.length; i++)
+                    _buildLegendItem(
+                      slices[i].nameAr,
+                      totalCat > 0 ? '${percents[i]}%' : '—',
+                      slices[i].color,
+                      icon: slices[i].icon,
+                    ),
+                  if (slices.isEmpty)
+                    Text('مفيش مصاريف متسجلة بعد، فمفيش توزيع يتعرض.',
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondaryText(context))),
+                ],
+              );
+              if (constraints.maxWidth < 250) {
+                return Column(
+                  children: [
+                    ring,
+                    const SizedBox(height: 14),
+                    legend,
+                  ],
+                );
+              }
+              return Row(
+                children: [
+                  ring,
+                  const SizedBox(width: 16),
+                  Expanded(child: legend),
+                ],
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 18),
+        // الترتيب التنازلي تحت الحلقة، مش بدالها.
+        _sectionTitle('المصاريف بالترتيب'),
+        const SizedBox(height: 10),
+        AnalyticsBreakdown(transactions: monthDebits),
+        const SizedBox(height: 22),
+        MonthCompareCard(transactions: transactions),
+        const SizedBox(height: 22),
+      ],
+    );
+  }
+
+  /// ملخص الأرقام في أول صفحة التحليلات: دخل، مصروف، والصافي.
+  Widget _monthSummaryCard(double income, double expense, double refund) {
+    // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
+    // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
+    // الرقم.
+    final double net = income - expense + refund;
+    Widget cell(String label, String value, Color color) => Expanded(
+          child: Column(
+            children: [
+              Text(label,
+                  style: TextStyle(
+                      color: AppColors.secondaryText(context), fontSize: 11)),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.center,
+                child: Text(value,
+                    textDirection: TextDirection.ltr,
+                    style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15)),
+              ),
+            ],
+          ),
+        );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          cell('دخل', '+${formatMoney(income, decimals: false)}',
+              AppColors.credit(context)),
+          cell('مصروف', '-${formatMoney(expense, decimals: false)}',
+              AppColors.debit(context)),
+          if (refund > 0)
+            cell('استرداد', '+${formatMoney(refund, decimals: false)}',
+                AppColors.credit(context)),
+          cell(
+              'الصافي',
+              '${net < 0 ? '-' : '+'}${formatMoney(net.abs(), decimals: false)}',
+              net < 0 ? AppColors.debit(context) : AppColors.credit(context)),
+        ],
+      ),
+    );
+  }
+
+  /// تبويب الإعدادات: الصفحة نفسها في settings_page.dart، وهنا بنوصلها
+  /// بالأفعال اللي في الشاشة دي.
+  Widget _buildSettingsTab() {
+    return SettingsPage(
+      isDarkMode: widget.isDarkMode,
+      onToggleTheme: widget.onToggleTheme,
+      onBackupRestore: _showBackupRestoreModal,
+      onImportOldSms: _importOldSmsInbox,
+      onContact: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
+      ),
+      onCrashLog: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CrashLogScreen()),
+      ),
+    );
+  }
+
+  Widget _buildLegendItem(String title, String percent, Color color,
+      {IconData? icon}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null)
+                  Icon(icon, size: 13, color: color)
+                else
+                  Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text(title, style: const TextStyle(fontSize: 12)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(percent,
+              style: TextStyle(
+                  color: AppColors.secondaryText(context),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12)),
+        ],
+      ),
+    );
+  }
+
+  /// تأكيد حذف حساب: بيقول للمستخدم عدد المعاملات اللي هتتحذف معاه قبل ما يوافق.
+  Future<void> _confirmDeleteAccount(Map<String, dynamic> account) async {
+    final int accountId = account['id'] as int;
+    final int linked =
+        await DatabaseService.instance.countTransactionsForAccount(accountId);
+    if (!mounted) return;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف الحساب'),
+          content: Text(
+            'هيتحذف «${account['bank_name']} — ***${account['last4']}» '
+            'ومعاه $linked معاملة مرتبطة بيه.\n\n'
+            'الحذف نهائي ومش ممكن الرجوع فيه.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    final int deleted =
+        await DatabaseService.instance.deleteAccountCascade(accountId);
+    await _refreshData();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('اتحذف الحساب و$deleted معاملة مرتبطة بيه.')),
+      );
+    }
+  }
+
+  /// فتح قائمة الاختبار اليدوي. الحراسة جوه الدالة نفسها، وkDebugMode ثابت
+  /// وقت الترجمة، فالكود ده بيتشال من نسخة release بالكامل.
+  void _openManualTests() {
+    if (!kDebugMode) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ManualTestsScreen()),
+    );
+  }
+
+  /// لون/اسم البنك اللي بيتعرض في بطاقة المعاملة، من مُرسل الرسالة.
+  /// لو المُرسل مش معروف بنستخدم اسم الحساب نفسه، وما بنخترعش هوية بنك.
+  BankCardTheme _bankThemeForTransaction(
+      Map<String, dynamic> tx, Map<String, dynamic>? account) {
+    final String sender =
+        (tx['source_sender'] ?? '').toString().trim().toLowerCase();
+    String? id;
+    if (sender.contains('cib')) {
+      id = 'cib';
+    } else if (sender.contains('nbe')) {
+      id = 'nbe';
+    } else if (sender.contains('bm') ||
+        sender.contains('misr') ||
+        sender.contains('مصر')) {
+      id = 'banque_misr';
+    } else if (sender.contains('qnb')) {
+      id = 'qnb';
+    } else if (sender.contains('instapay') || sender.contains('ipn')) {
+      id = 'instapay';
+    } else if (sender.contains('vf') || sender.contains('vodafone')) {
+      id = 'vodafone_cash';
+    } else if (sender.contains('alex')) {
+      id = 'alex_bank';
+    }
+    final BankCardTheme? known = id == null ? null : kBankCardThemes[id];
+    if (known != null) return known;
+    final String label =
+        (account?['bank_name'] ?? tx['source_sender'] ?? 'غير معروف').toString();
+    return BankCardTheme(
+      id: 'unknown',
+      nameAr: label,
+      nameEn: label,
+      primary: const Color(0xFF37474F),
+      secondary: const Color(0xFF263238),
+      pattern: CardPattern.diagonalLines,
+      logoLetters: label.length <= 3 ? label : label.substring(0, 3),
+      source: ThemeSource.estimate,
+      sourceNote: 'مفيش هوية محفوظة للمُرسل ده، فاستخدمنا لون محايد.',
+    );
+  }
+
+  /// تفاصيل المعاملة: البطاقة الكاملة زي ما البنك بعتها، وتحتها التحكم اللي
+  /// بيخلي الصف في القائمة يتغيّر فوراً: النوع، الحساب، اسم المتجر، والتصنيف.
+  Future<void> _showTransactionDetail(Map<String, dynamic> tx) async {
+    Map<String, dynamic> current = Map<String, dynamic>.from(tx);
+    final TextEditingController merchantController =
+        TextEditingController(text: current['title']?.toString() ?? '');
+
+    final double cardWidth = MediaQuery.sizeOf(context).width - 32;
+
+    // سجل آخر تغيير عشان «تراجع». الشريط بيظهر جوه الورقة: أي SnackBar على
+    // الشاشة اللي وراها بيختفي تحت الورقة، فالتراجع لازم يبقى في نفس المكان
+    // اللي حصل فيه التغيير.
+    Map<String, dynamic>? undoBefore;
+
+    Map<String, dynamic>? accountFor(Map<String, dynamic> row) {
+      for (final Map<String, dynamic> a in accounts) {
+        if (a['id'] == row['account_id']) return a;
+      }
+      return null;
+    }
+
+    /// بيحفظ التغيير، وبعدين بيقرا الصف من جديد ويعيد بناء الورقة والقائمة،
+    /// فالصف والمجاميع بيتغيّروا قبل ما الورقة تتقفل.
+    Future<void> apply(
+      StateSetter setSheetState, {
+      String? type,
+      int? accountId,
+      bool clearAccount = false,
+      String? title,
+      String? category,
+      String? label,
+    }) async {
+      final Map<String, dynamic> before =
+          Map<String, dynamic>.from(current);
+      await DatabaseService.instance.updateTransactionFields(
+        current['id'] as int,
+        type: type,
+        accountId: accountId,
+        clearAccount: clearAccount,
+        title: title,
+        category: category,
+      );
+      await _refreshData();
+      final Map<String, dynamic> updated = transactions.firstWhere(
+        (Map<String, dynamic> t) => t['id'] == current['id'],
+        orElse: () => current,
+      );
+      if (!mounted) return;
+      undoBefore = before;
+      setSheetState(() => current = Map<String, dynamic>.from(updated));
+    }
+
+    /// بترجّع الصف لحالته قبل آخر تغيير — النوع والاسم والتصنيف والحساب —
+    /// وبعدها بتقرا القائمة من جديد فالمجاميع بترجع زي ما كانت.
+    Future<void> undo(StateSetter setSheetState) async {
+      final Map<String, dynamic>? before = undoBefore;
+      if (before == null) return;
+      await DatabaseService.instance.restoreTransactionFields(
+        current['id'] as int,
+        type: (before['type'] ?? 'debit').toString(),
+        title: (before['title'] ?? '').toString(),
+        category: (before['category'] ?? '').toString(),
+        accountId: before['account_id'] as int?,
+      );
+      await _refreshData();
+      final Map<String, dynamic> restored = transactions.firstWhere(
+        (Map<String, dynamic> t) => t['id'] == current['id'],
+        orElse: () => before,
+      );
+      if (!mounted) return;
+      undoBefore = null;
+      setSheetState(() => current = Map<String, dynamic>.from(restored));
+    }
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext sheetContext) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setSheetState) {
+          final Map<String, dynamic>? account = accountFor(current);
+          final AppCategory cat =
+              categoryFor(current['category']?.toString());
+          final String type = (current['type'] ?? 'debit').toString();
+          final DateTime? when = DateTime.tryParse(
+              (current['received_at'] ?? current['created_at'] ?? '')
+                  .toString());
+          String two(int v) => v.toString().padLeft(2, '0');
+          final TransactionCardData data = TransactionCardData(
+            bankTheme: _bankThemeForTransaction(current, account),
+            amount: (current['amount'] as num).toDouble(),
+            direction: type == 'credit'
+                ? TxDirection.income
+                : (type == 'transfer'
+                    ? TxDirection.transfer
+                    : TxDirection.expense),
+            merchant: current['title']?.toString(),
+            dateText: when == null
+                ? null
+                : '${two(when.day)}/${two(when.month)}/${when.year}',
+            timeText:
+                when == null ? null : '${two(when.hour)}:${two(when.minute)}',
+            last4: account?['last4']?.toString(),
+            rawText: (current['raw_sms'] ?? '').toString(),
+          );
+
+          Widget typeChip(String value, String label, IconData icon) {
+            final bool selected = type == value;
+            return Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: ChoiceChip(
+                  key: Key('tx-type-$value'),
+                  selected: selected,
+                  showCheckmark: false,
+                  avatar: Icon(icon,
+                      size: 16,
+                      color: selected
+                          ? Colors.white
+                          : AppColors.secondaryText(context)),
+                  label: Text(label,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: selected
+                              ? Colors.white
+                              : Theme.of(context).textTheme.bodyMedium?.color)),
+                  selectedColor: const Color(0xFF10B981),
+                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+                  onSelected: (_) => apply(setSheetState, type: value, label: label),
+                ),
+              ),
+            );
+          }
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: ConstrainedBox(
+              // الورقة ليها سقف ارتفاع، فالتحكم بيسكرول وشريط «تراجع» بيفضل
+              // مثبّت في القاع ومش بيحتاج سكرول.
+              constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.9),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Flexible(
+                    child: SingleChildScrollView(
+              padding: EdgeInsets.only(
+                left: 16,
+                right: 16,
+                top: 16,
+                bottom: MediaQuery.of(context).viewInsets.bottom + 12,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  const Text('تفاصيل المعاملة',
+                      style:
+                          TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                  TransactionCard(data: data, width: cardWidth),
+                  const SizedBox(height: 18),
+
+                  // الاتجاه C: البطاقة فوق، وتحتها تحكم له وزن حقيقي — كبسولة
+                  // مجمّعة للنوع بارتفاع لمس 44، وصفوف بارتفاع 52 بقيم واضحة.
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        _typeSegment(context, 'debit', 'مصروف',
+                            Icons.arrow_upward, type,
+                            () => apply(setSheetState,
+                                type: 'debit', label: 'مصروف')),
+                        _typeSegment(context, 'credit', 'دخل',
+                            Icons.arrow_downward, type,
+                            () => apply(setSheetState,
+                                type: 'credit', label: 'دخل')),
+                        _typeSegment(context, 'transfer', 'تحويل',
+                            Icons.swap_horiz, type,
+                            () => apply(setSheetState,
+                                type: 'transfer', label: 'تحويل')),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // الحساب.
+                  InkWell(
+                    key: const Key('tx-account-row'),
+                    onTap: () async {
+                      final int? picked = await _pickAccountForTransaction(
+                          account?['id'] as int?);
+                      if (picked == null) return;
+                      await apply(setSheetState,
+                          accountId: picked == -1 ? null : picked,
+                          clearAccount: picked == -1,
+                          label: 'الحساب');
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: _sheetValueRow(
+                      context,
+                      icon: Icons.account_balance,
+                      iconColor: AppColors.secondaryText(context),
+                      label: 'الحساب',
+                      value: account == null
+                          ? 'مش مرتبط بحساب'
+                          : '${account['bank_name']} • ***${account['last4']}',
+                      hint: account == null,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // التصنيف: أيقونة السجل في حبة ملوّنة.
+                  InkWell(
+                    key: const Key('tx-category-row'),
+                    onTap: () async {
+                      final AppCategory? picked =
+                          await _pickCategoryForTransaction(cat.id);
+                      if (picked == null) return;
+                      await apply(setSheetState,
+                          category: picked.id, label: picked.nameAr);
+                    },
+                    borderRadius: BorderRadius.circular(16),
+                    child: _sheetValueRow(
+                      context,
+                      icon: cat.icon,
+                      iconColor: cat.color,
+                      label: 'التصنيف',
+                      value: cat.nameAr,
+                      pill: cat,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+
+                  // اسم المتجر: نفس ارتفاع الصفوف، والقيمة قابلة للتعديل.
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Icon(Icons.storefront,
+                            size: 20, color: AppColors.secondaryText(context)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: TextField(
+                            key: const Key('tx-merchant-field'),
+                            controller: merchantController,
+                            textInputAction: TextInputAction.done,
+                            style: const TextStyle(
+                                fontSize: 14, fontWeight: FontWeight.w700),
+                            decoration: InputDecoration(
+                              labelText: 'اسم المتجر',
+                              labelStyle: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.secondaryText(context)),
+                              border: InputBorder.none,
+                              isDense: true,
+                            ),
+                            onSubmitted: (String value) => apply(
+                                setSheetState,
+                                title: value,
+                                label: 'اسم المتجر'),
+                          ),
+                        ),
+                        IconButton(
+                          key: const Key('tx-merchant-save'),
+                          tooltip: 'حفظ الاسم',
+                          icon: const Icon(Icons.check,
+                              color: Color(0xFF10B981), size: 20),
+                          onPressed: () => apply(setSheetState,
+                              title: merchantController.text,
+                              label: 'اسم المتجر'),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                ],
+              ),
+            ),
+                  ),
+                  if (undoBefore != null)
+                    SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(
+                            children: <Widget>[
+                              const Icon(Icons.check_circle,
+                                  size: 16, color: Color(0xFF10B981)),
+                              const SizedBox(width: 8),
+                              const Expanded(
+                                child: Text('اتحفظ التغيير',
+                                    style: TextStyle(fontSize: 12)),
+                              ),
+                              TextButton(
+                                key: const Key('tx-undo'),
+                                onPressed: () => undo(setSheetState),
+                                child: const Text('تراجع'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+    merchantController.dispose();
+  }
+
+  /// قطعة واحدة من كبسولة النوع: ارتفاع لمس كامل وحالة اختيار واضحة.
+  Widget _typeSegment(BuildContext context, String value, String label,
+      IconData icon, String current, VoidCallback onTap) {
+    final bool selected = current == value;
+    return Expanded(
+      child: GestureDetector(
+        key: Key('tx-type-$value'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Container(
+          height: 44,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF10B981) : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon,
+                  size: 16,
+                  color: selected
+                      ? Colors.white
+                      : AppColors.secondaryText(context)),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected
+                          ? Colors.white
+                          : AppColors.secondaryText(context))),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// صف قيمة في ورقة التفاصيل: أيقونة، تسمية صغيرة باهتة، القيمة تقيلة على
+  /// الطرف، وسهم. التصنيف بياخد حبّة ملوّنة بأيقونة السجل.
+  Widget _sheetValueRow(
+    BuildContext context, {
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required String value,
+    bool hint = false,
+    AppCategory? pill,
+  }) {
+    return Container(
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).scaffoldBackgroundColor,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, size: 20, color: iconColor),
+          const SizedBox(width: 12),
+          Text(label,
+              style: TextStyle(
+                  fontSize: 12, color: AppColors.secondaryText(context))),
+          const Spacer(),
+          if (pill != null)
+            Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: pill.color.withOpacity(0.16),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(pill.icon, size: 14, color: pill.color),
+                  const SizedBox(width: 5),
+                  Text(pill.nameAr,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: pill.color)),
+                ],
+              ),
+            )
+          else
+            Flexible(
+              child: Text(value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: hint
+                          ? AppColors.debit(context)
+                          : Theme.of(context).textTheme.bodyMedium?.color)),
+            ),
+          const SizedBox(width: 6),
+          Icon(Icons.chevron_left,
+              size: 18, color: AppColors.secondaryText(context)),
+        ],
+      ),
+    );
+  }
+
+  /// اختيار حساب للمعاملة. بترجع `-1` لـ«من غير حساب»، و`null` لو المستخدم
+  /// قفل الورقة من غير ما يختار.
+  Future<int?> _pickAccountForTransaction(int? currentId) async {
+    final List<Map<String, dynamic>> open = accounts
+        .where((Map<String, dynamic> a) => a['closed_at'] == null)
+        .toList();
+    return showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                child: Text('اربط المعاملة بحساب',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              if (open.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+                  child: Text(
+                      'مفيش حسابات مضافة. ضيف حساب من الرئيسية الأول، وبعدين اربط المعاملة بيه.'),
+                ),
+              for (final Map<String, dynamic> a in open)
+                ListTile(
+                  key: Key('tx-account-${a['id']}'),
+                  leading: Icon(Icons.account_balance,
+                      color: a['id'] == currentId
+                          ? const Color(0xFF10B981)
+                          : AppColors.secondaryText(context)),
+                  title: Text(a['bank_name'].toString(),
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('***${a['last4']}'),
+                  trailing: a['id'] == currentId
+                      ? const Icon(Icons.check, color: Color(0xFF10B981))
+                      : null,
+                  onTap: () => Navigator.pop(context, a['id'] as int),
+                ),
+              ListTile(
+                key: const Key('tx-account-none'),
+                leading: Icon(Icons.link_off,
+                    color: AppColors.secondaryText(context)),
+                title: const Text('من غير حساب'),
+                onTap: () => Navigator.pop(context, -1),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// اختيار تصنيف من السجل نفسه.
+  Future<AppCategory?> _pickCategoryForTransaction(String currentId) async {
+    return showModalBottomSheet<AppCategory>(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: ListView(
+            shrinkWrap: true,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 8),
+                child: Text('اختار التصنيف',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              for (final AppCategory c in kAllCategories)
+                ListTile(
+                  key: Key('tx-category-${c.id}'),
+                  leading: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: c.color.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(c.icon, size: 18, color: c.color),
+                  ),
+                  title: Text(c.nameAr),
+                  // التصنيف المخصص اسمه الإنجليزي هو نفسه العربي، فالسطر
+                  // التاني بيبقى تكرار. بيظهر بس لما يضيف حاجة.
+                  subtitle: c.nameEn.trim() == c.nameAr.trim()
+                      ? null
+                      : Text(c.nameEn,
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondaryText(context))),
+                  trailing: c.id == currentId
+                      ? const Icon(Icons.check, color: Color(0xFF10B981))
+                      : null,
+                  onTap: () => Navigator.pop(context, c),
+                ),
+              ListTile(
+                key: const Key('new-category-row'),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.add,
+                      size: 18, color: Color(0xFF10B981)),
+                ),
+                title: const Text('+ تصنيف جديد'),
+                subtitle: Text('بيتحفظ في حسابك',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.secondaryText(context))),
+                onTap: () async {
+                  final AppCategory? created = await _createCategoryFromPicker();
+                  if (created != null && context.mounted) {
+                    Navigator.pop(context, created);
+                  }
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// تعديل حساب: لو الأرقام زي ما هي بنعدّل في مكانه، ولو اتغيرت بنقفل القديم
+  /// ونفتح واحد جديد — بعد ما نقول للمستخدم بالحرف إيه اللي هيحصل.
+  Future<void> _showEditAccountDialog(Map<String, dynamic> account) async {
+    final TextEditingController last4Controller =
+        TextEditingController(text: account['last4'].toString());
+    final TextEditingController balanceController = TextEditingController(
+        text: (account['balance'] as num).toDouble().toStringAsFixed(2));
+
+    final bool? proceed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تعديل الحساب'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: last4Controller,
+                keyboardType: TextInputType.text,
+                textCapitalization: TextCapitalization.characters,
+                maxLength: 4,
+                decoration: const InputDecoration(
+                  labelText: 'آخر 4 (أرقام أو حروف)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                controller: balanceController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'الرصيد / الحد المتاح',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (proceed != true) return;
+
+    final int accountId = account['id'] as int;
+    final String oldLast4 = normalizeLast4(account['last4'].toString());
+    final String newLast4 = normalizeLast4(last4Controller.text);
+    final double balance =
+        double.tryParse(balanceController.text.trim()) ?? 0.0;
+    if (!isValidLast4(newLast4)) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('آخر 4 لازم تكون 4 خانات: أرقام أو حروف.')),
+        );
+      }
+      return;
+    }
+
+    if (newLast4 == oldLast4) {
+      await DatabaseService.instance.updateAccountDetails(
+        accountId: accountId,
+        bankName: account['bank_name'].toString(),
+        balance: balance,
+      );
+      await _refreshData();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('اتحدث الحساب.')),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تغيير أرقام الحساب'),
+          content: Text(
+            'هيتقفل «${account['bank_name']} — ***$oldLast4» ومعاملاته القديمة '
+            'تفضل عليه زي ما هي، وهيتفتح حساب جديد بـ***$newLast4 بنفس الرصيد '
+            '— يعني عدد الحسابات هيزيد واحد.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('تمام'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+
+    await DatabaseService.instance.replaceAccountWithNewIdentity(
+      accountId: accountId,
+      bankName: account['bank_name'].toString(),
+      accountType: account['account_type'].toString(),
+      last4: newLast4,
+      balance: balance,
+    );
+    await _refreshData();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'اتقفل الحساب القديم واتفتح حساب جديد بـ***$newLast4.')),
+      );
+    }
+  }
+
+  /// محتوى المحفظة كقائمة عناصر، عشان الرئيسية تحطه تحت كارت الإجمالي مباشرة
+  /// بدل ما يبقى تبويب لوحده.
+  List<Widget> _walletSections() {
+    final openAccounts =
+        accounts.where((a) => a['closed_at'] == null).toList();
+    final closedAccounts =
+        accounts.where((a) => a['closed_at'] != null).toList();
+    final cards = openAccounts
+        .where((a) => a['account_type'].toString().contains('card'))
+        .toList();
+    final otherAccounts = openAccounts
+        .where((a) => !a['account_type'].toString().contains('card'))
+        .toList();
+
+    return <Widget>[
+        // شريط ممتلئ زي المرجع، مش إطار.
+        SizedBox(
+          height: 46,
+          child: ElevatedButton.icon(
+            key: const Key('home-add-account'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14)),
+            ),
+            onPressed: _showAddCardDialog,
+            icon: const Icon(Icons.add_card, size: 20),
+            label: const Text('إضافة حساب أو بطاقة بنكية',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          ),
+        ),
+        const SizedBox(height: 20),
+
+        if (cards.isNotEmpty) ...[
+          _buildCardsCarousel(cards),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'اضغط مطوّل على البطاقة لحذفها، أو على أيقونة الحذف في قائمة الحسابات.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+
+        if (accounts.isEmpty)
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('اضغط على "+ إضافة حساب أو بطاقة بنكية" بالأعلى لربط بطاقاتك.'),
+            ),
+          )
+        else if (otherAccounts.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text('كل حساباتك بطاقات بنكية، ومعروضة فوق.',
+                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12)),
+          )
+        else ...[
+          _sectionTitle('الحسابات والمحافظ المرتبطة'),
+          const SizedBox(height: 12),
+        ],
+        // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
+        ...otherAccounts.map((acc) {
+            final String name = acc['bank_name'].toString();
+            final String display = bankDisplayName(name);
+            final String last4 = acc['last4'].toString();
+            return Container(
+              key: Key('account-row-${acc['id']}'),
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  _bankLogoTile(name),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(display,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 14)),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${_accountKindLabel(acc['account_type'])} •••• $last4',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: AppColors.secondaryText(context),
+                              fontSize: 11),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        formatMoney(acc['balance'] as num),
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w700, fontSize: 15),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            key: Key('account-edit-${acc['id']}'),
+                            tooltip: 'تعديل الحساب',
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(
+                                width: 30, height: 30),
+                            icon: Icon(Icons.edit_outlined,
+                                size: 18,
+                                color: AppColors.secondaryText(context)),
+                            onPressed: () => _showEditAccountDialog(acc),
+                          ),
+                          IconButton(
+                            key: Key('account-delete-${acc['id']}'),
+                            tooltip: 'حذف الحساب',
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(
+                                width: 30, height: 30),
+                            icon: Icon(Icons.delete_outline,
+                                size: 18, color: AppColors.debit(context)),
+                            onPressed: () => _confirmDeleteAccount(acc),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+
+        if (closedAccounts.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _sectionTitle('حسابات مقفولة'),
+          const SizedBox(height: 4),
+          Text('أرقامها اتغيرت، ومعاملاتها القديمة محفوظة عليها.',
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11)),
+          const SizedBox(height: 10),
+          ...closedAccounts.map((acc) {
+            return Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).cardColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: AppColors.secondaryText(context).withOpacity(0.25)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${acc['bank_name']} — ***${acc['last4']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13)),
+                        const SizedBox(height: 2),
+                        Text('مقفول — معاملاته محفوظة',
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف الحساب ومعاملاته',
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 32, height: 32),
+                    icon: Icon(Icons.delete_outline,
+                        size: 20, color: AppColors.debit(context)),
+                    onPressed: () => _confirmDeleteAccount(acc),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+    ];
+  }
+
+  Widget _buildRealistic3DCard(Map<String, dynamic> card) {
+    final gradientColors = _getBankGradient(card['bank_name']);
+    // الضغط المطوّل على البطاقة بيفتح تأكيد الحذف؛ وفيه سطر تلميح تحت
+    // الكاروسيل بيقول للمستخدم كده.
+    return GestureDetector(
+      onLongPress: () => _confirmDeleteAccount(card),
+      child: _buildCardSurface(card, gradientColors),
+    );
+  }
+
+  /// وجه البطاقة: شريحة مرسومة، علامة الاتصال اللاتلامسي، لوجو البنك في مربع،
+  /// والاسم والمبلغ على هرمية واضحة (تصنيف صغير باهت فوق رقم كبير تقيل).
+  Widget _buildCardSurface(
+    Map<String, dynamic> card,
+    List<Color> gradientColors, {
+    bool shadow = true,
+    bool bare = false,
+  }) {
+    final String bankName = card['bank_name'].toString();
+    final bool isCredit = card['account_type'] == 'credit_card';
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        boxShadow: shadow
+            ? [
+                BoxShadow(
+                  color: gradientColors[0].withOpacity(0.45),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ]
+            : null,
+      ),
+      child: bare
+          ? const SizedBox.shrink()
+          : Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              // اللوجو في ركن البطاقة، والاسم جنبه، والشريحة على الطرف التاني.
+              _bankLogoSquare(bankName, size: 34),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      bankDisplayName(bankName),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15),
+                    ),
+                    Text(
+                      _getCardTypeLabel(card['account_type']),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white70, fontSize: 10),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              const ContactlessGlyph(size: 18),
+              const SizedBox(width: 6),
+              const ChipGlyph(width: 40),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                isCredit ? 'الحد الائتماني المتاح' : 'رصيد الحساب',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: Colors.white70, fontSize: 11, height: 1.2),
+              ),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  formatMoney(card['balance'] as num),
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 26,
+                      height: 1.1),
+                ),
+              ),
+            ],
+          ),
+          Row(
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    '****  ****  ****  ${card['last4']}',
+                    textDirection: TextDirection.ltr,
+                    maxLines: 1,
+                    style: const TextStyle(
+                        color: Colors.white, letterSpacing: 2, fontSize: 14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Text('صالحة حتى',
+                  style: TextStyle(color: Colors.white60, fontSize: 10)),
+              const SizedBox(width: 4),
+              const Text('12/28',
+                  textDirection: TextDirection.ltr,
+                  style: TextStyle(color: Colors.white70, fontSize: 11)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// مربع اللوجو في صف الحساب: أبيض على الغامق، رمادي فاتح على الفاتح، عشان
+  /// يفضل واضح في الثيمين. نفس المقاس في الحالتين، فملف اللوجو لما يوصل
+  /// بيدخل من غير ما الصف يتحرك.
+  Widget _bankLogoTile(String bankName, {double size = 42}) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white : const Color(0xFFF3F4F6),
+        borderRadius: BorderRadius.circular(size * 0.28),
+        border: Border.all(
+            color: AppColors.secondaryText(context).withOpacity(0.18)),
+      ),
+      child: BankLogoBadge(
+        number: bankNumberFor(bankName),
+        monogram: bankMonogram(bankName),
+        arabicName: bankName,
+        size: size - 8,
+      ),
+    );
+  }
+
+  String _accountKindLabel(String type) {
+    switch (type) {
+      case 'credit_card':
+        return 'بطاقة ائتمان';
+      case 'debit_card':
+        return 'حساب جاري';
+      case 'wallet':
+        return 'محفظة إلكترونية';
+      default:
+        return 'حساب بنكي';
+    }
+  }
+
+  /// لوجو البنك في مربع أبيض بحدود مدوّرة. البادج نفسه بيتعامل مع التلات حالات
+  /// (لوجو، لودينج، مونوجرام)، فلما ملف اللوجو يوصل بيتغيّر من غير أي تغيير
+  /// في المقاس.
+  Widget _bankLogoSquare(String bankName, {double size = 34}) {
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(size * 0.28),
+      ),
+      child: BankLogoBadge(
+        number: bankNumberFor(bankName),
+        monogram: bankMonogram(bankName),
+        arabicName: bankName,
+        size: size - 6,
+      ),
+    );
+  }
+
+  /// كاروسيل مكدّس: البطاقة الحالية في المقدمة، واللي بعدها بتطل من وراها
+  /// من ناحية واحدة بس. السحب بيغيّر البطاقة، والنقط تحت بتقول فين أنت.
+  Widget _buildCardsCarousel(List<Map<String, dynamic>> cards) {
+    final int index = _cardIndex.clamp(0, cards.length - 1);
+    final Map<String, dynamic> card = cards[index];
+    final Map<String, dynamic>? next =
+        index + 1 < cards.length ? cards[index + 1] : null;
+    void go(int delta) {
+      final int target = (index + delta).clamp(0, cards.length - 1);
+      if (target != index) setState(() => _cardIndex = target);
+    }
+
+    return Column(
+      children: <Widget>[
+        SizedBox(
+          height: 218,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragEnd: (DragEndDetails details) {
+              final double v = details.primaryVelocity ?? 0;
+              if (v < -120) {
+                go(1);
+              } else if (v > 120) {
+                go(-1);
+              }
+            },
+            child: Stack(
+              children: <Widget>[
+                // اللي بعدها ورا الكارت بالكامل، والكارت الحالي بيتزحزح
+                // 34px فبيبان منها طرف واحد نضيف.
+                if (next != null)
+                  Positioned.fill(
+                    child: _buildCardSurface(
+                      next,
+                      _getBankGradient(next['bank_name']),
+                      shadow: false,
+                      bare: true,
+                    ),
+                  ),
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  left: next == null ? 0 : 34,
+                  right: 0,
+                  child: _buildCardSurface(
+                      card, _getBankGradient(card['bank_name'])),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (cards.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                for (var i = 0; i < cards.length; i++)
+                  GestureDetector(
+                    onTap: () => setState(() => _cardIndex = i),
+                    child: Container(
+                      width: i == index ? 18 : 6,
+                      height: 6,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      decoration: BoxDecoration(
+                        color: i == index
+                            ? const Color(0xFF10B981)
+                            : AppColors.secondaryText(context)
+                                .withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// صندوق الرسائل في النظام كمصدر للاستيراد. اللف هنا بس: المنطق كله في
+/// inbox_backlog.dart عشان يتختبر من غير جهاز.
+class _SystemInboxSource implements InboxMessageSource {
+  const _SystemInboxSource();
+
+  @override
+  Future<List<InboxMessage>> recent({required int limit}) async {
+    final List<SmsMessage> messages = await SmsQuery().querySms(
+      kinds: <SmsQueryKind>[SmsQueryKind.inbox],
+      count: limit,
+    );
+    return <InboxMessage>[
+      for (final SmsMessage message in messages)
+        InboxMessage(
+          sender: message.address ?? '',
+          body: message.body ?? '',
+          receivedAt: message.date,
+        ),
+    ];
+  }
+}
