@@ -2136,6 +2136,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   DateTime? _txMonth;
   String _txType = 'all'; // all | credit | debit
   String _txSort = 'newest'; // newest | oldest | amount
+  // حساب واحد، أو «من غير حساب»، أو الكل. المعاملات اللي من غير حساب بتظهر
+  // في «الكل» وتحت «من غير حساب» بس، ومش بتتدسّ تحت أي حساب.
+  // القيمة -1 هي «من غير حساب»: معرّفات الحسابات بتبدأ من 1، فمفيش تعارض.
+  int? _txAccount;
+
+  static const int _txUnlinkedAccount = -1;
   bool isSyncing = false;
   bool isOnline = false;
   bool isRunning1000Test = false;
@@ -2483,6 +2489,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           await DatabaseService.instance.pendingReviewCount();
       if (mounted) {
         setState(() {
+          // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
+          // «الكل» بدل ما القايمة تفضل فاضية من غير سبب ظاهر.
+          if (_txAccount != null &&
+              _txAccount != _txUnlinkedAccount &&
+              !loadedAccounts
+                  .any((Map<String, dynamic> a) => a['id'] == _txAccount)) {
+            _txAccount = null;
+          }
           accounts = loadedAccounts;
           transactions = loadedTxs;
           reviewCount = pendingReview;
@@ -3376,16 +3390,39 @@ class _DashboardScreenState extends State<DashboardScreen>
       DateTime.fromMillisecondsSinceEpoch(0);
 
   bool get _txFilterActive =>
-      _txMonth != null || _txType != 'all' || _txSort != 'newest';
+      _txMonth != null ||
+      _txType != 'all' ||
+      _txSort != 'newest' ||
+      _txAccount != null;
 
   void _clearTxFilter() => setState(() {
         _txMonth = null;
         _txType = 'all';
         _txSort = 'newest';
+        _txAccount = null;
       });
+
+  /// اسم الحساب زي ما بيتكتب في التصفية وفي وصفها.
+  String _txAccountLabel(int id) {
+    if (id == _txUnlinkedAccount) return 'من غير حساب';
+    for (final Map<String, dynamic> account in accounts) {
+      if (account['id'] == id) {
+        final bool closed = account['closed_at'] != null;
+        return '${bankDisplayName('${account['bank_name']}')} • '
+            '${account['last4']}${closed ? ' (مقفول)' : ''}';
+      }
+    }
+    return 'حساب مش موجود';
+  }
 
   List<Map<String, dynamic>> _visibleTransactions() {
     final List<Map<String, dynamic>> out = transactions.where((tx) {
+      if (_txAccount == _txUnlinkedAccount) {
+        // «من غير حساب»: المعاملات اللي اتسجلت على حساب بتخرج من الشاشة.
+        if (tx['account_id'] != null) return false;
+      } else if (_txAccount != null && tx['account_id'] != _txAccount) {
+        return false;
+      }
       if (_txType != 'all' && tx['type'] != _txType) return false;
       if (_txMonth != null) {
         final DateTime d = _txDate(tx);
@@ -3420,6 +3457,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final List<String> parts = <String>[];
     if (_txType == 'credit') parts.add('دخل');
     if (_txType == 'debit') parts.add('مصروف');
+    if (_txAccount != null) parts.add(_txAccountLabel(_txAccount!));
     if (_txSort == 'oldest') parts.add('الأقدم أولاً');
     if (_txSort == 'amount') parts.add('الأكبر مبلغاً');
     if (_txMonth != null) parts.add(_arMonths[_txMonth!.month - 1]);
@@ -3503,6 +3541,27 @@ class _DashboardScreenState extends State<DashboardScreen>
                           () => setState(() => _txType = 'debit'),
                           key: const Key('tx-type-debit')),
                     ]),
+                    if (accounts.isNotEmpty)
+                      group('الحساب', <Widget>[
+                        chip('الكل', _txAccount == null,
+                            () => setState(() => _txAccount = null),
+                            key: const Key('tx-account-all')),
+                        // مجموعة واحدة واختيار واحد: اختيار حساب بيلغي
+                        // «من غير حساب» والعكس، فمستحيل يختار الاتنين مع
+                        // بعض ويطلع بقايمة فاضية من غير سبب.
+                        chip('من غير حساب',
+                            _txAccount == _txUnlinkedAccount,
+                            () => setState(
+                                () => _txAccount = _txUnlinkedAccount),
+                            key: const Key('tx-account-unlinked')),
+                        for (final Map<String, dynamic> account in accounts)
+                          chip(
+                              _txAccountLabel(account['id'] as int),
+                              _txAccount == account['id'],
+                              () => setState(
+                                  () => _txAccount = account['id'] as int),
+                              key: Key('tx-account-${account['id']}')),
+                      ]),
                     group('الترتيب', <Widget>[
                       chip('الأحدث أولاً', _txSort == 'newest',
                           () => setState(() => _txSort = 'newest')),
