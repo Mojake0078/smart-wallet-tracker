@@ -12,6 +12,7 @@
 //   ThemeSource.estimate       - my own approximation, no image behind it
 //   ThemeSource.userSupplied   - Mohamed gave the colours himself
 import 'package:flutter/material.dart';
+import 'bank_directory.dart';
 
 /// How the card's background is patterned. Drawn in code, not an image asset.
 enum CardPattern { diagonalLines, hexGrid, arcs, dots, waves, chevron, none }
@@ -96,7 +97,8 @@ const Map<String, BankCardTheme> kBankCardThemes = <String, BankCardTheme>{
     pattern: CardPattern.diagonalLines,
     logoLetters: 'CIB',
     source: ThemeSource.referenceImage,
-    sourceNote: 'الكارت الأول في image-2be625e3.jpg (أزرق، تدرّج شمال-فوق ليمين-تحت)',
+    sourceNote:
+        'الكارت الأول في image-2be625e3.jpg (أزرق، تدرّج شمال-فوق ليمين-تحت)',
   ),
   'nbe': BankCardTheme(
     id: 'nbe',
@@ -180,7 +182,8 @@ const BankCardTheme kFallbackCardTheme = BankCardTheme(
   sourceNote: 'لون محايد مؤقت لحد ما يبقى للبنك تعريف',
 );
 
-BankCardTheme cardThemeFor(String bankId) => kBankCardThemes[bankId] ?? kFallbackCardTheme;
+BankCardTheme cardThemeFor(String bankId) =>
+    kBankCardThemes[bankId] ?? kFallbackCardTheme;
 
 /// How many themes came from a real image vs from my own estimate. Printed by
 /// the design test so the split is visible in every run.
@@ -190,4 +193,29 @@ Map<String, int> cardThemeSourceCount() {
     out[t.source.name] = (out[t.source.name] ?? 0) + 1;
   }
   return out;
+}
+
+/// Which register number has a designed card of its own.
+///
+/// This is the whole of what is card-specific: the register in
+/// bank_directory.dart decides what a name means, and this says which of those
+/// identities has artwork. A bank on the register without an entry here keeps
+/// the neutral fallback rather than borrowing another bank's colours.
+const Map<int, String> kThemeIdByBankNumber = <int, String>{
+  1: 'banque_misr',
+  2: 'nbe',
+  8: 'alex_bank',
+  10: 'cib',
+  16: 'qnb',
+};
+
+/// The card theme id for free text, or '' when nothing recognises it.
+///
+/// `bankEntryFor` resolves the name, including the wallets, so there is no
+/// second name table here. A bank answers from [kThemeIdByBankNumber]; anything
+/// else asks the register's own wallet map through `nonBankIdentityFor`.
+String bankThemeIdFor(String raw) {
+  final BankEntry? entry = bankEntryFor(raw);
+  if (entry == null) return '';
+  return kThemeIdByBankNumber[entry.number] ?? nonBankIdentityFor(raw);
 }
