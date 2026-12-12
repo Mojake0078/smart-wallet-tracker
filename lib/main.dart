@@ -257,7 +257,7 @@ class DatabaseService {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 3,
+      version: 4,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -283,6 +283,8 @@ class DatabaseService {
           )
         ''');
 
+        await _createCustomCategories(db);
+
         await db.execute('''
           CREATE TABLE transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -307,8 +309,56 @@ class DatabaseService {
           // الحساب المقفول بيفضل موجود بمعاملاته، وclosed_at هي اللي بتعلّمه.
           await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
         }
+        if (oldVersion < 4) {
+          // تصنيفات المستخدم في جدول لوحدها. إضافة بس: مفيش عمود بيتغيّر
+          // ومفيش صف بيتلمس، فأي حساب قديم بيفتح زي ما هو.
+          await _createCustomCategories(db);
+        }
       },
   );
+
+  /// جدول تصنيفات المستخدم. معرّف التصنيف المخصص بيبقى `custom_<id>` عشان
+  /// مايتلخبطش مع أي معرّف من الافتراضيين.
+  static Future<void> _createCustomCategories(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS custom_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        icon_code INTEGER,
+        parent TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// كل التصنيفات اللي المستخدم ضافها، الأحدث الأول.
+  Future<List<Map<String, dynamic>>> customCategories() async {
+    final db = await database;
+    return db.query('custom_categories', orderBy: 'id DESC');
+  }
+
+  /// بيضيف تصنيف باسم المستخدم. الاسم المتكرر بيرجع الصف الموجود بدل ما
+  /// يرمي استثناء، فمستخدم بيضيف نفس الاسم مرتين مابيشوفش خطأ.
+  Future<int> addCustomCategory(String name, {String? parent}) async {
+    final db = await database;
+    final String clean = name.trim();
+    if (clean.isEmpty) {
+      throw ArgumentError.value(name, 'name', 'اسم التصنيف ما ينفعش يبقى فاضي');
+    }
+    final List<Map<String, dynamic>> existing = await db.query(
+      'custom_categories',
+      columns: <String>['id'],
+      where: 'name = ?',
+      whereArgs: <Object?>[clean],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return existing.first['id'] as int;
+    return db.insert('custom_categories', <String, Object?>{
+      'name': clean,
+      'parent': parent,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
 
   /// Opens a database that belongs to this instance alone. Tests use an
   /// in-memory database by default so they never read or write the user's
@@ -1210,6 +1260,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _initServices() async {
+    await _loadCustomCategories();
     await _refreshData();
     if (mounted) setState(() => isInitialLoading = false);
     await _drainNativeSmsInbox();
@@ -1219,6 +1270,97 @@ class _DashboardScreenState extends State<DashboardScreen>
     await NotificationTrackerService.initialize(() async {
       await _refreshData();
     });
+  }
+
+  /// تحميل تصنيفات المستخدم في الذاكرة عشان `categoryFor` يعرفها في كل شاشة.
+  Future<void> _loadCustomCategories() async {
+    try {
+      final List<Map<String, dynamic>> rows =
+          await DatabaseService.instance.customCategories();
+      setCustomCategories(<AppCategory>[
+        for (final Map<String, dynamic> row in rows)
+          AppCategory(
+            id: 'custom_${row['id']}',
+            nameAr: (row['name'] ?? '').toString(),
+            nameEn: (row['name'] ?? '').toString(),
+            icon: Icons.label_outline,
+            color: const Color(0xFF64748B),
+            parent: row['parent']?.toString(),
+            matches: <String>[(row['name'] ?? '').toString()],
+          ),
+      ]);
+    } catch (_) {
+      // قاعدة بيانات قديمة أو مقفولة: المنتقي بيشتغل بالتصنيفات الافتراضية.
+    }
+  }
+
+  /// اسم تصنيف مستخدم بالفعل — سواء من الافتراضيين أو من تصنيفات المستخدم.
+  /// بنمنعه بدل ما نسمح إنه يغطي تصنيف موجود من غير ما حد يشوف.
+  bool _categoryNameTaken(String name) {
+    final String n = name.trim().toLowerCase();
+    if (n.isEmpty) return false;
+    for (final AppCategory c in kAllCategories) {
+      if (c.nameAr.trim().toLowerCase() == n ||
+          c.nameEn.trim().toLowerCase() == n) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /// صف «+ تصنيف جديد» في المنتقي: بيسأل عن الاسم، بيحفظه، وبيرجّعه مختار.
+  Future<AppCategory?> _createCategoryFromPicker() async {
+    final TextEditingController controller = TextEditingController();
+    String? error;
+    final String? name = await showDialog<String>(
+      context: context,
+      builder: (BuildContext context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setDialogState) {
+          void submit() {
+            final String clean = controller.text.trim();
+            if (clean.isEmpty) {
+              setDialogState(() => error = 'اكتب اسم للتصنيف');
+              return;
+            }
+            if (_categoryNameTaken(clean)) {
+              setDialogState(() => error = 'الاسم مستخدم');
+              return;
+            }
+            Navigator.pop(context, clean);
+          }
+
+          return AlertDialog(
+            title: const Text('تصنيف جديد'),
+            content: TextField(
+              key: const Key('new-category-name'),
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: 'اسم التصنيف',
+                errorText: error,
+              ),
+              onSubmitted: (String value) => submit(),
+            ),
+            actions: <Widget>[
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('إلغاء'),
+              ),
+              FilledButton(
+                key: const Key('new-category-save'),
+                onPressed: submit,
+                child: const Text('حفظ'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    final String clean = (name ?? '').trim();
+    if (clean.isEmpty) return null;
+    await DatabaseService.instance.addCustomCategory(clean);
+    await _loadCustomCategories();
+    return categoryById('custom_${kCustomCategories.first.id.replaceAll('custom_', '')}');
   }
 
   Future<int> _drainNativeSmsInbox() async {
@@ -3200,7 +3342,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     style:
                         TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
-              for (final AppCategory c in kCategories)
+              for (final AppCategory c in kAllCategories)
                 ListTile(
                   key: Key('tx-category-${c.id}'),
                   leading: Container(
@@ -3212,15 +3354,41 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Icon(c.icon, size: 18, color: c.color),
                   ),
                   title: Text(c.nameAr),
-                  subtitle: Text(c.nameEn,
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondaryText(context))),
+                  // التصنيف المخصص اسمه الإنجليزي هو نفسه العربي، فالسطر
+                  // التاني بيبقى تكرار. بيظهر بس لما يضيف حاجة.
+                  subtitle: c.nameEn.trim() == c.nameAr.trim()
+                      ? null
+                      : Text(c.nameEn,
+                          style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondaryText(context))),
                   trailing: c.id == currentId
                       ? const Icon(Icons.check, color: Color(0xFF10B981))
                       : null,
                   onTap: () => Navigator.pop(context, c),
                 ),
+              ListTile(
+                key: const Key('new-category-row'),
+                leading: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10B981).withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.add,
+                      size: 18, color: Color(0xFF10B981)),
+                ),
+                title: const Text('+ تصنيف جديد'),
+                subtitle: Text('بيتحفظ في حسابك',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.secondaryText(context))),
+                onTap: () async {
+                  final AppCategory? created = await _createCategoryFromPicker();
+                  if (created != null && context.mounted) {
+                    Navigator.pop(context, created);
+                  }
+                },
+              ),
               const SizedBox(height: 8),
             ],
           ),
