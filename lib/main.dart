@@ -254,7 +254,7 @@ class EgyptSmsParser {
     }
 
     final amountMatch = RegExp(
-      r'(?:بمبلغ|مبلغ|قيد مبلغ|إضافة|خصم|سحب|شراء|دفع|رد|استقبلت|استلام مبلغ|تحويل مبلغ|بقيمة|قدره|for|of|Purchase of|Debit Alert:|Credit Alert:|Top-up Alert:|Refund Alert:|Fee Alert:|Bill Payment:|Recurring Payment:|Intl Purchase:)\s*(?:(EGP|USD|EUR|SAR)\s*)?([\d,]+(?:\.\d{1,2})?)',
+      r'(?:بمبلغ|مبلغ|قيد مبلغ|إضافة|خصم|سحب|شراء|دفع|رد|استقبلت|استلام مبلغ|تحويل مبلغ|تحويل|استلام|شحن رصيد|رسوم|بقيمة|قدره|for|of|Purchase of|Debit Alert:|Credit Alert:|Top-up Alert:|Refund Alert:|Fee Alert:|Bill Payment:|Recurring Payment:|Intl Purchase:)\s*(?:(EGP|USD|EUR|SAR)\s*)?([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
 
@@ -339,14 +339,28 @@ class EgyptSmsParser {
     String? namedParty;
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
     final merchantMatch = RegExp(
-      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم|your account|account\b|ref\b)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
+      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم|your account|account\b|ref\b|your\b|the\b)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\s+to\s|\s+was\s|\s+has\s|\s+is\s|\s+with\s|\.\s|\s*\(|$)',
       caseSensitive: false,
     ).firstMatch(sms);
 
-    if (ipaMatch != null) {
+    // اسم لاتيني بين قوسين هو الخدمة اللي الخصم عليها: «اشتراك شهري (NETFLIX)».
+    // الحروف والمسافات بس: لو سمحنا بالأرقام «(total EGP 505.00)» بقت اسم تاجر.
+    final RegExpMatch? parenMatch =
+        RegExp(r'\(([A-Za-z][A-Za-z ]{1,30})\)').firstMatch(sms);
+    // «debited EGP 199.00 for your NETFLIX subscription» بتسمّي الخدمة صريح.
+    final RegExpMatch? subMatch =
+        RegExp(r'for your ([A-Za-z][A-Za-z0-9 .&-]{1,30}?) subscription',
+                caseSensitive: false)
+            .firstMatch(sms);
+
+    if (subMatch != null) {
+      namedParty = subMatch.group(1)!.trim();
+    } else if (ipaMatch != null) {
       namedParty = ipaMatch.group(1)!;
     } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
       namedParty = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
+    } else if (parenMatch != null) {
+      namedParty = parenMatch.group(1)!.trim();
     }
     // A balance clause after the merchant name is not part of the name.
     namedParty = namedParty
