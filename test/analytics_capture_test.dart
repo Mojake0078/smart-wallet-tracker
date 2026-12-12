@@ -47,6 +47,27 @@ void _expectPageHasData() {
 
 Future<void> _shot(WidgetTester tester, String path) => captureShot(tester, path);
 
+/// اللافتة بتتحوّل من العنوان الخام («ماكينة ATM فرع الهرم») لعنوان العملية
+/// («سحب ATM») لما الـbackfill يخلص، والتصنيف بيتظبط معاها. الست لفات دي
+/// انتظار على وقت، مش على حالة: تشغيل بيلقط قبل التحويل وتشغيل بعده، فنفس
+/// الشاشة بتطلع صورتين. بنستنى الحالة نفسها في قاعدة البيانات، ولو ما جاتش
+/// بنفشل بدل ما نصور حاجة مش عارفين هي أنهي واحدة.
+Future<void> _waitForBackfill(WidgetTester tester) async {
+  final db = app.DatabaseService.instance;
+  for (var i = 0; i < 40; i++) {
+    final List<Map<String, dynamic>> rows =
+        await tester.runAsync(() => db.getTransactions()) ??
+            <Map<String, dynamic>>[];
+    if (rows.any((Map<String, dynamic> r) => r['title'] == 'سحب ATM')) {
+      return;
+    }
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+  fail('الـbackfill ما خلصش: مفيش صف عنوانه «سحب ATM» في قاعدة البيانات');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -130,6 +151,7 @@ void main() {
       await _settle(tester, frames: 4);
     }
 
+    await _waitForBackfill(tester);
     await tester.tap(find.text('التحليلات').last);
     await _settle(tester, frames: 10);
     // انزل للترتيب.
