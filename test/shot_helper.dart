@@ -1,11 +1,11 @@
-// لقطة شاشة واحدة تُقارَن بصورة مرجعية في test/shots.
+// لقطة شاشة واحدة تُقارَن بصورة مرجعية في test/shots أو test/goldens.
 //
 // الصورة المرجعية الغايبة مش «تخطي»: لو الملف مش موجود، اللقطة بتترسم وتتكتب
-// في test/failures عشان تتاخد وتتكومّت، والاختبار بيفشل باسم اللقطة. التخطي
-// الصامت كان بيخلّي سويت كاملة تبان خضرا وهي مش بتقارن حاجة.
+// في test/failures عشان تتاخد وتتكومّت، والاختبار بيفشل باسمها.
 //
-// الفشل بيتأجّل لآخر الاختبار عن قصد: كده تشغيل واحد بيطلّع كل الصور الغايبة
-// في السويت، بدل تشغيل لكل صورة.
+// والفشل بيتأجّل لآخر الاختبار عن قصد، للغايب وللمتحرّك الاتنين: كده تشغيل
+// واحد بيطلّع كل اللي اتحرك في الملف، بدل لقطة واحدة كل تشغيل. الاختبار
+// بيفشل برضه — بس الرسالة بتقول كل حاجة مرة واحدة.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -13,11 +13,39 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final Set<String> _missing = <String>{};
+final Map<String, String> _mismatched = <String, String>{};
 bool _teardownRegistered = false;
+
+void _registerTeardown() {
+  if (_teardownRegistered) return;
+  _teardownRegistered = true;
+  addTearDown(() {
+    final List<String> gone = _missing.toList()..sort();
+    final List<String> moved = _mismatched.keys.toList()..sort();
+    final List<String> lines = <String>[];
+    if (gone.isNotEmpty) {
+      lines.add('مفيش صورة مرجعية لـ ${gone.length} لقطة: ${gone.join(', ')}. '
+          'الصور اتحفظت في test/failures كـ <الاسم>_newBaseline.png — '
+          'خدها وحطها في نفس المسار اللي فوق تحت test/.');
+    }
+    if (moved.isNotEmpty) {
+      lines.add('${moved.length} لقطة اتحركت عن صورتها المرجعية:');
+      for (final String name in moved) {
+        lines.add('  - $name: ${_mismatched[name]}');
+      }
+    }
+    _missing.clear();
+    _mismatched.clear();
+    _teardownRegistered = false;
+    if (lines.isEmpty) return;
+    fail(lines.join('\n'));
+  });
+}
 
 /// يقارن الشاشة الحالية بالصورة [path] (مثال `shots/nav-01-home.png`).
 Future<void> captureShot(WidgetTester tester, String path) async {
   final File baseline = File('test/$path');
+  final String name = path.split('/').last.replaceAll('.png', '');
   if (!baseline.existsSync()) {
     final bool previousAutoUpdate = autoUpdateGoldenFiles;
     autoUpdateGoldenFiles = true;
@@ -26,28 +54,43 @@ Future<void> captureShot(WidgetTester tester, String path) async {
     } finally {
       autoUpdateGoldenFiles = previousAutoUpdate;
     }
-    final String name = path.split('/').last.replaceAll('.png', '');
     final Directory out = Directory('test/failures')..createSync(recursive: true);
     final File copy = File('${out.path}/${name}_newBaseline.png');
     if (baseline.existsSync()) {
       copy.writeAsBytesSync(baseline.readAsBytesSync());
     }
     _missing.add(path);
-    if (!_teardownRegistered) {
-      _teardownRegistered = true;
-      addTearDown(() {
-        if (_missing.isEmpty) return;
-        final List<String> gone = _missing.toList()..sort();
-        _missing.clear();
-        _teardownRegistered = false;
-        fail('مفيش صورة مرجعية لـ ${gone.length} لقطة: ${gone.join(', ')}. '
-            'الصور اتحفظت في test/failures كـ <الاسم>_newBaseline.png — '
-            'خدها وحطها في نفس المسار اللي فوق تحت test/.');
-      });
-    }
+    _registerTeardown();
     return;
   }
-  await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+  try {
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+  } catch (error) {
+    if (!recordGoldenFailure(error)) {
+      _mismatched[name] = '$error'.split('\n').first.trim();
+      _registerTeardown();
+    }
+  }
+}
+
+/// بيسجّل فشل مقارنة لقطة بدل ما يوقّف الاختبار عندها.
+///
+/// فشل `matchesGoldenFile` بيوصل كاستثناء معلّق على الـtester، مش كـthrow من
+/// `expectLater`، فأول ما حد يـpump أو يـtakeException بيطلع ويوقف الاختبار —
+/// يعني لقطة واحدة كل تشغيل في الملف. بنمسكه هنا ونسجّله، والتيرداون بيفشّل
+/// الاختبار بكل اللقطات اللي اتحركت مرة واحدة.
+bool recordGoldenFailure(Object error) {
+  // فشل اللقطة بيوصل FlutterError («The following assertion was thrown»)،
+  // مش TestFailure، فالمطابقة على نص الرسالة نفسه.
+  final String text = '$error';
+  if (!text.contains('Pixel test failed')) return false;
+  final RegExpMatch? match = RegExp(r'Golden "([^"]+)"').firstMatch(text);
+  if (match == null) return false;
+  final String path = match.group(1)!;
+  final String name = path.split('/').last.replaceAll('.png', '');
+  _mismatched[name] = text.split('\n').first.trim();
+  _registerTeardown();
+  return true;
 }
 
 /// بيفرّغ الاستثناءات المعلّقة، وبيسمح بس للي جاي من قنوات المنصة الغايبة على
@@ -61,6 +104,9 @@ void drainPlatformExceptions(WidgetTester tester) {
     final Object? error = tester.takeException();
     if (error == null) return;
     if (error is MissingPluginException || error is PlatformException) {
+      continue;
+    }
+    if (recordGoldenFailure(error)) {
       continue;
     }
     throw error;
