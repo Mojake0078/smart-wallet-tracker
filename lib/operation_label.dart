@@ -39,6 +39,10 @@ enum OperationKind {
   /// تحويل بين حسابات المستخدم نفسه.
   ownAccountTransfer,
 
+  /// تحويل عبر شبكة المدفوعات اللحظية (InstaPay / IPN) من غير اسم مستفيد
+  /// في نص الرسالة.
+  instaPayTransfer,
+
   /// خصم من غير أي اسم.
   unnamedDebit,
 
@@ -63,6 +67,8 @@ const String kAtmWithdrawalLabel = 'سحب ATM';
 const String kSalaryLabel = 'مرتب';
 const String kCardDepositLabel = 'إيداع بطاقة';
 const String kOwnAccountTransferLabel = 'تحويل بين حساباتك';
+const String kInstaPayOutLabel = 'تحويل إنستاباي';
+const String kInstaPayInLabel = 'تحويل وارد إنستاباي';
 const String kUnnamedDebitLabel = 'خصم من الحساب';
 const String kUnnamedCreditLabel = 'إيداع';
 
@@ -80,9 +86,15 @@ const Set<String> _fixedOperationTitles = <String>{
   kSalaryLabel,
   kCardDepositLabel,
   kOwnAccountTransferLabel,
+  kInstaPayOutLabel,
+  kInstaPayInLabel,
   kUnnamedDebitLabel,
   kUnnamedCreditLabel,
 };
+
+/// شبكة المدفوعات اللحظية: «through IPN»، «عبر IPN»، «InstaPay»، «إنستاباي».
+final RegExp _instaPay =
+    RegExp(r'\b(ipn|instapay)\b|إنستاباي|انستاباي|انستا باي', caseSensitive: false);
 
 final RegExp _depositFromNumberTitle =
     RegExp(r'^إيداع من 01[0125]\d{8}$');
@@ -197,6 +209,14 @@ OperationLabel operationLabelFor({
   // اسم التاجر الحقيقي بيفوز على أي نوع: الرسالة سمّته، فمفيش داعي نخمّن.
   if (named != null) {
     return OperationLabel(title: named, kind: OperationKind.merchant);
+  }
+
+  // تحويل لحظي من غير اسم مستفيد: الرسالة بتقول الشبكة بس، فالعنوان هو نوع
+  // العملية. لو الرسالة سمّت مستفيد (اسم أو handle) فاسمه هو اللي فاز فوق.
+  if (_instaPay.hasMatch(text)) {
+    return OperationLabel(
+        title: type == 'credit' ? kInstaPayInLabel : kInstaPayOutLabel,
+        kind: OperationKind.instaPayTransfer);
   }
 
   if (ownAccountTransfer) {
