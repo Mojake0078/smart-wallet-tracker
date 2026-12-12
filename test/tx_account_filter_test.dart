@@ -45,6 +45,17 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
   }
 }
 
+/// زرار التصفية قاعد تحت «أحدث المعاملات»، وممكن يقع تحت شريط التبويبات لما
+/// ارتفاع الشاشة يختلف (الخطوط على CI مش نفسها اللي على الجهاز اللي كتب
+/// الاختبار)، فالدوس على مكانه بيصيب الشريط مش الزرار. بنجيبه في الشاشة الأول.
+Future<void> _tapFilter(WidgetTester tester, Key key) async {
+  final Finder button = find.byKey(key);
+  await tester.ensureVisible(button);
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
 /// الشيبس بتتحرك أفقي في صف طويل، فالشيب اللي بره الشاشة لازم يتزحلق له
 /// الأول — نفس اللي المستخدم بيعمله بصبعه.
 Future<void> _tapChip(WidgetTester tester, Key key) async {
@@ -115,8 +126,7 @@ void main() {
     expect(find.textContaining('TALABAT'), findsOneWidget);
     expect(find.textContaining('AMAZON'), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester, const Key('tx-filter-button'));
     expect(find.text('الحساب'), findsOneWidget);
 
     final int cibId = (await tester.runAsync(
@@ -135,8 +145,7 @@ void main() {
     expect(find.textContaining('6520'), findsWidgets);
 
     // «الكل» بترجّع القايمة زي ما كانت.
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, const Key('tx-account-all'));
     await tester.tap(find.text('تم'));
     await tester.pumpAndSettle();
@@ -181,8 +190,7 @@ void main() {
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await _settle(tester, frames: 8);
 
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تم'));
     await tester.pumpAndSettle();
@@ -190,8 +198,7 @@ void main() {
     expect(find.textContaining('AMAZON'), findsNothing);
 
     // زرار المسح × جنب الوصف.
-    await tester.tap(find.byKey(const Key('tx-filter-clear')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester, const Key('tx-filter-clear'));
     await _scrollToTransactions(tester);
     expect(find.textContaining('AMAZON'), findsOneWidget);
   });
@@ -229,8 +236,7 @@ void main() {
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await _settle(tester, frames: 8);
 
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester, const Key('tx-filter-button'));
     expect(find.byKey(const Key('tx-account-unlinked')), findsOneWidget);
     await _tapChip(tester, const Key('tx-account-unlinked'));
     await tester.tap(find.text('تم'));
@@ -243,8 +249,7 @@ void main() {
         reason: 'المعاملة اللي على حساب بتخرج من الشاشة');
 
     // اختيار حساب بعدها بيلغي «من غير حساب» بدل ما يختار الاتنين.
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تم'));
     await tester.pumpAndSettle();
