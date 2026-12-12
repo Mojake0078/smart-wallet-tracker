@@ -817,7 +817,15 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+/// True when returning to the foreground should drain the SMS queue.
+///
+/// The receiver only enqueues: while the app runs, nothing drains the queue, so
+/// a bank message that arrives with the app open would wait for a restart.
+bool shouldDrainInboxOnLifecycle(AppLifecycleState state) =>
+    state == AppLifecycleState.resumed;
+
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
   int _currentIndex = 0;
   List<Map<String, dynamic>> accounts = [];
   List<Map<String, dynamic>> transactions = [];
@@ -902,6 +910,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _initServices();
   }
 
@@ -954,7 +963,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// runs on every launch, so it stays silent and bounded.
   Future<void> _catchUpInboxOnStartup() async {
     try {
-      if (await Permission.sms.status != PermissionStatus.granted) return;
+      final PermissionStatus status = await Permission.sms.status;
+      if (status != PermissionStatus.granted) {
+        // Worth a line: without it the inbox catch-up silently does nothing,
+        // which looks exactly like "the message was never imported".
+        debugPrint('Startup inbox catch-up skipped: sms permission is $status');
+        return;
+      }
       final List<SmsMessage> messages = await SmsQuery().querySms(
         kinds: [SmsQueryKind.inbox],
         count: 200,
@@ -969,9 +984,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         );
         if (wasSaved) saved++;
       }
-      if (saved > 0) {
-        debugPrint('Startup inbox catch-up imported $saved SMS');
-      }
+      debugPrint('Startup inbox catch-up scanned ${messages.length} inbox SMS, '
+          'imported $saved');
     } catch (error) {
       debugPrint('Startup inbox catch-up failed: $error');
     }
@@ -996,7 +1010,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!shouldDrainInboxOnLifecycle(state)) return;
+    // The receiver wrote the message to the queue while the app was open; import
+    // it now and refresh, so it never needs a restart to appear.
+    unawaited(_drainNativeSmsInbox().then((_) => _refreshData()));
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_connectivitySubscription?.cancel());
     _connectivitySubscription = null;
     super.dispose();
