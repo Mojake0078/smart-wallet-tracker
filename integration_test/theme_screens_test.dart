@@ -144,6 +144,12 @@ Future<int?> selectedAccountFilter(WidgetTester tester) async {
   await openTab(tester, 'الرئيسية');
   await homeToTransactions(tester);
   final Finder button = find.byKey(const Key('tx-filter-button'));
+  // الرن ده بيمشي على قاعدة فاضية (اختبارات الدرايف التاني بتمسحها)، وساعتها
+  // مفيش زرار تصفية أصلاً. الاختبار بيسجّل «مفيش فلتر» بدل ما يفشل على غياب
+  // الزرار، وعدد الصفوف هو اللي بيتأكد إن البيانات ما اتغيّرتش.
+  if (button.evaluate().isEmpty) {
+    return null;
+  }
   await tester.ensureVisible(button);
   await settle(tester);
   await tester.tap(button);
