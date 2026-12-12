@@ -250,5 +250,13 @@ void main() {
         find.text('مفعّل — رقم سر الجهاز بس (مفيش بصمة على الجهاز)'),
         findsOneWidget);
     expect(find.byKey(const Key('settings-lock-timeout')), findsOneWidget);
+
+    // الدوران على الطابور كل ٥ ثواني ممكن يكون بدأ استيراد قبل ما الشجرة
+    // تتمسح. المؤقّت بتاع البوّابة بيتقفل في dispose، لكن قراءة القاعدة اللي
+    // شغّالة ساعتها بتحمل مؤقّت مهلة بتاعها، وflutter_test بيعدّه تسريب.
+    // فبنستنى الشغل اللي بدأ يخلص قبل ما الاختبار يقفل، زي ما _boot بيعمل.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 800)));
+    await tester.pump();
   });
 }
