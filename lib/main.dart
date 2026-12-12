@@ -243,18 +243,28 @@ class EgyptSmsParser {
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._init();
-  static Database? _database;
+  // Per-instance handle so a test can open an isolated database without
+  // touching the singleton the running app uses.
+  Database? _database;
   DatabaseService._init();
 
   Future<Database> get database async {
     if (_database != null) return _database!;
     final dbPath = await getDatabasesPath();
-    _database = await openDatabase(
-      p.join(dbPath, 'smart_wallet_egypt_approved.db'),
+    _database = await _openAt(p.join(dbPath, 'smart_wallet_egypt_approved.db'));
+    return _database!;
+  }
+
+  static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
+      path,
       version: 3,
-      // الاتنين ممكن يكتبوا في نفس الوقت (اختبارين على نفس الملف، أو استيراد
-      // رسائل أثناء نسخة احتياطية). من غير مهلة، SQLite بيرفض الكاتب التاني
-      // فوراً بـ «database is locked».
+      // Tests open the same in-memory path more than once and must get a
+      // separate database each time; the app keeps one cached handle.
+      singleInstance: singleInstance,
+      // Two test files can reach the same database file at once, and the app
+      // itself can import SMS while a backup is running. Without a busy
+      // timeout SQLite fails the second writer immediately with "database is
+      // locked" instead of waiting for the first one to finish.
       onConfigure: (db) async {
         // PRAGMA لازم rawQuery: على Android، execute بيرمي
         // «Queries can be performed using SQLiteDatabase query or rawQuery
@@ -298,21 +308,42 @@ class DatabaseService {
           await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
         }
       },
-    );
-    return _database!;
+  );
+
+  /// Opens a database that belongs to this instance alone. Tests use an
+  /// in-memory database by default so they never read or write the user's
+  /// real accounts.
+  @visibleForTesting
+  static Future<DatabaseService> openForTesting({String? path}) async {
+    final service = DatabaseService._init();
+    service._database =
+        await _openAt(path ?? inMemoryDatabasePath, singleInstance: path != null);
+    return service;
   }
 
+  @visibleForTesting
+  Future<void> createAccount({
+    required String bankName,
+    required String accountType,
+    required String last4,
+    required double initialBalance,
+  }) =>
+      addAccount(
+        bankName: bankName,
+        accountType: accountType,
+        last4: last4,
+        initialBalance: initialBalance,
+      );
 
-  /// بتقفل الاتصال وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان تحاكي
-  /// أول تشغيل على جهاز نضيف.
   @visibleForTesting
   Future<void> closeForTesting() async {
     await _database?.close();
     _database = null;
   }
 
-  /// نفس الحاجة لكن من غير ما تمسك نسخة: الاختبارات اللي بتنده على السنجلتون
-  /// نفسه (زي أول تشغيل) بتستخدم دي.
+  /// بتقفل اتصال السنجلتون وتسيبه يتفتح من جديد — بتستخدمها الاختبارات عشان
+  /// تحاكي أول تشغيل على جهاز نضيف. الاتصال بقى per-instance عشان الاختبار
+  /// يفتح قاعدة معزولة، فالثابت ده بيقفل النسخة اللي التطبيق شغال عليها.
   @visibleForTesting
   static Future<void> closeSingletonForTesting() async {
     await instance.closeForTesting();
@@ -368,7 +399,7 @@ class DatabaseService {
     required String last4,
     required double initialBalance,
   }) async {
-    final db = await instance.database;
+    final db = await database;
     final normalizedLast4 = normalizeLast4(last4);
     final existing = await db.query(
       'accounts',
@@ -403,59 +434,6 @@ class DatabaseService {
       where: 'id = ?',
       whereArgs: [accountId],
     );
-  }
-
-  /// إرجاع معاملة لحالتها قبل التعديل: بيكتب الحقول الأربعة زي ما كانت بالظبط،
-  /// بما فيها إنها ترجع «من غير حساب». ده اللي بيخلي «تراجع» يرجّع الصف
-  /// والمجاميع، مش الاسم بس.
-  Future<void> restoreTransactionFields(
-    int transactionId, {
-    required String type,
-    required String title,
-    required String category,
-    required int? accountId,
-  }) async {
-    final db = await instance.database;
-    await db.update(
-      'transactions',
-      <String, Object?>{
-        'type': type,
-        'title': title,
-        'category': category,
-        'account_id': accountId,
-      },
-      where: 'id = ?',
-      whereArgs: <Object?>[transactionId],
-    );
-  }
-
-  /// تعديل حقول معاملة واحدة. بيتبعت اللي اتغيّر بس، و`clearAccount` بتفصل
-  /// المعاملة عن الحساب. مش بتلمس رصيد أي حساب: الرصيد جاي من رسالة البنك.
-  Future<void> updateTransactionFields(
-    int transactionId, {
-    String? type,
-    int? accountId,
-    bool clearAccount = false,
-    String? title,
-    String? category,
-  }) async {
-    final Map<String, Object?> values = <String, Object?>{};
-    if (type != null && type.trim().isNotEmpty) values['type'] = type.trim();
-    if (clearAccount) {
-      values['account_id'] = null;
-    } else if (accountId != null) {
-      values['account_id'] = accountId;
-    }
-    if (title != null && title.trim().isNotEmpty) {
-      values['title'] = title.trim();
-    }
-    if (category != null && category.trim().isNotEmpty) {
-      values['category'] = category.trim();
-    }
-    if (values.isEmpty) return;
-    final db = await instance.database;
-    await db.update('transactions', values,
-        where: 'id = ?', whereArgs: <Object?>[transactionId]);
   }
 
   /// تغيير أرقام تعريف الحساب: بيقفل القديم (بمعاملاته التاريخية زي ما هي) ويفتح
@@ -547,8 +525,8 @@ class DatabaseService {
       final arrivalTime = DateTime.now();
       final eventTime = receivedAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
-      final dedupeKey = senderKey + '|' + parsed.normalizedRawSms + '|' +
-          (eventTime.millisecondsSinceEpoch ~/ 60000).toString();
+      final dedupeKey = '$senderKey|${parsed.normalizedRawSms}|'
+          '${eventTime.millisecondsSinceEpoch ~/ 60000}';
       final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
       final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
       final existing = await txn.query(
@@ -578,7 +556,7 @@ class DatabaseService {
         final senderKey = sender.toLowerCase();
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-          final hasAlias = (String alias) =>
+          bool hasAlias(String alias) =>
               RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
                   .hasMatch(senderKey);
           if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
@@ -648,12 +626,12 @@ class DatabaseService {
   }
 
   Future<List<Map<String, dynamic>>> getAccounts() async {
-    final db = await instance.database;
+    final db = await database;
     return await db.query('accounts');
   }
 
   Future<List<Map<String, dynamic>>> getTransactions() async {
-    final db = await instance.database;
+    final db = await database;
     // Historical imports may arrive after newer messages; show event chronology,
     // not insertion order. Legacy rows fall back to their preserved created_at.
     return await db.query(
@@ -689,7 +667,7 @@ class DatabaseService {
     if (!looksLikeBackup) {
       throw const FormatException('Not a SmartWallet backup file');
     }
-    final db = await instance.database;
+    final db = await database;
     return db.transaction((txn) async {
       int restoredCount = 0;
       final restoredAccountIds = <int, int>{};
@@ -699,7 +677,7 @@ class DatabaseService {
         if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
           final bankName = acc['bank_name'].toString();
           final accountType = (acc['account_type'] ?? 'bank_account').toString();
-          final last4 = normalizeLast4(acc['last4'].toString());
+          final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
           final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
             if (acc['id'] is num) {
@@ -749,8 +727,8 @@ class DatabaseService {
                 ? backupDedupeKey
                 : senderFromBackup.isEmpty
                     ? null
-                    : senderFromBackup + '|' + normSms + '|' +
-                        ((DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000).toString();
+                    : '$senderFromBackup|$normSms|'
+                        '${(DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000}';
             final id = await txn.insert(
               'transactions',
               {
@@ -779,7 +757,7 @@ class DatabaseService {
   }
 
   Future<void> clearAllForTesting() async {
-    final db = await instance.database;
+    final db = await database;
     await db.delete('transactions');
     await db.delete('accounts');
   }
@@ -854,6 +832,59 @@ class DatabaseService {
       'duplicates_ignored': duplicatesIgnored,
       'elapsed_ms': stopwatch.elapsedMilliseconds,
     };
+  }
+
+  /// تعديل حقول معاملة واحدة. بيتبعت اللي اتغيّر بس، و`clearAccount` بتفصل
+  /// المعاملة عن الحساب. مش بتلمس رصيد أي حساب: الرصيد جاي من رسالة البنك.
+  Future<void> updateTransactionFields(
+    int transactionId, {
+    String? type,
+    int? accountId,
+    bool clearAccount = false,
+    String? title,
+    String? category,
+  }) async {
+    final Map<String, Object?> values = <String, Object?>{};
+    if (type != null && type.trim().isNotEmpty) values['type'] = type.trim();
+    if (clearAccount) {
+      values['account_id'] = null;
+    } else if (accountId != null) {
+      values['account_id'] = accountId;
+    }
+    if (title != null && title.trim().isNotEmpty) {
+      values['title'] = title.trim();
+    }
+    if (category != null && category.trim().isNotEmpty) {
+      values['category'] = category.trim();
+    }
+    if (values.isEmpty) return;
+    final db = await instance.database;
+    await db.update('transactions', values,
+        where: 'id = ?', whereArgs: <Object?>[transactionId]);
+  }
+
+  /// إرجاع معاملة لحالتها قبل التعديل: بيكتب الحقول الأربعة زي ما كانت بالظبط،
+  /// بما فيها إنها ترجع «من غير حساب». ده اللي بيخلي «تراجع» يرجّع الصف
+  /// والمجاميع، مش الاسم بس.
+  Future<void> restoreTransactionFields(
+    int transactionId, {
+    required String type,
+    required String title,
+    required String category,
+    required int? accountId,
+  }) async {
+    final db = await instance.database;
+    await db.update(
+      'transactions',
+      <String, Object?>{
+        'type': type,
+        'title': title,
+        'category': category,
+        'account_id': accountId,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[transactionId],
+    );
   }
 }
 
