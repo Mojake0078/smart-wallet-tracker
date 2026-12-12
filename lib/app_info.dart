@@ -16,13 +16,23 @@ class AppChange {
 }
 
 /// نفس `version:` في pubspec.yaml (اللي قبل الـ +).
-const String kAppVersion = '1.2.0';
+
+const String kAppVersion = '1.3.0';
 
 /// نفس اللي بعد الـ + في pubspec.yaml.
-const String kAppBuild = '3';
+const String kAppBuild = '4';
 
 /// أحدث تغيير فوق، زي CHANGELOG.md بالظبط.
 const List<AppChange> kAppChangelog = <AppChange>[
+  AppChange(
+    version: '1.3.0',
+    date: '2026-12-12',
+    lines: <String>[
+      'صف المعاملة بقى بياخد عنوانه من نص الرسالة بس: اسم التاجر لو الرسالة سمّته، وإلا نوع العملية (سحب ATM، مرتب، إيداع من رقم، تحويل إلى رقم، فاتورة كهرباء، إيداع بطاقة، خصم من الحساب). اسم البنك اللي بعت الرسالة مش اسم تاجر خلاص.',
+      'شارة البنك في الصف بقت لوجو البنك على بلاطة بدل الكود النصي، والسطر التاني مابيكررش عنوان الصف.',
+      'السحب بيروح على تصنيف «سحب ATM» في التحليلات بدل «أخرى»، والراتب على تصنيف «راتب».',
+    ],
+  ),
   AppChange(
     version: '1.2.0',
     date: '2026-12-12',

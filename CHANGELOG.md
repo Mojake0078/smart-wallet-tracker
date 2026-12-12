@@ -15,6 +15,39 @@ Bullets marked **internal** are not user-facing and do not move the number.
 The git tags were published before this rule existed and keep their old names;
 each entry names its tag on the commits line.
 
+## [1.3.0] - 2026-12-12
+
+**1.3.0 (4)**
+
+### Minor — new features and behaviour changes
+- A transaction row is named from the message body only. When the body names a
+  merchant or a person the name is unchanged (CARREFOUR EGYPT, JOHN DOE, UBER
+  EGYPT); when it names nobody the row shows the operation: «سحب ATM»، «مرتب»،
+  «إيداع من 01098765432»، «تحويل إلى 01012345678»، «فاتورة كهرباء»،
+  «إيداع بطاقة»، «خصم من الحساب».
+- The bank that sent the SMS is never used as the merchant name any more. That
+  was the fallback, so an unnamed debit used to be titled «NBE».
+- A number the message states stays in the title next to the type instead of
+  being dropped: «إيداع من 01098765432»، «تحويل إلى 01012345678».
+- A withdrawal is titled «سحب ATM» and the branch it names is not used. This
+  replaces the 1.2.0 behaviour that printed the branch name.
+- The bank marker in the row is the bank's own logo on a plate instead of the
+  text code. A bank with no logo file (Vodafone Cash is not on the CBE register)
+  keeps its text monogram, so the space is never empty.
+- The row's subtitle no longer repeats the title: a type title carries
+  «رسالة SMS» only, a merchant title keeps its category.
+- A withdrawal lands on the `atm_withdrawal` category instead of «أخرى», and
+  salary on `salary`.
+
+### Internal — does not move the number
+- `categoryFor` resolves a stored value that equals a category's own Arabic name,
+  so the parser stores registry labels («سحب ATM»، «راتب») without a keyword
+  entry per category.
+- `ParsedSmsResult.operation` carries the kind the title came from.
+- The reference images that show the transaction list are stale until they are
+  taken again on the CI renderer: nav-01-home, the dashboard capture, the
+  analytics and detail-sheet captures, and the merchants capture.
+
 ## [1.2.0] - 2026-12-12
 
 **1.2.0 (3)**
