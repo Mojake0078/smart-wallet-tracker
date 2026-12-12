@@ -2741,7 +2741,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     borderRadius: BorderRadius.circular(8),
     border: Border.all(color: Colors.white.withOpacity(0.18)),
   ),
-  child: Text(isOnline ? '● متصل (حفظ محلي آمن 100%)' : '● يعمل أوفلاين (آمن 100%)', style: TextStyle(color: (isOnline ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)), fontSize: 9, fontWeight: FontWeight.bold)),
+  // شريحة واحدة معناها واحد: الحفظ محلي. «متصل» كانت بتخلط حالة الشبكة
+  // بالخصوصية في نفس الشريحة.
+  child: Text('● حفظ محلي 100%', style: TextStyle(color: const Color(0xFFBFDBFE), fontSize: 9, fontWeight: FontWeight.bold)),
 ),
                 ],
               ),
