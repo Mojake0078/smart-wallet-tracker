@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart';
 import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 import 'package:smart_bank_tracker_egypt/bank_picker.dart';
+import 'db_isolation.dart';
 
 Future<void> _loadFont(String path, String family) async {
   final Uint8List bytes = File(path).readAsBytesSync();
@@ -20,6 +21,10 @@ Future<void> _loadFont(String path, String family) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  // قاعدة بيانات الملف ده لوحده: الاختبارات بتشتغل مع بعض في نفس
+  // العملية، وأي ملف تاني بيمسح بياناته كان بيمسح اللي هنا كمان.
+  setUpAll(isolateTestDatabases);
 
   setUpAll(() async {
     final String flutterRoot = Platform.environment['FLUTTER_ROOT'] ??

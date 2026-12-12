@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'shot_helper.dart';
+import 'db_isolation.dart';
 
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
@@ -51,6 +52,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  // قاعدة بيانات الملف ده لوحده: الاختبارات بتشتغل مع بعض في نفس
+  // العملية، وأي ملف تاني بيمسح بياناته كان بيمسح اللي هنا كمان.
+  setUpAll(isolateTestDatabases);
 
   // قاعدة السويت دي لوحدها في الذاكرة: الملف المشترك على القرص بيخلي سويت
   // تانية تمسح صفوفها وهي شغالة.
