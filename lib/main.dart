@@ -2034,21 +2034,24 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
       darkTheme: _appTheme(tokensFor(theme.id, Brightness.dark)),
       // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
       // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
-      builder: (BuildContext context, Widget? child) => AppLockGate(
-        controller: lock,
-        child: child ?? const SizedBox.shrink(),
-      ),
-      home: AppThemeScope(
+      // الثيم فوق الـNavigator كمان، مش جوه home: الصفحات المدفوعة والحوارات
+      // (شيت التفاصيل، حوار المزامنة، قايمة غير المربوط) بتتفتح كأشقاء لـhome،
+      // فلو النطاق جوه home بترجع للثيم «الأصلي» وهي مش وارثة اللي مختاره.
+      builder: (BuildContext context, Widget? child) => AppThemeScope(
         tokens: tokensFor(theme.id, isDarkMode ? Brightness.dark : Brightness.light),
-        child: Directionality(
-          textDirection: TextDirection.rtl,
-          child: DashboardScreen(
+        child: AppLockGate(
+          controller: lock,
+          child: child ?? const SizedBox.shrink(),
+        ),
+      ),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: DashboardScreen(
             isDarkMode: isDarkMode,
             onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
             lock: lock,
-            themeId: theme.id,
-            onThemeChanged: theme.select,
-          ),
+          themeId: theme.id,
+          onThemeChanged: theme.select,
         ),
       ),
     );
