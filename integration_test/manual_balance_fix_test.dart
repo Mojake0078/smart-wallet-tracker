@@ -1,16 +1,23 @@
 // The balance fix, tried on the running app through its own screens.
 //
-// Three scenarios, each with a screenshot before and after:
-//   seed/s1  a bank message whose account number is printed masked
-//            (101XX58XXX01) - does the row land and does the balance move?
-//   s2       a message that matches no account - link it by hand from the
-//            details sheet, then unlink it, watching the balance both ways.
-//   s3       edit an account balance typing Arabic-Indic digits with the
-//            Arabic thousands separator: ١٢٬٣٤٥.
+// Five scenarios, each photographed before and after:
+//   1  a bank message whose account number is printed masked (101XX58XXX01):
+//      does the row land, and does the balance move?
+//   2  a message that matches no account: link it by hand from the details
+//      sheet, then unlink it, watching the balance both ways.
+//   3  edit an account balance typing Arabic-Indic digits with the Arabic
+//      thousands separator: ١٢٬٣٤٥.
+//   4  the same message three times, with two app restarts in between: one
+//      transaction, one balance movement.
+//   5  four banks' formats in one batch: each row on its own account, the ones
+//      with no match left unlinked, and the total equal to the sum.
 //
-// One RESULT_<id> line per scenario so the run can be judged from the CI log
-// even when a step throws.
+// Messages are real: the CI script injects them with `adb emu sms send` while
+// the app is running, so the app's own receiver, durable queue and importer do
+// the work. Each scenario prints one RESULT_<id> line so the run can be judged
+// from the CI log even when a step throws.
 import 'package:flutter/material.dart';
+import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
@@ -19,6 +26,15 @@ late IntegrationTestWidgetsFlutterBinding binding;
 bool _surfaceConverted = false;
 final db = app.DatabaseService.instance;
 const String kScenario = String.fromEnvironment('SCENARIO', defaultValue: 's2');
+
+const String kEdbMsg =
+    'بنك الإمارات دبي الوطني: تم خصم مبلغ 10,000.00 جنيه من حسابك 101XX58XXX01 بتحويل صادر بتاريخ 12/12/2026.';
+const String kCibMsg =
+    'CIB: تم خصم مبلغ 1,000.00 EGP من بطاقتك المنتهية بـ 6520 لدى CARREFOUR بتاريخ 12/12/2026.';
+const String kBmMsg =
+    'BM: تم خصم مبلغ 640.00 جنيه مصري من حسابك 1234XXXXXXX3091 سداد فاتورة كهرباء بتاريخ 12/12/2026.';
+const String kIpaMsg =
+    'InstaPay: You have received an Instant Transfer of EGP 3,000.00 from sara.m@instapay to your account ***4512 on 12/12/2026.';
 
 class Rec {
   Rec(this.id);
@@ -108,18 +124,75 @@ Future<double> firstBalance() async {
   return (rows.first['balance'] as num).toDouble();
 }
 
+/// How many messages in the system inbox carry this exact body.
+Future<int> inboxCopies(String body) async {
+  try {
+    final List<SmsMessage> msgs = await SmsQuery().querySms(
+      kinds: const <SmsQueryKind>[SmsQueryKind.inbox],
+      count: 80,
+    );
+    return msgs.where((m) => (m.body ?? '').trim() == body.trim()).length;
+  } catch (e) {
+    print('INBOX_QUERY_FAILED: $e');
+    return -1;
+  }
+}
+
+Future<int> inboxTotal() async {
+  try {
+    final List<SmsMessage> msgs = await SmsQuery().querySms(
+      kinds: const <SmsQueryKind>[SmsQueryKind.inbox],
+      count: 80,
+    );
+    return msgs.length;
+  } catch (e) {
+    return -1;
+  }
+}
+
+/// Waits until the system inbox holds [want] copies of [body].
+Future<int> waitCopies(WidgetTester tester, String body, int want,
+    {int seconds = 150}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  var seen = -1;
+  while (DateTime.now().isBefore(end)) {
+    seen = await inboxCopies(body);
+    if (seen >= want) return seen;
+    await tester.pump(const Duration(milliseconds: 700));
+  }
+  return seen;
+}
+
+/// Waits until the app's database holds at least [want] transactions.
+Future<bool> waitRows(WidgetTester tester, int want,
+    {int seconds = 150}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  while (DateTime.now().isBefore(end)) {
+    if ((await db.getTransactions()).length >= want) return true;
+    await tester.pump(const Duration(milliseconds: 700));
+  }
+  return false;
+}
+
+Future<void> scrollHomeDown(WidgetTester tester, {int times = 3}) async {
+  for (var i = 0; i < times; i++) {
+    await tester.drag(find.byType(ListView).first, const Offset(0, -420));
+    await settle(tester, frames: 3);
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   binding = IntegrationTestWidgetsFlutterBinding.instance;
 
-  // ---------- seed: the account the masked message belongs to ----------
-  if (kScenario == 'seed') {
-    testWidgets('seed the account and photograph the home page', (tester) async {
-      final r = Rec('S1_SEED');
+  // ---------- 1: the masked account number ----------
+  if (kScenario == 's1') {
+    testWidgets('masked account number 101XX58XXX01', (tester) async {
+      final r = Rec('S1');
       try {
         await db.clearAllForTesting();
-        // The masked number 101XX58XXX01 carries only seven digits: 101, 58,
-        // 01. The app stores the last four digits, so 5801 is what it holds.
+        // The masked number carries only seven digits - 101, 58, 01 - and the
+        // app keeps the last four, so 5801 is what the account holds.
         await db.addAccount(
             bankName: 'بنك الإمارات دبي الوطني - EDB',
             accountType: 'bank_account',
@@ -127,36 +200,23 @@ void main() {
             initialBalance: 50000.00);
         await startApp(tester);
         await settle(tester, frames: 12);
-        r.put('accounts', await balances());
-        r.put('home_total', firstContaining(tester, '50,000'));
-        await shot(tester, 's1-before');
-        r.put('status', 'SEEDED');
-      } catch (e) {
-        r.put('status', 'ERROR');
-        r.put('error', e);
-      }
-      r.emit();
-    });
-  }
-
-  // ---------- s1: the masked message arrives while the app is closed ----------
-  if (kScenario == 's1') {
-    testWidgets('masked account number: row and balance on a cold start',
-        (tester) async {
-      final r = Rec('S1');
-      try {
         r.put('accounts_before', await balances());
-        await startApp(tester);
-        // The startup catch-up reads the system inbox; the message was
-        // injected while the app was force-stopped.
-        await settle(tester, frames: 24);
+        r.put('home_before', firstContaining(tester, '50,000'));
+        await shot(tester, 's1-before');
+
+        // The CI script injects the bank message into the system inbox.
+        final copies = await waitCopies(tester, kEdbMsg, 1);
+        r.put('inbox_copies', copies);
+        final landed = await waitRows(tester, 1);
+        r.put('row_landed', landed);
+        await settle(tester, frames: 10);
+
         final rows = await db.getTransactions();
         r.put('rows', rows.length);
-        r.put('all_rows',
+        r.put('rows_detail',
             rows.map((t) => '${t['amount']}@${t['account_id']}').join(' , '));
-        // Identify the masked message's row by its amount, not by position:
-        // the inbox can hold other messages from earlier steps.
-        final masked = rows.where((t) => (t['amount'] as num) == 10000.0).toList();
+        final masked =
+            rows.where((t) => (t['amount'] as num) == 10000.0).toList();
         r.put('masked_rows', masked.length);
         if (masked.isNotEmpty) {
           final t = masked.first;
@@ -164,11 +224,12 @@ void main() {
               'title=${t['title']} | amount=${t['amount']} | type=${t['type']} | account_id=${t['account_id']}');
         }
         r.put('accounts_after', await balances());
-        r.put('home_total',
+        r.put('home_after',
             firstContaining(tester, '50,000') ?? firstContaining(tester, '40,000'));
-        r.put('row_on_screen',
-            firstContaining(tester, '10,000') ?? firstContaining(tester, '10.000'));
+        await scrollHomeDown(tester, times: 3);
+        r.put('row_on_screen', firstContaining(tester, '10,000'));
         await shot(tester, 's1-after');
+
         final acc = await db.getAccounts();
         final moved = acc.isNotEmpty && (acc.first['balance'] as num) != 50000;
         r.put('balance_moved', moved);
@@ -177,12 +238,13 @@ void main() {
       } catch (e) {
         r.put('status', 'ERROR');
         r.put('error', e);
+        await shot(tester, 's1-error');
       }
       r.emit();
     });
   }
 
-  // ---------- s2: link by hand, then unlink ----------
+  // ---------- 2: link by hand, then unlink ----------
   if (kScenario == 's2') {
     testWidgets('link a message to an account by hand, then unlink it',
         (tester) async {
@@ -202,50 +264,66 @@ void main() {
         await settle(tester, frames: 12);
         final before = await db.getTransactions();
         r.put('rows_before', before.length);
-        r.put('row_account_before', before.isEmpty ? 'none' : before.first['account_id']);
+        r.put('row_account_before',
+            before.isEmpty ? 'none' : before.first['account_id']);
         r.put('balance_before', await firstBalance());
         r.put('screen_before', firstContaining(tester, '50,000'));
         await shot(tester, 's2-before');
 
-        // Open the row's details sheet.
-        await tester.tap(find.textContaining('300').first);
-        await settle(tester, frames: 12);
+        // The row sits below the fold; scroll to it before tapping.
+        final title = before.isEmpty ? '' : '${before.first['title']}';
+        r.put('row_title', title);
+        await scrollHomeDown(tester, times: 4);
+        var found = find.text(title).evaluate().isNotEmpty;
+        if (!found) {
+          await scrollHomeDown(tester, times: 3);
+          found = find.text(title).evaluate().isNotEmpty;
+        }
+        r.put('row_visible', found);
+        await shot(tester, 's2-row');
+        await tester.tap(find.text(title).first);
+        await settle(tester, frames: 14);
         r.put('sheet_open', find.text('تفاصيل المعاملة').evaluate().isNotEmpty);
         await shot(tester, 's2-sheet');
 
         final accId = (await db.getAccounts()).first['id'] as int;
         await tester.tap(find.byKey(const Key('tx-account-row')));
-        await settle(tester, frames: 10);
+        await settle(tester, frames: 12);
         r.put('picker_open', find.text('اربط المعاملة بحساب').evaluate().isNotEmpty);
         await shot(tester, 's2-picker');
 
         await tester.tap(find.byKey(Key('tx-account-$accId')));
-        await settle(tester, frames: 14);
+        await settle(tester, frames: 16);
         final linked = await db.getTransactions();
-        r.put('row_account_linked', linked.isEmpty ? 'none' : linked.first['account_id']);
+        r.put('row_account_linked',
+            linked.isEmpty ? 'none' : linked.first['account_id']);
         r.put('balance_linked', await firstBalance());
         await shot(tester, 's2-linked');
 
         // Close the sheet so the home page shows the moved balance.
         await tester.tapAt(const Offset(20, 60));
-        await settle(tester, frames: 10);
+        await settle(tester, frames: 12);
         r.put('sheet_closed', find.text('تفاصيل المعاملة').evaluate().isEmpty);
         r.put('screen_linked', firstContaining(tester, '49,700'));
         await shot(tester, 's2-home-linked');
 
         // Unlink: open the row again and pick «من غير حساب».
-        await tester.tap(find.textContaining('300').first);
-        await settle(tester, frames: 12);
-        await tester.tap(find.byKey(const Key('tx-account-row')));
-        await settle(tester, frames: 10);
-        await tester.tap(find.byKey(const Key('tx-account-none')));
+        var visible = find.text(title).evaluate().isNotEmpty;
+        if (!visible) {
+          await scrollHomeDown(tester, times: 4);
+        }
+        await tester.tap(find.text(title).first);
         await settle(tester, frames: 14);
+        await tester.tap(find.byKey(const Key('tx-account-row')));
+        await settle(tester, frames: 12);
+        await tester.tap(find.byKey(const Key('tx-account-none')));
+        await settle(tester, frames: 16);
         final unlinked = await db.getTransactions();
         r.put('row_account_unlinked',
             unlinked.isEmpty ? 'none' : unlinked.first['account_id']);
         r.put('balance_unlinked', await firstBalance());
         await tester.tapAt(const Offset(20, 60));
-        await settle(tester, frames: 10);
+        await settle(tester, frames: 12);
         r.put('screen_unlinked', firstContaining(tester, '50,000'));
         await shot(tester, 's2-unlinked');
 
@@ -260,7 +338,7 @@ void main() {
     });
   }
 
-  // ---------- s3: the balance field with Arabic-Indic digits ----------
+  // ---------- 3: the balance field with Arabic-Indic digits ----------
   if (kScenario == 's3') {
     testWidgets('edit the balance with Arabic-Indic digits and a separator',
         (tester) async {
@@ -302,6 +380,140 @@ void main() {
         r.put('status', 'ERROR');
         r.put('error', e);
         await shot(tester, 's3-error');
+      }
+      r.emit();
+    });
+  }
+
+  // ---------- 4: the same message three times, two restarts ----------
+  if (kScenario == 's4') {
+    testWidgets('the same message three times across two restarts',
+        (tester) async {
+      final r = Rec('S4');
+      try {
+        await db.clearAllForTesting();
+        await db.addAccount(
+            bankName: 'البنك التجاري الدولي - CIB',
+            accountType: 'bank_account',
+            last4: '6520',
+            initialBalance: 50000.00);
+        await startApp(tester);
+        await settle(tester, frames: 12);
+        r.put('balance_before', await firstBalance());
+        await shot(tester, 's4-before');
+
+        // Copy 1 and 2 arrive while the app runs: the receiver stores both.
+        r.put('inbox_two', await waitCopies(tester, kCibMsg, 2));
+        await waitRows(tester, 1);
+        await settle(tester, frames: 16);
+        var rows = await db.getTransactions();
+        r.put('rows_after_two', rows.length);
+        r.put('balance_after_two', await firstBalance());
+        r.put('rows_detail',
+            rows.map((t) => '${t['amount']}@${t['account_id']}').join(' , '));
+        await shot(tester, 's4-after-twice');
+
+        // Restart 1: the catch-up rescans the inbox and must not double it.
+        await startApp(tester);
+        await settle(tester, frames: 20);
+        rows = await db.getTransactions();
+        r.put('rows_after_restart1', rows.length);
+        r.put('balance_after_restart1', await firstBalance());
+        await shot(tester, 's4-after-restart1');
+
+        // Copy 3 arrives, then restart 2.
+        r.put('inbox_three', await waitCopies(tester, kCibMsg, 3));
+        await startApp(tester);
+        await settle(tester, frames: 20);
+        rows = await db.getTransactions();
+        r.put('rows_after_restart2', rows.length);
+        r.put('balance_after_restart2', await firstBalance());
+        r.put('home_after', firstContaining(tester, '49,000'));
+        await scrollHomeDown(tester, times: 3);
+        await shot(tester, 's4-after-restart2');
+
+        final ok = rows.length == 1 && (await firstBalance()) == 49000.0;
+        r.put('status', ok ? 'PASS' : 'FAIL');
+      } catch (e) {
+        r.put('status', 'ERROR');
+        r.put('error', e);
+        await shot(tester, 's4-error');
+      }
+      r.emit();
+    });
+  }
+
+  // ---------- 5: four banks' formats in one batch ----------
+  if (kScenario == 's5') {
+    testWidgets('four messages from four banks, one open', (tester) async {
+      final r = Rec('S5');
+      try {
+        await db.clearAllForTesting();
+        await db.addAccount(
+            bankName: 'بنك الإمارات دبي الوطني - EDB',
+            accountType: 'bank_account',
+            last4: '5801',
+            initialBalance: 50000.00);
+        await db.addAccount(
+            bankName: 'بنك مصر - Banque Misr',
+            accountType: 'bank_account',
+            last4: '3091',
+            initialBalance: 14200.00);
+        await db.addAccount(
+            bankName: 'البنك التجاري الدولي - CIB',
+            accountType: 'credit_card',
+            last4: '6520',
+            initialBalance: 47700.00);
+        await db.addAccount(
+            bankName: 'البنك الأهلي المصري - NBE',
+            accountType: 'debit_card',
+            last4: '4512',
+            initialBalance: 10000.00);
+        await startApp(tester);
+        await settle(tester, frames: 12);
+        r.put('accounts_before', await balances());
+        r.put('home_before', firstContaining(tester, '73,560') ??
+            firstContaining(tester, '76,560'));
+        await shot(tester, 's5-before');
+
+        r.put('inbox_batch', await waitCopies(tester, kBmMsg, 1));
+        final four = await waitRows(tester, 4, seconds: 180);
+        r.put('four_rows', four);
+        await settle(tester, frames: 20);
+
+        final accounts = await db.getAccounts();
+        final names = <int, String>{
+          for (final a in accounts)
+            a['id'] as int: '${a['bank_name']}|${a['last4']}'
+        };
+        final rows = await db.getTransactions();
+        r.put('rows', rows.length);
+        r.put('rows_detail',
+            rows
+                .map((t) =>
+                    '${t['amount']}|${t['type']}|${names[t['account_id']] ?? 'UNLINKED'}|${t['title']}')
+                .join(' ; '));
+        r.put('accounts_after', await balances());
+        var cash = 0.0;
+        for (final a in accounts) {
+          if (a['account_type'] != 'credit_card') {
+            cash += (a['balance'] as num).toDouble();
+          }
+        }
+        r.put('cash_sum', cash.toStringAsFixed(2));
+        final shown = visibleTexts(tester)
+            .where((t) => RegExp(r'^[\d,]+\.\d{2} ج\.م$').hasMatch(t))
+            .toList();
+        r.put('total_on_screen', shown.isEmpty ? 'none' : shown.first);
+        r.put('screen_amounts', shown.take(6).join(' | '));
+        await shot(tester, 's5-after');
+        await scrollHomeDown(tester, times: 4);
+        await shot(tester, 's5-after-rows');
+        r.put('status', rows.length == 4 ? 'PASS_ROWS_4' : 'ROW_COUNT_${rows.length}');
+      } catch (e) {
+        r.put('status', 'ERROR');
+        r.put('error', e);
+        await shot(tester, 's5-error');
       }
       r.emit();
     });

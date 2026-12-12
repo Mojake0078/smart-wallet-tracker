@@ -241,7 +241,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_S1|RESULT_S2|RESULT_S3|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_S1|RESULT_S2|RESULT_S3|RESULT_S4|RESULT_S5|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
