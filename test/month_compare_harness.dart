@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
+import 'shot_helper.dart';
 
 Future<void> loadFonts() async {
   final loader = FontLoader('Roboto');
@@ -145,7 +146,7 @@ Widget harness({required bool dark, List<Map<String, dynamic>>? transactions}) {
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 120));
-    while (tester.takeException() != null) {}
+    drainPlatformExceptions(tester);
   }
 }
 

@@ -9,6 +9,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 final Set<String> _missing = <String>{};
@@ -47,4 +48,21 @@ Future<void> captureShot(WidgetTester tester, String path) async {
     return;
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+}
+
+/// بيفرّغ الاستثناءات المعلّقة، وبيسمح بس للي جاي من قنوات المنصة الغايبة على
+/// الهوست (إشعارات أندرويد وصلاحياتها) — دول مش عيب في التطبيق.
+///
+/// أي حاجة تانية بتطلع. فشل مقارنة لقطة كان بيتبلع هنا في لقطات كتير،
+/// فالاختبار كان بيعدّي والـbaseline بايت. اللقطة اللي مش بتقدر تفشل أسوأ من
+/// مفيش لقطة، لأنها بتدّي طمأنينة مش حقيقية.
+void drainPlatformExceptions(WidgetTester tester) {
+  for (var i = 0; i < 5; i++) {
+    final Object? error = tester.takeException();
+    if (error == null) return;
+    if (error is MissingPluginException || error is PlatformException) {
+      continue;
+    }
+    throw error;
+  }
 }

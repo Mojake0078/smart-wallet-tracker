@@ -33,11 +33,7 @@ Future<void> _loadFont(String path, String family) async {
   await loader.load();
 }
 
-void _drain(WidgetTester tester) {
-  for (var i = 0; i < 5; i++) {
-    if (tester.takeException() == null) return;
-  }
-}
+void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
   for (var i = 0; i < frames; i++) {

@@ -745,8 +745,7 @@ void main() {
     expect(tester.getRect(find.byKey(const Key('card-1'))).left < w, isTrue,
         reason: 'مفيش كارت تاني ظاهر (peek)');
 
-    if (Platform.environment['CI'] != 'true' &&
-        File('test/shots/render-$mode-360.png').existsSync()) {
+    if (File('test/shots/render-$mode-360.png').existsSync()) {
       await expectLater(
         find.byType(MaterialApp),
         matchesGoldenFile('shots/render-$mode-360.png'),

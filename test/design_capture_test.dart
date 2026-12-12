@@ -16,6 +16,7 @@ import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'db_isolation.dart';
+import 'shot_helper.dart';
 
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
@@ -42,20 +43,15 @@ Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
 }
 
 // His code calls the Android-only notification API from initState. On a host
-// that is not Android that throws; record it, do not fail the capture.
-void _drain(WidgetTester tester) {
-  for (var i = 0; i < 5; i++) {
-    final Object? error = tester.takeException();
-    if (error == null) return;
-    debugPrint('CAPTURE_CAUGHT >>> $error');
-  }
-}
+// that is not Android that throws; those channel errors are the only ones
+// ignored. Anything else, a golden mismatch included, fails the capture.
+void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _expectGoldenIfAvailable(WidgetTester tester, String path) async {
-  // CI/Linux font rasterization differs from the checked-in local captures.
-  // Preserve widget/content assertions in CI; compare pixels locally when a
-  // reference image is present.
-  if (Platform.environment['CI'] != 'true' && File('test/$path').existsSync()) {
+  // Compare wherever a baseline exists, CI included: the checked-in captures
+  // come from the same CI renderer that compares them. Skipping on CI made
+  // this file's three goldens unable to fail anywhere.
+  if (File('test/$path').existsSync()) {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
   }
 }

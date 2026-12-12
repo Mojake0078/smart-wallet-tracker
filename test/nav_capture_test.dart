@@ -29,13 +29,7 @@ Future<void> _loadFont(String path, String family) async {
   await loader.load();
 }
 
-void _drain(WidgetTester tester) {
-  for (var i = 0; i < 5; i++) {
-    final Object? error = tester.takeException();
-    if (error == null) return;
-    debugPrint('NAV_CAPTURE_CAUGHT >>> $error');
-  }
-}
+void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
   for (var i = 0; i < frames; i++) {
