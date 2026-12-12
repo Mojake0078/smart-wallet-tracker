@@ -1,4 +1,93 @@
 # Changelog
-## [1.0.0] - 2026-12-10
-- Added mandatory 1000-message test (`runMandatory1000SmsBenchmark`), confirmation before clearing data, and `README.md` / `CHANGELOG.md`.
-- Fixed duplicate SMS checks, account matching fallback, transfer classification priority, and JSON backup validation.
+
+All notable changes to this app, newest first.
+
+**How the version number works.** Every change below is classified: **major** is
+a big change in shape or in how the app works, **minor** is a new feature or a
+behaviour change, **patch** is a fix only. The version follows the highest class
+present in that build: any major moves the first number, otherwise any minor
+moves the middle one, otherwise only the last number moves. The build number in
+brackets goes up by one on every build regardless, and never resets. So the
+version and the build are always written together, as `1.2.0 (3)`.
+
+Bullets marked **internal** are not user-facing and do not move the number.
+
+The git tags were published before this rule existed and keep their old names;
+each entry names its tag on the commits line.
+
+## [1.2.0] - 2026-12-12
+
+**1.2.0 (3)**
+
+### Minor — new features and behaviour changes
+- The old SMS backlog is now behind a button in Settings, بياناتك. It is imported
+  only when he presses it.
+- Launch imports new messages only. Clearing the data leaves the app empty, and
+  the old backlog is no longer pulled in on every start.
+- Analytics uses one spending rule everywhere: a move between his own accounts is
+  neither income nor spending, a transfer to another person is spending, and a
+  refund reduces spending instead of counting as income.
+
+### Patch — fixes only
+- The ring, the ranked list and the month summary card now print the same numbers
+  for the same month, so the percentage in the ring matches the row under it.
+
+### Internal — does not move the number
+- The database schema is 5, with an app_meta watermark for the import backlog.
+- Each capture suite photographs its own database instead of a run-wide shared
+  one, and a missing reference image now fails the test instead of passing
+  silently.
+- A test now pins the merchant name that ends at a full stop. The parser already
+  handled it; nothing in the app changed for it.
+
+Commits: `v0.0.2-combined..f73558a` (7 commits).
+
+## [1.1.0] - 2026-12-12
+
+**1.1.0 (2)** — tagged `v0.0.2-combined` when it was published; the second build
+he received.
+
+### Minor — new features and behaviour changes
+- A 51-category registry with custom categories he can add himself, and a
+  migration that keeps every existing row.
+- The full Central Bank bank register with the official logos, and a bank picker
+  when adding an account.
+- Card chip, ranked spending breakdown, settings page and a crash-log screen.
+- Analytics by shop, one row per shop, starting with Carrefour.
+- A message that arrives while the app is open is imported straight away, and the
+  queue is drained when the app comes back to the foreground.
+
+### Patch — fixes only
+- A queued record that cannot be read is never acknowledged, so it is retried
+  rather than lost.
+- The parser never uses the bank name as the merchant when the message names one,
+  and reads masked card tails and the merchant named after the amount.
+- A move between his own accounts is recorded as a debit on the account the money
+  leaves, filed as a transfer, and left out of both income and spending.
+
+### Internal — does not move the number
+- The database layer is the one from the morning build, and each service uses its
+  own handle instead of the shared one.
+
+Commits: `v0.0.1-morning..v0.0.2-combined` (22 commits).
+
+## [1.0.0] - 2026-12-12
+
+**1.0.0 (1)** — tagged `v0.0.1-morning` when it was published; the first build he
+received.
+
+### Major — the first build
+- Reads SMS and notifications from Egyptian banks and wallets, stores everything
+  in a local SQLite database, and backs up and restores to JSON.
+- Arabic interface, right to left, with a dark and a light theme.
+
+### Patch — fixes only
+- Carries the mandatory 1000-message test, a confirmation before clearing data,
+  duplicate-message checks, an account-matching fallback, transfer classification
+  priority, and JSON backup validation.
+
+The second build also displayed 1.0.0 in the app, because the version was not
+being stepped per build yet. It is written here as 1.1.0 so the history reads in
+order; nothing he installed reported 1.1.0 at the time.
+
+Commit: `1e24711`, tagged `v0.0.1-morning`.
