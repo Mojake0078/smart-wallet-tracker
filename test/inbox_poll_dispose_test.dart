@@ -22,6 +22,7 @@ const List<String> _mockedChannels = <String>[
   'dev.fluttercommunity.plus/connectivity_status',
   'dev.fluttercommunity.plus/connectivity_plus',
   'flutter_sms_inbox',
+  'smart_wallet/sms_inbox_events',
 ];
 
 void main() {
