@@ -97,4 +97,56 @@ void main() {
     expect(picked, isNotNull);
     expect(picked!.monogram, 'CIB');
   });
+
+  test('the search finds a wallet by its short name', () {
+    expect(filterBanks(kEgyptWallets, 'فودافون').single.number, 101);
+    expect(filterBanks(kEgyptWallets, 'إنستاباي').single.number, 105);
+    expect(filterBanks(kEgyptWallets, 'مفيش محفظة كده').isEmpty, isTrue);
+  });
+
+  testWidgets('the picker lists the wallets in their own section',
+      (tester) async {
+    tester.view.physicalSize = const Size(720, 1400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    BankEntry? picked;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.light, cardColor: Colors.white),
+      home: Scaffold(
+        body: Builder(
+          builder: (BuildContext context) => TextButton(
+            onPressed: () async {
+              picked = await showBankPicker(context);
+            },
+            child: const Text('افتح'),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('افتح'));
+    await tester.pumpAndSettle();
+
+    // المحفظة بتتلاقى بالاسم العربي، وقسمها بيبان لوحده.
+    await tester.enterText(find.byType(TextField), 'فودافون');
+    await tester.pumpAndSettle();
+    expect(find.text('محافظ إلكترونية'), findsOneWidget);
+    expect(find.text('بنوك'), findsNothing);
+    expect(find.text('فودافون كاش'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'إنستاباي');
+    await tester.pumpAndSettle();
+    // النص ده موجود في خانة البحث كمان، فبندوّر جوه القايمة بس.
+    final Finder row = find.descendant(
+      of: find.byType(ListView),
+      matching: find.text('إنستاباي'),
+    );
+    expect(row, findsOneWidget);
+
+    await tester.tap(row);
+    await tester.pumpAndSettle();
+    expect(picked, isNotNull);
+    expect(picked!.number, 105);
+  });
 }

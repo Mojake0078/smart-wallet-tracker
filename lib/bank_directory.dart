@@ -76,7 +76,14 @@ const List<BankEntry> kEgyptWallets = <BankEntry>[
   BankEntry(107, <String>['NBE PHONECASH', 'PHONECASH', 'AHLY CASH'], 'أهلي كاش', 'AHL'),
 ];
 
-const List<BankEntry> _allEntries = <BankEntry>[...kEgyptBanks, ...kEgyptWallets];
+/// السجل الكامل: البنوك الـ37 الأول، وبعدها المحافظ، بالترتيب اللي فوق.
+/// المنتقي والبحث والتحليل بيقروا من هنا، مش من قايمة بنوك لوحدها.
+const List<BankEntry> kEgyptDirectory = <BankEntry>[
+  ...kEgyptBanks,
+  ...kEgyptWallets,
+];
+
+const List<BankEntry> _allEntries = kEgyptDirectory;
 
 final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
 

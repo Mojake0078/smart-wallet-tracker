@@ -1,5 +1,6 @@
-// منتقي البنك: القائمة الكاملة من سجل البنك المركزي (37 بنك) بدل قائمة قصيرة
-// مكتوبة بالإيد، مع بحث بالعربي والإنجليزي والكود، وقائمة بتتحرك جوه نفسها.
+// منتقي البنك: القائمة الكاملة من سجل البنك المركزي (37 بنك) + المحافظ
+// الإلكترونية، في قسمين، مع بحث بالعربي والإنجليزي والكود، وقائمة بتتحرك جوه
+// نفسها.
 //
 // اللوجو بيتعرض من `BankLogoBadge`: لوجو البنك، أو مونوجرام، أو أول حرف عربي —
 // ومفيش حالة مربع فاضي.
@@ -28,7 +29,7 @@ List<BankEntry> filterBanks(List<BankEntry> banks, String query) {
 /// اسم البنك اللي بيتخزن في الحساب: الاسم العربي + الكود القصير.
 String bankEntryLabel(BankEntry entry) => '${entry.nameAr} - ${entry.monogram}';
 
-/// بيفتح قائمة البنوك ويرجّع اللي المستخدم اختاره (أو null لو قفل).
+/// بيفتح قائمة البنوك والمحافظ ويرجّع اللي المستخدم اختاره (أو null لو قفل).
 Future<BankEntry?> showBankPicker(BuildContext context) {
   return showModalBottomSheet<BankEntry>(
     context: context,
@@ -45,9 +46,14 @@ Future<BankEntry?> showBankPicker(BuildContext context) {
 }
 
 class BankPickerSheet extends StatefulWidget {
-  const BankPickerSheet({super.key, this.banks = kEgyptBanks});
+  const BankPickerSheet({
+    super.key,
+    this.banks = kEgyptBanks,
+    this.wallets = kEgyptWallets,
+  });
 
   final List<BankEntry> banks;
+  final List<BankEntry> wallets;
 
   @override
   State<BankPickerSheet> createState() => _BankPickerSheetState();
@@ -58,7 +64,9 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final List<BankEntry> shown = filterBanks(widget.banks, _query);
+    final List<BankEntry> banks = filterBanks(widget.banks, _query);
+    final List<BankEntry> wallets = filterBanks(widget.wallets, _query);
+    final bool empty = banks.isEmpty && wallets.isEmpty;
     // ارتفاع محدد: القائمة بتتحرك جوه نفسها، وزرار الحفظ بره الشيت ما بيتغطاش.
     final double maxHeight = MediaQuery.sizeOf(context).height * 0.75;
     return SizedBox(
@@ -98,61 +106,82 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: shown.isEmpty
+            child: empty
                 ? Center(
-                    child: Text('مفيش بنك بالاسم ده',
+                    child: Text('مفيش بنك أو محفظة بالاسم ده',
                         style: TextStyle(
                             color: AppColors.secondaryText(context),
                             fontSize: 13)),
                   )
-                : ListView.separated(
+                : ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    itemCount: shown.length,
-                    separatorBuilder: (_, __) => Divider(
-                      height: 1,
-                      color: AppColors.secondaryText(context).withOpacity(0.12),
-                    ),
-                    itemBuilder: (BuildContext context, int index) {
-                      final BankEntry bank = shown[index];
-                      return InkWell(
-                        onTap: () => Navigator.pop(context, bank),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            children: <Widget>[
-                              BankLogoBadge(
-                                number: bank.number,
-                                monogram: bank.monogram,
-                                arabicName: bank.nameAr,
-                                size: 36,
-                                dark: Theme.of(context).brightness ==
-                                    Brightness.dark,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(bank.nameAr,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600)),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(bank.monogram,
-                                  textDirection: TextDirection.ltr,
-                                  style: TextStyle(
-                                      color:
-                                          AppColors.secondaryText(context),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.bold)),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                    children: <Widget>[
+                      if (banks.isNotEmpty) _header(context, 'بنوك'),
+                      for (final BankEntry bank in banks)
+                        _row(context, bank),
+                      if (wallets.isNotEmpty) _header(context, 'محافظ إلكترونية'),
+                      for (final BankEntry wallet in wallets)
+                        _row(context, wallet),
+                    ],
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 10, 4, 6),
+      child: Text(
+        title,
+        style: TextStyle(
+          color: AppColors.secondaryText(context),
+          fontSize: 12,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, BankEntry bank) {
+    return InkWell(
+      onTap: () => Navigator.pop(context, bank),
+      child: Container(
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: AppColors.secondaryText(context).withOpacity(0.12),
+            ),
+          ),
+        ),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: <Widget>[
+            BankLogoBadge(
+              number: bank.number,
+              monogram: bank.monogram,
+              arabicName: bank.nameAr,
+              size: 36,
+              dark: Theme.of(context).brightness == Brightness.dark,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(bank.nameAr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(width: 8),
+            Text(bank.monogram,
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                    color: AppColors.secondaryText(context),
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold)),
+          ],
+        ),
       ),
     );
   }
