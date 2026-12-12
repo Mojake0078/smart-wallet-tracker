@@ -22,6 +22,8 @@ class SettingsPage extends StatelessWidget {
     this.reviewCount = 0,
     this.onReviewMessages,
     this.onReparseAll,
+    this.simulatedCount = 0,
+    this.onSimulatedTransactions,
     this.rulesCount = 0,
     this.onCategoryRules,
     this.lock,
@@ -44,6 +46,11 @@ class SettingsPage extends StatelessWidget {
 
   /// «إعادة قراءة كل الرسائل»: بتعيد تحليل النص الخام المحفوظ بالبارسر الحالي.
   final VoidCallback? onReparseAll;
+
+  /// عدد صفوف المحاكاة اللي زرعها مسار الاختبار في السجل الحقيقي. الصف مش
+  /// بيظهر أصلاً لو صفر، فالمستخدم العادي مايشوفهوش.
+  final int simulatedCount;
+  final VoidCallback? onSimulatedTransactions;
 
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها من تعديلاته.
   final int rulesCount;
@@ -346,6 +353,19 @@ class SettingsPage extends StatelessWidget {
                   : '$reviewCount رسالة المحلّل ما قدرش يقراها'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onReviewMessages,
+            ),
+          ],
+          if (simulatedCount > 0 && onSimulatedTransactions != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-simulated-transactions'),
+              leading: const Icon(Icons.warning_amber_rounded,
+                  color: Color(0xFFB45309)),
+              title: const Text('معاملات المحاكاة'),
+              subtitle: Text(
+                  '$simulatedCount صف اتزرعوا من شاشة الاختبار — اضغط تشيلهم'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onSimulatedTransactions,
             ),
           ],
           if (onReparseAll != null) ...[

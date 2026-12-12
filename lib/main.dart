@@ -47,6 +47,7 @@ import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
 import 'sms_benchmark_fixtures.dart';
+import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
 import 'transfer_rules.dart';
@@ -2139,6 +2140,74 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     });
   }
 
+  /// كل الصفوف اللي زرعها مسار المحاكاة، من غير ما نلمس أي صف تاني.
+  ///
+  /// العلامة هي جدول `simulator_transactions` نفسه (بيتكتب من مسار المحاكاة
+  /// بس)، و`dedupe_key` اللي بيبدأ بـ`simulator|` علامة تانية مستقلة.
+  Future<SimulatedCleanupReview> reviewSimulatedTransactions() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT t.id, t.title, t.type, t.amount, t.account_id, '
+      'a.bank_name, a.last4 FROM simulator_transactions p '
+      'JOIN transactions t ON p.transaction_id = t.id '
+      'LEFT JOIN accounts a ON a.id = t.account_id ORDER BY t.id',
+    );
+    return SimulatedCleanupReview(rows: <SimulatedRow>[
+      for (final Map<String, Object?> row in rows)
+        SimulatedRow(
+          id: row['id'] as int,
+          title: '${row['title'] ?? ''}',
+          type: '${row['type'] ?? 'debit'}',
+          amount: (row['amount'] as num?)?.toDouble() ?? 0,
+          accountId: row['account_id'] as int?,
+          accountLabel: row['account_id'] == null
+              ? ''
+              : '${bankDisplayName('${row['bank_name'] ?? ''}')} • ${row['last4'] ?? ''}',
+        ),
+    ]);
+  }
+
+  /// بيحذف معاملات المحاكاة ويرجّع أثرها على الأرصدة.
+  ///
+  /// لكل صف مربوط بحساب: الرصيد بيترجع عكس `balanceEffectOf`. الحسابات نفسها
+  /// مابتتحذفش — اللي زرعها الاختبار بيفضل قراره.
+  ///
+  /// حد معروف: لو رسالة المحاكاة كان فيها رصيد مكتوب واتاخد كلقطة (زي رسايل
+  /// البطاقة والمحفظة)، الأثر اللي بيتشال هو أثر المبلغ مش الفرق بين اللقطة
+  /// والرصيد. الحالة دي بتتصلّح بمراجعة الرصيد، مش بالحساب.
+  ///
+  /// بيرجّع عدد الصفوف اللي اتحذفت، أو null لو القايمة اتغيّرت بين المراجعة
+  /// والتنفيذ.
+  Future<int?> applySimulatedTransactionsCleanup(
+      SimulatedCleanupReview review) async {
+    final db = await database;
+    return db.transaction((Transaction txn) async {
+      final List<Map<String, Object?>> rows = await txn.rawQuery(
+        'SELECT t.id, t.type, t.amount, t.account_id FROM simulator_transactions p '
+        'JOIN transactions t ON p.transaction_id = t.id ORDER BY t.id',
+      );
+      final List<int> now = <int>[for (final r in rows) r['id'] as int];
+      final List<int> reviewed = <int>[for (final r in review.rows) r.id];
+      if (now.length != reviewed.length ||
+          !listEquals(now, reviewed)) {
+        return null;
+      }
+      for (final Map<String, Object?> row in rows) {
+        final int? accountId = row['account_id'] as int?;
+        if (accountId == null) continue;
+        final double effect = balanceEffectOf(
+            '${row['type'] ?? 'debit'}', (row['amount'] as num?)?.toDouble() ?? 0);
+        await _shiftBalance(txn, accountId, -effect);
+      }
+      var removed = 0;
+      for (final int id in reviewed) {
+        removed += await txn
+            .delete('transactions', where: 'id = ?', whereArgs: <Object?>[id]);
+      }
+      return removed;
+    });
+  }
+
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
     // أداة تطوير بس، وبترمي بدل ما تزرع حسابات تجريبية في نسخة release.
     // kShowTestMenu ثابت وقت الترجمة، فالفرع ده بيتشال من نسخة release أصلاً.
@@ -2655,6 +2724,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   double _linkedIncome = 0;
   double _linkedExpense = 0;
   int _unlinkedCount = 0;
+  int _simulatedCount = 0;
 
   bool get _txHasMore => transactions.length < _txTotal;
   // تصفية وفرز قائمة «أحدث المعاملات»: عرض فوق اللي متحمّل، مفيش جدول جديد.
@@ -3047,6 +3117,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.transactionMonths(),
         DatabaseService.instance.pendingReviewCount(),
         DatabaseService.instance.merchantRuleCount(),
+        DatabaseService.instance.reviewSimulatedTransactions(),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -3056,6 +3127,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       final List<DateTime> monthsNow = loaded[4]! as List<DateTime>;
       final int pendingReview = loaded[5]! as int;
       final int learnedRules = loaded[6]! as int;
+      final int simulatedNow =
+          (loaded[7]! as SimulatedCleanupReview).total;
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -3074,6 +3147,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           _linkedIncome = totals['income'] ?? 0;
           _linkedExpense = totals['expense'] ?? 0;
           _unlinkedCount = unlinkedCountNow;
+          _simulatedCount = simulatedNow;
           _txMonths = monthsNow;
           loadErrorMessage = null;
         });
@@ -4827,6 +4901,31 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) await _refreshData();
   }
 
+  /// صفحة معاملات المحاكاة: القايمة كاملة، والحذف بعد تأكيد.
+  Future<void> _openSimulatedTransactions() async {
+    final SimulatedCleanupReview review =
+        await DatabaseService.instance.reviewSimulatedTransactions();
+    if (!mounted) return;
+    if (review.total == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مفيش معاملات محاكاة.')),
+      );
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => SimulatedTransactionsPage(
+        review: review,
+        onDelete: () async {
+          final int? removed = await DatabaseService.instance
+              .applySimulatedTransactionsCleanup(review);
+          if (removed != null) await _refreshData();
+          return removed;
+        },
+      ),
+    ));
+    if (mounted) await _refreshData();
+  }
+
   /// «إعادة قراءة كل الرسائل»: بتوصف الشغل الأول (كام رسالة، كام صف هيتصلح)
   /// وبعدين بتنفّذه. آمنة لو اتشغلت تاني: التاني بيلاقي صفر تغيير.
   Future<void> _showReparseAll() async {
@@ -4928,6 +5027,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,
       onReparseAll: _showReparseAll,
+      simulatedCount: _simulatedCount,
+      onSimulatedTransactions: _openSimulatedTransactions,
       rulesCount: rulesCount,
       onCategoryRules: _showMerchantRules,
       lock: widget.lock,
