@@ -16,6 +16,8 @@ class SettingsPage extends StatelessWidget {
     required this.onBackupRestore,
     required this.onImportOldSms,
     required this.onSyncAccounts,
+    this.unlinkedCount = 0,
+    this.onUnlinkedTransactions,
     required this.onContact,
     required this.onCrashLog,
   });
@@ -25,6 +27,8 @@ class SettingsPage extends StatelessWidget {
   final VoidCallback onBackupRestore;
   final VoidCallback onImportOldSms;
   final VoidCallback onSyncAccounts;
+  final int unlinkedCount;
+  final VoidCallback? onUnlinkedTransactions;
   final VoidCallback onContact;
   final VoidCallback onCrashLog;
 
@@ -191,6 +195,17 @@ class SettingsPage extends StatelessWidget {
             trailing: const Icon(Icons.chevron_left),
             onTap: onSyncAccounts,
           ),
+          if (onUnlinkedTransactions != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-unlinked-transactions'),
+              leading: const Icon(Icons.link_off, color: Color(0xFF10B981)),
+              title: const Text('معاملات من غير حساب'),
+              subtitle: Text('$unlinkedCount معاملة'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onUnlinkedTransactions,
+            ),
+          ],
         ]),
         _sectionTitle(context, 'المساعدة'),
         _card(context, <Widget>[
