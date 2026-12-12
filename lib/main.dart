@@ -3178,12 +3178,16 @@ class _DashboardScreenState extends State<DashboardScreen>
     final bool compactHeader = MediaQuery.sizeOf(context).width < 380;
     final double actionSize = compactHeader ? 32 : 38;
     final double actionIconSize = compactHeader ? 19 : 22;
-    double totalBalance = calculateCashBalance(accounts);
+    final double totalBalance = calculateCashBalance(accounts);
     // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
     // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
     // A move between his own accounts is neither income nor spending.
-    final double totalIncome = sumIncome(transactions);
-    final double totalExpense = sumExpense(transactions);
+    // The home chips describe recorded movement on linked accounts only.
+    // This is presentation: don't change available cash, analytics or rows.
+    final linkedTransactions =
+        transactions.where((row) => row['account_id'] != null).toList();
+    final double totalIncome = sumIncome(linkedTransactions);
+    final double totalExpense = sumExpense(linkedTransactions);
 
     CrashLogger.instance.setScreen(
         const <String>['الرئيسية', 'التحليلات', 'الإعدادات'][_currentIndex]);
@@ -3769,6 +3773,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'من الحسابات المربوطة فقط',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white70, fontSize: 11),
               ),
               const SizedBox(height: 10),
               Wrap(
