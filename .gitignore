@@ -22,3 +22,7 @@
 
 # Golden failure output from a local or CI run is a byproduct, never a baseline.
 test/failures/
+
+# merge/patch leftovers
+*.orig
+*.rej
