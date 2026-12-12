@@ -332,7 +332,7 @@ void main() {
     await shot(binding, '06-after-sync', tester: tester);
 
     print('STAGE tap-wallet');
-    await tester.tap(find.text('المحفظة').last);
+    await tester.tap(find.text('التحليلات').last);
     await settle(tester);
     await shot(binding, '07-wallet', tester: tester);
   });
