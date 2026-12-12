@@ -299,8 +299,13 @@ void main() {
       last4: '4456',
       initialBalance: 5000,
     );
+      final anchor = DateTime.utc(2026, 12, 12, 10);
+      expect(await db.processIncomingSms('CIB',
+          'Your credit card ending with 4456 was charged for EGP100.00. Available credit limit is EGP 5000.00.',
+          receivedAt: anchor), isTrue);
     const sms = 'Refund of EGP250.00 to your credit card ending with 4456';
-    expect(await db.processIncomingSms('CIB', sms), isTrue);
+    expect(await db.processIncomingSms('CIB', sms,
+        receivedAt: anchor.add(const Duration(minutes: 1))), isTrue);
     final account = (await db.getAccounts()).single;
     expect((account['balance'] as num).toDouble(), 5250);
   });

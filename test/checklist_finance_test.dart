@@ -194,8 +194,13 @@ void main() {
       final db = await freshDb();
       addTearDown(db.closeForTesting);
       await db.createAccount(bankName: 'CIB', accountType: 'credit_card', last4: '4456', initialBalance: 5000);
+      final anchor = DateTime.utc(2026, 12, 12, 10);
+      expect(await db.processIncomingSms('CIB',
+          'Your credit card ending with 4456 was charged for EGP100.00. Available credit limit is EGP 5000.00.',
+          receivedAt: anchor), isTrue);
       expect(
-        await db.processIncomingSms('CIB', 'Refund of EGP250.00 to your credit card ending with 4456'),
+        await db.processIncomingSms('CIB', 'Refund of EGP250.00 to your credit card ending with 4456',
+            receivedAt: anchor.add(const Duration(minutes: 1))),
         isTrue,
       );
       expect((await db.getAccounts()).single['balance'], 5250);

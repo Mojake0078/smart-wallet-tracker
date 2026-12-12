@@ -97,6 +97,7 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
         _notify('المعاملات دي متسابة من غير حساب بالفعل.');
         return;
       }
+      final isCreditCard = account?['account_type'] == 'credit_card';
       final delta = rows.fold<double>(
           0,
           (sum, row) =>
@@ -113,12 +114,15 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
                 content: account == null
                     ? const Text(
                         'هتفضل من غير حساب، والمزامنة مش هتربطها تلقائي. تقدر تربطها بإيدك بعدين. الرصيد مش هيتغيّر.')
-                    : Text(
-                        '${rows.length} معاملة على ${_accountLabel(account)}.\n'
-                        'أثر الربط: ${formatMoney(delta, showPlus: true)}\n'
-                        'قبل الربط: ${formatMoney(account['balance'] as num)}\n'
-                        'بعد الربط: ${formatMoney((account['balance'] as num) + delta)}\n\n'
-                        'لو الرصيد شامل المعاملات دي أصلاً، الربط ممكن يحسبها مرتين.'),
+                    : isCreditCard
+                        ? Text(
+                            '${rows.length} معاملة على ${_accountLabel(account)}. الربط مش هيغيّر الحد المتاح للبطاقة.')
+                        : Text(
+                            '${rows.length} معاملة على ${_accountLabel(account)}.\n'
+                            'أثر الربط: ${formatMoney(delta, showPlus: true)}\n'
+                            'قبل الربط: ${formatMoney(account['balance'] as num)}\n'
+                            'بعد الربط: ${formatMoney((account['balance'] as num) + delta)}\n\n'
+                            'لو الرصيد شامل المعاملات دي أصلاً، الربط ممكن يحسبها مرتين.'),
                 actions: [
                   TextButton(
                       onPressed: () => Navigator.of(context).pop(),
@@ -127,7 +131,9 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
                       onPressed: () => Navigator.of(context).pop(true),
                       child: Text(account == null
                           ? 'سيبها من غير حساب'
-                          : 'اربط وعدّل الرصيد')),
+                          : isCreditCard
+                              ? 'اربط بس'
+                              : 'اربط وعدّل الرصيد')),
                 ],
               ));
       if (!mounted || confirmed != true) return;
