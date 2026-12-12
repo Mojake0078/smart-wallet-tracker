@@ -817,6 +817,23 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
+/// Subscribes to the receiver's queue events, calling [onMessage] for each one.
+///
+/// The native side emits as soon as a message is queued, so the app imports and
+/// refreshes while it is open instead of waiting for a restart. Stream errors
+/// are logged and do not stop the subscription.
+StreamSubscription<dynamic> listenForQueuedSms(
+  Stream<dynamic> events,
+  Future<void> Function() onMessage,
+) {
+  return events.listen(
+    (dynamic _) => unawaited(onMessage()),
+    onError: (Object error) {
+      debugPrint('SMS queue event stream error: $error');
+    },
+  );
+}
+
 /// True when returning to the foreground should drain the SMS queue.
 ///
 /// The receiver only enqueues: while the app runs, nothing drains the queue, so
@@ -826,6 +843,34 @@ bool shouldDrainInboxOnLifecycle(AppLifecycleState state) =>
 
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
+  StreamSubscription<dynamic>? _inboxEventsSubscription;
+  Timer? _inboxPollTimer;
+
+  /// Imports anything the receiver queued, then refreshes the list.
+  Future<void> _importQueuedSms() async {
+    await _drainNativeSmsInbox();
+    if (mounted) await _refreshData();
+  }
+
+  /// Drains the queue every few seconds while the app is in the foreground.
+  ///
+  /// The event channel covers the normal case; this is the fallback for a
+  /// missed or unavailable event, and it is why a queued record still appears
+  /// without the user touching anything. Five seconds keeps a bank message
+  /// feeling immediate without reading the queue file more than twelve times a
+  /// minute.
+  void _startInboxPolling() {
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = Timer.periodic(const Duration(seconds: 5), (Timer _) {
+      if (!mounted) return;
+      unawaited(_importQueuedSms());
+    });
+  }
+
+  void _stopInboxPolling() {
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = null;
+  }
   int _currentIndex = 0;
   List<Map<String, dynamic>> accounts = [];
   List<Map<String, dynamic>> transactions = [];
@@ -911,6 +956,11 @@ class _DashboardScreenState extends State<DashboardScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _inboxEventsSubscription = listenForQueuedSms(
+      const EventChannel('smart_wallet/sms_inbox_events').receiveBroadcastStream(),
+      _importQueuedSms,
+    );
+    _startInboxPolling();
     _initServices();
   }
 
@@ -1011,15 +1061,22 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!shouldDrainInboxOnLifecycle(state)) return;
+    if (!shouldDrainInboxOnLifecycle(state)) {
+      _stopInboxPolling();
+      return;
+    }
     // The receiver wrote the message to the queue while the app was open; import
     // it now and refresh, so it never needs a restart to appear.
-    unawaited(_drainNativeSmsInbox().then((_) => _refreshData()));
+    unawaited(_importQueuedSms());
+    _startInboxPolling();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(_inboxEventsSubscription?.cancel());
+    _inboxEventsSubscription = null;
+    _stopInboxPolling();
     unawaited(_connectivitySubscription?.cancel());
     _connectivitySubscription = null;
     super.dispose();
