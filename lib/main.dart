@@ -4174,8 +4174,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                 isCredit ? 'الحد الائتماني المتاح' : 'رصيد الحساب',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
+                // أبيض صريح مش 70%: على خطوط النقشة الأبيض70 بينزل لـ3.86:1،
+                // والأبيض الصريح 5.98:1 — والاتنين على 11px.
                 style: const TextStyle(
-                    color: Colors.white70, fontSize: 11, height: 1.2),
+                    color: Colors.white, fontSize: 11, height: 1.2),
               ),
               const SizedBox(height: 2),
               FittedBox(
@@ -4211,7 +4213,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
               const SizedBox(width: 10),
               const Text('صالحة حتى',
-                  style: TextStyle(color: Colors.white60, fontSize: 10)),
+                  style: TextStyle(color: Colors.white, fontSize: 10)),
               const SizedBox(width: 4),
               const Text('12/28',
                   textDirection: TextDirection.ltr,
