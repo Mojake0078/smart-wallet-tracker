@@ -365,13 +365,26 @@ void main() {
       expect((accounts.singleWhere((a) => a['bank_name'] == 'CIB')['balance'] as num).toDouble(), 2000);
     });
 
-    test('14a: an unknown sender matches nothing and leaves balances alone', () async {
+    test('14a: one account with that tail attaches even when the sender is unknown', () async {
       final db = await freshDb();
       addTearDown(db.closeForTesting);
       await db.createAccount(bankName: 'My Bank', accountType: 'bank_account', last4: '8899', initialBalance: 2500);
 
       expect(await db.processIncomingSms('MY', 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 8899'), isTrue);
-      expect((await db.getAccounts()).single['balance'], 2500);
+      final account = (await db.getAccounts()).single;
+      expect((account['balance'] as num).toDouble(), 2400);
+      expect((await db.getTransactions()).single['account_id'], account['id']);
+    });
+
+    test('14b: a tail shared by two accounts and an unknown sender stays unlinked', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'NBE', accountType: 'bank_account', last4: '8899', initialBalance: 2500);
+      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: '8899', initialBalance: 500);
+
+      expect(await db.processIncomingSms('MY', 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 8899'), isTrue);
+      final accounts = await db.getAccounts();
+      expect(accounts.every((a) => (a['balance'] as num).toDouble() == (a['bank_name'] == 'NBE' ? 2500 : 500)), isTrue);
       expect((await db.getTransactions()).single['account_id'], isNull);
     });
 
@@ -384,6 +397,86 @@ void main() {
       final account = (await db.getAccounts()).single;
       expect((account['balance'] as num).toDouble(), 900);
       expect((await db.getTransactions()).single['account_id'], account['id']);
+    });
+  });
+
+  group('ربط البطاقة بآخر أرقامها (عيب الجهاز)', () {
+    test('tail: a masked tail on a real card attaches the transaction', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(
+        bankName: 'بطاقة ائتمان',
+        accountType: 'credit_card',
+        last4: '7655',
+        initialBalance: 0,
+      );
+
+      expect(
+        await db.processIncomingSms(
+          'CIB',
+          'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 7655 لدى CARREFOUR',
+        ),
+        isTrue,
+      );
+      final account = (await db.getAccounts()).single;
+      final row = (await db.getTransactions()).single;
+      expect(row['account_id'], account['id']);
+      expect((account['balance'] as num).toDouble(), -250);
+    });
+
+    test('tail: a letter-bearing tail matches regardless of case', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: 'A4B2', initialBalance: 1000);
+
+      expect(
+        await db.processIncomingSms('CIB', 'تم خصم مبلغ 100.00 جم من بطاقتك ***a4b2 لدى BIM'),
+        isTrue,
+      );
+      final account = (await db.getAccounts()).single;
+      expect((account['balance'] as num).toDouble(), 900);
+      expect((await db.getTransactions()).single['account_id'], account['id']);
+    });
+
+    test('tail: a stored lower-case tail still matches an upper-case message', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: 'a4b2', initialBalance: 500);
+
+      expect(
+        await db.processIncomingSms('CIB', 'تم خصم مبلغ 50.00 جم من بطاقتك ***A4B2 لدى BIM'),
+        isTrue,
+      );
+      expect((await db.getAccounts()).single['balance'], 450);
+    });
+
+    test('tail: an unlinked row attaches on the next pass without moving the balance', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      const sms = 'تم خصم مبلغ 250.00 جم من بطاقتك ***7655 لدى CARREFOUR';
+      expect(await db.processIncomingSms('CIB', sms), isTrue);
+      expect((await db.getTransactions()).single['account_id'], isNull);
+
+      await db.createAccount(bankName: 'CIB', accountType: 'credit_card', last4: '7655', initialBalance: 0);
+      expect(await db.linkUnassignedTransactions(), 1);
+
+      final account = (await db.getAccounts()).single;
+      expect((await db.getTransactions()).single['account_id'], account['id']);
+      expect((account['balance'] as num).toDouble(), 0,
+          reason: 'backfill only links; it never re-applies money to a balance');
+      expect(await db.linkUnassignedTransactions(), 0, reason: 'the pass is idempotent');
+    });
+
+    test('tail: a row with no tail stays unlinked and outside the account total', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'NBE', accountType: 'bank_account', last4: '1234', initialBalance: 1000);
+
+      expect(await db.processIncomingSms('NBE', 'تم خصم مبلغ 300.00 جم لدى CARREFOUR'), isTrue);
+      final row = (await db.getTransactions()).single;
+      expect(row['account_id'], isNull);
+      expect(calculateCashBalance(await db.getAccounts()), 1000);
+      expect(await db.linkUnassignedTransactions(), 0);
     });
   });
 
@@ -775,13 +868,16 @@ void main() {
       expect((accounts.singleWhere((a) => a['bank_name'] == 'QNB')['balance'] as num).toDouble(), 2970);
     });
 
-    test('15b: an alias inside another word does not match', () async {
+    test('15b: an alias inside another word does not pick a bank', () async {
       final db = await freshDb();
       addTearDown(db.closeForTesting);
       await db.createAccount(bankName: 'BM', accountType: 'bank_account', last4: '7788', initialBalance: 1000);
-      // ALBM_ALERT contains the letters bm but is not the Banque Misr alias.
+      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: '7788', initialBalance: 2000);
+      // ALBM_ALERT contains the letters bm but is not the Banque Misr alias,
+      // so with two candidates the row stays unlinked instead of guessing.
       expect(await db.processIncomingSms('ALBM_ALERT', 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 7788'), isTrue);
-      expect((await db.getAccounts()).single['balance'], 1000);
+      expect((await db.getTransactions()).single['account_id'], isNull);
+      expect((await db.getAccounts()).every((a) => (a['balance'] as num).toDouble() >= 1000), isTrue);
     });
 
     test('15c: the Banque Misr alias BM does match', () async {

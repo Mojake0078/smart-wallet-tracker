@@ -56,6 +56,13 @@ class ParsedSmsResult {
 }
 
 class EgyptSmsParser {
+  /// Account tails are compared after this normalisation: Arabic-Indic digits
+  /// become ASCII, anything that is not a letter or a digit is dropped, and
+  /// letters are upper-cased so a4b2 and A4B2 are the same tail.
+  static String normalizeTail(String raw) => normalizeTo123(raw)
+      .replaceAll(RegExp(r'[^0-9A-Za-z]'), '')
+      .toUpperCase();
+
   static String normalizeTo123(String input) {
     const digits = {
       '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
@@ -114,15 +121,18 @@ class EgyptSmsParser {
     // The trailing (?!\d) matters: without it the first four digits of a phone
     // number (01098765432) were read as a card suffix, which then blocked the
     // wallet match and left the transaction attached to no account.
+    // A masked tail is not always four digits: cards are also printed as
+    // 7655, a4b2 or A4B2. The lookahead keeps a longer run of characters (a
+    // phone number, a reference) from being read as a tail.
     final cardMatch = RegExp(
-      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(\d{4})(?!\d)',
+      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})([0-9A-Za-z]{4})(?![0-9A-Za-z])',
       caseSensitive: false,
     ).firstMatch(sms) ??
         RegExp(
-          r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
+          r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^0-9A-Za-z]{0,12}([0-9A-Za-z]{4})(?![0-9A-Za-z])',
           caseSensitive: false,
         ).firstMatch(sms);
-    final last4 = cardMatch?.group(1);
+    final last4 = cardMatch == null ? null : normalizeTail(cardMatch.group(1)!);
 
     final cashBalanceMatch = RegExp(
       r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
@@ -421,30 +431,8 @@ class DatabaseService {
 
       Map<String, dynamic>? matchedAccount;
       if (parsed.last4Digits != null) {
-        final matches = await txn.query('accounts',
-            where: 'last4 = ?', whereArgs: [parsed.last4Digits]);
-        final senderKey = sender.toLowerCase();
-        final bankMatches = matches.where((account) {
-          final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-          final hasAlias = (String alias) =>
-              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
-                  .hasMatch(senderKey);
-          if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
-            return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
-          }
-          if (hasAlias('cib') || senderKey.contains('commercial international') || senderKey.contains('التجاري الدولي')) {
-            return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
-          }
-          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || hasAlias('bm')) {
-            return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('بنك مصر') || bank == 'مصر';
-          }
-          if (hasAlias('qnb') || senderKey.contains('qatar national')) return bank.contains('qnb') || bank.contains('قطر');
-          if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) return bank.contains('mashreq') || bank.contains('المشرق');
-          if (bank.isEmpty || senderKey.isEmpty) return false;
-          // Unknown institutions may match only by exact sender/bank name.
-          return bank.trim() == senderKey.trim();
-        }).toList();
-        if (bankMatches.length == 1) matchedAccount = bankMatches.first;
+        final accounts = await txn.query('accounts');
+        matchedAccount = matchAccountByTail(accounts, sender, parsed.last4Digits);
       } else if (parsed.bankCode.contains('VF-CASH') ||
           parsed.bankCode.contains('VODAFONE')) {
         final wallets = await txn.query('accounts',
@@ -490,6 +478,87 @@ class DatabaseService {
             where: 'id = ?', whereArgs: [accountId]);
       }
       return txId > 0;
+    });
+  }
+
+  /// True when [sender] names the institution behind [bankName].
+  static bool bankMatchesSender(String bankName, String sender) {
+    final bank = bankName.toLowerCase();
+    final senderKey = sender.toLowerCase();
+    final hasAlias = (String alias) =>
+        RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)').hasMatch(senderKey);
+    if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
+      return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
+    }
+    if (hasAlias('cib') || senderKey.contains('commercial international') || senderKey.contains('التجاري الدولي')) {
+      return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
+    }
+    if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || hasAlias('bm')) {
+      return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('بنك مصر') || bank == 'مصر';
+    }
+    if (hasAlias('qnb') || senderKey.contains('qatar national')) return bank.contains('qnb') || bank.contains('قطر');
+    if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) return bank.contains('mashreq') || bank.contains('المشرق');
+    if (bank.isEmpty || senderKey.isEmpty) return false;
+    // Unknown institutions may match only by exact sender/bank name.
+    return bank.trim() == senderKey.trim();
+  }
+
+  /// The account whose stored tail is [tail], after normalisation.
+  ///
+  /// One account with that tail is the answer: the tail is what the bank
+  /// printed on the card, and requiring the sender to name the same
+  /// institution left real cards unlinked. When several accounts share the
+  /// tail, the sender has to pick one, and an unclear case stays unlinked
+  /// rather than attaching to a guess.
+  static Map<String, dynamic>? matchAccountByTail(
+    List<Map<String, dynamic>> accounts,
+    String sender,
+    String? tail,
+  ) {
+    final wanted = tail == null ? '' : EgyptSmsParser.normalizeTail(tail);
+    if (wanted.isEmpty) return null;
+    final sameTail = accounts
+        .where((a) => EgyptSmsParser.normalizeTail((a['last4'] ?? '').toString()) == wanted)
+        .toList();
+    if (sameTail.isEmpty) return null;
+    if (sameTail.length == 1) return sameTail.single;
+    final byBank = sameTail
+        .where((a) => bankMatchesSender((a['bank_name'] ?? '').toString(), sender))
+        .toList();
+    return byBank.length == 1 ? byBank.single : null;
+  }
+
+  /// Links transactions that were stored without an account, so rows imported
+  /// before a card existed attach on the next pass instead of staying orphaned.
+  /// It only sets the link: it never re-applies an amount to a balance, because
+  /// the row may have come from a historical inbox import.
+  Future<int> linkUnassignedTransactions() async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'transactions',
+        columns: ['id', 'raw_sms', 'source_sender'],
+        where: 'account_id IS NULL',
+      );
+      if (rows.isEmpty) return 0;
+      final accounts = await txn.query('accounts');
+      var linked = 0;
+      for (final row in rows) {
+        final sender = (row['source_sender'] ?? '').toString();
+        final parsed = EgyptSmsParser.parse(sender, (row['raw_sms'] ?? '').toString());
+        final account = parsed == null
+            ? null
+            : matchAccountByTail(accounts, sender, parsed.last4Digits);
+        if (account == null) continue;
+        await txn.update(
+          'transactions',
+          <String, dynamic>{'account_id': account['id']},
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
+        linked++;
+      }
+      return linked;
     });
   }
 
@@ -943,6 +1012,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _initServices() async {
     await _refreshData();
     await _drainNativeSmsInbox();
+    // A transaction imported before its card existed attaches on this pass.
+    await DatabaseService.instance.linkUnassignedTransactions();
     await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
@@ -979,6 +1050,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Keep the pending batch on disk so it can be retried next launch.
       debugPrint('Native SMS inbox sync failed: $error');
     }
+    await DatabaseService.instance.linkUnassignedTransactions();
     return saved;
   }
 
@@ -1605,6 +1677,13 @@ IconButton(
   }
 
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
+    // A transaction with no account is real money the app cannot place. It is
+    // counted here so the total never looks complete while rows sit unlinked.
+    final unassigned = transactions.where((t) => t['account_id'] == null).toList();
+    final unassignedNet = unassigned.fold<double>(
+      0,
+      (sum, t) => sum + (t['type'] == 'credit' ? 1 : -1) * (t['amount'] as num).toDouble(),
+    );
     // المصاريف بتتجمّع للشهر الحالي بس، زي عنوان الكارت، والفئات من تصنيف
     // الرسائل نفسه. لما مفيش مصاريف الشهر ده الحصص تبقى صفر بدل نسب وهمية.
     final shares = categoryShares(transactions);
@@ -1718,8 +1797,33 @@ IconButton(
   ),
   child: Text(isOnline ? '● متصل (حفظ محلي آمن 100%)' : '● يعمل أوفلاين (آمن 100%)', style: TextStyle(color: (isOnline ? const Color(0xFFBFDBFE) : const Color(0xFFFDE68A)), fontSize: 9, fontWeight: FontWeight.bold)),
 ),
+                  if (unassigned.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withOpacity(0.32),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: const Color(0xFFFDE68A).withOpacity(0.55)),
+                      ),
+                      child: Text(
+                        '● ${unassigned.length} معاملة غير مرتبطة بحساب',
+                        style: const TextStyle(
+                          color: Color(0xFFFDE68A),
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
                 ],
               ),
+              if (unassigned.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'غير المرتبط مش محسوب في الرصيد (صافي ${unassignedNet.toStringAsFixed(0)} ج.م)',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFFFDE68A), fontSize: 10),
+                ),
+              ],
             ],
           ),
         ),

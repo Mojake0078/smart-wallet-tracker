@@ -209,7 +209,7 @@ void main() {
     expect(await db.getTransactions(), hasLength(1));
   });
 
-  test('Banque Misr sender matching requires a distinct bank alias', () async {
+  test('the bank alias decides between two accounts that share a tail', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -218,11 +218,20 @@ void main() {
       last4: '7788',
       initialBalance: 1000,
     );
+    await db.addAccount(
+      bankName: 'CIB',
+      accountType: 'bank_account',
+      last4: '7788',
+      initialBalance: 2000,
+    );
     const sms = 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 7788';
+    // ALBM_ALERT is not the Banque Misr alias, and with two candidates the row
+    // must stay unlinked instead of attaching to a guess.
     expect(await db.processIncomingSms('ALBM_ALERT', sms), isTrue);
-    final afterUnrelatedSender = (await db.getAccounts()).single;
-    expect((afterUnrelatedSender['balance'] as num).toDouble(), 1000);
     expect((await db.getTransactions()).single['account_id'], isNull);
+    final untouched = await db.getAccounts();
+    expect((untouched.singleWhere((a) => a['bank_name'] == 'Banque Misr')['balance'] as num).toDouble(), 1000);
+    expect((untouched.singleWhere((a) => a['bank_name'] == 'CIB')['balance'] as num).toDouble(), 2000);
   });
 
   test('Banque Misr explicit sender alias matches its account', () async {
@@ -241,7 +250,7 @@ void main() {
     expect((await db.getTransactions()).single['account_id'], account['id']);
   });
 
-  test('unknown sender substring cannot select an account', () async {
+  test('one account with that tail is linked even when the sender is unknown', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -251,9 +260,13 @@ void main() {
       initialBalance: 2500,
     );
     const sms = 'تم خصم مبلغ 100.00 جم من حسابك المنتهي 8899';
+    // The tail is what the bank printed on the card. Requiring the sender to
+    // name the same institution left real cards unlinked and the balance at
+    // zero, which is the defect reported from the device.
     expect(await db.processIncomingSms('MY', sms), isTrue);
-    expect((await db.getAccounts()).single['balance'], 2500);
-    expect((await db.getTransactions()).single['account_id'], isNull);
+    final account = (await db.getAccounts()).single;
+    expect((account['balance'] as num).toDouble(), 2400);
+    expect((await db.getTransactions()).single['account_id'], account['id']);
   });
 
   test('unknown institution exact sender name can still match', () async {
