@@ -28,6 +28,36 @@ grab() {
   done
 }
 
+# Launches the app by component and waits for its process. `monkey` returned
+# "Monkey aborted due to error. Events injected: 0" on run #295 and left the
+# gate reading a database that was never created, which reads as a schema
+# failure when it is a launch failure.
+launch_app() {
+  adb shell am force-stop "$PKG"
+  adb shell am start -W -n "$PKG/.MainActivity" 2>&1 | tee -a logs/upgrade/launch.txt || true
+  for _ in $(seq 1 30); do
+    if adb shell pidof "$PKG" 2>/dev/null | grep -q .; then
+      echo "app process is up"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "FAIL: $PKG did not start; see logs/upgrade/launch.txt"
+  return 1
+}
+
+wait_for_db() {
+  for _ in $(seq 1 60); do
+    if adb shell "test -f $DATA/$DB" 2>/dev/null; then
+      echo "database file exists"
+      return 0
+    fi
+    sleep 1
+  done
+  echo "FAIL: $PKG never created $DATA/$DB"
+  return 1
+}
+
 adb root
 adb wait-for-device
 adb shell id | tee logs/upgrade/adbd.txt
@@ -35,8 +65,9 @@ adb shell id | grep -q 'uid=0' || { echo "FAIL: adbd is not root, app data canno
 
 # 1. 1.3.0 on the device, launched once so it creates its own database.
 adb install -r old-1.3.0.apk
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
-sleep 30
+launch_app
+wait_for_db
+sleep 20
 adb shell am force-stop "$PKG"
 grab logs/upgrade/old
 python3 tools/v7_upgrade_check.py old "logs/upgrade/old/$DB"
@@ -55,7 +86,7 @@ grab logs/upgrade/before
 #    this is an ordinary update: the system keeps the data directory and the
 #    app opens the file 1.3.0 wrote. No uninstall, nothing is wiped.
 adb install -r new-v7.apk
-adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
+launch_app
 sleep 45
 adb shell am force-stop "$PKG"
 grab logs/upgrade/after
