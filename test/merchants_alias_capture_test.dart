@@ -105,6 +105,17 @@ void main() {
       }
     });
 
+    // قبل ما نرسم الواجهة: الصفوف اللي اتكتبت فعلاً في القاعدة اللي التطبيق
+    // نفسه بيقرا منها. لو الصفر هنا، المشكلة في الاختبار مش في الصفحة.
+    final List<Map<String, dynamic>>? seededRows =
+        await tester.runAsync(() => db.getTransactions());
+    final List<Map<String, dynamic>>? seededAccounts =
+        await tester.runAsync(() => db.getAccounts());
+    debugPrint('MERCHANTS_SEED rows=${seededRows?.length} '
+        'accounts=${seededAccounts?.length}');
+    expect(seededRows?.length, 5,
+        reason: 'الرسايل الخمسة لازم تكون في القاعدة قبل ما الواجهة تتفتح');
+
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 6; i++) {
       await tester
@@ -131,6 +142,11 @@ void main() {
       await _settle(tester, frames: 4);
       waited++;
     }
+    debugPrint('MERCHANTS_AFTER_WAIT rows_still_in_db='
+        '${(await tester.runAsync(() => db.getTransactions()))?.length} '
+        'waited=$waited');
+    debugPrint('MERCHANTS_TEXTS >>> '
+        '${tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).where((String? d) => d != null && d.trim().isNotEmpty).take(25).join(" || ")}');
     expect(find.text('CARREFOUR EGYPT'), findsWidgets,
         reason: 'الصفحة ما وصلتش لبياناتها في ١٠ ثواني، فاللقطة كانت هتبقى '
             'للصفحة الفاضية بدل قائمة التجار');
