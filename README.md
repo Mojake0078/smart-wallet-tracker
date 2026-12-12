@@ -2,7 +2,7 @@
 
 تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بوضع ليلي ونهاري، وكل بياناتك على تليفونك.
 
-النسخة الحالية: **1.4.0 (5)**.
+النسخة الحالية: **1.5.0 (6)**.
 
 ## التطبيق بيعمل إيه
 
@@ -12,6 +12,9 @@
 - يجمع المصروف بالشهر وبالتصنيف، ويقارن الشهور جنب بعض.
 - يخليك تعدّل اسم التاجر أو نوع العملية أو الحساب، وتحدد المعاملات اللي لسه من غير حساب بإيدك.
 - يزامن الرسائل القديمة مع حساباتك بعد ما تظبطها، ويوريك اللي هيتغيّر قبل ما تحفظ.
+- يعرض رسائل محتاجة مراجعة — اللي مقدرناش نقراها — عشان تسجّلها أو تتجاهلها.
+- يفلتر المعاملات بالحساب، وفيه «من غير حساب» لللي لسه محتاج تحديد.
+- يقفل التطبيق بالبصمة أو رقم سر الجهاز، والأرقام مش بتبان في صورة التطبيقات الأخيرة.
 
 ## بيقرا من فين
 
@@ -39,7 +42,7 @@ flutter build apk --release
 
 ## النسخة
 
-1.4.0 (5). السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات.
+1.5.0 (6). السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات.
 
 ---
 
@@ -47,7 +50,7 @@ flutter build apk --release
 
 An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with a dark and a light theme, and all your data stays on your phone.
 
-Current version: **1.4.0 (5)**.
+Current version: **1.5.0 (6)**.
 
 ## What the app does
 
@@ -57,6 +60,9 @@ Current version: **1.4.0 (5)**.
 - Groups spending by month and by category, and compares months side by side.
 - Lets you edit a transaction's merchant, type or account, and assign the transactions that still have no account by hand.
 - Syncs old messages onto your accounts once you have set them up, and shows what will change before you save.
+- Lists the messages it could not read, so you can record them as a transaction or dismiss them.
+- Filters the transaction list by account, with a «من غير حساب» filter for the ones still unassigned.
+- Locks the app behind the device fingerprint or passcode, and keeps the figures out of the recent-apps preview.
 
 ## What it reads
 
@@ -84,4 +90,4 @@ The screen tests compare reference images in `test/shots` and `test/goldens`, an
 
 ## Version
 
-1.4.0 (5). The full history is in [CHANGELOG.md](CHANGELOG.md), and the same history is inside the app under Settings → عن التطبيق → سجل التغييرات.
+1.5.0 (6). The full history is in [CHANGELOG.md](CHANGELOG.md), and the same history is inside the app under Settings → عن التطبيق → سجل التغييرات.
