@@ -30,7 +30,9 @@ Future<void> _boot(WidgetTester tester) async {
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const app.SmartBankTrackerApp());
-  for (var i = 0; i < 4; i++) {
+  // ست لفّات مش أربعة: الفتح بقى بيقرا إعدادات القفل وعدد رسايل المراجعة
+  // قبل ما الرئيسية تترسم، فالوقت اللي كان كفاية بقى ناقص لفّة.
+  for (var i = 0; i < 6; i++) {
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
     await tester.pump(const Duration(milliseconds: 150));
@@ -97,6 +99,9 @@ void main() {
     final Finder settingsList = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (final String key in <String>[
+      'settings-review-queue',
+      'settings-app-lock',
+      'settings-lock-timeout',
       'settings-contact',
       'settings-crash-log',
       'settings-version',
@@ -115,6 +120,20 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await tester.pump(const Duration(milliseconds: 200));
 
+    // الصف بينزل تحت الشاشة مع كل صف جديد في «بياناتك» أو قسم جديد، فالاختبار
+    // بينزل له بدل ما يفترض إنه ظاهر.
+    final Finder list = find.descendant(
+        of: find.byType(SettingsPage), matching: find.byType(ListView));
+    for (var i = 0;
+        i < 8 && find.byKey(const Key('settings-contact')).evaluate().isEmpty;
+        i++) {
+      await tester.drag(list.first, const Offset(0, -240));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // الصف ممكن يبقى على حرف الشاشة تحت شريط التبويبات، فبنجيبه في النص
+    // الأول وبعدها بندوس عليه.
+    await tester.ensureVisible(find.byKey(const Key('settings-contact')));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.byKey(const Key('settings-contact')));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 120));
