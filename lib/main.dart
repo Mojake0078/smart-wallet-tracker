@@ -2860,6 +2860,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Map<String, dynamic>> transactions = [];
   static const int _txPageSize = 50;
   int _txTotal = 0;
+  /// هل آخر صفحة رجعت مليانة؟ ده اللي بيقول إن فيه صفحات تانية، بدل ما نقارن
+  /// طول القايمة (بعد تصفية العرض) بعدد الصفوف الخام في القاعدة: أي صف مخفي
+  /// كان بيخلي الطول أقل من العدد للأبد، والسطر يفضل موجود وهو مش صحيح.
+  bool _txMorePages = true;
   // شهور القايمة، بتتقرا مع الصفحة الأولى عشان شيت التصفية يفتح فوراً من غير
   // استنّا قاعدة البيانات.
   List<DateTime> _txMonths = <DateTime>[];
@@ -2877,7 +2881,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _unlinkedCount = 0;
   int _simulatedCount = 0;
 
-  bool get _txHasMore => transactions.length < _txTotal;
+  bool get _txHasMore => _txMorePages;
   // تصفية وفرز قائمة «أحدث المعاملات»: عرض فوق اللي متحمّل، مفيش جدول جديد.
   // الافتراضي: كل الشهور، كل الأنواع، الأحدث أولاً. مفيش حاجة مخفية من غير ما
   // المستخدم يطلب، عشان قائمة فاضية في أول الشهر ما تتفهمش إن الرسايل ضاعت.
@@ -3292,6 +3296,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           }
           accounts = loadedAccounts;
           transactions = loadedTxs;
+          _txMorePages = loadedTxs.length >= _txPageSize;
           reviewCount = pendingReview;
           rulesCount = learnedRules;
           _txTotal = total;
@@ -4264,6 +4269,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       setState(() {
         transactions = rows;
         _txTotal = total;
+        _txMorePages = rows.length >= _txPageSize;
       });
     } catch (error) {
       debugPrint('TX_PAGE_FAILED >>> $error');
@@ -4288,6 +4294,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!mounted) return;
       setState(() {
         transactions = <Map<String, dynamic>>[...transactions, ...rows];
+        _txMorePages = rows.length >= _txPageSize;
       });
     } catch (error) {
       debugPrint('TX_PAGE_MORE_FAILED >>> $error');
