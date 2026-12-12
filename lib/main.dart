@@ -235,7 +235,7 @@ class DatabaseService {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 2,
+      version: 3,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -276,13 +276,17 @@ class DatabaseService {
             source_sender TEXT,
             received_at TEXT,
             dedupe_key TEXT UNIQUE,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            balance_applied INTEGER NOT NULL DEFAULT 0
           )
         ''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
           await migrateV1ToV2(db);
+        }
+        if (oldVersion < 3) {
+          await migrateV2ToV3(db);
         }
       },
   );
@@ -316,6 +320,16 @@ class DatabaseService {
   Future<void> closeForTesting() async {
     await _database?.close();
     _database = null;
+  }
+
+  /// Adds the applied flag without touching a single row: every existing
+  /// transaction starts at 0, so no balance moves during the upgrade and
+  /// running the old code against the new file still works.
+  @visibleForTesting
+  static Future<void> migrateV2ToV3(DatabaseExecutor db) async {
+    await db.execute(
+      'ALTER TABLE transactions ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0',
+    );
   }
 
   @visibleForTesting
@@ -442,6 +456,10 @@ class DatabaseService {
       }
       // No account suffix means no automatic balance mutation: do not guess.
 
+      // Only the explicit historical inbox-sync path skips balance mutation.
+      // A delayed live SMS must still be applied; event age alone cannot tell
+      // whether its effect is already reflected in the current balance.
+      final appliesMoney = matchedAccount != null && !isHistoricalImport;
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
         'title': parsed.merchant,
@@ -453,27 +471,20 @@ class DatabaseService {
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
         'created_at': arrivalTime.toIso8601String(),
+        // Recorded at insert time, so a later pass can tell an already
+        // applied row from one that never touched a balance.
+        'balance_applied': appliesMoney ? 1 : 0,
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
-      // Only the explicit historical inbox-sync path skips balance mutation.
-      // A delayed live SMS must still be applied; event age alone cannot tell
-      // whether its effect is already reflected in the current balance.
-      if (matchedAccount != null && !isHistoricalImport) {
+      if (appliesMoney) {
         final accountId = matchedAccount['id'] as int;
-        final current = (matchedAccount['balance'] as num).toDouble();
-        final isCreditCard = matchedAccount['account_type'] == 'credit_card';
-        var updated = current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
-        if (isCreditCard && parsed.newAvailableCredit != null &&
-            parsed.newAvailableCredit! >= 0) {
-          updated = parsed.newAvailableCredit!;
-        } else if (!isCreditCard && parsed.newBalance != null &&
-            parsed.newBalance! >= 0) {
-          // Accept the SMS balance only when it closely agrees with the
-          // balance derived from this transaction. A broad amount-based
-          // tolerance can silently import stale balances from old messages.
-          final diff = (parsed.newBalance! - updated).abs();
-          if (diff <= 5.0) updated = parsed.newBalance!;
-        }
+        final updated = balanceAfter(
+          matchedAccount,
+          parsed.amount,
+          parsed.type,
+          newBalance: parsed.newBalance,
+          newAvailableCredit: parsed.newAvailableCredit,
+        );
         await txn.update('accounts', {'balance': updated},
             where: 'id = ?', whereArgs: [accountId]);
       }
@@ -501,6 +512,29 @@ class DatabaseService {
     if (bank.isEmpty || senderKey.isEmpty) return false;
     // Unknown institutions may match only by exact sender/bank name.
     return bank.trim() == senderKey.trim();
+  }
+
+  /// The balance [account] reaches when [amount] of [type] is applied, with
+  /// the same rules the import path uses: an explicit credit limit wins on a
+  /// credit card, and a bank balance is accepted only when it closely agrees
+  /// with the derived balance.
+  static double balanceAfter(
+    Map<String, dynamic> account,
+    double amount,
+    String type, {
+    double? newBalance,
+    double? newAvailableCredit,
+  }) {
+    final current = (account['balance'] as num).toDouble();
+    final isCreditCard = account['account_type'] == 'credit_card';
+    var updated = current + (type == 'credit' ? amount : -amount);
+    if (isCreditCard && newAvailableCredit != null && newAvailableCredit >= 0) {
+      updated = newAvailableCredit;
+    } else if (!isCreditCard && newBalance != null && newBalance >= 0) {
+      final diff = (newBalance - updated).abs();
+      if (diff <= 5.0) updated = newBalance;
+    }
+    return updated;
   }
 
   /// The account whose stored tail is [tail], after normalisation.
@@ -559,6 +593,119 @@ class DatabaseService {
         linked++;
       }
       return linked;
+    });
+  }
+
+  /// Applies every linked transaction that never touched a balance, oldest
+  /// event first, and marks each one in the same database transaction that
+  /// moves the money. The guarded UPDATE is the guarantee: a row is applied
+  /// exactly once even if two passes run at the same time, because only the
+  /// pass whose UPDATE reports one changed row goes on to move the balance.
+  Future<int> applyUnappliedTransactions() async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'transactions',
+        columns: <String>[
+          'id', 'account_id', 'type', 'amount', 'raw_sms', 'source_sender',
+          'received_at', 'created_at',
+        ],
+        where: 'balance_applied = 0 AND account_id IS NOT NULL',
+        orderBy: 'COALESCE(received_at, created_at) ASC, id ASC',
+      );
+      var applied = 0;
+      for (final row in rows) {
+        final accountId = row['account_id'] as int;
+        final accounts = await txn.query('accounts',
+            where: 'id = ?', whereArgs: [accountId], limit: 1);
+        if (accounts.isEmpty) continue;
+        final parsed = EgyptSmsParser.parse(
+          (row['source_sender'] ?? '').toString(),
+          (row['raw_sms'] ?? '').toString(),
+        );
+        final marked = await txn.rawUpdate(
+          'UPDATE transactions SET balance_applied = 1 '
+          'WHERE id = ? AND balance_applied = 0',
+          <Object?>[row['id']],
+        );
+        if (marked != 1) continue;
+        final updated = balanceAfter(
+          accounts.single,
+          (row['amount'] as num).toDouble(),
+          row['type'].toString(),
+          newBalance: parsed?.newBalance,
+          newAvailableCredit: parsed?.newAvailableCredit,
+        );
+        await txn.update('accounts', <String, dynamic>{'balance': updated},
+            where: 'id = ?', whereArgs: [accountId]);
+        applied++;
+      }
+      return applied;
+    });
+  }
+
+  /// Moves one transaction to another account (or to no account), taking its
+  /// money off the old account first so the amount is never counted twice.
+  /// Moving to no account leaves the row unapplied and ready for a later pass.
+  Future<bool> reassignTransaction(int transactionId, int? newAccountId) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query('transactions',
+          where: 'id = ?', whereArgs: [transactionId], limit: 1);
+      if (rows.isEmpty) return false;
+      final row = rows.single;
+      final oldAccountId = (row['account_id'] as num?)?.toInt();
+      if (oldAccountId == newAccountId) return true;
+
+      final amount = (row['amount'] as num).toDouble();
+      final type = row['type'].toString();
+      final wasApplied = ((row['balance_applied'] as num?)?.toInt() ?? 0) == 1;
+      final effect = type == 'credit' ? amount : -amount;
+
+      if (wasApplied && oldAccountId != null) {
+        final oldRows = await txn.query('accounts',
+            where: 'id = ?', whereArgs: [oldAccountId], limit: 1);
+        if (oldRows.isNotEmpty) {
+          final reverted =
+              (oldRows.single['balance'] as num).toDouble() - effect;
+          await txn.update('accounts', <String, dynamic>{'balance': reverted},
+              where: 'id = ?', whereArgs: [oldAccountId]);
+        }
+      }
+
+      if (newAccountId == null) {
+        await txn.update(
+          'transactions',
+          <String, dynamic>{'account_id': null, 'balance_applied': 0},
+          where: 'id = ?',
+          whereArgs: [transactionId],
+        );
+        return true;
+      }
+
+      final newRows = await txn.query('accounts',
+          where: 'id = ?', whereArgs: [newAccountId], limit: 1);
+      if (newRows.isEmpty) return false;
+      final parsed = EgyptSmsParser.parse(
+        (row['source_sender'] ?? '').toString(),
+        (row['raw_sms'] ?? '').toString(),
+      );
+      final updated = balanceAfter(
+        newRows.single,
+        amount,
+        type,
+        newBalance: parsed?.newBalance,
+        newAvailableCredit: parsed?.newAvailableCredit,
+      );
+      await txn.update('accounts', <String, dynamic>{'balance': updated},
+          where: 'id = ?', whereArgs: [newAccountId]);
+      await txn.update(
+        'transactions',
+        <String, dynamic>{'account_id': newAccountId, 'balance_applied': 1},
+        where: 'id = ?',
+        whereArgs: [transactionId],
+      );
+      return true;
     });
   }
 
@@ -672,6 +819,7 @@ class DatabaseService {
                 'received_at': receivedAtText,
                 'dedupe_key': generatedDedupeKey,
                 'created_at': (tx['created_at'] ?? receivedAtText).toString(),
+                'balance_applied': (tx['balance_applied'] as num?)?.toInt() ?? 0,
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
