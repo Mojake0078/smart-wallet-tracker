@@ -7,6 +7,7 @@ class AccountSyncAccount {
     required this.name,
     required this.last4,
     required this.isCreditCard,
+    this.balanceKnown = true,
     required this.balance,
     required this.delta,
     required this.transactionNet,
@@ -17,6 +18,7 @@ class AccountSyncAccount {
   final String name;
   final String last4;
   final bool isCreditCard;
+  final bool balanceKnown;
   final double balance;
   final double delta;
   // Net of recorded transactions after the proposed links, not a balance.
@@ -24,8 +26,17 @@ class AccountSyncAccount {
   final int links;
 
   double get proposedBalance => balance + delta;
-  List<Object> get snapshot =>
-      [id, name, last4, isCreditCard, balance, delta, transactionNet, links];
+  List<Object> get snapshot => [
+        id,
+        name,
+        last4,
+        isCreditCard,
+        balanceKnown,
+        balance,
+        delta,
+        transactionNet,
+        links
+      ];
 }
 
 class AccountSyncPreview {

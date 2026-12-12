@@ -164,7 +164,7 @@ void main() {
           '6520');
     });
 
-    test('the transaction lands on the 3091 account and moves its balance', () async {
+    test('the transaction lands on 3091 without guessing its credit limit', () async {
       await db.addAccount(
           bankName: 'CIB',
           accountType: 'credit_card',
@@ -181,11 +181,10 @@ void main() {
           accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '3091');
       final Map<String, dynamic> other =
           accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '1234');
-      // الرصيد بيتحرك على صاحب 3091. المبلغ النهائي بيحكمه منطق الرصيد في
-      // التطبيق (الرسالة بتقول المتاح 4,750)، فالمهم هنا إنه اتحرك على الحساب
-      // الصح، مش الرقم بعينه.
-      expect((right['balance'] as num).toDouble(), isNot(48759.50),
-          reason: 'الرصيد بيتحرك على صاحب 3091');
+      // The message states a cash balance, not a credit limit. The row
+      // still attaches to 3091 without inventing an available-credit figure.
+      expect(right['balance'], 48759.50);
+      expect(right['credit_checked_at_ms'], isNull);
       expect((other['balance'] as num).toDouble(), 1000.00,
           reason: 'حساب 1234 مايتلمسش');
       final Map<String, dynamic> tx = (await db.getTransactions()).single;
