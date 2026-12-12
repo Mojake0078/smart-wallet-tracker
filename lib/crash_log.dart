@@ -16,8 +16,11 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
-/// إصدار التطبيق اللي بيتكتب في كل سطر — بيتحدّث مع pubspec.
-const String kAppVersion = '1.0.0+1';
+import 'app_info.dart' as info;
+
+/// إصدار التطبيق اللي بيتكتب في كل سطر. مصدره app_info.dart زي شاشة الإعدادات،
+/// مش رقم تاني بيتكتب هنا ويفضل قديم.
+final String kAppVersion = '${info.kAppVersion}+${info.kAppBuild}';
 
 /// أقصى حجم للسجل. لما يوصل له بنحتفظ بأحدث نص ونسيب الأقدم.
 const int kMaxCrashLogBytes = 200 * 1024;
