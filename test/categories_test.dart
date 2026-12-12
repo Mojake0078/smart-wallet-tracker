@@ -41,21 +41,76 @@ void main() {
     expect(categoryFor('مصاريف عامة').id, 'other');
   });
 
-  test('the ids are the agreed canonical set, in order', () {
-    // القائمة المتفق عليها مع مسار المالية (ترحيل v3). الترتيب جزء من العقد.
+  test('the registry is the 51-concept union, in order', () {
+    // اتحاد قوائم HomeSum وORA وSAY بعد حذف المكرر: 45 مصروف + 6 دخل
+    // (خمسة مسمّاة، و«دخل» العام اللي المحلّل بيرجّعه).
     expect(kCategories.map((AppCategory c) => c.id).toList(), <String>[
       'food',
+      'restaurants',
+      'coffee',
       'transport',
-      'bills',
-      'internet_mobile',
+      'fuel',
+      'car',
+      'maintenance',
       'shopping',
+      'clothing',
+      'furniture',
+      'electronics',
+      'bills',
+      'utilities',
+      'rent',
+      'internet_mobile',
+      'subscriptions',
+      'installments',
+      'home',
       'health',
+      'pharmacy',
+      'sports',
       'education',
+      'kids',
       'entertainment',
+      'travel',
+      'personal_care',
+      'work',
+      'business',
+      'home_help',
+      'pets',
+      'gifts',
+      'insurance',
+      'taxes_fees',
+      'loans',
+      'savings',
+      'investment',
       'transfers',
-      'income',
+      'mobile_wallet',
+      'atm_withdrawal',
+      'card_payment',
+      'charity',
+      'zakat',
+      'gam3eya',
+      'family',
       'other',
+      'salary',
+      'freelance',
+      'bonus',
+      'cashback',
+      'refund',
+      'income',
     ]);
+    expect(kCategories.length, 51);
+    expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.expense).length, 45);
+    expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.income).length, 6);
+  });
+
+  test('food and restaurants stay two top-level rows, as he asked', () {
+    final AppCategory food = categoryById('food');
+    final AppCategory restaurants = categoryById('restaurants');
+    expect(food.nameAr, 'أكل');
+    expect(restaurants.nameAr, 'مطاعم');
+    expect(food.id, isNot(restaurants.id));
+    // المرجع بيحطهم تحت «أكل»، والمنتقي بيعرضهم مسطّحين.
+    expect(restaurants.parent, 'food');
+    expect(food.parent, isNull);
   });
 
   test('unknown or empty text falls back to other instead of throwing', () {
@@ -63,6 +118,6 @@ void main() {
     expect(categoryFor('').id, 'other');
     expect(categoryFor('حاجة غريبة خالص').id, 'other');
     expect(categoryById('nope').id, 'other');
-    expect(categoryById('food').nameEn, 'Food & dining');
+    expect(categoryById('food').nameEn, 'Food');
   });
 }
