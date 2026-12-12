@@ -21,6 +21,7 @@ class SettingsPage extends StatelessWidget {
     this.onUnlinkedTransactions,
     this.reviewCount = 0,
     this.onReviewMessages,
+    this.onReparseAll,
     this.rulesCount = 0,
     this.onCategoryRules,
     this.lock,
@@ -40,6 +41,9 @@ class SettingsPage extends StatelessWidget {
   /// اللي من غير حساب.
   final int reviewCount;
   final VoidCallback? onReviewMessages;
+
+  /// «إعادة قراءة كل الرسائل»: بتعيد تحليل النص الخام المحفوظ بالبارسر الحالي.
+  final VoidCallback? onReparseAll;
 
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها من تعديلاته.
   final int rulesCount;
@@ -342,6 +346,18 @@ class SettingsPage extends StatelessWidget {
                   : '$reviewCount رسالة المحلّل ما قدرش يقراها'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onReviewMessages,
+            ),
+          ],
+          if (onReparseAll != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-reparse-all'),
+              leading: const Icon(Icons.refresh, color: Color(0xFF10B981)),
+              title: const Text('إعادة قراءة كل الرسائل'),
+              subtitle: const Text(
+                  'بتقرا الرسايل المحفوظة بالبارسر الحالي وتصلّح اللي بقى يتقرا أحسن'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onReparseAll,
             ),
           ],
         ]),
