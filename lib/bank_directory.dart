@@ -32,7 +32,7 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
   BankEntry(5, <String>['INDUSTRIAL DEVELOPMENT BANK', 'IDB'], 'بنك التنمية الصناعية', 'IDB'),
   BankEntry(6, <String>['BANQUE DU CAIRE', 'BDC'], 'بنك القاهرة', 'BDC'),
   BankEntry(7, <String>['THE UNITED BANK', 'UNITED BANK'], 'المصرف المتحد', 'UB'),
-  BankEntry(8, <String>['BANK OF ALEXANDRIA', 'ALEXBANK'], 'بنك الإسكندرية', 'ALX'),
+  BankEntry(8, <String>['BANK OF ALEXANDRIA', 'ALEXBANK', 'ALEX BANK'], 'بنك الإسكندرية', 'ALX'),
   BankEntry(9, <String>['MIDBANK'], 'ميد بنك', 'MID'),
   BankEntry(10, <String>['COMMERCIAL INTERNATIONAL BANK', 'CIB'], 'البنك التجاري الدولي - مصر', 'CIB'),
   BankEntry(11, <String>['ATTIJARIWAFA', 'ATTIJARI WAFA BANK'], 'التجاري وفا بنك إيجيبت', 'AWB'),
