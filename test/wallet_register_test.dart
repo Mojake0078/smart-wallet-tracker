@@ -18,6 +18,12 @@ void main() {
       expect(bankEntryFor('ميزة')?.number, 106);
     });
 
+    test('Alex Bank with a space still finds the bank', () {
+      expect(bankEntryFor('Alex Bank')?.number, 8);
+      expect(bankEntryFor('ALEX BANK')?.number, 8);
+      expect(bankEntryFor('AlexBank')?.number, 8);
+    });
+
     test('a short bank word finds its bank', () {
       // «أهلي» اختصار بيتكتب كل يوم، والبنوك بتتجرب قبل المحافظ.
       expect(bankEntryFor('أهلي')?.number, 2);
