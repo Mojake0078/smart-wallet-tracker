@@ -1102,8 +1102,69 @@ class DatabaseService implements InboxImportStore {
     };
   }
 
+  /// أثر المعاملة على رصيد الحساب اللي هي متسجلة عليه: الداخل بيزوّد،
+  /// والمصروف بينقص. والحركة اللي المستخدم عاملها «تحويل» بين حساباته مش
+  /// معروف منها ناحية الحساب ده لوحده، فبتتساب زي ما هي بدل ما تتخمّن.
+  static double balanceEffectOf(String type, double amount) {
+    if (type == 'credit') return amount;
+    if (type == 'transfer') return 0.0;
+    return -amount;
+  }
+
+  static Future<void> _shiftBalance(
+      DatabaseExecutor db, int accountId, double delta) async {
+    if (delta == 0) return;
+    await db.rawUpdate('UPDATE accounts SET balance = balance + ? WHERE id = ?',
+        <Object?>[delta, accountId]);
+  }
+
+  /// بيكتب الحقول اللي اتغيّرت، وبيحرّك الرصيد معاها.
+  ///
+  /// المعاملة اللي بتستقر على حساب هي فلوس الحساب ده خدها أو دفعها. كتابة
+  /// الصف لوحده كانت بتسيب الحساب على رقم مش شايف المعاملة: الرسالة في القائمة
+  /// والحساب زي ما هو. فالأثر القديم بيترجع والأثر الجديد بيتحسب، جوّه نفس
+  /// الترانزاكشن اللي بيكتب الصف.
+  Future<void> _writeTransactionFields(
+      int transactionId, Map<String, Object?> values) async {
+    if (values.isEmpty) return;
+    final db = await database;
+    await db.transaction((txn) async {
+      final List<Map<String, Object?>> rows = await txn.query(
+        'transactions',
+        columns: <String>['account_id', 'type', 'amount'],
+        where: 'id = ?',
+        whereArgs: <Object?>[transactionId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return;
+      final Map<String, Object?> row = rows.first;
+      final int? oldAccount = row['account_id'] as int?;
+      final String oldType = (row['type'] ?? 'debit').toString();
+      final double amount = (row['amount'] as num?)?.toDouble() ?? 0.0;
+      final int? newAccount = values.containsKey('account_id')
+          ? values['account_id'] as int?
+          : oldAccount;
+      final String newType =
+          values['type'] == null ? oldType : values['type'].toString();
+
+      await txn.update('transactions', values,
+          where: 'id = ?', whereArgs: <Object?>[transactionId]);
+
+      final bool accountMoved = oldAccount != newAccount;
+      final bool typeMoved = newType != oldType;
+      if (!accountMoved && !typeMoved) return;
+      if (oldAccount != null) {
+        await _shiftBalance(txn, oldAccount, -balanceEffectOf(oldType, amount));
+      }
+      if (newAccount != null) {
+        await _shiftBalance(txn, newAccount, balanceEffectOf(newType, amount));
+      }
+    });
+  }
+
   /// تعديل حقول معاملة واحدة. بيتبعت اللي اتغيّر بس، و`clearAccount` بتفصل
-  /// المعاملة عن الحساب. مش بتلمس رصيد أي حساب: الرصيد جاي من رسالة البنك.
+  /// المعاملة عن الحساب. ولمّا الحساب أو النوع يتغيّر، الرصيد بيتحرّك معاهم:
+  /// المعاملة اللي على حساب لازم تبان في رصيده.
   Future<void> updateTransactionFields(
     int transactionId, {
     String? type,
@@ -1125,10 +1186,7 @@ class DatabaseService implements InboxImportStore {
     if (category != null && category.trim().isNotEmpty) {
       values['category'] = category.trim();
     }
-    if (values.isEmpty) return;
-    final db = await database;
-    await db.update('transactions', values,
-        where: 'id = ?', whereArgs: <Object?>[transactionId]);
+    await _writeTransactionFields(transactionId, values);
   }
 
   /// إرجاع معاملة لحالتها قبل التعديل: بيكتب الحقول الأربعة زي ما كانت بالظبط،
@@ -1141,18 +1199,12 @@ class DatabaseService implements InboxImportStore {
     required String category,
     required int? accountId,
   }) async {
-    final db = await database;
-    await db.update(
-      'transactions',
-      <String, Object?>{
-        'type': type,
-        'title': title,
-        'category': category,
-        'account_id': accountId,
-      },
-      where: 'id = ?',
-      whereArgs: <Object?>[transactionId],
-    );
+    await _writeTransactionFields(transactionId, <String, Object?>{
+      'type': type,
+      'title': title,
+      'category': category,
+      'account_id': accountId,
+    });
   }
 }
 
