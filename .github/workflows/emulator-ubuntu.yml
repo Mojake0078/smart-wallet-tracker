@@ -262,6 +262,12 @@ jobs:
           flutter pub get
 
       - name: Build the test-menu release APK
+        # TESTMENU_SIGNING يخلّي gradle يوقّع بمفتاح android/test-signing/testmenu.jks
+        # الثابت بدل debug.keystore اللي بيتولّد من جديد كل رن، فنسخ الاختبار
+        # تركّب فوق بعضها. المفتاح ده لنسخ الاختبار بس وممنوع يوقّع أي حاجة
+        # بتتشحن: البناء العادي مالوش علاقة بالمتغير ده.
+        env:
+          TESTMENU_SIGNING: 'true'
         run: flutter build apk --release --dart-define=SHOW_TEST_MENU=true
 
       - name: Prove the menu is inside this APK
@@ -286,6 +292,9 @@ jobs:
           rm -rf unz
           ls -l out
           sha256sum out/*.apk | tee out/sha256.txt
+          # التوقيع نفسه لازم يبان في اللوج، مش في كلامي.
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs \
+            "out/smart-wallet-TESTMENU-${SHORT}.apk" | tee out/signing.txt || true
 
       - name: Upload the test-menu APK
         uses: actions/upload-artifact@v4
