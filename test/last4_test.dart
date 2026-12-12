@@ -117,7 +117,9 @@ void main() {
           reason: 'آخر قناع وراه رقمين: الرقم مش معروف، ومانخمّنش');
       expect(maskedTailLast4('667XXX67XXX07'), isNull);
       expect(maskedTailLast4('987XXX76XXX06'), isNull);
-      expect(maskedTailLast4('XXX005'), isNull);
+      // تلات أرقام ظاهرة = أول خانة من الأربع نفسها مقنّعة، فالذيل «X005».
+      // ده قرار متفق عليه مع صاحب التطبيق: القناع بيفضل ظاهر بدل ما نخمّن رقم.
+      expect(maskedTailLast4('XXX005'), 'X005');
       expect(maskedTailLast4('XXX 12345'), isNull,
           reason: 'خمسة أرقام بعد القناع مش آخر أربعة');
       expect(maskedTailLast4('1234'), isNull, reason: 'مفيش قناع أصلاً');

@@ -119,6 +119,9 @@ class ParsedSmsResult {
   final String? reference;
   final double? newBalance;
   final double? newAvailableCredit;
+  /// رقم الطرف التاني في تحويل محفظة (فودافون كاش وأخواتها). الرقم ده مش رقم
+  /// حسابه، فمابيتطابقش بيه حساب ومابيتحسبش عليه رصيد: بيتعرض بس.
+  final String? counterparty;
   /// عنوان الصف: اسم تاجر سمّته الرسالة، أو نوع العملية لما الرسالة ما تسمّي حد.
   final String merchant;
   final String category;
@@ -138,11 +141,21 @@ class ParsedSmsResult {
     this.reference,
     this.newBalance,
     this.newAvailableCredit,
+    this.counterparty,
     required this.merchant,
     required this.category,
     this.operation = OperationKind.merchant,
     required this.normalizedRawSms,
   });
+}
+
+/// آخر أربع أرقام من رقم الطرف التاني في تحويل محفظة. الرقم ده مش رقم حسابه،
+/// فبيتعرض كذيل الطرف التاني بدل ما الصف يقول «مش مقروء» والرسالة فيها رقم.
+String? walletTailFromRow(Map<String, dynamic> row) {
+  final String digits =
+      RegExp(r'\d{7,}').firstMatch('${row['counterparty'] ?? ''}')?.group(0) ??
+          '';
+  return digits.length >= 4 ? digits.substring(digits.length - 4) : null;
 }
 
 class EgyptSmsParser {
@@ -211,6 +224,29 @@ class EgyptSmsParser {
     // to twelve non-digits), so on «من حسابك 1234XXXXXXX3091» they returned the
     // leading 1234 while the account's real tail is 3091 — the transaction then
     // landed on the wrong account and moved its balance.
+    // تحويل محفظة: الرسالة بتقول «لرقم 01xxxxxxxxx» والفلوس بتخرج من محفظته.
+    // الرقم ده المستلم مش حسابه، فبيتخزن كطرف تاني وذيله بيتعرض، ومابيتستخدمش
+    // في مطابقة الحساب.
+    // المحفظة بتتعرف من نص الرسالة ومن المرسل: رسالة فودافون كاش ممكن تكون
+    // كتبت «لرقم» بس من غير كلمة محفظة.
+    final bool walletMessage = RegExp(
+      r'(محفظة|فودافون كاش|اتصالات كاش|اورنج كاش|we\s*pay|فوري|vodafone\s*cash|etisalat\s*cash|orange\s*cash)',
+      caseSensitive: false,
+    ).hasMatch(sms) ||
+        RegExp(r'(vodafone|vf-?cash|etisalat|orange\s*cash|we\s*pay|فودافون|اتصالات|اورنج)',
+                caseSensitive: false)
+            .hasMatch(sender);
+    final RegExpMatch? walletNumberMatch = walletMessage
+        ? (RegExp(r'(?:لرقم|إلى|الى|من|to|from)\s*(?:ال)?رقم\s*:?\s*(01[0125]\d{8})',
+                caseSensitive: false).firstMatch(sms) ??
+            RegExp(r'(01[0125]\d{8})').firstMatch(sms))
+        : null;
+    final String? walletNumber = walletNumberMatch == null
+        ? null
+        : (walletNumberMatch.groupCount >= 1
+            ? (walletNumberMatch.group(1) ?? walletNumberMatch.group(0))
+            : walletNumberMatch.group(0));
+
     final bool masked = hasMaskedTail(sms);
     final RegExpMatch? cardMatch = masked
         ? null
@@ -273,6 +309,7 @@ class EgyptSmsParser {
       type: type,
       namedParty: namedParty,
       ownAccountTransfer: ownAccountTransfer,
+      walletNumber: walletNumber,
     );
     final String merchant = label.title;
 
@@ -326,6 +363,7 @@ class EgyptSmsParser {
       reference: reference,
       newBalance: newBalance,
       newAvailableCredit: newAvailableCredit,
+      counterparty: walletNumber,
       merchant: merchant,
       category: category,
       operation: label.kind,
@@ -393,7 +431,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 11,
+      version: 12,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -415,7 +453,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             account_type TEXT NOT NULL,
             last4 TEXT NOT NULL,
             balance REAL NOT NULL,
-            closed_at TEXT
+            closed_at TEXT,
+            wallet_number TEXT
           )
         ''');
 
@@ -447,7 +486,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             manual_account_choice INTEGER NOT NULL DEFAULT 0,
             sync_balance_excluded INTEGER NOT NULL DEFAULT 0,
             category_rule TEXT,
-            account_tail TEXT
+            account_tail TEXT,
+            counterparty TEXT
           )
         ''');
         await _createSimulationProvenance(db);
@@ -492,6 +532,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           // إضافة: الصفوف القديمة NULL وبتكمل بعرض رقم الحساب المرتبط.
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN account_tail TEXT');
+        }
+        if (oldVersion < 12) {
+          // رقم الطرف التاني في تحويل المحفظة، ورقم محفظته هو على الحساب.
+          // الاتنين إضافة: الصفوف والحسابات القديمة NULL وبتكمل زي ما هي.
+          await db.execute(
+              'ALTER TABLE transactions ADD COLUMN counterparty TEXT');
+          await db.execute(
+              'ALTER TABLE accounts ADD COLUMN wallet_number TEXT');
         }
         if (oldVersion < 10) {
           // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
@@ -1112,6 +1160,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     required String accountType,
     required String last4,
     required double initialBalance,
+    String? walletNumber,
   }) async {
     final db = await database;
     final normalizedLast4 = normalizeLast4(last4);
@@ -1131,6 +1180,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'account_type': accountType,
         'last4': normalizedLast4,
         'balance': initialBalance,
+        'wallet_number': walletNumber,
       });
     }
   }
@@ -1408,6 +1458,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'category_rule': appliedRule,
         'raw_sms': parsed.normalizedRawSms,
         'account_tail': parsed.last4Digits,
+        'counterparty': parsed.counterparty,
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
@@ -1432,6 +1483,15 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         if (isCreditCard && parsed.newAvailableCredit != null &&
             parsed.newAvailableCredit! >= 0) {
           updated = parsed.newAvailableCredit!;
+        } else if (!isCreditCard &&
+            matchedAccount['account_type'] == 'wallet' &&
+            parsed.newBalance != null &&
+            parsed.newBalance! >= 0) {
+          // المحفظة بتقول رصيدها هي في نفس الرسالة («رصيدك الحالي في فودافون
+          // كاش هو 1,499»)، وده مرجع مباشر مش استنتاج: بياخده زي ما هو، زي
+          // لقطة رصيد البطاقة. شرط الاتفاق (±5) للبنوك بس، لأن رصيد البنك في
+          // الرسالة ممكن يكون قديم لو الرسالة اتأخرت.
+          updated = parsed.newBalance!;
         } else if (!isCreditCard && parsed.newBalance != null &&
             parsed.newBalance! >= 0) {
           // Accept the SMS balance only when it closely agrees with the
@@ -5035,8 +5095,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                 : '${two(when.day)}/${two(when.month)}/${when.year}',
             timeText:
                 when == null ? null : '${two(when.hour)}:${two(when.minute)}',
-            last4: messageTail ?? account?['last4']?.toString(),
-            noAccountNumber: messageTail == null && account == null,
+            // ذيل المحفظة هو رقم الطرف التاني، وبيتعرض بدل «مش مقروء» لأن
+            // الرسالة فيها رقم فعلاً.
+            last4: messageTail ??
+                walletTailFromRow(current) ??
+                account?['last4']?.toString(),
+            noAccountNumber: messageTail == null &&
+                walletTailFromRow(current) == null &&
+                account == null,
             rawText: (current['raw_sms'] ?? '').toString(),
           );
 

@@ -43,6 +43,10 @@ enum OperationKind {
   /// في نص الرسالة.
   instaPayTransfer,
 
+  /// تحويل رايح لمحفظة موبايل (فودافون كاش وأخواتها). الرقم هنا رقم المحفظة
+  /// اللي الفلوس رايحة لها، مش رقم حسابه.
+  walletTransfer,
+
   /// خصم من غير أي اسم.
   unnamedDebit,
 
@@ -76,6 +80,10 @@ String depositFromNumberLabel(String number) => 'إيداع من $number';
 String transferToNumberLabel(String number) => 'تحويل إلى $number';
 String utilityBillLabel(String utility) => 'فاتورة $utility';
 
+/// تحويل لمحفظة موبايل. الكلمة «محفظة» هي اللي بتقول إن الرقم محفظة مش تاجر،
+/// فالصف ما يسميهوش «التاجر».
+String walletTransferLabel(String number) => 'تحويل إلى محفظة $number';
+
 /// التصنيفات اللي بتتخزن بالنص ده بترجع لتصنيفها في السجل عن طريق الاسم العربي
 /// نفسه (`categoryFor` بيطابق `nameAr`)، مش عن طريق كلمة مفتاحية.
 const String kAtmWithdrawalCategory = kAtmWithdrawalLabel;
@@ -101,6 +109,8 @@ final RegExp _depositFromNumberTitle =
 final RegExp _transferToNumberTitle =
     RegExp(r'^تحويل إلى 01[0125]\d{8}$');
 final RegExp _utilityBillTitle = RegExp(r'^فاتورة (كهرباء|مياه|غاز)$');
+final RegExp _walletTransferTitle =
+    RegExp(r'^تحويل إلى محفظة 01[0125]\d{8}$');
 
 /// صح لما [title] يكون نوع عملية ولّدناه هنا، مش اسم تاجر كتبته الرسالة.
 ///
@@ -112,6 +122,7 @@ bool isOperationTitle(String? title) {
   if (_fixedOperationTitles.contains(text)) return true;
   return _depositFromNumberTitle.hasMatch(text) ||
       _transferToNumberTitle.hasMatch(text) ||
+      _walletTransferTitle.hasMatch(text) ||
       _utilityBillTitle.hasMatch(text);
 }
 
@@ -153,6 +164,7 @@ OperationLabel operationLabelFor({
   required String type,
   String? namedParty,
   bool ownAccountTransfer = false,
+  String? walletNumber,
 }) {
   final String text = body.toLowerCase();
   final String? named = (namedParty ?? '').trim().isEmpty ? null : namedParty!.trim();
@@ -181,6 +193,12 @@ OperationLabel operationLabelFor({
   } else {
     final RegExpMatch? to = _toNumber.firstMatch(text);
     final String? number = to?.group(1) ?? to?.group(2) ?? to?.group(3);
+    // محفظة: الرقم محفظة مش موبايل عادي، والكلمة في العنوان بتقول كده.
+    if (walletNumber != null && walletNumber.isNotEmpty) {
+      return OperationLabel(
+          title: walletTransferLabel(walletNumber),
+          kind: OperationKind.walletTransfer);
+    }
     if (number != null) {
       return OperationLabel(
           title: transferToNumberLabel(number),
