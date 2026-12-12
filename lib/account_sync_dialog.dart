@@ -11,8 +11,9 @@ class AccountSyncDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canApply = preview.links.isNotEmpty;
-    final compared = preview.accounts.where(
-        (a) => a.links > 0 || (a.balance - a.transactionNet).abs() >= 0.01);
+    final compared = preview.accounts.where((a) =>
+        a.links > 0 ||
+        (!a.isCreditCard && (a.balance - a.transactionNet).abs() >= 0.01));
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AlertDialog(
@@ -40,14 +41,17 @@ class AccountSyncDialog extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _amount(a.isCreditCard ? 'الحد الحالي' : 'الرصيد الحالي',
-                      a.balance),
+                      a.balanceKnown ? a.balance : null),
                   _amount('أثر الربط', a.delta, signed: true),
                   _amount('صافي المعاملات', a.transactionNet, signed: true),
                 ],
               ),
-              if (a.links > 0)
+              if (a.links > 0 && a.isCreditCard)
+                const Text('الربط مش هيغيّر الحد المتاح للبطاقة.'),
+              if (a.links > 0 && !a.isCreditCard)
                 Text('بعد تعديل الرصيد: ${formatMoney(a.proposedBalance)}'),
-              if ((a.balance - a.transactionNet).abs() >= 0.01)
+              if (!a.isCreditCard &&
+                  (a.balance - a.transactionNet).abs() >= 0.01)
                 const Text('الرصيد الحالي مختلف عن صافي المعاملات. '
                     'لو مش مطابق للبنك، عدّله من الشاشة.'),
             ],
@@ -79,7 +83,7 @@ class AccountSyncDialog extends StatelessWidget {
     );
   }
 
-  Widget _amount(String label, double value, {bool signed = false}) {
+  Widget _amount(String label, double? value, {bool signed = false}) {
     return Expanded(
       child: Padding(
         padding: const EdgeInsetsDirectional.only(end: 4, bottom: 8),
@@ -93,7 +97,10 @@ class AccountSyncDialog extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                  formatMoney(value, withCurrency: false, showPlus: signed),
+                  value == null
+                      ? 'غير معروف'
+                      : formatMoney(value,
+                          withCurrency: false, showPlus: signed),
                   textDirection: TextDirection.ltr,
                   style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
