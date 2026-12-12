@@ -2859,7 +2859,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   // والترتيب والحد في القاعدة.
   List<Map<String, dynamic>> transactions = [];
   static const int _txPageSize = 50;
-  int _txTotal = 0;
   /// هل آخر صفحة رجعت مليانة؟ ده اللي بيقول إن فيه صفحات تانية، بدل ما نقارن
   /// طول القايمة (بعد تصفية العرض) بعدد الصفوف الخام في القاعدة: أي صف مخفي
   /// كان بيخلي الطول أقل من العدد للأبد، والسطر يفضل موجود وهو مش صحيح.
@@ -3276,7 +3275,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
-      final int total = loaded[1]! as int;
       final Map<String, double> totals = loaded[2]! as Map<String, double>;
       final int unlinkedCountNow = loaded[3]! as int;
       final List<DateTime> monthsNow = loaded[4]! as List<DateTime>;
@@ -3299,7 +3297,6 @@ class _DashboardScreenState extends State<DashboardScreen>
           _txMorePages = loadedTxs.length >= _txPageSize;
           reviewCount = pendingReview;
           rulesCount = learnedRules;
-          _txTotal = total;
           _linkedIncome = totals['income'] ?? 0;
           _linkedExpense = totals['expense'] ?? 0;
           _unlinkedCount = unlinkedCountNow;
@@ -4260,15 +4257,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         limit: _txPageSize,
         offset: 0,
       );
-      final int total = await DatabaseService.instance.transactionsCount(
-          type: _txType,
-          month: _txMonth,
-          accountId: accountId,
-          unlinkedOnly: unlinkedOnly);
       if (!mounted) return;
       setState(() {
         transactions = rows;
-        _txTotal = total;
         _txMorePages = rows.length >= _txPageSize;
       });
     } catch (error) {
