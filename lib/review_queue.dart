@@ -6,6 +6,7 @@
 // يبدأ مليان. أي قيمة النص ما قالهاش بتفضل null — النموذج بيسيب الخانة فاضية
 // بدل ما يخمّن رقم.
 import 'digits.dart';
+import 'last4.dart';
 
 /// حالة الرسالة في قايمة المراجعة.
 ///
@@ -172,9 +173,9 @@ String? _direction(String text) {
 }
 
 String? _last4(String text) {
-  final RegExpMatch? masked =
-      RegExp(r'[Xx*•.]{3,}\s*[-–—]?\s*(\d{4})(?!\d)').firstMatch(text);
-  if (masked != null) return masked.group(1);
+  // نفس القاعدة اللي في last4.dart: القناع بيحكم لوحده — آخر قناع في النص،
+  // والأرقام اللي بعده لازم تكون أربعة بالظبط، وإلا ما نعرفش الرقم.
+  if (hasMaskedTail(text)) return maskedTailLast4(text);
   final RegExpMatch? named = RegExp(
     r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|card|بطاقة|حساب)[^\d]{0,12}(\d{4})(?!\d)',
     caseSensitive: false,

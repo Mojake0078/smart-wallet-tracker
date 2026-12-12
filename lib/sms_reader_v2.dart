@@ -8,6 +8,8 @@
 //   4. the merchant falls back to the bank name instead of the message tail.
 import 'dart:convert';
 
+import 'last4.dart';
+
 class ParsedMessage {
   ParsedMessage({
     required this.bankCode,
@@ -131,16 +133,22 @@ class SmsReaderV2 {
     }
     if (amount == null) return null;
 
+    // رسالة فيها قناع بيتحكم فيها القناع لوحده: الأرقام اللي بعد آخر قناع،
+    // وأربعة بالظبط، وإلا null — مش أول أربعة أرقام في الرسالة.
     String? last4;
-    for (final pattern in _accountPatterns) {
-      for (final match in pattern.allMatches(sms)) {
-        final start = match.start;
-        final before = sms.substring(start > 24 ? start - 24 : 0, start);
-        if (_serviceContext.hasMatch(before)) continue;
-        last4 = match.group(1);
-        break;
+    if (hasMaskedTail(sms)) {
+      last4 = maskedTailLast4(sms);
+    } else {
+      for (final pattern in _accountPatterns) {
+        for (final match in pattern.allMatches(sms)) {
+          final start = match.start;
+          final before = sms.substring(start > 24 ? start - 24 : 0, start);
+          if (_serviceContext.hasMatch(before)) continue;
+          last4 = match.group(1);
+          break;
+        }
+        if (last4 != null) break;
       }
-      if (last4 != null) break;
     }
 
     final balMatch = _balancePattern.firstMatch(sms);
