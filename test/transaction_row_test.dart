@@ -10,6 +10,7 @@ import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'db_isolation.dart';
+import 'shot_helper.dart';
 
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
@@ -63,13 +64,7 @@ const List<List<String>> _messages = <List<String>>[
   ],
 ];
 
-void _drain(WidgetTester tester) {
-  for (var i = 0; i < 5; i++) {
-    final Object? error = tester.takeException();
-    if (error == null) return;
-    debugPrint('ROW_TEST_CAUGHT >>> $error');
-  }
-}
+void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

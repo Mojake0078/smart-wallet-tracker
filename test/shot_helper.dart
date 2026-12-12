@@ -42,7 +42,7 @@ Future<void> captureShot(WidgetTester tester, String path) async {
         _teardownRegistered = false;
         fail('مفيش صورة مرجعية لـ ${gone.length} لقطة: ${gone.join(', ')}. '
             'الصور اتحفظت في test/failures كـ <الاسم>_newBaseline.png — '
-            'خدها وحطها في test/shots.');
+            'خدها وحطها في نفس المسار اللي فوق تحت test/.');
       });
     }
     return;

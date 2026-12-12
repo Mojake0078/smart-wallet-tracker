@@ -47,14 +47,11 @@ Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
 // ignored. Anything else, a golden mismatch included, fails the capture.
 void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
-Future<void> _expectGoldenIfAvailable(WidgetTester tester, String path) async {
-  // Compare wherever a baseline exists, CI included: the checked-in captures
-  // come from the same CI renderer that compares them. Skipping on CI made
-  // this file's three goldens unable to fail anywhere.
-  if (File('test/$path').existsSync()) {
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
-  }
-}
+// زي أي لقطة تانية: موجودة بتتقارن، غايبة بتترسم وتتكتب في test/failures
+// والاختبار بيفشل باسمها. الأربعة دول كانوا بيتخطّوا دايمًا لأن صورهم
+// المرجعية عمرها ما اتكومّتت.
+Future<void> _expectGoldenIfAvailable(WidgetTester tester, String path) =>
+    captureShot(tester, path);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

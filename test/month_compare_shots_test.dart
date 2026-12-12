@@ -1,17 +1,14 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'month_compare_harness.dart';
+import 'shot_helper.dart';
 
-Future<void> _expectGoldenIfPresent(WidgetTester tester, String path) async {
-  // Golden baselines are optional in source-only checkouts. Keep the layout and
-  // interaction assertions running; compare pixels whenever a baseline exists.
-  if (File('test/$path').existsSync()) {
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
-  }
-}
+// زي أي لقطة تانية: صورة مرجعية موجودة بتتقارن، وغايبة بتترسم وتتكتب في
+// test/failures والاختبار بيفشل باسمها. الصور المرجعية للشاشة دي عمرها ما
+// اتكومّتت، فده أول مرة الملف ده بيقارن حاجة فعلًا.
+Future<void> _expectGoldenIfPresent(WidgetTester tester, String path) =>
+    captureShot(tester, path);
 
 void main() {
 
