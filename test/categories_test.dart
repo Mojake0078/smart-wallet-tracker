@@ -27,7 +27,7 @@ void main() {
   });
 
   test('the suggestion rule covers the Egyptian cases in one table', () {
-    expect(DatabaseService.suggestCategorySlug('FAWRY', 'سداد فاتورة كهرباء'), 'bills');
+    expect(DatabaseService.suggestCategorySlug('FAWRY', 'سداد فاتورة كهرباء'), 'utilities');
     expect(DatabaseService.suggestCategorySlug('UBER', 'trip'), 'transport');
     expect(DatabaseService.suggestCategorySlug('VODAFONE', 'شحن رصيد'), 'internet_mobile');
     expect(DatabaseService.suggestCategorySlug('InstaPay', 'transfer received'), 'transfers');
@@ -37,7 +37,11 @@ void main() {
     expect(DatabaseService.suggestCategorySlug('TALABAT', 'order'), 'restaurants');
     expect(DatabaseService.suggestCategorySlug('VODAFONE CASH', 'top up'), 'mobile_wallet');
     expect(DatabaseService.suggestCategorySlug('SOMETHING ELSE', 'no keyword here'), isNull);
-    expect(DatabaseService.suggestCategorySlug('NBE', 'تم إضافة راتب 15000'), 'income');
+    expect(DatabaseService.suggestCategorySlug('NBE', 'تم إضافة راتب 15000'), 'salary');
+    expect(DatabaseService.suggestCategorySlug('CIB', 'كاش باك 40'), 'cashback');
+    expect(DatabaseService.suggestCategorySlug('CIB', 'unexplained credit', type: 'credit'), 'income');
+    expect(DatabaseService.suggestCategorySlug('FAWRY', 'فاتورة كهرباء'), 'utilities');
+    expect(DatabaseService.suggestCategorySlug('FAWRY', 'سداد فاتورة'), 'bills');
   });
 
   test('an imported transaction gets the suggested category automatically', () async {

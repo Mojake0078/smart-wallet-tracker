@@ -268,13 +268,21 @@ const List<TransactionCategory> kDefaultCategories = <TransactionCategory>[
 /// The value is the category slug. A slug the registry does not carry simply
 /// resolves to nothing, which is why a broad parent is always a safe answer.
 const Map<String, String> kKeywordToCategory = <String, String>{
-  // ---- income
-  'راتب': 'income',
-  'مرتب': 'income',
-  'salary': 'income',
-  'payroll': 'income',
-  'مكافأة': 'income',
-  'bonus': 'income',
+  // ---- income: the specific kinds first, with `income` left as the fallback
+  // for a credit that names none of them.
+  'راتب': 'salary',
+  'مرتب': 'salary',
+  'salary': 'salary',
+  'payroll': 'salary',
+  'عمل حر': 'freelance',
+  'freelance': 'freelance',
+  'مكافأة': 'bonus',
+  'bonus': 'bonus',
+  'كاش باك': 'cashback',
+  'cashback': 'cashback',
+  'استرداد': 'refund',
+  'رد مبلغ': 'refund',
+  'refund': 'refund',
 
   // ---- coffee, before dining: a coffee shop is not a restaurant
   'قهوة': 'coffee',
@@ -371,10 +379,9 @@ const Map<String, String> kKeywordToCategory = <String, String>{
   'vehicle': 'car',
   'license': 'car',
 
-  // ---- bills and utilities
-  'fawry': 'bills',
-  'فاتورة': 'bills',
-  'bill': 'bills',
+  // ---- utilities before bills: naming the utility is the more specific
+  // fact, so a Fawry message about electricity is utilities, while Fawry on
+  // its own still falls to bills.
   'كهرباء': 'utilities',
   'electricity': 'utilities',
   'مياه': 'utilities',
@@ -382,6 +389,9 @@ const Map<String, String> kKeywordToCategory = <String, String>{
   'غاز': 'utilities',
   'gas': 'utilities',
   'مرافق': 'utilities',
+  'fawry': 'bills',
+  'فاتورة': 'bills',
+  'bill': 'bills',
 
   // ---- rent and installments
   'ايجار': 'rent',
@@ -684,11 +694,17 @@ class DatabaseService {
 
   /// The category slug for a merchant and message, or null when nothing
   /// matches. Pure, so the rule is testable without a database.
-  static String? suggestCategorySlug(String merchant, String rawSms) {
+  static String? suggestCategorySlug(
+    String merchant,
+    String rawSms, {
+    String? type,
+  }) {
     final text = '${merchant.toLowerCase()} ${rawSms.toLowerCase()}';
     for (final entry in kKeywordToCategory.entries) {
       if (text.contains(entry.key.toLowerCase())) return entry.value;
     }
+    // A credit that names no kind of income is still income, not "other".
+    if (type == 'credit') return 'income';
     return null;
   }
 
@@ -820,8 +836,11 @@ class DatabaseService {
       // A delayed live SMS must still be applied; event age alone cannot tell
       // whether its effect is already reflected in the current balance.
       final appliesMoney = matchedAccount != null && !isHistoricalImport;
-      final suggestedSlug =
-          suggestCategorySlug(parsed.merchant, parsed.normalizedRawSms);
+      final suggestedSlug = suggestCategorySlug(
+        parsed.merchant,
+        parsed.normalizedRawSms,
+        type: parsed.type,
+      );
       final suggested = suggestedSlug == null
           ? const <Map<String, dynamic>>[]
           : await txn.query('categories',
@@ -1131,7 +1150,7 @@ class DatabaseService {
     return db.transaction((txn) async {
       final rows = await txn.query(
         'transactions',
-        columns: <String>['id', 'title', 'raw_sms'],
+        columns: <String>['id', 'title', 'raw_sms', 'type'],
         where: "category_id IS NULL AND category_source IN ('auto', 'legacy')",
       );
       if (rows.isEmpty) return 0;
@@ -1144,6 +1163,7 @@ class DatabaseService {
         final slug = suggestCategorySlug(
           (row['title'] ?? '').toString(),
           (row['raw_sms'] ?? '').toString(),
+          type: row['type']?.toString(),
         );
         final id = slug == null ? null : bySlug[slug];
         if (id == null) continue;
