@@ -31,6 +31,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
+import 'spending.dart';
 import 'settings_page.dart';
 import 'sms_inbox.dart';
 import 'transfer_rules.dart';
@@ -2260,7 +2261,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ? _buildErrorState(loadErrorMessage!)
               : switch (_currentIndex) {
                   0 => _buildHomeTab(totalBalance, totalIncome, totalExpense),
-                  1 => _buildAnalyticsTab(totalIncome, totalExpense),
+                  1 => _buildAnalyticsTab(),
                   _ => _buildSettingsTab(),
                 },
     );
@@ -2516,28 +2517,24 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// التحليلات: الأرقام والاتجاهات مش حركة اليوم. الحلقة ومقارنة الشهور
   /// اتنقلوا هنا من الرئيسية عشان كل صفحة تبقى عن حاجة واحدة.
-  Widget _buildAnalyticsTab(double income, double expense) {
+  Widget _buildAnalyticsTab() {
     // قسم التحليلات كله بيتكلم عن شهر واحد: مصاريف الشهر الحالي بس، بنفس
     // التصنيفات اللي في categories.dart. الحلقة والترتيب تحت منها بيتحسبوا من
     // نفس القائمة ونفس الإجمالي، فالرقم اللي في الحلقة هو نفسه اللي في الصف.
     // قبل كده الحلقة كانت بتلمّ كل تصنيف بعد التالت في «أخرى»، فكانت بتقول
     // 55% والصف تحتها يقول 51% لنفس التصنيف.
-    final DateTime now = DateTime.now();
-    final List<Map<String, dynamic>> monthDebits = transactions.where(
-      (Map<String, dynamic> tx) {
-        if (tx['type'] != 'debit') return false;
-        final Object? raw = tx['received_at'] ?? tx['created_at'];
-        final DateTime? when = DateTime.tryParse(raw?.toString() ?? '');
-        if (when == null) return false;
-        return when.year == now.year && when.month == now.month;
-      },
-    ).toList();
-
-    final Map<String, double> spend = <String, double>{};
-    for (final Map<String, dynamic> tx in monthDebits) {
-      final AppCategory c = categoryFor(tx['category']?.toString());
-      spend[c.id] = (spend[c.id] ?? 0) + (tx['amount'] as num).toDouble();
-    }
+    // قواعد الصرف في spending.dart: خصومات الشهر الحالي، والتحويل بين
+    // حساباتك مش منها. نفس الدالة بتغذّي الحلقة والترتيب.
+    final List<Map<String, dynamic>> monthDebits =
+        spendingTransactions(transactions);
+    final Map<String, double> spend = spendingByCategory(transactions);
+    // كارت الشهر هنا بيجاوب نفس سؤال القسم اللي تحته: الشهر الحالي، وإجمالي
+    // الخصومات اللي في الحلقة والترتيب. الاسترداد مش دخل: بيتخصم من المصروف،
+    // فبيظهر سطر لوحده والصافي = دخل − مصروف + استرداد. الأرقام دي للتحليلات
+    // بس؛ الرئيسية ليها مجاميعها.
+    final double monthIn = monthIncome(transactions);
+    final double monthOut = monthSpending(transactions);
+    final double monthRefundTotal = monthRefund(transactions);
     final List<AppCategory> slices = kCategories
         .where((AppCategory c) => (spend[c.id] ?? 0) > 0)
         .toList()
@@ -2559,7 +2556,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _monthSummaryCard(income, expense),
+        _monthSummaryCard(monthIn, monthOut, monthRefundTotal),
         const SizedBox(height: 22),
         _sectionTitle('تحليل المصاريف الشهرية'),
         const SizedBox(height: 4),
@@ -2636,8 +2633,11 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   /// ملخص الأرقام في أول صفحة التحليلات: دخل، مصروف، والصافي.
-  Widget _monthSummaryCard(double income, double expense) {
-    final double net = income - expense;
+  Widget _monthSummaryCard(double income, double expense, double refund) {
+    // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
+    // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
+    // الرقم.
+    final double net = income - expense + refund;
     Widget cell(String label, String value, Color color) => Expanded(
           child: Column(
             children: [
@@ -2670,6 +2670,9 @@ class _DashboardScreenState extends State<DashboardScreen>
               AppColors.credit(context)),
           cell('مصروف', '-${formatMoney(expense, decimals: false)}',
               AppColors.debit(context)),
+          if (refund > 0)
+            cell('استرداد', '+${formatMoney(refund, decimals: false)}',
+                AppColors.credit(context)),
           cell(
               'الصافي',
               '${net < 0 ? '-' : '+'}${formatMoney(net.abs(), decimals: false)}',

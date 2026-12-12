@@ -7,6 +7,7 @@ import 'app_colors.dart';
 import 'categories.dart';
 import 'merchant_alias.dart';
 import 'money_format.dart';
+import 'spending.dart';
 
 enum BreakdownMode { categories, merchants }
 
@@ -38,9 +39,9 @@ class _BreakdownRow {
 class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
   BreakdownMode _mode = BreakdownMode.categories;
 
-  List<Map<String, dynamic>> get _expenses => widget.transactions
-      .where((Map<String, dynamic> t) => t['type'] == 'debit')
-      .toList();
+  // نفس قواعد spending.dart: خصومات الشهر الحالي، والتحويل مش مصروف.
+  List<Map<String, dynamic>> get _expenses =>
+      spendingTransactions(widget.transactions);
 
   List<_BreakdownRow> _rows() {
     final Map<String, double> sums = <String, double>{};

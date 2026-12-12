@@ -222,7 +222,7 @@ void main() {
           'account_id': accountId,
         };
 
-    test('04a: month totals separate income, gross expense and refund', () {
+    test('04a: month totals: own-account moves out of both sides, a refund comes off the expense', () {
       final now = DateTime(2026, 12, 15);
       final totals = monthlyTotals(
         <Map<String, dynamic>>[
@@ -242,10 +242,50 @@ void main() {
         now: now,
       );
       final december = totals.single;
+      // الأرقام دي هي أرقام الـfinance track نفسها: الدخل 15000 (الراتب)،
+      // والمصروف 750 (الـ250 تحويل لشخص تاني، فلوس خرجت فعلًا)، والاسترداد
+      // 100 بيتخصم من المصروف مش بيتضاف للدخل، فالصافي 15000 − 750 + 100.
       expect(december.income, 15000);
       expect(december.expenseGross, 750);
       expect(december.refund, 100);
+      expect(december.net, 14350);
       expect(december.net, 15000 - 750 + 100);
+    });
+
+    test('04a2: a move between his own accounts is neutral, a move to a person is spending', () {
+      final now = DateTime(2026, 12, 15);
+      const ownMove =
+          'تم تحويل مبلغ 700.00 جم من حسابك رقم ***4512 إلى حسابك الآخر بتاريخ 11/12/2026. رصيدك المتاح 17,750.00 جم.';
+      final month = monthlyTotals(
+        <Map<String, dynamic>>[
+          // بين حساباته: الطرفين ليه، فمحايد
+          <String, dynamic>{
+            'type': 'credit',
+            'amount': 700.0,
+            'category': 'تحويلات',
+            'raw_sms': ownMove,
+            'received_at': DateTime(2026, 12, 11).toIso8601String(),
+            'created_at': DateTime(2026, 12, 11).toIso8601String(),
+          },
+          // لرقم حد تاني: نفس تصنيف «تحويلات»، بس الفلوس خرجت
+          <String, dynamic>{
+            'type': 'debit',
+            'amount': 300.0,
+            'category': 'تحويلات',
+            'raw_sms':
+                'تم تحويل مبلغ 300.00 جم من حسابك رقم ***4512 إلى 01012345678',
+            'received_at': DateTime(2026, 12, 12).toIso8601String(),
+            'created_at': DateTime(2026, 12, 12).toIso8601String(),
+          },
+        ],
+        months: 1,
+        now: now,
+      ).single;
+      // المحايد مالوش أثر في أي ناحية، والتحويل لشخص تاني مصروف.
+      expect(month.income, 0);
+      expect(month.expenseGross, 300);
+      expect(month.refund, 0);
+      expect(month.net, -300);
     });
 
     test('04b: a message imported later still counts in its own month', () {
