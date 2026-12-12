@@ -1289,12 +1289,14 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: ThemeData(
+        fontFamily: 'Alexandria',
         brightness: Brightness.light,
         scaffoldBackgroundColor: const Color(0xFFF8FAFC),
         cardColor: Colors.white,
         primaryColor: const Color(0xFF065F46),
       ),
       darkTheme: ThemeData(
+        fontFamily: 'Alexandria',
         brightness: Brightness.dark,
         scaffoldBackgroundColor: const Color(0xFF0B1315),
         cardColor: const Color(0xFF132024),
@@ -4109,14 +4111,21 @@ class _DashboardScreenState extends State<DashboardScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      bankDisplayName(bankName),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15),
+                    // الاسم الطويل بيصغر بدل ما يتقص: «البنك التجاري الدولي»
+                    // بياخد 194dp على 320dp وكارت معاه بلاطة ولوجو، فالقص
+                    // كان بيخلّي الاسم «البنك التجا…». FittedBox بيحافظ على
+                    // سطر واحد وبيمنع القص في أي مقاس خط.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        bankDisplayName(bankName),
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 15),
+                      ),
                     ),
                     Text(
                       _getCardTypeLabel(card['account_type']),
