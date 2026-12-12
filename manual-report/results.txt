@@ -32,3 +32,17 @@ logs/drive-b.log:[        ] I/flutter ( 6941): SHOT_OK t08-wallet-edit-delete
 logs/drive-b.log:[ +111 ms] I/flutter ( 6941): SHOT_OK t08-edit-dialog
 logs/drive-b.log:[ +121 ms] I/flutter ( 6941): SHOT_OK t08-delete-dialog
 logs/drive-b.log:[ +806 ms] I/flutter ( 6941): RESULT_T08 >>> items=10 | edit_tooltip=true | delete_tooltip=true | edit_dialog_title=تعديل الحساب | edit_result=balance=30000.0 | delete_dialog_title=حذف الحساب | delete_dialog_buttons=حذف الحساب~هيتحذف «بنك مصر - Banque Misr — ***3091» ومعاه 0 معاملة مرتبطة بيه.
+logs/drive-c.log:[ +268 ms] I/flutter ( 7268): SHOT_OK t09-wallet-two-banks
+logs/drive-c.log:[   +1 ms] I/flutter ( 7268): RESULT_T09 >>> items=11 | snackbar=saved | nbe_balance=7500.0 | cib_balance=20000.0 | status=PASS
+logs/drive-c.log:[        ] I/flutter ( 7268): SHOT_OK t10-bm-balance
+logs/drive-c.log:[ +533 ms] I/flutter ( 7268): CONVERT_SURFACE_FAILED: 'package:integration_test/src/_callback_io.dart': Failed assertion: line 71 pos 12: '!_isSurfaceRendered': Surface already converted to an image
+logs/drive-c.log:[ +161 ms] I/flutter ( 7268): SHOT_OK t10-unknown-account-tx
+logs/drive-c.log:[        ] I/flutter ( 7268): RESULT_T10 >>> items=12 | snackbar_12=saved | bm_balance_after_12=13560.0 | snackbar_1_without_account=saved | rows_after_1=1 | accounts_after_1=0 | status=PASS
+logs/drive-c.log:[   +1 ms] I/flutter ( 7268): SHOT_OK t11-transaction-list
+logs/drive-c.log:[        ] I/flutter ( 7268): RESULT_T11 >>> s1=amount=2500.0 type=debit title=سحب ATM cat=سحب ATM snackbar=saved | s2=amount=15000.0 type=credit title=مرتب cat=راتب snackbar=saved | s3=amount=1240.5 type=debit title=CARREFOUR EGYPT cat=طعام وبقالة snackbar=saved | s4=amount=450.0 type=debit title=AMAZON.EG cat=تسوق واشتراكات snackbar=saved | s12=amount=640.0 type=debit title=كهرباء جنوب القاهرة cat=فواتير واتصالات snackbar=saved | s13=amount=350.0 type=debit title=TALABAT EGYPT cat=طعام وبقالة snackbar=saved | items=13,14 | mismatches=0 | status=PASS
+logs/drive-c.log:[        ] I/flutter ( 7268): SHOT_OK t12-ignored
+logs/drive-c.log:[        ] I/flutter ( 7268): RESULT_T12 >>> items=15 | snackbar_declined=ignored | snackbar_otp=ignored | rows_before=0 | rows_after=0 | status=PASS
+logs/drive-c.log:[        ] I/flutter ( 7268): SHOT_OK t13-duplicate
+logs/drive-c.log:[        ] I/flutter ( 7268): RESULT_T13 >>> items=16 | first_run=saved | second_run=ignored | rows=1 | nbe_balance=7500.0 | status=PASS
+logs/drive-c.log:[        ] I/flutter ( 7268): SHOT_OK t14-order
+logs/drive-c.log:[        ] I/flutter ( 7268): RESULT_T14 >>> items=17 | stored_order=NEWEST>MID>OLDEST | shown_order=NEWEST>MID>OLDEST | status=PASS
