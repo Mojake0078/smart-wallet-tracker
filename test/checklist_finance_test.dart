@@ -14,6 +14,7 @@ import 'package:smart_bank_tracker_egypt/safe_journal.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
 import 'package:smart_bank_tracker_egypt/transfer_rules.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'db_isolation.dart';
 
 /// Standard CRC-32 (the same polynomial SafeJournal uses) so a test can forge
 /// a line that passes the checksum but carries broken JSON.
@@ -32,6 +33,7 @@ Future<DatabaseService> freshDb() => DatabaseService.openForTesting();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(isolateTestDatabases);
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 

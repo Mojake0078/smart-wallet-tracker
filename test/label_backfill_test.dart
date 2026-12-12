@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/legacy_title.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'db_isolation.dart';
 
 const String _nbeAtm =
     'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.';
@@ -146,6 +147,7 @@ Future<Map<String, Object?>?> _row(String path, int id) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(isolateTestDatabases);
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
