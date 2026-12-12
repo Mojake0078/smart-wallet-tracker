@@ -2355,14 +2355,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  List<Color> _getBankGradient(String bankName) {
-    if (bankName.contains('CIB')) return [const Color(0xFF0A2E5C), const Color(0xFF155799)];
-    if (bankName.contains('NBE') || bankName.contains('الأهلي')) return [const Color(0xFF064E3B), const Color(0xFF047857)];
-    if (bankName.contains('مصر')) return [const Color(0xFF881337), const Color(0xFFBE123C)];
-    if (bankName.contains('QNB')) return [const Color(0xFF581C87), const Color(0xFF7E22CE)];
-    if (bankName.contains('فودافون')) return [const Color(0xFF991B1B), const Color(0xFFDC2626)];
-    return [const Color(0xFF4C1D95), const Color(0xFF6D28D9)];
-  }
+  /// The card's theme, from the one table.
+  ///
+  /// `bank_name` is free text the user typed, so it goes through
+  /// [bankThemeIdFor] first, which asks the register. A name nothing recognises
+  /// keeps the neutral fallback instead of being given a bank's colours it
+  /// never had: a purple card for an unnamed account read as if the app knew
+  /// which bank it was.
+  BankCardTheme _cardThemeFor(Map<String, dynamic> card) => cardThemeFor(
+      bankThemeIdFor((card['bank_name'] ?? '').toString()));
 
   String _getCardTypeLabel(String type) {
     switch (type) {
@@ -4039,7 +4040,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildRealistic3DCard(Map<String, dynamic> card) {
-    final gradientColors = _getBankGradient(card['bank_name']);
+    final gradientColors = _cardThemeFor(card);
     // الضغط المطوّل على البطاقة بيفتح تأكيد الحذف؛ وفيه سطر تلميح تحت
     // الكاروسيل بيقول للمستخدم كده.
     return GestureDetector(
@@ -4052,14 +4053,14 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// والاسم والمبلغ على هرمية واضحة (تصنيف صغير باهت فوق رقم كبير تقيل).
   Widget _buildCardSurface(
     Map<String, dynamic> card,
-    List<Color> gradientColors, {
+    BankCardTheme theme, {
     bool shadow = true,
     bool bare = false,
   }) {
     final String bankName = card['bank_name'].toString();
     final bool isCredit = card['account_type'] == 'credit_card';
+    final List<Color> gradientColors = <Color>[theme.primary, theme.secondary];
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: gradientColors,
@@ -4077,9 +4078,24 @@ class _DashboardScreenState extends State<DashboardScreen>
               ]
             : null,
       ),
-      child: bare
-          ? const SizedBox.shrink()
-          : Column(
+      // الـpattern جزء من هوية البنك في الثيم، ومكانه سطح الكارت مش الأيقونة.
+      // الـClipRRect عشان الرسم ما يطلعش بره الاستدارة، والـIgnorePointer عشان
+      // ما يبلعش أي لمسة موجّهة للكارت. الكارت اللي ورا (bare) بياخده كمان:
+      // طرفه اللي بيبان جزء من كارت.
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(painter: _CardPatternPainter(theme.pattern)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+              child: bare
+                  ? const SizedBox.shrink()
+                  : Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -4170,6 +4186,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           ),
         ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -4266,7 +4286,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Positioned.fill(
                     child: _buildCardSurface(
                       next,
-                      _getBankGradient(next['bank_name']),
+                      _cardThemeFor(next),
                       shadow: false,
                       bare: true,
                     ),
@@ -4277,7 +4297,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   left: next == null ? 0 : 34,
                   right: 0,
                   child: _buildCardSurface(
-                      card, _getBankGradient(card['bank_name'])),
+                      card, _cardThemeFor(card)),
                 ),
               ],
             ),
@@ -4333,4 +4353,89 @@ class _SystemInboxSource implements InboxMessageSource {
         ),
     ];
   }
+}
+
+/// Draws the pattern a bank's theme names, in one quiet white so it reads on
+/// every gradient the table allows without touching the text contrast.
+class _CardPatternPainter extends CustomPainter {
+  const _CardPatternPainter(this.pattern);
+
+  final CardPattern pattern;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (pattern == CardPattern.none) return;
+    final Paint paint = Paint()
+      ..color = Colors.white.withOpacity(0.07)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4;
+
+    switch (pattern) {
+      case CardPattern.diagonalLines:
+        for (double x = -size.height; x < size.width; x += 14) {
+          canvas.drawLine(
+              Offset(x, size.height), Offset(x + size.height, 0), paint);
+        }
+        break;
+      case CardPattern.hexGrid:
+        const double r = 16;
+        final double h = r * 1.732;
+        for (double y = -h; y < size.height + h; y += h) {
+          for (double x = -r; x < size.width + r; x += r * 3) {
+            final Offset c = Offset(x, y);
+            final Path hex = Path();
+            for (int i = 0; i < 6; i++) {
+              final double a = 3.14159265 / 3 * i;
+              final Offset pt = c + Offset(r * math.cos(a), r * math.sin(a));
+              if (i == 0) {
+                hex.moveTo(pt.dx, pt.dy);
+              } else {
+                hex.lineTo(pt.dx, pt.dy);
+              }
+            }
+            hex.close();
+            canvas.drawPath(hex, paint);
+          }
+        }
+        break;
+      case CardPattern.arcs:
+        for (double r = 40; r < size.width * 1.4; r += 34) {
+          canvas.drawCircle(
+              Offset(size.width * 0.86, size.height * 0.18), r, paint);
+        }
+        break;
+      case CardPattern.dots:
+        final Paint dot = Paint()..color = Colors.white.withOpacity(0.09);
+        for (double y = 10; y < size.height; y += 18) {
+          for (double x = 10; x < size.width; x += 18) {
+            canvas.drawCircle(Offset(x, y), 1.6, dot);
+          }
+        }
+        break;
+      case CardPattern.waves:
+        for (double y = 12; y < size.height; y += 26) {
+          final Path wave = Path()..moveTo(0, y);
+          for (double x = 0; x < size.width; x += 24) {
+            wave.quadraticBezierTo(x + 6, y - 6, x + 12, y);
+            wave.quadraticBezierTo(x + 18, y + 6, x + 24, y);
+          }
+          canvas.drawPath(wave, paint);
+        }
+        break;
+      case CardPattern.chevron:
+        for (double y = -20; y < size.height + 20; y += 26) {
+          final Path chevron = Path()
+            ..moveTo(0, y)
+            ..lineTo(size.width / 2, y + 16)
+            ..lineTo(size.width, y);
+          canvas.drawPath(chevron, paint);
+        }
+        break;
+      case CardPattern.none:
+        break;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CardPatternPainter old) => old.pattern != pattern;
 }
