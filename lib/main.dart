@@ -202,16 +202,26 @@ class EgyptSmsParser {
       r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
     ).firstMatch(sms);
-    final creditLimitMatch = RegExp(
-      r'(?:الحد الائتماني المتاح|المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)[^\d]*([\d,]+(?:\.\d{1,2})?)',
+    // A plain cash balance is not an available-credit snapshot. Some banks
+    // use the shorter Arabic wording only after explicitly naming a credit card.
+    final explicitDebit = RegExp(r'بطاقة الخصم|بطاقة خصم|debit card',
+        caseSensitive: false).hasMatch(sms);
+    final creditLimitMatch = explicitDebit ? null : RegExp(
+      r'(?:الحد الائتماني المتاح|Available credit limit|Available Limit|Avl limit|Your available limit is now)\s*(?:is\s*)?[:=]?\s*(?:EGP\s*)?([-−]?[\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
-    ).firstMatch(sms);
+    ).firstMatch(sms) ??
+        (!explicitDebit && cashBalanceMatch == null &&
+                RegExp(r'بطاقة الائتمان|بطاقة ائتمان|credit card', caseSensitive: false).hasMatch(sms)
+            ? RegExp(r'(?:^|[\s.،:])المتاح\s*[:=]?\s*(?:EGP\s*)?([-−]?[\d,]+(?:\.\d{1,2})?)',
+                caseSensitive: false).firstMatch(sms)
+            : null);
     final newBalance = cashBalanceMatch == null
         ? null
         : double.tryParse(cashBalanceMatch.group(1)!.replaceAll(',', ''));
     final newAvailableCredit = creditLimitMatch == null
         ? null
-        : double.tryParse(creditLimitMatch.group(1)!.replaceAll(',', ''));
+        : double.tryParse(creditLimitMatch.group(1)!
+            .replaceAll(',', '').replaceAll('−', '-'));
 
     // الاسم اللي الرسالة نفسها سمّته. المرسل مش مرشح هنا خالص: اسم البنك بيقول
     // البنك، ومش اسم تاجر. ده اللي كان بيخلي الصف يكتب «NBE» مكان اسم المحل.
@@ -327,7 +337,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 9,
+      version: 10,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -349,7 +359,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             account_type TEXT NOT NULL,
             last4 TEXT NOT NULL,
             balance REAL NOT NULL,
-            closed_at TEXT
+            closed_at TEXT,
+            credit_checked_at_ms INTEGER
           )
         ''');
 
@@ -416,6 +427,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await createReviewQueue(db);
         }
         if (oldVersion < 9) await _createSimulationProvenance(db);
+        if (oldVersion < 10) {
+          // Old balances are preserved verbatim. Their provenance is unknown.
+          await db.execute('ALTER TABLE accounts ADD COLUMN credit_checked_at_ms INTEGER');
+        }
       },
   );
 
@@ -924,7 +939,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       limit: 1,
     );
     if (existing.isNotEmpty) {
-      await db.update('accounts', {'balance': initialBalance},
+      await db.update('accounts', {'balance': initialBalance, 'credit_checked_at_ms': null},
           where: 'id = ?', whereArgs: [existing.first['id']]);
     } else {
       await db.insert('accounts', {
@@ -945,7 +960,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     final db = await database;
     await db.update(
       'accounts',
-      {'bank_name': bankName.trim(), 'balance': balance},
+      {'bank_name': bankName.trim(), 'balance': balance, 'credit_checked_at_ms': null},
       where: 'id = ?',
       whereArgs: [accountId],
     );
@@ -1194,21 +1209,30 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       if (matchedAccount != null && !historical) {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
-        final isCreditCard = matchedAccount['account_type'] == 'credit_card';
-        var updated = current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
-        if (isCreditCard && parsed.newAvailableCredit != null &&
-            parsed.newAvailableCredit! >= 0) {
-          updated = parsed.newAvailableCredit!;
-        } else if (!isCreditCard && parsed.newBalance != null &&
-            parsed.newBalance! >= 0) {
-          // Accept the SMS balance only when it closely agrees with the
-          // balance derived from this transaction. A broad amount-based
-          // tolerance can silently import stale balances from old messages.
-          final diff = (parsed.newBalance! - updated).abs();
-          if (diff <= 5.0) updated = parsed.newBalance!;
+        final delta = balanceEffectOf(parsed.type, parsed.amount);
+        if (matchedAccount['account_type'] == 'credit_card') {
+          final cutoff = matchedAccount['credit_checked_at_ms'] as int?;
+          final snapshot = parsed.newAvailableCredit;
+          final at = eventTime.millisecondsSinceEpoch;
+          // A test fixture isn't a bank snapshot. At equal timestamps prefer
+          // an explicit limit over a delta; never replay a same-time delta.
+          if (!simulator &&
+              (snapshot != null && (cutoff == null || at >= cutoff) ||
+                  snapshot == null && cutoff != null && at > cutoff)) {
+            await txn.update('accounts', {
+              'balance': snapshot ?? current + delta,
+              'credit_checked_at_ms': at,
+            }, where: 'id = ?', whereArgs: [accountId]);
+          }
+        } else {
+          var updated = current + delta;
+          if (parsed.newBalance != null && parsed.newBalance! >= 0 &&
+              (parsed.newBalance! - updated).abs() <= 5.0) {
+            updated = parsed.newBalance!;
+          }
+          await txn.update('accounts', {'balance': updated},
+              where: 'id = ?', whereArgs: [accountId]);
         }
-        await txn.update('accounts', {'balance': updated},
-            where: 'id = ?', whereArgs: [accountId]);
       }
       return txId > 0
           ? InboxImportOutcome.saved
@@ -1262,7 +1286,9 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       links[row['id'] as int] = id;
       totals.update(id, (value) => value + effect, ifAbsent: () => effect);
       counts.update(id, (value) => value + 1, ifAbsent: () => 1);
-      deltas.update(id, (value) => value + effect, ifAbsent: () => effect);
+      if (account['account_type'] != 'credit_card') {
+        deltas.update(id, (value) => value + effect, ifAbsent: () => effect);
+      }
     }
     return AccountSyncPreview(links: links, accounts: [
       for (final account in accounts)
@@ -1272,6 +1298,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             name: account['bank_name'] as String,
             last4: account['last4'] as String,
             isCreditCard: account['account_type'] == 'credit_card',
+            balanceKnown: account['account_type'] != 'credit_card' ||
+                account['credit_checked_at_ms'] != null,
             balance: (account['balance'] as num).toDouble(),
             delta: deltas[account['id']] ?? 0,
             transactionNet: totals[account['id']] ?? 0,
@@ -1508,7 +1536,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
-            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble(), 'credit_checked_at_ms': null}, where: 'id = ?', whereArgs: [existing.first['id']]);
           } else {
             final newAccountId = await txn.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
             if (acc['id'] is num) {
@@ -1692,7 +1720,9 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   static Future<void> _shiftBalance(
       DatabaseExecutor db, int accountId, double delta) async {
     if (delta == 0) return;
-    await db.rawUpdate('UPDATE accounts SET balance = balance + ? WHERE id = ?',
+    // Historical linking and editing lack trustworthy snapshot ordering.
+    await db.rawUpdate(
+        "UPDATE accounts SET balance = balance + ? WHERE id = ? AND account_type != 'credit_card'",
         <Object?>[delta, accountId]);
   }
 
@@ -5381,7 +5411,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
                 child: MoneyText(
-                  formatMoney(card['balance'] as num),
+                  isCredit && card['credit_checked_at_ms'] == null
+                      ? 'في انتظار رسالة بالحد المتاح'
+                      : formatMoney(card['balance'] as num),
                   textDirection: TextDirection.ltr,
                   maxLines: 1,
                   style: const TextStyle(
