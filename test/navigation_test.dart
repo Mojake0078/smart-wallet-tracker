@@ -20,6 +20,7 @@ const List<String> _mockedChannels = <String>[
   'dev.fluttercommunity.plus/connectivity_status',
   'dev.fluttercommunity.plus/connectivity_plus',
   'flutter_sms_inbox',
+  'smart_wallet/sms_inbox_events',
 ];
 
 void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
@@ -82,15 +83,29 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byType(SettingsPage), findsOneWidget);
+    // الإعدادات قايمة بتتبني بالسكرول، فالصف اللي تحت الشاشة مش موجود في
+    // الشجرة أصلاً: كل صف جديد في «بياناتك» بينزّل «الإصدار» و«سجل التغييرات»
+    // تحت الشاشة، والاختبار كان بيدوّر عليهم من غير ما ينزل. اللي فوق بيتأكد
+    // قبل النزول، واللي تحت بعده.
     for (final String key in <String>[
       'settings-dark-mode',
       'settings-language',
       'settings-backup',
+    ]) {
+      expect(find.byKey(Key(key)), findsOneWidget, reason: 'مفقود: $key');
+    }
+    final Finder settingsList = find.descendant(
+        of: find.byType(SettingsPage), matching: find.byType(ListView));
+    for (final String key in <String>[
       'settings-contact',
       'settings-crash-log',
       'settings-version',
       'settings-changelog',
     ]) {
+      for (var i = 0; i < 8 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
+        await tester.drag(settingsList.first, const Offset(0, -240));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
       expect(find.byKey(Key(key)), findsOneWidget, reason: 'مفقود: $key');
     }
   });
