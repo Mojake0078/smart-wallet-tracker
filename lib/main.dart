@@ -61,6 +61,22 @@ double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) {
       });
 }
 
+/// المبلغ اللي المستخدم كتبه في خانة رصيد أو حد ائتماني.
+///
+/// الأرقام العربية والفواصل بتتحوّل زي أي مكان تاني في التطبيق، والنص اللي
+/// مش رقم بيرجع `null` بدل ما يتكتب صفر من غير ما حد يعرف. الخانة اللي بتتقرا
+/// بـ`?? 0.0` كانت بتكتب صفر على أي مدخل مش مفهوم، والمستخدم يشوف الرصيد
+/// زي ما هو ويفتكر إن الحفظ مش شغال.
+double? parseMoneyInput(String text) {
+  final String normalized = EgyptSmsParser.normalizeTo123(text)
+      .replaceAll(RegExp(r'[,،\s]'), '')
+      .trim();
+  if (normalized.isEmpty) return null;
+  final double? value = double.tryParse(normalized);
+  if (value == null || value.isNaN || value.isInfinite) return null;
+  return value;
+}
+
 class ParsedSmsResult {
   final String bankCode;
   final String type;
@@ -2412,11 +2428,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                   onPressed: () async {
                     if (isValidLast4(last4Controller.text)) {
+                      final double? typed = parseMoneyInput(balanceController.text);
+                      if (typed == null && balanceController.text.trim().isNotEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                              content: Text(
+                                  'الرصيد لازم يكون رقم، زي 12500 أو 12,500.00.')),
+                        );
+                        return;
+                      }
                       await DatabaseService.instance.addAccount(
                         bankName: selectedBank,
                         accountType: selectedType,
                         last4: last4Controller.text,
-                        initialBalance: double.tryParse(balanceController.text) ?? 0.0,
+                        initialBalance: typed ?? 0.0,
                       );
                       await _refreshData();
                       if (mounted) Navigator.pop(context);
@@ -3829,7 +3854,18 @@ class _DashboardScreenState extends State<DashboardScreen>
               child: const Text('إلغاء'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () {
+                // الرصيد بيتفحص هنا مش بعد ما الورقة تتقفل: لو النص مش رقم،
+                // الورقة تفضل مفتوحة واللي كتبه ما يضيعش.
+                if (parseMoneyInput(balanceController.text) == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                        content: Text('الرصيد لازم يكون رقم، زي 12500 أو 12,500.00.')),
+                  );
+                  return;
+                }
+                Navigator.pop(context, true);
+              },
               child: const Text('حفظ'),
             ),
           ],
@@ -3841,8 +3877,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final int accountId = account['id'] as int;
     final String oldLast4 = normalizeLast4(account['last4'].toString());
     final String newLast4 = normalizeLast4(last4Controller.text);
-    final double balance =
-        double.tryParse(balanceController.text.trim()) ?? 0.0;
+    final double balance = parseMoneyInput(balanceController.text)!;
     if (!isValidLast4(newLast4)) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
