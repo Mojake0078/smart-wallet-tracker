@@ -142,7 +142,7 @@ void main() {
     // ٤. مرتب، وإيداع بطاقة مش في الحالات دي، وخصم من غير اسم.
     expect(find.text('مرتب'), findsOneWidget);
     expect(find.text('خصم من الحساب'), findsOneWidget);
-    expect(find.text('تحويل إلى 01012345678'), findsOneWidget);
+    expect(find.text('تحويل إلى محفظة 01012345678'), findsOneWidget);
 
     // ٥. اسم تاجر حقيقي زي ما هو، وسطره التاني محتفظ بالتصنيف.
     expect(find.text('CARREFOUR EGYPT'), findsOneWidget);
