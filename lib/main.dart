@@ -1518,6 +1518,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _cardIndex = 0;
   List<Map<String, dynamic>> accounts = [];
   List<Map<String, dynamic>> transactions = [];
+  // تصفية وفرز قائمة «أحدث المعاملات»: عرض فوق اللي متحمّل، مفيش جدول جديد.
+  // الافتراضي: كل الشهور، كل الأنواع، الأحدث أولاً. مفيش حاجة مخفية من غير ما
+  // المستخدم يطلب، عشان قائمة فاضية في أول الشهر ما تتفهمش إن الرسايل ضاعت.
+  DateTime? _txMonth;
+  String _txType = 'all'; // all | credit | debit
+  String _txSort = 'newest'; // newest | oldest | amount
   bool isSyncing = false;
   bool isOnline = false;
   bool isRunning1000Test = false;
@@ -2725,6 +2731,244 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// عنوان قسم موحّد: نفس المقاس والمسافات في كل أقسام الشاشة، عشان التسلسل
   /// البصري ما يختلفش من قسم لقسم.
+  static const List<String> _arMonths = <String>[
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+  ];
+
+  DateTime _txDate(Map<String, dynamic> tx) =>
+      DateTime.tryParse(
+          (tx['received_at'] ?? tx['created_at'] ?? '').toString()) ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  bool get _txFilterActive =>
+      _txMonth != null || _txType != 'all' || _txSort != 'newest';
+
+  void _clearTxFilter() => setState(() {
+        _txMonth = null;
+        _txType = 'all';
+        _txSort = 'newest';
+      });
+
+  List<Map<String, dynamic>> _visibleTransactions() {
+    final List<Map<String, dynamic>> out = transactions.where((tx) {
+      if (_txType != 'all' && tx['type'] != _txType) return false;
+      if (_txMonth != null) {
+        final DateTime d = _txDate(tx);
+        if (d.year != _txMonth!.year || d.month != _txMonth!.month) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+    switch (_txSort) {
+      case 'oldest':
+        out.sort((a, b) => _txDate(a).compareTo(_txDate(b)));
+        break;
+      case 'amount':
+        // المبلغ المطلق بغض النظر عن النوع، ولو اتساووا الأحدث أولاً عشان
+        // الترتيب يفضل ثابت.
+        out.sort((a, b) {
+          final int byAmount =
+              (b['amount'] as num).compareTo(a['amount'] as num);
+          return byAmount != 0 ? byAmount : _txDate(b).compareTo(_txDate(a));
+        });
+        break;
+      default:
+        out.sort((a, b) => _txDate(b).compareTo(_txDate(a)));
+    }
+    return out;
+  }
+
+  /// وصف التصفية الشغالة، الأهم الأول (النوع ثم الترتيب ثم الشهر) عشان لو
+  /// اتقصّ في الزرار الصغير يفضل أول حاجة باينة.
+  String _txFilterSummary() {
+    final List<String> parts = <String>[];
+    if (_txType == 'credit') parts.add('دخل');
+    if (_txType == 'debit') parts.add('مصروف');
+    if (_txSort == 'oldest') parts.add('الأقدم أولاً');
+    if (_txSort == 'amount') parts.add('الأكبر مبلغاً');
+    if (_txMonth != null) parts.add(_arMonths[_txMonth!.month - 1]);
+    return parts.join(' · ');
+  }
+
+  Future<void> _openTxFilter() async {
+    final DateTime now = DateTime.now();
+    final Set<String> seen = <String>{};
+    final List<DateTime> months = <DateTime>[];
+    for (final DateTime d in <DateTime>[
+      DateTime(now.year, now.month),
+      ...transactions.map((t) {
+        final DateTime x = _txDate(t);
+        return DateTime(x.year, x.month);
+      })
+    ]) {
+      if (d.year > 1970 && seen.add('${d.year}-${d.month}')) months.add(d);
+    }
+    months.sort((a, b) => b.compareTo(a));
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (BuildContext ctx) => StatefulBuilder(
+        builder: (BuildContext ctx, StateSetter setSheet) {
+          Widget chip(String label, bool on, VoidCallback tap, {Key? key}) =>
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 8),
+                child: ChoiceChip(
+                  key: key,
+                  label: Text(label),
+                  selected: on,
+                  onSelected: (_) {
+                    tap();
+                    setSheet(() {});
+                  },
+                ),
+              );
+          Widget group(String title, List<Widget> chips) => Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 13, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(children: chips)),
+                  ],
+                ),
+              );
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    group('الشهر', <Widget>[
+                      chip('الكل', _txMonth == null,
+                          () => setState(() => _txMonth = null),
+                          key: const Key('tx-month-all')),
+                      for (final DateTime m in months)
+                        chip(
+                            '${_arMonths[m.month - 1]} ${m.year}',
+                            _txMonth != null &&
+                                _txMonth!.year == m.year &&
+                                _txMonth!.month == m.month,
+                            () => setState(() => _txMonth = m)),
+                    ]),
+                    group('النوع', <Widget>[
+                      chip('الكل', _txType == 'all',
+                          () => setState(() => _txType = 'all')),
+                      chip('دخل', _txType == 'credit',
+                          () => setState(() => _txType = 'credit')),
+                      chip('مصروف', _txType == 'debit',
+                          () => setState(() => _txType = 'debit'),
+                          key: const Key('tx-type-debit')),
+                    ]),
+                    group('الترتيب', <Widget>[
+                      chip('الأحدث أولاً', _txSort == 'newest',
+                          () => setState(() => _txSort = 'newest')),
+                      chip('الأقدم أولاً', _txSort == 'oldest',
+                          () => setState(() => _txSort = 'oldest')),
+                      chip('الأكبر مبلغاً', _txSort == 'amount',
+                          () => setState(() => _txSort = 'amount')),
+                    ]),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: () => Navigator.of(ctx).pop(),
+                        child: const Text('تم'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// عنوان «أحدث المعاملات» وجنبه زرار واحد صغير. لما فيه تصفية شغالة الزرار
+  /// بيتلوّن وبيكتب هي إيه، ومعاه × بتمسحها بلمسة.
+  Widget _txHeader() {
+    final bool active = _txFilterActive;
+    final Color accent = Theme.of(context).colorScheme.primary;
+    // لما التصفية شغالة الزرار بيصغّر نفسه (من غير أيقونة، والـ× جواه) عشان
+    // العنوان يفضل على سطر واحد على 360dp. الوصف الكامل في الـtooltip وفي الشيت.
+    return Row(
+      children: <Widget>[
+        Expanded(child: _sectionTitle('أحدث المعاملات التلقائية')),
+        Tooltip(
+          message: active ? _txFilterSummary() : 'تصفية وفرز',
+          child: Container(
+            decoration: BoxDecoration(
+              color: active ? accent.withOpacity(0.16) : null,
+              border: Border.all(color: accent.withOpacity(0.5)),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                InkWell(
+                  key: const Key('tx-filter-button'),
+                  borderRadius: BorderRadius.circular(24),
+                  onTap: _openTxFilter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                          start: 12, end: active ? 4 : 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          if (!active) ...<Widget>[
+                            Icon(Icons.tune, size: 16, color: accent),
+                            const SizedBox(width: 6),
+                          ],
+                          ConstrainedBox(
+                            constraints: BoxConstraints(
+                                maxWidth: active ? 120 : 120),
+                            child: Text(
+                              active ? _txFilterSummary() : 'تصفية',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: accent,
+                                  fontWeight: FontWeight.w500),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                if (active)
+                  InkWell(
+                    key: const Key('tx-filter-clear'),
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: _clearTxFilter,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Icon(Icons.close, size: 18, color: accent),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _sectionTitle(String title) => Text(title,
       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
 
@@ -2871,9 +3115,31 @@ class _DashboardScreenState extends State<DashboardScreen>
         // كلهم هنا، مش في تبويب لوحدهم.
         ..._walletSections(),
         const SizedBox(height: 22),
-        _sectionTitle('أحدث المعاملات التلقائية'),
-        const SizedBox(height: 10),
-        if (transactions.isEmpty)
+        _txHeader(),
+        const SizedBox(height: 6),
+        if (transactions.isNotEmpty && _visibleTransactions().isEmpty)
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                children: <Widget>[
+                  const Text('مفيش معاملات تطابق التصفية دي.'),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    key: const Key('tx-filter-empty-reset'),
+                    onPressed: () => setState(() {
+                      _txMonth = null;
+                      _txType = 'all';
+                      _txSort = 'newest';
+                    }),
+                    child: const Text('اعرض كل المعاملات'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else if (transactions.isEmpty)
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: const Padding(
@@ -2882,7 +3148,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           )
         else
-          ...transactions.map((tx) {
+          ..._visibleTransactions().map((tx) {
             final bool isCredit = tx['type'] == 'credit';
             final bool isTransfer = tx['type'] == 'transfer';
             final AppCategory cat =
