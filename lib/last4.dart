@@ -69,6 +69,11 @@ String? maskedTailLast4(String text) {
   if (runs.isEmpty) return null;
   final String after = text.substring(runs.last.end);
   final RegExpMatch? tail =
-      RegExp(r'^\s*[-–—]?\s*(\d{4})(?!\d)').firstMatch(after);
-  return tail?.group(1);
+      RegExp(r'^\s*[-–—]?\s*(\d{3,4})(?!\d)').firstMatch(after);
+  if (tail == null) return null;
+  final String digits = tail.group(1)!;
+  // تلات أرقام ورا القناع معناها إن أول خانة من الأربع نفسها مقنّعة:
+  // «XXX675» آخر أربع خانات فيها هي «X675». الخانة المقنّعة بتفضل ظاهرة
+  // في العرض، والمطابقة بتستخدم الأرقام الظاهرة بس.
+  return digits.length == 4 ? digits : 'X$digits';
 }
