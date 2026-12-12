@@ -142,7 +142,11 @@ class InboxBacklogImporter {
         message.sender,
         message.body,
         receivedAt: arrivedAt,
-        isHistoricalImport: true,
+        // مش استيراد تاريخي: الرسالة دي وصلت بعد آخر استيراد، وأثرها في الرصيد
+        // مااتحسبش ولا مرة. لو اتسابت على إنها تاريخية، المعاملة بتتسجل على
+        // الحساب ورصيده ما بيتحرّكش — وده بالظبط اللي المستخدم بيشوفه: الرسالة
+        // في القائمة والحساب زي ما هو. زر الأرشيف لوحده هو اللي بيسيب الرصيد.
+        isHistoricalImport: false,
       );
       switch (outcome) {
         case InboxImportOutcome.saved:
