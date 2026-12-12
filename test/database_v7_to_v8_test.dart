@@ -31,7 +31,7 @@ void main() {
 
     // 1) ملف نسخة 7 حقيقي: السكيما الجديدة من غير جدول المراجعة، ورقم النسخة 7.
     final Database db = await svc.database;
-    expect(await db.getVersion(), 9);
+    expect(await db.getVersion(), 12);
     await db.execute('DROP TABLE sms_review_queue');
     await db.rawQuery('PRAGMA user_version = 7');
     expect(await db.getVersion(), 7,
@@ -84,7 +84,7 @@ void main() {
     // 3) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
     final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 9);
+    expect(await upgraded.getVersion(), 12);
 
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
