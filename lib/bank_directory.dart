@@ -64,6 +64,19 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
   BankEntry(37, <String>['ONEBANK', 'ONE BANK'], 'ون بنك', 'ONE'),
 ];
 
+/// The Egyptian wallets the app tracks. They are not banks and have no number
+/// on the Central Bank of Egypt register, so they carry numbers above it
+/// (101+) and their own assets under `assets/logos/wallet-NNN.png`.
+const List<BankEntry> kEgyptWallets = <BankEntry>[
+  BankEntry(101, <String>['VODAFONE CASH', 'VODAFONE', 'VF-CASH', 'VFCASH'], 'فودافون كاش', 'VFC'),
+  BankEntry(102, <String>['ETISALAT CASH', 'ETISALAT'], 'اتصالات كاش', 'ETI'),
+  BankEntry(103, <String>['ORANGE CASH', 'ORANGE'], 'أورنج كاش', 'ORA'),
+  BankEntry(104, <String>['WE PAY', 'WEPAY'], 'WE Pay', 'WE'),
+  BankEntry(105, <String>['INSTAPAY', 'INSTA PAY'], 'إنستاباي', 'INS'),
+  BankEntry(106, <String>['MEEZA'], 'ميزة', 'MEE'),
+  BankEntry(107, <String>['NBE PHONECASH', 'PHONECASH', 'AHLY CASH'], 'أهلي كاش', 'AHL'),
+];
+
 final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
 
 /// The name as the row should print it: the Arabic part only. «بنك مصر -
@@ -108,10 +121,12 @@ String _lettersOnly(String value) =>
     value.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
 
 BankEntry? bankEntryFor(String raw) {
+  final BankEntry? byArabic = _entryByArabicName(raw);
+  if (byArabic != null) return byArabic;
   final String name = raw.toUpperCase();
   BankEntry? best;
   int bestLength = 0;
-  for (final BankEntry entry in kEgyptBanks) {
+  for (final BankEntry entry in _allEntries) {
     for (final String code in entry.codes) {
       if (code.length <= bestLength) continue;
       if (code.length <= 2 ? _wholeWord(name, code) : name.contains(code)) {
@@ -123,10 +138,24 @@ BankEntry? bankEntryFor(String raw) {
   if (best != null) return best;
   final String tail = _tailCode(raw);
   if (tail.isEmpty) return null;
-  for (final BankEntry entry in kEgyptBanks) {
+  for (final BankEntry entry in _allEntries) {
     if (entry.codes.any((String code) => _wholeWord(tail, code))) return entry;
   }
   return null;
+}
+
+const List<BankEntry> _allEntries = <BankEntry>[...kEgyptBanks, ...kEgyptWallets];
+
+/// Matches the Arabic name as stored, longest name first, so «أهلي كاش» is not
+/// swallowed by «البنك الأهلي المصري». A wallet or bank the user typed in
+/// Arabic only still finds its entry, and so its logo.
+BankEntry? _entryByArabicName(String raw) {
+  BankEntry? best;
+  for (final BankEntry entry in _allEntries) {
+    if (entry.nameAr.isEmpty || !raw.contains(entry.nameAr)) continue;
+    if (best == null || entry.nameAr.length > best.nameAr.length) best = entry;
+  }
+  return best;
 }
 
 /// The Latin tail stored after the Arabic name, or '' when there is none.
