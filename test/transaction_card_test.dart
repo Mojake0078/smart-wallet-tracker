@@ -29,7 +29,7 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     amount: 3399,
     direction: TxDirection.expense,
     merchant: 'kargor',
-    dateText: '01/12/26 20:34:34',
+    dateText: '01/12/2026',
     timeText: '20:34',
     last4: '4456',
     availableLimit: 23002,
@@ -40,7 +40,7 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     bankTheme: kBankCardThemes['instapay']!,
     amount: 2552.55,
     direction: TxDirection.expense,
-    dateText: '04-12-2026 16:04',
+    dateText: '04/12/2026',
     timeText: '16:04',
     last4: null,
     rawText:
@@ -50,7 +50,7 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     bankTheme: kBankCardThemes['nbe']!,
     amount: 2550,
     direction: TxDirection.income,
-    dateText: '12-04 16:04',
+    dateText: '12/04/2026',
     timeText: '16:04',
     last4: '045',
     rawText:
