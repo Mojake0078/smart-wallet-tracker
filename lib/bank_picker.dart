@@ -1,0 +1,159 @@
+// منتقي البنك: القائمة الكاملة من سجل البنك المركزي (37 بنك) بدل قائمة قصيرة
+// مكتوبة بالإيد، مع بحث بالعربي والإنجليزي والكود، وقائمة بتتحرك جوه نفسها.
+//
+// اللوجو بيتعرض من `BankLogoBadge`: لوجو البنك، أو مونوجرام، أو أول حرف عربي —
+// ومفيش حالة مربع فاضي.
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+import 'bank_directory.dart';
+import 'bank_logo.dart';
+
+/// فلترة القائمة: بتطابق الاسم العربي، أو أي كود لاتيني، أو رقم البنك.
+List<BankEntry> filterBanks(List<BankEntry> banks, String query) {
+  final String q = query.trim();
+  if (q.isEmpty) return banks;
+  final String upper = q.toUpperCase();
+  return banks.where((BankEntry b) {
+    if (b.nameAr.contains(q)) return true;
+    if (b.monogram.toUpperCase().contains(upper)) return true;
+    if (b.number.toString() == q) return true;
+    for (final String code in b.codes) {
+      if (code.toUpperCase().contains(upper)) return true;
+    }
+    return false;
+  }).toList();
+}
+
+/// اسم البنك اللي بيتخزن في الحساب: الاسم العربي + الكود القصير.
+String bankEntryLabel(BankEntry entry) => '${entry.nameAr} - ${entry.monogram}';
+
+/// بيفتح قائمة البنوك ويرجّع اللي المستخدم اختاره (أو null لو قفل).
+Future<BankEntry?> showBankPicker(BuildContext context) {
+  return showModalBottomSheet<BankEntry>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Theme.of(context).cardColor,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (BuildContext context) => const Directionality(
+      textDirection: TextDirection.rtl,
+      child: BankPickerSheet(),
+    ),
+  );
+}
+
+class BankPickerSheet extends StatefulWidget {
+  const BankPickerSheet({super.key, this.banks = kEgyptBanks});
+
+  final List<BankEntry> banks;
+
+  @override
+  State<BankPickerSheet> createState() => _BankPickerSheetState();
+}
+
+class _BankPickerSheetState extends State<BankPickerSheet> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final List<BankEntry> shown = filterBanks(widget.banks, _query);
+    // ارتفاع محدد: القائمة بتتحرك جوه نفسها، وزرار الحفظ بره الشيت ما بيتغطاش.
+    final double maxHeight = MediaQuery.sizeOf(context).height * 0.75;
+    return SizedBox(
+      height: maxHeight,
+      child: Column(
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: <Widget>[
+                const Expanded(
+                  child: Text('اختر البنك أو المحفظة',
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+                IconButton(
+                  tooltip: 'إغلاق',
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: TextField(
+              autofocus: false,
+              onChanged: (String value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                hintText: 'دوّر بالاسم أو الكود (CIB، الأهلي…)',
+                prefixIcon: const Icon(Icons.search),
+                isDense: true,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: shown.isEmpty
+                ? Center(
+                    child: Text('مفيش بنك بالاسم ده',
+                        style: TextStyle(
+                            color: AppColors.secondaryText(context),
+                            fontSize: 13)),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    itemCount: shown.length,
+                    separatorBuilder: (_, __) => Divider(
+                      height: 1,
+                      color: AppColors.secondaryText(context).withOpacity(0.12),
+                    ),
+                    itemBuilder: (BuildContext context, int index) {
+                      final BankEntry bank = shown[index];
+                      return InkWell(
+                        onTap: () => Navigator.pop(context, bank),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Row(
+                            children: <Widget>[
+                              BankLogoBadge(
+                                number: bank.number,
+                                monogram: bank.monogram,
+                                arabicName: bank.nameAr,
+                                size: 36,
+                                dark: Theme.of(context).brightness ==
+                                    Brightness.dark,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(bank.nameAr,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(bank.monogram,
+                                  textDirection: TextDirection.ltr,
+                                  style: TextStyle(
+                                      color:
+                                          AppColors.secondaryText(context),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
