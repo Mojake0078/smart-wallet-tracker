@@ -118,6 +118,23 @@ void main() {
     await _settle(tester, frames: 8);
     await tester.tap(find.byKey(const Key('breakdown-mode-merchants')));
     await _settle(tester, frames: 10);
+
+    // الصفحة بتقرا من قاعدة البيانات في زمن حقيقي، فساعات كانت بتتصور وهي
+    // لسه فاضية: #267 و#272 طلعوا صورة «مفيش بيانات»، و#270 طلع الصفوف. نفس
+    // الكود ونفس الانتظار، فالفرق كان سرعة الجهاز مش سلوك التطبيق. بنستنى
+    // الصف يظهر بنفسه قبل اللقطة، ولو ما ظهرش بنفشل بسبب واضح بدل ما ناخد
+    // صورة للصفحة الفاضية ونسجّلها كمرجع.
+    var waited = 0;
+    while (find.text('CARREFOUR EGYPT').evaluate().isEmpty && waited < 40) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 250)));
+      await _settle(tester, frames: 4);
+      waited++;
+    }
+    expect(find.text('CARREFOUR EGYPT'), findsWidgets,
+        reason: 'الصفحة ما وصلتش لبياناتها في ١٠ ثواني، فاللقطة كانت هتبقى '
+            'للصفحة الفاضية بدل قائمة التجار');
+
     await _shot(tester, shot);
   });
 }
