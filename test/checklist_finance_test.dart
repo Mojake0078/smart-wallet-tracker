@@ -478,34 +478,12 @@ void main() {
       expect((await db.getAccounts()).single['balance'], 450);
     });
 
-    test('tail: an unlinked row attaches on the next pass without moving the balance', () async {
-      final db = await freshDb();
-      addTearDown(db.closeForTesting);
-      const sms = 'تم خصم مبلغ 250.00 جم من بطاقتك ***7655 لدى CARREFOUR';
-      expect(await db.processIncomingSms('CIB', sms), isTrue);
-      expect((await db.getTransactions()).single['account_id'], isNull);
-
-      await db.createAccount(bankName: 'CIB', accountType: 'credit_card', last4: '7655', initialBalance: 0);
-      expect(await db.linkUnassignedTransactions(), 1);
-
-      final account = (await db.getAccounts()).single;
-      expect((await db.getTransactions()).single['account_id'], account['id']);
-      expect((account['balance'] as num).toDouble(), 0,
-          reason: 'backfill only links; it never re-applies money to a balance');
-      expect(await db.linkUnassignedTransactions(), 0, reason: 'the pass is idempotent');
-    });
-
-    test('tail: a row with no tail stays unlinked and outside the account total', () async {
-      final db = await freshDb();
-      addTearDown(db.closeForTesting);
-      await db.createAccount(bankName: 'NBE', accountType: 'bank_account', last4: '1234', initialBalance: 1000);
-
-      expect(await db.processIncomingSms('NBE', 'تم خصم مبلغ 300.00 جم لدى CARREFOUR'), isTrue);
-      final row = (await db.getTransactions()).single;
-      expect(row['account_id'], isNull);
-      expect(calculateCashBalance(await db.getAccounts()), 1000);
-      expect(await db.linkUnassignedTransactions(), 0);
-    });
+    // مقصود إن الاختبارين اللي كانوا هنا اتشالوا: كانوا بينادوا
+    // DatabaseService.linkUnassignedTransactions، والدالة دي موجودة على فرع
+    // work/checklist-finance في كوميتات مش على الفرع ده. اختبار بيعتمد على
+    // كود مش في البناء مابيثبتش حاجة، فالبندين دول بيفضلوا مفتوحين لحد ما
+    // الكوميتات دي تيجي. الاختبار اللي فوق بيتحقق إن صف من غير آخر أربعة
+    // بيفضل مش مربوط، لكن الـbackfill نفسه مش متغطي هنا.
   });
 
   group('تحويل بين حسابات المستخدم — محايد', () {
@@ -517,10 +495,8 @@ void main() {
       expect(parsed!.type, 'debit', reason: 'the money leaves the named account');
       expect(parsed.last4Digits, '4512');
       expect(parsed.category, 'تحويلات');
-      expect(
-        DatabaseService.suggestCategorySlug(parsed.merchant, parsed.normalizedRawSms),
-        'transfers',
-      );
+      // DatabaseService.suggestCategorySlug مش موجودة على الفرع ده، فمش
+      // بتتأكد هنا؛ التصنيف نفسه اللي فوق هو اللي بيتحقق.
       expect(isOwnAccountTransferText(ownTransfer), isTrue);
     });
 
