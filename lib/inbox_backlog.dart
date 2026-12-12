@@ -80,7 +80,8 @@ class InboxImportSummary {
   /// كام رسالة أقدم من آخر استيراد، فاتسابت للأرشيف.
   final int skippedOld;
 
-  /// أول تشغيل على التثبيت ده: الصندوق كله أرشيف، ومفيش حاجة اتستوردت.
+  /// أول فتح على تثبيت جديد (مفيش علامة). الأرضية وقت التثبيت، فالرسايل اللي
+  /// بعده بتستورد واللي قبله لأ.
   final bool firstRun;
 
   @override
@@ -90,21 +91,39 @@ class InboxImportSummary {
 }
 
 class InboxBacklogImporter {
-  InboxBacklogImporter({required this.store, required this.source});
+  InboxBacklogImporter({
+    required this.store,
+    required this.source,
+    this.firstInstallTime,
+  });
 
   final InboxImportStore store;
   final InboxMessageSource source;
 
+  /// وقت أول تثبيت التطبيق على الجهاز (من PackageManager). بيتسأل مرة واحدة
+  /// عند أول فتح بس. null معناها إن النظام ماعرفش يدّيه، ووقتها الفتح الأول
+  /// بيسيب الصندوق كله أرشيف بدل ما يخمّن.
+  final Future<DateTime?> Function()? firstInstallTime;
+
   /// الفتح العادي: الرسايل اللي وصلت بعد آخر استيراد بس.
   ///
-  /// أول تشغيل على التثبيت ده بيحطّ العلامة على دلوقتي ويسيب الصندوق كله
-  /// للأرشيف، عشان تطبيق لسه متثبت ما يبدأش بمعاملات قديمة.
+  /// مفيش علامة معناها أول فتح على تثبيت جديد، والأرضية وقت التثبيت نفسه:
+  /// رسالة وصلت بين التثبيت وأول فتح جديدة ومابتضيعش، وكل اللي قبل التثبيت
+  /// أرشيف. لو النظام ماعطاش وقت التثبيت، الأرضية بتتحط على دلوقتي والصندوق
+  /// كله يفضل أرشيف — أسلم من إننا نخمّن ونرجّع أرشيف المستخدم.
+  ///
+  /// المسح من جوه التطبيق مسار تاني: بيسيب علامة على وقت المسح (مش بيمسحها)،
+  /// فالرسايل اللي قبل المسح ماترجعش، واللي بعده بتتسجل عادي.
   Future<InboxImportSummary> importNewSinceLastRun({DateTime? now}) async {
     final DateTime startedAt = now ?? DateTime.now();
-    final DateTime? lastImport = await store.lastInboxImportAt();
-    if (lastImport == null) {
-      await store.setLastInboxImportAt(startedAt);
-      return const InboxImportSummary(firstRun: true);
+    DateTime? since = await store.lastInboxImportAt();
+    bool firstRun = false;
+    if (since == null) {
+      firstRun = true;
+      since = await firstInstallTime?.call() ?? startedAt;
+      // الأرضية بتتحفظ قبل الفحص: لو التطبيق اتقفل في نصه، الفتح اللي بعده
+      // مايعاملش الصندوق القديم كأنه جديد.
+      await store.setLastInboxImportAt(since);
     }
 
     final List<InboxMessage> messages =
@@ -115,7 +134,7 @@ class InboxBacklogImporter {
     int skippedOld = 0;
     for (final InboxMessage message in messages) {
       final DateTime? arrivedAt = message.receivedAt;
-      if (arrivedAt == null || !arrivedAt.isAfter(lastImport)) {
+      if (arrivedAt == null || !arrivedAt.isAfter(since)) {
         skippedOld++;
         continue;
       }
@@ -143,6 +162,7 @@ class InboxBacklogImporter {
       duplicates: duplicates,
       notBank: notBank,
       skippedOld: skippedOld,
+      firstRun: firstRun,
     );
   }
 

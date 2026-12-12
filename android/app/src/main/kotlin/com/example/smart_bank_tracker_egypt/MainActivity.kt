@@ -15,6 +15,9 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "inboxPath" -> result.success(File(filesDir, "sms_inbox.jsonl").absolutePath)
+                    // وقت أول تثبيت التطبيق (مللي ثانية). الفتح الأول بيستخدمه
+                    // كأرضية: رسالة وصلت بعد التثبيت جديدة، واللي قبله أرشيف.
+                    "firstInstallTime" -> result.success(firstInstallTime())
                     "takeInbox" -> result.success(SmsInboxStore.take(this))
                     "ackInbox" -> result.success(SmsInboxStore.acknowledge(this))
                     else -> result.notImplemented()
@@ -32,5 +35,15 @@ class MainActivity : FlutterActivity() {
                     SmsInboxEvents.attach(null)
                 }
             })
+    }
+
+    /// وقت أول تثبيت التطبيق على الجهاز، أو null لو النظام ماعطاش الرقم.
+    /// (getPackageInfo(String, int) مهجور في API 33 بس لسه بيشتغل، وبديله
+    /// PackageInfoFlags مش موجود في الإصدارات الأقدم.)
+    @Suppress("DEPRECATION")
+    private fun firstInstallTime(): Long? = try {
+        packageManager.getPackageInfo(packageName, 0).firstInstallTime
+    } catch (error: Exception) {
+        null
     }
 }
