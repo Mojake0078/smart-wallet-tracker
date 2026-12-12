@@ -152,15 +152,17 @@ void main() {
     // ٦. السطر التاني في صفوف النوع: «رسالة SMS» بس.
     expect(find.text('رسالة SMS'), findsWidgets);
 
-    // ٧. شارة البنك: لوجو البنك على بلاطة، وفودافون كاش كود نصي لأنها مش على
-    // سجل البنوك.
+    // ٧. شارة البنك: كل بنك ومحفظة على السجل بياخدوا بلاطة لوجو.
     expect(find.byKey(const Key('logo-plate-2')), findsWidgets,
         reason: 'NBE ليه لوجو في السجل');
     expect(find.byKey(const Key('logo-plate-10')), findsWidgets,
         reason: 'CIB ليه لوجو في السجل');
-    // صفين في العيّنة من VF-Cash (تحويل واستلام)، فالكود النصي بيتكرر معاهم.
-    expect(find.text('VFC'), findsWidgets,
-        reason: 'فودافون كاش مالها لوجو، فبتاخد كودها النصي');
+    // فودافون كاش بقى لها علامتها الرسمية (101)، فبقت بلاطة لوجو زي الباقي
+    // بدل الكود النصي «VFC».
+    expect(find.byKey(const Key('logo-plate-101')), findsWidgets,
+        reason: 'فودافون كاش بقى لها لوجو، مش كود نصي');
+    expect(find.text('VFC'), findsNothing,
+        reason: 'الكود النصي مش المفروض يظهر بعد ما اللوجو وصل');
 
     // ٨. السحب بقى على أيقونة تصنيفه، مش «أخرى».
     expect(find.byIcon(Icons.atm), findsOneWidget);
