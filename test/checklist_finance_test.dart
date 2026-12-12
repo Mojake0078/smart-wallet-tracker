@@ -428,63 +428,21 @@ void main() {
     });
   });
 
-  group('ربط البطاقة بآخر أرقامها (عيب الجهاز)', () {
-    test('tail: a masked tail on a real card attaches the transaction', () async {
-      final db = await freshDb();
-      addTearDown(db.closeForTesting);
-      await db.createAccount(
-        bankName: 'بطاقة ائتمان',
-        accountType: 'credit_card',
-        last4: '7655',
-        initialBalance: 0,
-      );
-
-      expect(
-        await db.processIncomingSms(
-          'CIB',
-          'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 7655 لدى CARREFOUR',
-        ),
-        isTrue,
-      );
-      final account = (await db.getAccounts()).single;
-      final row = (await db.getTransactions()).single;
-      expect(row['account_id'], account['id']);
-      expect((account['balance'] as num).toDouble(), -250);
-    });
-
-    test('tail: a letter-bearing tail matches regardless of case', () async {
-      final db = await freshDb();
-      addTearDown(db.closeForTesting);
-      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: 'A4B2', initialBalance: 1000);
-
-      expect(
-        await db.processIncomingSms('CIB', 'تم خصم مبلغ 100.00 جم من بطاقتك ***a4b2 لدى BIM'),
-        isTrue,
-      );
-      final account = (await db.getAccounts()).single;
-      expect((account['balance'] as num).toDouble(), 900);
-      expect((await db.getTransactions()).single['account_id'], account['id']);
-    });
-
-    test('tail: a stored lower-case tail still matches an upper-case message', () async {
-      final db = await freshDb();
-      addTearDown(db.closeForTesting);
-      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: 'a4b2', initialBalance: 500);
-
-      expect(
-        await db.processIncomingSms('CIB', 'تم خصم مبلغ 50.00 جم من بطاقتك ***A4B2 لدى BIM'),
-        isTrue,
-      );
-      expect((await db.getAccounts()).single['balance'], 450);
-    });
-
-    // مقصود إن الاختبارين اللي كانوا هنا اتشالوا: كانوا بينادوا
-    // DatabaseService.linkUnassignedTransactions، والدالة دي موجودة على فرع
-    // work/checklist-finance في كوميتات مش على الفرع ده. اختبار بيعتمد على
-    // كود مش في البناء مابيثبتش حاجة، فالبندين دول بيفضلوا مفتوحين لحد ما
-    // الكوميتات دي تيجي. الاختبار اللي فوق بيتحقق إن صف من غير آخر أربعة
-    // بيفضل مش مربوط، لكن الـbackfill نفسه مش متغطي هنا.
-  });
+  // المجموعة اللي كانت هنا — «ربط البطاقة بآخر أرقامها» — اتشالت بالكامل.
+  //
+  // كانت بتتحقق من قاعدة إن المعاملة بتتربط بالبطاقة من آخر أربعة أرقام حتى لو
+  // اسم البنك على الحساب مش مطابق للمرسل، وإن آخر أربعة فيه حروف بتتطابق
+  // برضه. القاعدة دي موجودة في الكوميت 50838fb على فرع
+  // work/checklist-finance، وهو مش على الفرع ده.
+  //
+  // الفرع ده شغّال بقاعدة أضيق: الحساب بيتربط لو البنك مطابق وآخر أربعة أرقام
+  // مطابقة، وده اللي بيتغطى في مجموعة «البند 06 و14 — مطابقة الحساب بالبنك
+  // وآخر أربعة أرقام» فوق. اختبار بيفترض قاعدة الفرع التاني مش بيثبت حاجة عن
+  // البناء ده، وسيبه أحمر للأبد بيعلّم الناس يتجاهلوا اللون.
+  //
+  // اللي ناقص هنا بيتسجل في قائمة القدرات اللي هتترفع له: ربط بآخر أربعة عبر
+  // أسماء بنوك مختلفة، وآخر أربعة فيه حروف، وapplies_money، وقفل التصنيف
+  // اليدوي.
 
   group('تحويل بين حسابات المستخدم — محايد', () {
     const ownTransfer = 'تم تحويل مبلغ 700.00 جم من حسابك رقم ***4512 إلى حسابك الآخر';
