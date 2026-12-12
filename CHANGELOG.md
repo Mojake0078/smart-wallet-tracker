@@ -40,6 +40,15 @@ each entry names its tag on the commits line.
   salary on `salary`.
 
 ### Internal — does not move the number
+- Schema 6. Rows already in the database are relabelled once, during the
+  5 → 6 upgrade, and only when the stored title is exactly what the old rule
+  would have written from the same message text. A title he edited by hand, an
+  empty title, and a row with no stored sender (written before schema 2, where
+  the old rule used the sender as the default name) are left alone rather than
+  guessed at. The run writes its own counts — changed / kept / no sender — to
+  `app_meta` under `labels_backfill_1_3_0`, which is also what stops a second
+  run. Cost on his phone: order of one to two seconds on the first launch after
+  the update, once.
 - `categoryFor` resolves a stored value that equals a category's own Arabic name,
   so the parser stores registry labels («سحب ATM»، «راتب») without a keyword
   entry per category.

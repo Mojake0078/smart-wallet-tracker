@@ -21,6 +21,7 @@ import 'crash_log.dart';
 import 'inbox_backlog.dart';
 import 'inbox_poll.dart';
 import 'last4.dart';
+import 'legacy_title.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
 import 'money_format.dart';
@@ -230,15 +231,8 @@ class EgyptSmsParser {
     );
     final String merchant = label.title;
 
-    // السحب بيروح على تصنيفه في السجل («سحب ATM») بدل «مصاريف عامة»، والراتب
-    // على تصنيف الراتب. الباقي زي ما هو.
-    final String category = ownAccountTransfer
-        ? 'تحويلات'
-        : label.kind == OperationKind.atmWithdrawal
-            ? kAtmWithdrawalCategory
-            : label.kind == OperationKind.salary
-                ? kSalaryCategory
-                : _classifyCategory(merchant, sms, type);
+    final String category =
+        categoryForLabel(label, merchant, sms, type, ownAccountTransfer);
 
     return ParsedSmsResult(
       bankCode: sender.trim().isEmpty ? 'BANK' : sender.toUpperCase(),
@@ -252,6 +246,22 @@ class EgyptSmsParser {
       operation: label.kind,
       normalizedRawSms: sms,
     );
+  }
+
+  /// تصنيف العنوان: السحب بيروح على تصنيفه في السجل («سحب ATM») بدل «مصاريف
+  /// عامة»، والراتب على تصنيف الراتب، والباقي بالقواعد القديمة. نفس الدالة
+  /// بتستخدمها الاستيراد وترحيل العناوين القديمة، فالاتنين ما يقدروش يتفرّقوا.
+  static String categoryForLabel(
+    OperationLabel label,
+    String merchant,
+    String sms,
+    String type,
+    bool ownAccountTransfer,
+  ) {
+    if (ownAccountTransfer) return 'تحويلات';
+    if (label.kind == OperationKind.atmWithdrawal) return kAtmWithdrawalCategory;
+    if (label.kind == OperationKind.salary) return kSalaryCategory;
+    return _classifyCategory(merchant, sms, type);
   }
 
   static String _classifyCategory(String merchant, String sms, String type) {
@@ -298,7 +308,7 @@ class DatabaseService implements InboxImportStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 5,
+      version: 6,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -364,8 +374,98 @@ class DatabaseService implements InboxImportStore {
           // عند أول فتح بعد الترقية، فالصندوق القديم بيفضل أرشيف.
           await createAppMeta(db);
         }
+        if (oldVersion < 6) {
+          // ترحيل عناوين الصفوف القديمة على القاعدة الجديدة. بيشتغل مرة واحدة
+          // هنا، فمستحيل يتكرر مع كل فتحة.
+          await backfillOperationLabels(db);
+        }
       },
   );
+
+  /// مفتاح علامة ترحيل العناوين القديمة في جدول app_meta. قيمته بتحمل عدّاد
+  /// الترحيل نفسه، فالسطر في السجل بيبقى رقم على ورق مش كلام في شات.
+  static const String labelsBackfillKey = 'labels_backfill_1_3_0';
+
+  /// ترحيل عنوان كل صف قديم على القاعدة الجديدة، بشرط واحد:
+  /// العنوان المحفوظ لازم يكون بالظبط اللي القاعدة القديمة كانت هتكتبه لنفس نص
+  /// الرسالة. لو مختلف، يبقى واحد كتبه بإيده، ويفضل زي ما هو.
+  ///
+  /// بيشتغل من `onUpgrade` لما قاعدة البيانات تبقى 6، وعلامة `app_meta` بتقفل
+  /// الباب على أي تشغيل تاني. الصفوف اللي مالهاش مرسل محفوظ (اتكتبت قبل الإصدار
+  /// التاني من القاعدة) بتتعدّ وتتساب زي ما هي: القاعدة القديمة كانت بتستخدم
+  /// المرسل كاسم افتراضي، فمن غيره مفيش دليل.
+  ///
+  /// التكلفة: قراءة الصفوف مرة، وحساب بسيط لكل صف، وكتابة للصفوف اللي اتغيّرت
+  /// بس — جوّه نفس الترحيل. ألف صف بتاخد أجزاء من الثانية.
+  @visibleForTesting
+  static Future<Map<String, int>> backfillOperationLabels(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> marker = await db.query(
+      'app_meta',
+      columns: <String>['value'],
+      where: 'key = ?',
+      whereArgs: <Object?>[labelsBackfillKey],
+      limit: 1,
+    );
+    if (marker.isNotEmpty) {
+      return const <String, int>{'changed': 0, 'kept': 0, 'no_sender': 0};
+    }
+
+    final List<Map<String, Object?>> rows = await db.query(
+      'transactions',
+      columns: <String>['id', 'title', 'raw_sms', 'source_sender', 'type'],
+    );
+    int changed = 0;
+    int kept = 0;
+    int noSender = 0;
+    for (final Map<String, Object?> row in rows) {
+      final String title = (row['title'] ?? '').toString().trim();
+      final String body = (row['raw_sms'] ?? '').toString();
+      final String type = (row['type'] ?? 'debit').toString();
+      final LegacyTitle? legacy =
+          legacyTitleFor(body, row['source_sender']?.toString());
+      if (legacy == null) {
+        noSender++;
+        continue;
+      }
+      // المقارنة من غير حالة الحروف: المرسل بيتخزن بحروف صغيرة، والقاعدة
+      // القديمة كانت بتكتبه زي ما وصل.
+      if (legacy.title.toLowerCase() != title.toLowerCase()) {
+        kept++;
+        continue;
+      }
+      final bool own = isOwnAccountTransferText(body);
+      final OperationLabel label = operationLabelFor(
+        body: body,
+        type: type,
+        namedParty: legacy.namedParty,
+        ownAccountTransfer: own,
+      );
+      if (label.title == title) {
+        kept++;
+        continue;
+      }
+      await db.update(
+        'transactions',
+        <String, Object?>{
+          'title': label.title,
+          'category': EgyptSmsParser.categoryForLabel(label, label.title, body, type, own),
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
+      );
+      changed++;
+    }
+    await db.insert(
+      'app_meta',
+      <String, Object?>{
+        'key': labelsBackfillKey,
+        'value': 'changed=$changed; kept=$kept; no_sender=$noSender; '
+            'at=${DateTime.now().toIso8601String()}',
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    return <String, int>{'changed': changed, 'kept': kept, 'no_sender': noSender};
+  }
 
   /// جدول مفتاح/قيمة لبيانات التطبيق الصغيرة اللي مالهاش مكان في جدول
   /// الحسابات أو المعاملات. عامة عشان اختبار الترقية يشغّل نفس الخطوة على
