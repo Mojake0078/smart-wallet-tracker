@@ -32,12 +32,64 @@ class SimulatedRow {
   bool get linked => accountId != null;
 }
 
+/// حساب من الأربعة اللي زرعهم الاختبار، وحالته.
+@immutable
+class SeededAccountRow {
+  const SeededAccountRow({
+    required this.id,
+    required this.label,
+    required this.removable,
+    required this.reason,
+  });
+
+  final int id;
+  final String label;
+
+  /// بيتحذف مع التنظيف: شكله من الأربعة المزروعين، ومفيش عليه رسالة حقيقية.
+  final bool removable;
+
+  /// ليه بيتساب أو اتحذف — بتتعرض للمستخدم.
+  final String reason;
+}
+
+/// نتيجة التنفيذ: الصفوف اللي اتحذفت، وكل حساب من الأربعة واتعمل فيه إيه.
+@immutable
+class SimulatedCleanupResult {
+  const SimulatedCleanupResult({
+    required this.removedRows,
+    required this.accounts,
+  });
+
+  final int removedRows;
+
+  /// الحسابات بعد التنفيذ: `removable` هنا معناها «اتحذف».
+  final List<SeededAccountRow> accounts;
+
+  List<SeededAccountRow> get deletedAccounts =>
+      accounts.where((SeededAccountRow a) => a.removable).toList();
+
+  List<SeededAccountRow> get keptAccounts =>
+      accounts.where((SeededAccountRow a) => !a.removable).toList();
+}
+
 /// وصف الحذف قبل تنفيذه: كل الصفوف، وكام حساب اتأثر برصيده.
 @immutable
 class SimulatedCleanupReview {
-  const SimulatedCleanupReview({required this.rows});
+  const SimulatedCleanupReview({
+    required this.rows,
+    this.seededAccounts = const <SeededAccountRow>[],
+  });
 
   final List<SimulatedRow> rows;
+
+  /// الحسابات اللي شكلها من الأربعة اللي زرعهم الاختبار (ذيل ونوع وبنك).
+  final List<SeededAccountRow> seededAccounts;
+
+  List<SeededAccountRow> get removableAccounts =>
+      seededAccounts.where((SeededAccountRow a) => a.removable).toList();
+
+  List<SeededAccountRow> get keptAccounts =>
+      seededAccounts.where((SeededAccountRow a) => !a.removable).toList();
 
   int get total => rows.length;
 
@@ -62,10 +114,17 @@ class SimulatedTransactionsPage extends StatelessWidget {
 
   final SimulatedCleanupReview review;
 
-  /// بيرجّع عدد الصفوف اللي اتحذفت، أو null لو القايمة اتغيّرت.
-  final Future<int?> Function() onDelete;
+  /// بيرجّع نتيجة التنفيذ، أو null لو القايمة اتغيّرت.
+  final Future<SimulatedCleanupResult?> Function() onDelete;
 
   Future<void> _confirmAndDelete(BuildContext context) async {
+    final String accountsText = <String>[
+      if (review.removableAccounts.isNotEmpty)
+        'وهيتحذف ${review.removableAccounts.length} حساب زرعه الاختبار وماعليهوش أي رسالة حقيقية.',
+      if (review.keptAccounts.isNotEmpty)
+        '${review.keptAccounts.length} حساب عليه رسالة حقيقية — هيفضل زي ما هو.',
+      'أي حساب تاني بتاعك مش هيتلمس.',
+    ].join('\n');
     final bool? go = await showDialog<bool>(
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
@@ -76,7 +135,7 @@ class SimulatedTransactionsPage extends StatelessWidget {
           'هيتحذف ${review.total} صف اتزرعوا من شاشة الاختبار. '
           'الحذف نهائي، والرسايل الحقيقية مش هتتلمس.\n\n'
           '${review.accountsMoved == 0 ? 'مفيش حساب اتأثر.' : 'أرصدة ${review.accountsMoved} حساب هترجع للي كانت عليه قبل الصفوف دي.'}\n\n'
-          'الحسابات نفسها هتفضل موجودة — تقدر تحذفها بنفسك لو مش حساباتك.',
+          '$accountsText',
         ),
         actions: <Widget>[
           TextButton(
@@ -97,14 +156,44 @@ class SimulatedTransactionsPage extends StatelessWidget {
       ),
     );
     if (go != true || !context.mounted) return;
-    final int? removed = await onDelete();
+    final SimulatedCleanupResult? result = await onDelete();
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        key: const Key('simulated-cleanup-result'),
-        content: Text(removed == null
-            ? 'القايمة اتغيّرت، مفيش حاجة اتحذفت. افتح الصفحة تاني.'
-            : 'اتحذف $removed صف، والأرصدة رجعت.'),
+    if (result == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          key: Key('simulated-cleanup-result'),
+          content: Text('القايمة اتغيّرت، مفيش حاجة اتحذفت. افتح الصفحة تاني.'),
+        ),
+      );
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        key: const Key('simulated-cleanup-summary'),
+        scrollable: true,
+        title: const Text('تم التنظيف'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Text('اتحذف ${result.removedRows} صف، والأرصدة رجعت.'),
+            const SizedBox(height: 10),
+            for (final SeededAccountRow account in result.accounts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text('• ${account.label}: ${account.reason}',
+                    style: const TextStyle(fontSize: 12)),
+              ),
+          ],
+        ),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('simulated-cleanup-done'),
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('تمام'),
+          ),
+        ],
       ),
     );
   }
