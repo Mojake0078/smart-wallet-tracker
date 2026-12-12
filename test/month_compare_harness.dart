@@ -6,27 +6,37 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
 import 'shot_helper.dart';
 
+/// نفس الخطوط اللي باقي ملفات اللقطات بتحمّلها، من مسارات موجودة على الـrunner
+/// وفوق الماكينة التانية: DejaVu باسم Roboto (فيه عربي) وأيقونات Flutter من
+/// FLUTTER_ROOT.
+///
+/// قبل كده كان بيحمّل `/downloads/IBMPlexSansArabic-*.ttf` «لو موجود»، ومفيش
+/// ملف منهم على الـrunner، فكان بيرسم كل حرف مربع فاضي (tofu) ويكمّل. الصور
+/// المرجعية بتتولّد من نفس الرندرة دي، فلو مشيت كده كانت هتسجّل مربعات
+/// مرجعًا معتمدًا.
 Future<void> loadFonts() async {
   final loader = FontLoader('Roboto');
   for (final path in const [
-    '/downloads/IBMPlexSansArabic-Regular.ttf',
-    '/downloads/IBMPlexSansArabic-Medium.ttf',
-    '/downloads/IBMPlexSansArabic-SemiBold.ttf',
-    '/downloads/IBMPlexSansArabic-Bold.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+    '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
   ]) {
     final f = File(path);
-    if (f.existsSync()) {
-      loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+    if (!f.existsSync()) {
+      throw StateError('خط الاختبار مش موجود: $path — الرندرة هتطلع مربعات');
     }
+    loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
   }
   await loader.load();
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+      '${Platform.environment['HOME']}/flutter';
   final icons = File(
-      '/tmp/f324/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
-  if (icons.existsSync()) {
-    final iconLoader = FontLoader('MaterialIcons');
-    iconLoader.addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
-    await iconLoader.load();
+      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+  if (!icons.existsSync()) {
+    throw StateError('أيقونات Flutter مش موجودة: ${icons.path}');
   }
+  final iconLoader = FontLoader('MaterialIcons');
+  iconLoader.addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+  await iconLoader.load();
 }
 
 /// تاريخ ثابت لكل الرندرات.
