@@ -1231,6 +1231,33 @@ class NotificationTrackerService {
     'com.android.mms',
     'com.egyptianbanks.instapay',
   ];
+
+  /// تطبيقات الرسايل: إشعاراتها نسخة تانية من الرسالة نفسها اللي التطبيق
+  /// بيقراها من صندوق النظام.
+  static const List<String> _messageApps = [
+    'com.google.android.apps.messaging',
+    'com.samsung.android.messaging',
+    'com.android.mms',
+  ];
+
+  /// هل الإشعار ده مصدر تاني لنفس الرسالة، ولا مصدر وحيد؟
+  ///
+  /// إشعار تطبيق رسايل هو الرسالة نفسها: لو التطبيق قادر يقرا صندوق النظام،
+  /// الرسالة بتوصله مرتين — مرة من مستقبل الرسايل ومرة من الإشعار. ونص الإشعار
+  /// ساعات مختصر أو منسّق غير النص الأصلي، فالمفتاح مابيتطابقش وبيتسجل صفين
+  /// لنفس العملية. فإشعار الرسايل بيتساب للصندوق، والصندوق هو اللي بيستوردها
+  /// (حتى لو التطبيق كان مقفول وقت وصولها).
+  ///
+  /// إنستاباي مش تطبيق رسايل: إشعاره هو المصدر الوحيد، فبيفضل يتقرا.
+  @visibleForTesting
+  static bool shouldReadNotification(
+    String packageName, {
+    required bool smsPermissionGranted,
+  }) {
+    if (!_allowedApps.contains(packageName)) return false;
+    if (smsPermissionGranted && _messageApps.contains(packageName)) return false;
+    return true;
+  }
   static Function? _onNewTransactionCallback;
   static StreamSubscription<dynamic>? _notificationSubscription;
 
@@ -1270,7 +1297,16 @@ class NotificationTrackerService {
 
     _notificationSubscription =
         NotificationListenerService.notificationsStream.listen((event) async {
-      if (event.packageName == null || !_allowedApps.contains(event.packageName)) {
+      final String? packageName = event.packageName;
+      if (packageName == null) return;
+      bool smsGranted = false;
+      try {
+        smsGranted = (await Permission.sms.status).isGranted;
+      } catch (error) {
+        debugPrint('SMS permission check failed: $error');
+      }
+      if (!shouldReadNotification(packageName,
+          smsPermissionGranted: smsGranted)) {
         return;
       }
       final sender = event.title ?? 'Unknown';
