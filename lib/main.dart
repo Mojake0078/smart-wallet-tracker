@@ -119,7 +119,15 @@ class EgyptSmsParser {
           r'(?:على|من|إلى|لحسابكم|لحسابك)\s+(?:\*+)?(\d{4})(?!\d)',
           caseSensitive: false,
         ).firstMatch(sms);
-    final last4 = cardMatch?.group(1);
+    // Masked tails the prefixes above miss: XXX-7655, ***-7655, ...7655,
+    // card ...7655, Arabic "بطاقتك XXX-7655". The masked run is three or more
+    // X, asterisks, bullets or dots, then an optional separator, then the four
+    // digits the account matcher needs.
+    final maskedTailMatch = RegExp(
+      r'[Xx*•.]{3,}\s*[-–—]?\s*(\d{4})(?!\d)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+    final last4 = cardMatch?.group(1) ?? maskedTailMatch?.group(1);
 
     final cashBalanceMatch = RegExp(
       r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
@@ -140,7 +148,7 @@ class EgyptSmsParser {
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
     final phoneMatch = RegExp(r'(01[0125]\d{8})').firstMatch(sms);
     final merchantMatch = RegExp(
-      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\s*\(|$)',
+      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
       caseSensitive: false,
     ).firstMatch(sms);
 
