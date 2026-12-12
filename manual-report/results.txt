@@ -64,3 +64,10 @@ logs/drive-d.log:[+1348 ms] I/flutter ( 7858): RESULT_T20 >>> items=27,5 | resto
 logs/drive-e.log:[ +268 ms] I/flutter ( 8138): SHOT_OK t26-sequential-200
 logs/drive-e.log:[   +1 ms] I/flutter ( 8138): RESULT_T26 >>> items=14 | delivered=200 | saved=160 | duplicates_ignored=20 | filtered_out=20 | elapsed_ms=9819 | avg_ms_per_message=49.09 | rows_in_db=160 | sample_titles=SHOP 159 / MERCHANT 158 / SHOP 157 | status=PASS
 logs/drive-e.log:[  +11 ms] I/flutter ( 8138): RESULT_T23 >>> items=18,20,29,32,33 | status=NOT_EXECUTABLE_ON_EMULATOR | item_18=multipart long SMS: Android reassembles parts before the app sees it; needs a real carrier message | item_20=kill the app in the middle of an import: needs a real device; only the duplicate guard is proven (T13) | item_29=SMS permission denied: tapping sync with the permission revoked opens the Android permission dialog, which blocks the widget test; mocked status did not reach the app either | item_32=bank app notification to transaction: needs a real device with a banking app installed | item_33=storage full and reboot: needs a real device; deliberately not simulated here
+logs/drive-f.log:[ +269 ms] I/flutter ( 8696): SHOT_OK t06-offline-real
+logs/drive-f.log:[   +2 ms] I/flutter ( 8696): RESULT_T06B >>> items=6b | line=● يعمل أوفلاين (آمن 100%) | status=PASS
+logs/drive3.log:[ +258 ms] I/flutter ( 8360): SHOT_OK t04b-360-home
+logs/drive3.log:[  +91 ms] I/flutter ( 8360): SHOT_OK t04b-360-analytics
+logs/drive3.log:[  +91 ms] I/flutter ( 8360): SHOT_OK t04b-360-dark-settings
+logs/drive3.log:[ +238 ms] I/flutter ( 8360): SHOT_OK t04b-360-dark-home
+logs/drive3.log:[+1045 ms] I/flutter ( 8360): RESULT_T04B >>> items=5,9 | width_dp=360 | errors=none|none|none|none | ellipsized_texts= | status=PASS
