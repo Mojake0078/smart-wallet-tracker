@@ -51,8 +51,13 @@ adb shell "chmod 660 $DATA/$DB"
 adb shell "restorecon -R $DATA" || true
 grab logs/upgrade/before
 
-# 3. The merged build over it, without wiping data.
-adb install -r new-v7.apk
+# 3. The merged build over the same data.
+#    The shipped APK and this one carry different debug signatures, so `-r`
+#    is refused with INSTALL_FAILED_UPDATE_INCOMPATIBLE. Uninstalling with -k
+#    removes the package and keeps its data directory, which is the upgrade
+#    this gate is about.
+adb uninstall -k "$PKG"
+adb install new-v7.apk
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 || true
 sleep 45
 adb shell am force-stop "$PKG"
