@@ -1,0 +1,126 @@
+// GENERATED from tokens.json by gen_dart.py — edit tokens.json, not this file.
+import 'package:flutter/material.dart';
+
+import '../app_theme_tokens.dart';
+
+/// الأصلي (Original) — الشكل الحالي اللي محمد وافق عليه بعينه — مرجع التصميم، مش اتجاه جديد.
+class OriginalTheme {
+  const OriginalTheme._();
+
+  static const AppThemeTokens light = AppThemeTokens(
+    id: AppThemeId.original,
+    nameAr: "الأصلي",
+    nameEn: "Original",
+    suitsAr: "الشكل الحالي اللي محمد وافق عليه بعينه — مرجع التصميم، مش اتجاه جديد.",
+    brightness: Brightness.light,
+    colours: AppColourRoles(
+      bg: Color(0xFFF8FAFC),
+      surface: Color(0xFFFFFFFF),
+      surfaceAlt: Color(0xFFF1F5F9),
+      text: Color(0xDD000000),
+      muted: Color(0xFF52606D),
+      primary: Color(0xFF065F46),
+      onPrimary: Color(0xFFFFFFFF),
+      positive: Color(0xFF047857),
+      negative: Color(0xFFB91C1C),
+      debit: Color(0xFFB91C1C),
+      border: Color(0xFFE2E8F0),
+      accent: Color(0xFF10B981),
+      cardFace: Color(0xFF064E3B),
+      cardFaceAlt: Color(0xFF0F766E),
+      onCard: Color(0xFFFFFFFF),
+      cardMuted: Color(0xB3FFFFFF),
+      cardTrack: Color(0x3DFFFFFF),
+      cardBar: Color(0xFF34D399),
+      overlay: Color(0x38000000),
+    ),
+    chart: const [Color(0xFF10B981), Color(0xFF3B82F6), Color(0xFFF59E0B), Color(0xFFEF4444)],
+    type: AppTypeScale(
+      family: null,
+      appBar: AppTextRole(size: 17, weight: 700),
+      balance: AppTextRole(size: 30, weight: 700),
+      section: AppTextRole(size: 16, weight: 700),
+      row: AppTextRole(size: 14, weight: 700),
+      meta: AppTextRole(size: 11, weight: 400),
+      chip: AppTextRole(size: 12, weight: 700),
+      nav: AppTextRole(size: 12, weight: 500),
+      cardLabel: AppTextRole(size: 11, weight: 400),
+      cardAmount: AppTextRole(size: 26, weight: 800),
+      badge: AppTextRole(size: 9, weight: 700),
+    ),
+    shape: AppShape(
+      cardRadius: 24, rowRadius: 16, chipRadius: 14, plateRadius: 9.5,
+      buttonRadius: 14, sheetRadius: 24, groupRadius: 18, borderWidth: 1,
+      shadow: AppShadow.hero, rowStyle: AppRowStyle.cards, rowBankBorder: 4,
+    ),
+    icon: const AppIconSpec(style: AppIconStyle.materialFilled, strokeWidth: 0),
+    nav: const AppNavSpec(style: AppNavStyle.material, height: 56, background: 'surface',
+      borderTop: true, itemRadius: 0, items: 3),
+    bankCard: const BankCardSpec(face: AppCardFace.heroGradient, pattern: AppCardPattern.perBank, gloss: 0.0,
+      plate: AppPlateStyle.logoSquare, platePlacement: 'start', usage: BankColourUsage.fullFace, rowAccent: 'rightBorder'),
+    spacing: const AppSpacing(page: 16, rowGap: 10, sectionGap: 22, rowPadX: 14, rowPadY: 14),
+    fontFallback: const ["Roboto"],
+    tabularFigures: true,
+  );
+
+  static const AppThemeTokens dark = AppThemeTokens(
+    id: AppThemeId.original,
+    nameAr: "الأصلي",
+    nameEn: "Original",
+    suitsAr: "الشكل الحالي اللي محمد وافق عليه بعينه — مرجع التصميم، مش اتجاه جديد.",
+    brightness: Brightness.dark,
+    colours: AppColourRoles(
+      bg: Color(0xFF0B1315),
+      surface: Color(0xFF132024),
+      surfaceAlt: Color(0xFF182A2E),
+      text: Color(0xFFFFFFFF),
+      muted: Color(0xFF9CA3AF),
+      primary: Color(0xFF10B981),
+      onPrimary: Color(0xFF04120C),
+      positive: Color(0xFF34D399),
+      negative: Color(0xFFF87171),
+      debit: Color(0xFFF87171),
+      border: Color(0xFF1E3237),
+      accent: Color(0xFF10B981),
+      cardFace: Color(0xFF064E3B),
+      cardFaceAlt: Color(0xFF0F766E),
+      onCard: Color(0xFFFFFFFF),
+      cardMuted: Color(0xB3FFFFFF),
+      cardTrack: Color(0x3DFFFFFF),
+      cardBar: Color(0xFF34D399),
+      overlay: Color(0x38000000),
+    ),
+    chart: const [Color(0xFF10B981), Color(0xFF3B82F6), Color(0xFFF59E0B), Color(0xFFEF4444)],
+    type: AppTypeScale(
+      family: null,
+      appBar: AppTextRole(size: 17, weight: 700),
+      balance: AppTextRole(size: 30, weight: 700),
+      section: AppTextRole(size: 16, weight: 700),
+      row: AppTextRole(size: 14, weight: 700),
+      meta: AppTextRole(size: 11, weight: 400),
+      chip: AppTextRole(size: 12, weight: 700),
+      nav: AppTextRole(size: 12, weight: 500),
+      cardLabel: AppTextRole(size: 11, weight: 400),
+      cardAmount: AppTextRole(size: 26, weight: 800),
+      badge: AppTextRole(size: 9, weight: 700),
+    ),
+    shape: AppShape(
+      cardRadius: 24, rowRadius: 16, chipRadius: 14, plateRadius: 9.5,
+      buttonRadius: 14, sheetRadius: 24, groupRadius: 18, borderWidth: 1,
+      shadow: AppShadow.hero, rowStyle: AppRowStyle.cards, rowBankBorder: 4,
+    ),
+    icon: const AppIconSpec(style: AppIconStyle.materialFilled, strokeWidth: 0),
+    nav: const AppNavSpec(style: AppNavStyle.material, height: 56, background: 'surface',
+      borderTop: true, itemRadius: 0, items: 3),
+    bankCard: const BankCardSpec(face: AppCardFace.heroGradient, pattern: AppCardPattern.perBank, gloss: 0.0,
+      plate: AppPlateStyle.logoSquare, platePlacement: 'start', usage: BankColourUsage.fullFace, rowAccent: 'rightBorder'),
+    spacing: const AppSpacing(page: 16, rowGap: 10, sectionGap: 22, rowPadX: 14, rowPadY: 14),
+    fontFallback: const ["Roboto"],
+    tabularFigures: true,
+  );
+
+  static const Map<Brightness, AppThemeTokens> all = {
+    Brightness.light: light,
+    Brightness.dark: dark,
+  };
+}
