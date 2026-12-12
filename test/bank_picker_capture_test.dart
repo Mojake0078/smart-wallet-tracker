@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart';
 import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 import 'package:smart_bank_tracker_egypt/bank_picker.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'db_isolation.dart';
 
 Future<void> _loadFont(String path, String family) async {
@@ -21,6 +22,8 @@ Future<void> _loadFont(String path, String family) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
 
   // قاعدة بيانات الملف ده لوحده: الاختبارات بتشتغل مع بعض في نفس
   // العملية، وأي ملف تاني بيمسح بياناته كان بيمسح اللي هنا كمان.
