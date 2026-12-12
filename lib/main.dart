@@ -3619,6 +3619,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     String selectedType = 'credit_card';
     final last4Controller = TextEditingController();
     final balanceController = TextEditingController();
+    final walletNumberController = TextEditingController();
 
     showModalBottomSheet(
       context: context,
@@ -3711,6 +3712,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               TextField(
+                key: const Key('account-wallet-number'),
+                controller: walletNumberController,
+                keyboardType: TextInputType.phone,
+                textDirection: TextDirection.ltr,
+                decoration: const InputDecoration(
+                  labelText: 'رقم المحفظة (اختياري)',
+                  helperText:
+                      'بيتعرض على الحساب بس — التطبيق مايستنتجش منه حاجة',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              TextField(
                 controller: balanceController,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(
@@ -3744,6 +3757,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                         accountType: selectedType,
                         last4: last4Controller.text,
                         initialBalance: typed ?? 0.0,
+                        walletNumber: walletNumberController.text.trim().isEmpty
+                            ? null
+                            : walletNumberController.text.trim(),
                       );
                       await _refreshData();
                       if (mounted) Navigator.pop(context);
