@@ -12,6 +12,7 @@ import 'account_sync.dart';
 import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
 import 'app_colors.dart';
+import 'app_lock.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'bank_picker.dart';
@@ -306,7 +307,7 @@ class EgyptSmsParser {
   }
 }
 
-class DatabaseService implements InboxImportStore {
+class DatabaseService implements InboxImportStore, LockKeyValueStore {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
@@ -709,6 +710,33 @@ class DatabaseService implements InboxImportStore {
       );
       return txId;
     });
+  }
+
+  // ---------------------------------------------------------------------
+  // مفتاح/قيمة للتطبيق نفسه (إعدادات القفل). نفس جدول app_meta.
+
+  @override
+  Future<String?> readMeta(String key) async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'app_meta',
+      columns: <String>['value'],
+      where: 'key = ?',
+      whereArgs: <Object?>[key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return rows.first['value']?.toString();
+  }
+
+  @override
+  Future<void> writeMeta(String key, String value) async {
+    final db = await database;
+    await db.insert(
+      'app_meta',
+      <String, Object?>{'key': key, 'value': value},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   /// جدول تصنيفات المستخدم. معرّف التصنيف المخصص بيبقى `custom_<id>` عشان
@@ -1853,7 +1881,11 @@ class CategoryRingPainter extends CustomPainter {
 }
 
 class SmartBankTrackerApp extends StatefulWidget {
-  const SmartBankTrackerApp({super.key});
+  const SmartBankTrackerApp({super.key, this.lockController});
+
+  /// اختبار الويدجت بيمرّر كنترولر بمخزن وهمي عشان يشوف حالة القفل من غير
+  /// نافذة بصمة حقيقية. التطبيق نفسه بيبني واحد من قاعدة البيانات.
+  final AppLockController? lockController;
 
   @override
   State<SmartBankTrackerApp> createState() => _SmartBankTrackerAppState();
@@ -1887,6 +1919,28 @@ ThemeData _appTheme({
 class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
   bool isDarkMode = true;
 
+  /// حالة القفل عايشة على مستوى التطبيق كله: الشاشة اللي فوق كل الصفحات،
+  /// والغلاف اللي بيقرا الإعدادات من القاعدة مرة واحدة عند الفتح.
+  late final AppLockController lock = widget.lockController ??
+      AppLockController(
+        store: AppLockStore(DatabaseService.instance),
+        authenticator: LocalAuthAuthenticator(),
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    // القراءة غير متزامنة، والشاشة محايدة لحد ما تخلص (initializing)، فالرصيد
+    // ما بيظهرش لحظة قبل القفل.
+    unawaited(lock.load());
+  }
+
+  @override
+  void dispose() {
+    lock.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -1914,11 +1968,18 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         card: const Color(0xFF132024),
         primary: const Color(0xFF10B981),
       ),
+      // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
+      // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
+      builder: (BuildContext context, Widget? child) => AppLockGate(
+        controller: lock,
+        child: child ?? const SizedBox.shrink(),
+      ),
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: DashboardScreen(
           isDarkMode: isDarkMode,
           onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
+          lock: lock,
         ),
       ),
     );
@@ -1928,11 +1989,13 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
 class DashboardScreen extends StatefulWidget {
   final bool isDarkMode;
   final VoidCallback onToggleTheme;
+  final AppLockController lock;
 
   const DashboardScreen({
     super.key,
     required this.isDarkMode,
     required this.onToggleTheme,
+    required this.lock,
   });
 
   @override
@@ -4000,6 +4063,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onUnlinkedTransactions: _showUnlinkedTransactions,
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,
+      lock: widget.lock,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
       ),
