@@ -1,20 +1,34 @@
-[ +363 ms] I/flutter ( 6483): SHOT_OK t27-second-launch
-[   +4 ms] I/flutter ( 6483): RESULT_T27 >>> items=7,22 | rows_before=0 | rows_after_first_launch=5 | rows_after_second_launch=5 | status=PASS
-[   +9 ms] I/flutter ( 6483): SCREENSHOT_FAILED t22-closed-app-sms: Bad state: Call convertFlutterSurfaceToImage() before taking a screenshot
-[   +1 ms] I/flutter ( 6483): RESULT_T22 >>> items=30,31,39,42 | rows=5 | amounts=350.0,380.0,640.0,1250.0,3000.0 | titles=sara.m@instapay / TALABAT EGYPT / فاتورة كهرباء / UBER EGYPT / CARREFOUR EGYPT | expected_amounts=380.0,1250.0,640.0,350.0,3000.0 | missing= | status=PASS
-[        ] I/flutter ( 6483): SHOT_OK t01-home
-[ +144 ms] I/flutter ( 6483): SHOT_OK t01-menu
-[ +108 ms] I/flutter ( 6483): SHOT_OK t01-analytics
-[ +107 ms] I/flutter ( 6483): SHOT_OK t01-settings
-[ +541 ms] I/flutter ( 6483): RESULT_T01 >>> items=1,2,35 | greeting=مرحباً | tabs=home=true analytics=true settings=true | menu_debug_tools=simulator=true benchmark=true backup=true | analytics_title=تحليل المصاريف الشهرية | settings_title=null | alive_after_tab_switches=true | status=PASS
-[        ] I/flutter ( 6483): SHOT_OK t02-totals
-[        ] I/flutter ( 6483): RESULT_T02 >>> rows_in_db=4 | items=3 | expected_cash=37059.00 | shown_balance=37,059.00 ج.م | expected_income=1000 | shown_income=إضافة: +1,000 ج.م | expected_expense=110 | shown_expense=خصم: -110 ج.م | status=PASS
-[        ] I/flutter ( 6483): SHOT_OK t03-ring
-[ +390 ms] I/flutter ( 6483): SHOT_OK t03-month-card
-[   +1 ms] I/flutter ( 6483): RESULT_T03 >>> run_all_snackbar=تم تنفيذ 12 معاملة صالحة وتجاهل المرفوضة و OTP! | items=4,21 | rows=12 | expected_pct=37/31/19/8/6 | shown_pct=37/31/19/8/6/37/31/19/8/6 | month_net=الصافي | formula= | status=PASS
-[        ] I/flutter ( 6483): SHOT_OK t04-light-home
-[ +175 ms] I/flutter ( 6483): SHOT_OK t04-light-transactions
-[ +182 ms] I/flutter ( 6483): SHOT_OK t04-dark-transactions
-[ +253 ms] I/flutter ( 6483): SHOT_OK t04-dark-wallet
-[ +153 ms] I/flutter ( 6483): SHOT_OK t04-dark-backup-sheet
-[+1050 ms] I/flutter ( 6483): RESULT_T04 >>> items=5,9,34 | width_dp=411 | overflow_or_errors=none || none || none | status=PASS
+logs/drive-a.log:[ +363 ms] I/flutter ( 6483): SHOT_OK t27-second-launch
+logs/drive-a.log:[   +4 ms] I/flutter ( 6483): RESULT_T27 >>> items=7,22 | rows_before=0 | rows_after_first_launch=5 | rows_after_second_launch=5 | status=PASS
+logs/drive-a.log:[   +9 ms] I/flutter ( 6483): SCREENSHOT_FAILED t22-closed-app-sms: Bad state: Call convertFlutterSurfaceToImage() before taking a screenshot
+logs/drive-a.log:[   +1 ms] I/flutter ( 6483): RESULT_T22 >>> items=30,31,39,42 | rows=5 | amounts=350.0,380.0,640.0,1250.0,3000.0 | titles=sara.m@instapay / TALABAT EGYPT / فاتورة كهرباء / UBER EGYPT / CARREFOUR EGYPT | expected_amounts=380.0,1250.0,640.0,350.0,3000.0 | missing= | status=PASS
+logs/drive-a.log:[        ] I/flutter ( 6483): SHOT_OK t01-home
+logs/drive-a.log:[ +144 ms] I/flutter ( 6483): SHOT_OK t01-menu
+logs/drive-a.log:[ +108 ms] I/flutter ( 6483): SHOT_OK t01-analytics
+logs/drive-a.log:[ +107 ms] I/flutter ( 6483): SHOT_OK t01-settings
+logs/drive-a.log:[ +541 ms] I/flutter ( 6483): RESULT_T01 >>> items=1,2,35 | greeting=مرحباً | tabs=home=true analytics=true settings=true | menu_debug_tools=simulator=true benchmark=true backup=true | analytics_title=تحليل المصاريف الشهرية | settings_title=null | alive_after_tab_switches=true | status=PASS
+logs/drive-a.log:[        ] I/flutter ( 6483): SHOT_OK t02-totals
+logs/drive-a.log:[        ] I/flutter ( 6483): RESULT_T02 >>> rows_in_db=4 | items=3 | expected_cash=37059.00 | shown_balance=37,059.00 ج.م | expected_income=1000 | shown_income=إضافة: +1,000 ج.م | expected_expense=110 | shown_expense=خصم: -110 ج.م | status=PASS
+logs/drive-a.log:[        ] I/flutter ( 6483): SHOT_OK t03-ring
+logs/drive-a.log:[ +390 ms] I/flutter ( 6483): SHOT_OK t03-month-card
+logs/drive-a.log:[   +1 ms] I/flutter ( 6483): RESULT_T03 >>> run_all_snackbar=تم تنفيذ 12 معاملة صالحة وتجاهل المرفوضة و OTP! | items=4,21 | rows=12 | expected_pct=37/31/19/8/6 | shown_pct=37/31/19/8/6/37/31/19/8/6 | month_net=الصافي | formula= | status=PASS
+logs/drive-a.log:[        ] I/flutter ( 6483): SHOT_OK t04-light-home
+logs/drive-a.log:[ +175 ms] I/flutter ( 6483): SHOT_OK t04-light-transactions
+logs/drive-a.log:[ +182 ms] I/flutter ( 6483): SHOT_OK t04-dark-transactions
+logs/drive-a.log:[ +253 ms] I/flutter ( 6483): SHOT_OK t04-dark-wallet
+logs/drive-a.log:[ +153 ms] I/flutter ( 6483): SHOT_OK t04-dark-backup-sheet
+logs/drive-a.log:[+1050 ms] I/flutter ( 6483): RESULT_T04 >>> items=5,9,34 | width_dp=411 | overflow_or_errors=none || none || none | status=PASS
+logs/drive-b.log:[ +171 ms] I/flutter ( 6941): SHOT_OK t05-empty-home
+logs/drive-b.log:[ +149 ms] I/flutter ( 6941): SHOT_OK t05-empty-transactions
+logs/drive-b.log:[ +159 ms] I/flutter ( 6941): SHOT_OK t05-empty-wallet
+logs/drive-b.log:[  +97 ms] I/flutter ( 6941): SHOT_OK t05-empty-analytics
+logs/drive-b.log:[   +4 ms] I/flutter ( 6941): RESULT_T05 >>> items=6 | accounts_before=0 | rows_before=0 | accounts_at_screenshot=0 | rows_at_screenshot=0 | balance_line=0.00 ج.م | month_line=null | empty_transactions_card=لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك. | wallet_empty=إضافة حساب أو بطاقة بنكية | analytics_empty=مفيش مصاريف متسجلة بعد، فمفيش توزيع يتعرض. | مفيش مصاريف متسجلة بعد، فمفيش ترتيب يتعرض. | مفيش بيانات | مفيش بيانات لشهر نوفمبر | مفيش
+logs/drive-b.log:[        ] I/flutter ( 6941): SHOT_OK t06-offline-mock
+logs/drive-b.log:[        ] I/flutter ( 6941): RESULT_T06 >>> items=6 | status_line_online_branch=● متصل (حفظ محلي آمن 100%) | status_line_offline_branch=null | status=INCONCLUSIVE_MOCK
+logs/drive-b.log:[        ] I/flutter ( 6941): SHOT_OK t07-credit-card
+logs/drive-b.log:[ +250 ms] I/flutter ( 6941): UI_ADD_FAILED البنك الأهلي المصري - NBE Bad state: No element
+logs/drive-b.log:[ +784 ms] I/flutter ( 6941): RESULT_T07 >>> add_button_found=true | sheet_title=إضافة حساب أو بطاقة بنكية | items=8 | accounts_after_credit=البنك التجاري الدولي - CIB|credit_card|6520|48759.5 | credit_label_on_card=true | card_amount=null | card_last4=****  ****  ****  6520 | status=ERROR | error=Bad state: No element
+logs/drive-b.log:[        ] I/flutter ( 6941): SHOT_OK t08-wallet-edit-delete
+logs/drive-b.log:[ +111 ms] I/flutter ( 6941): SHOT_OK t08-edit-dialog
+logs/drive-b.log:[ +121 ms] I/flutter ( 6941): SHOT_OK t08-delete-dialog
+logs/drive-b.log:[ +806 ms] I/flutter ( 6941): RESULT_T08 >>> items=10 | edit_tooltip=true | delete_tooltip=true | edit_dialog_title=تعديل الحساب | edit_result=balance=30000.0 | delete_dialog_title=حذف الحساب | delete_dialog_buttons=حذف الحساب~هيتحذف «بنك مصر - Banque Misr — ***3091» ومعاه 0 معاملة مرتبطة بيه.
