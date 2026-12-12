@@ -12,6 +12,7 @@ import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 import 'package:smart_bank_tracker_egypt/bank_picker.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'db_isolation.dart';
+import 'shot_helper.dart';
 
 Future<void> _loadFont(String path, String family) async {
   final Uint8List bytes = File(path).readAsBytesSync();
@@ -30,6 +31,7 @@ void main() {
   setUpAll(isolateTestDatabases);
 
   setUpAll(() async {
+    await loadAlexandria();
     final String flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
         '${Platform.environment['HOME']}/flutter';
     await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');

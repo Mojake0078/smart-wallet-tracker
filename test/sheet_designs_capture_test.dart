@@ -31,6 +31,7 @@ void main() {
   setUpAll(isolateTestDatabases);
 
   setUpAll(() async {
+    await loadAlexandria();
     final String flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
         '${Platform.environment['HOME']}/flutter';
     await _loadFont(

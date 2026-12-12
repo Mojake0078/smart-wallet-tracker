@@ -7,6 +7,7 @@
 // واحد بيطلّع كل اللي اتحرك في الملف، بدل لقطة واحدة كل تشغيل. الاختبار
 // بيفشل برضه — بس الرسالة بتقول كل حاجة مرة واحدة.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -110,5 +111,27 @@ void drainPlatformExceptions(WidgetTester tester) {
       continue;
     }
     throw error;
+  }
+}
+
+/// خطوط التطبيق اللي الـtheme بيطلبها: ألكسندريا، الخمس أوزان اللي في
+/// assets/fonts/alexandria. أي لقطة بتبوّت التطبيق الحقيقي لازم تحمّلها،
+/// وإلا الرندرة بتطلع مربعات فاضية — ودي مش لقطة، دي صورة خط ناقص.
+Future<void> loadAlexandria() async {
+  for (final String weight in <String>[
+    'Regular',
+    'Medium',
+    'SemiBold',
+    'Bold',
+    'ExtraBold',
+  ]) {
+    final File file = File('assets/fonts/alexandria/Alexandria-$weight.ttf');
+    if (!file.existsSync()) {
+      throw StateError('خط مش موجود: ${file.path}');
+    }
+    final FontLoader loader = FontLoader('Alexandria')
+      ..addFont(Future<ByteData>.value(
+          ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer)));
+    await loader.load();
   }
 }

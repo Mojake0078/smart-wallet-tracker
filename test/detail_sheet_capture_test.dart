@@ -63,6 +63,7 @@ void main() {
   });
 
   setUpAll(() async {
+    await loadAlexandria();
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
