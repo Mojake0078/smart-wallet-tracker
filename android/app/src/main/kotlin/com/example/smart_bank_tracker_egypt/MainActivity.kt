@@ -1,13 +1,22 @@
 package com.example.smart_bank_tracker_egypt
 
+import android.os.Bundle
 import java.io.File
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity() {
+// FlutterFragmentActivity مش FlutterActivity: قفل التطبيق بيستخدم local_auth،
+// والـBiometricPrompt بتاع أندرويد بيطلب Activity فيها FragmentManager.
+class MainActivity : FlutterFragmentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // أرقام التطبيق ما تظهرش في صورة شاشة التطبيقات الأخيرة.
+        RecentsPrivacy.apply(this)
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

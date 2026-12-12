@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'app_info.dart';
+import 'app_lock.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -20,6 +21,7 @@ class SettingsPage extends StatelessWidget {
     this.onUnlinkedTransactions,
     this.reviewCount = 0,
     this.onReviewMessages,
+    this.lock,
     required this.onContact,
     required this.onCrashLog,
   });
@@ -37,8 +39,90 @@ class SettingsPage extends StatelessWidget {
   final int reviewCount;
   final VoidCallback? onReviewMessages;
 
+  /// حالة القفل: الصفوف بتتغيّر معاها، فالصفحة بتسمع عليها. null في
+  /// الاختبارات اللي بتفتح الصفحة لوحدها من غير التطبيق.
+  final AppLockController? lock;
   final VoidCallback onContact;
   final VoidCallback onCrashLog;
+
+  String _lockSubtitle() {
+    final AppLockController? lock = this.lock;
+    if (lock == null) return '';
+    if (!lock.settings.enabled) {
+      return lock.notice ??
+          'مقفول: البصمة أو رقم سر الجهاز بيمنع حد يشوف أرقامك';
+    }
+    return lock.biometricsAvailable
+        ? 'مفعّل — بصمة، ورقم سر الجهاز بديل'
+        : 'مفعّل — رقم سر الجهاز بس (مفيش بصمة على الجهاز)';
+  }
+
+  Future<void> _toggleLock(BuildContext context, bool value) async {
+    final AppLockController? lock = this.lock;
+    if (lock == null) return;
+    if (!value) {
+      await lock.disable();
+      return;
+    }
+    final bool ok = await lock.enable();
+    if (!context.mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(lock.notice ?? 'القفل ما اتشغّلش.')));
+    }
+  }
+
+  Future<void> _showLockTimeout(BuildContext context) async {
+    final AppLockController? lock = this.lock;
+    if (lock == null) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext sheetContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
+                child: Text('يقفل بعد ما تسيب التطبيق',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Text('ده وقت الرجوع للتطبيق، مش وقت القفل نفسه.',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondaryText(context))),
+              ),
+              for (final LockTimeout timeout in LockTimeout.values)
+                ListTile(
+                  key: Key('lock-timeout-${timeout.minutes}'),
+                  title: Text(timeout.label),
+                  trailing: lock.settings.timeout == timeout
+                      ? const Icon(Icons.check_circle,
+                          color: Color(0xFF10B981))
+                      : null,
+                  onTap: () {
+                    lock.setTimeout(timeout);
+                    Navigator.of(sheetContext).pop();
+                  },
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   Future<void> _showLanguageSheet(BuildContext context) {
     return showModalBottomSheet<void>(
@@ -139,6 +223,19 @@ class SettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // القفل بيتغيّر من جوه الصفحة نفسها (سويتش، مهلة)، والصفحة لازم تعرض
+    // الحالة الجديدة من غير ما حد يعمل setState من بره.
+    final AppLockController? lock = this.lock;
+    if (lock == null) return _buildList(context);
+    return AnimatedBuilder(
+      animation: lock,
+      builder: (BuildContext context, Widget? _) => _buildList(context),
+    );
+  }
+
+  Widget _buildList(BuildContext context) {
+    // متغيّر محلي عشان التحليل يعرف إنه مش null جوّه القسم.
+    final AppLockController? lock = this.lock;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
@@ -229,6 +326,37 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ]),
+        if (lock != null) ...<Widget>[
+        _sectionTitle(context, 'القفل والخصوصية'),
+        _card(context, <Widget>[
+          SwitchListTile(
+            key: const Key('settings-app-lock'),
+            value: lock.settings.enabled,
+            activeColor: const Color(0xFF10B981),
+            title: const Text('قفل التطبيق'),
+            subtitle: Text(
+              _lockSubtitle(),
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            onChanged: (bool value) => _toggleLock(context, value),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            key: const Key('settings-lock-timeout'),
+            enabled: lock.settings.enabled,
+            leading: const Icon(Icons.timer_outlined),
+            title: const Text('يقفل بعد'),
+            subtitle: Text(lock.settings.timeout.label,
+                style: TextStyle(
+                    color: AppColors.secondaryText(context), fontSize: 11)),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: lock.settings.enabled
+                ? () => _showLockTimeout(context)
+                : null,
+          ),
+        ]),
+        ],
         _sectionTitle(context, 'المساعدة'),
         _card(context, <Widget>[
           ListTile(
