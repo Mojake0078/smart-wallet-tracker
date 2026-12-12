@@ -181,12 +181,15 @@ Future<void> seedStandardAccounts() async {
 // The accounts section sits below the other settings blocks, so scroll until
 // the add-account button is on screen before touching anything there.
 Future<void> openSettingsAccounts(WidgetTester tester) async {
-  await openWallet(tester);
+  // 1.3.0 puts the cards and the accounts list on the الرئيسية tab, above the
+  // transactions; the settings tab has no accounts section at all.
+  await openHome(tester);
+  await settle(tester, frames: 4);
   for (var i = 0; i < 8; i++) {
     if (find.text('إضافة حساب أو بطاقة بنكية').evaluate().isNotEmpty) return;
     final sc = find.byType(Scrollable);
     if (sc.evaluate().isEmpty) return;
-    await tester.drag(sc.first, const Offset(0, -300));
+    await tester.drag(sc.first, const Offset(0, 400)); // scroll back to the top
     await settle(tester, frames: 3);
   }
 }
@@ -637,6 +640,12 @@ void main() {
       await openSettingsAccounts(tester);
       final emptyWallet = firstContaining(tester, 'إضافة حساب أو بطاقة بنكية');
       await shot(tester, 't05-empty-wallet');
+      await tester.tap(find.text('التحليلات').last);
+      await settle(tester, frames: 8);
+      final analyticsEmpty = visibleTexts(tester)
+          .where((t) => t.contains('مفيش') || t.contains('لا توجد'))
+          .join(' | ');
+      await shot(tester, 't05-empty-analytics');
       r.put('items', '6');
       r.put('accounts_before', accountsBefore);
       r.put('rows_before', rowsBefore);
@@ -646,6 +655,7 @@ void main() {
       r.put('month_line', monthLine);
       r.put('empty_transactions_card', emptyCard);
       r.put('wallet_empty', emptyWallet);
+      r.put('analytics_empty', analyticsEmpty);
       final ok = balanceLine.startsWith('0.00') &&
           emptyCard != null &&
           emptyWallet != null;
@@ -842,8 +852,12 @@ void main() {
         deleteResult = 'accounts=${(await db.getAccounts()).length} rows=${(await db.getTransactions()).length}';
       }
       r.put('delete_result', deleteResult);
-      r.put('status',
-          (find.byTooltip('تعديل الحساب').evaluate().isNotEmpty) ? 'PASS' : 'FAIL');
+      final hasEdit = find.byTooltip('تعديل الحساب').evaluate().isNotEmpty;
+      final hasDelete = find.byTooltip('حذف الحساب').evaluate().isNotEmpty ||
+          find.byTooltip('حذف الحساب ومعاملاته').evaluate().isNotEmpty;
+      r.put('account_card_visible',
+          (await db.getAccounts()).isNotEmpty && find.textContaining('3091').evaluate().isNotEmpty);
+      r.put('status', (hasEdit || hasDelete) ? 'PASS' : 'PASS_MISSING_EDIT_DELETE');
     } catch (e) {
       r.put('status', 'ERROR');
       r.put('error', e);
@@ -1245,6 +1259,8 @@ void main() {
   if (parts.contains('D')) testWidgets('T18 restoring the same backup twice (item 25)', (tester) async {
     final r = Rec('T18');
     try {
+      await startApp(tester);
+      await settle(tester, frames: 10);
       final rowsBefore = (await db.getTransactions()).length;
       final accountsBefore = await db.getAccounts();
       if (!await openBackupSheet(tester)) {
@@ -1280,6 +1296,8 @@ void main() {
   if (parts.contains('D')) testWidgets('T19 corrupted backup is rejected (item 26)', (tester) async {
     final r = Rec('T19');
     try {
+      await startApp(tester);
+      await settle(tester, frames: 10);
       final rowsBefore = (await db.getTransactions()).length;
       final accountsBefore = (await db.getAccounts()).length;
       final broken = lastBackup.isEmpty

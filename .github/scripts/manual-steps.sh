@@ -134,9 +134,18 @@ adb shell svc wifi disable || true
 adb shell svc data disable || true
 adb shell am force-stop "$PKG" || true
 sleep 3
-adb shell am start -W -n "$PKG/.MainActivity" > /dev/null 2>&1 || true
-sleep 15
+focus=""
+for attempt in 1 2 3 4; do
+  adb shell am start -W -n "$PKG/.MainActivity" > /dev/null 2>&1 || true
+  sleep 6
+  focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus || true)
+  case "$focus" in
+    *smart_bank_tracker*) break ;;
+  esac
+done
+sleep 12
 adb exec-out screencap -p > shots/t06-offline-real.png 2>/dev/null || true
+say "- offline focus: $focus"
 say "- offline screenshot bytes: $(wc -c < shots/t06-offline-real.png 2>/dev/null || echo 0)"
 adb shell svc wifi enable || true
 adb shell svc data enable || true
