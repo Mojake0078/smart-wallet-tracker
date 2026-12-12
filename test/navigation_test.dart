@@ -25,14 +25,27 @@ const List<String> _mockedChannels = <String>[
 
 void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
+/// بيدوس على تبويب وبيدي الصفحة الجديدة وقت تحمّل بياناتها، بدل ما يفترض إن
+/// لفّة واحدة كفاية بعد ما زاد شغل القراءة في الفتح.
+Future<void> _openTab(WidgetTester tester, String label) async {
+  await tester.tap(find.text(label).last);
+  for (var i = 0; i < 3; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.pump(const Duration(milliseconds: 150));
+    _drain(tester);
+  }
+}
+
 Future<void> _boot(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const app.SmartBankTrackerApp());
-  // ست لفّات مش أربعة: الفتح بقى بيقرا إعدادات القفل وعدد رسايل المراجعة
-  // قبل ما الرئيسية تترسم، فالوقت اللي كان كفاية بقى ناقص لفّة.
-  for (var i = 0; i < 6; i++) {
+  // تِسع لفّات مش ست: الفتح بقى بيقرا صفحة المعاملات وعددها والإجماليات
+  // وعدد اللي من غير حساب قبل ما الرئيسية تترسم، فالوقت اللي كان كفاية
+  // بقى ناقص.
+  for (var i = 0; i < 9; i++) {
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
     await tester.pump(const Duration(milliseconds: 150));
@@ -74,16 +87,13 @@ void main() {
       (WidgetTester tester) async {
     await _boot(tester);
 
-    await tester.tap(find.text('التحليلات').last);
-    await tester.pump(const Duration(milliseconds: 200));
+    await _openTab(tester, 'التحليلات');
     expect(find.text('تحليل المصاريف الشهرية'), findsOneWidget);
     // الرسم مابقاش في الرئيسية.
-    await tester.tap(find.text('الرئيسية').last);
-    await tester.pump(const Duration(milliseconds: 200));
+    await _openTab(tester, 'الرئيسية');
     expect(find.text('تحليل المصاريف الشهرية'), findsNothing);
 
-    await tester.tap(find.text('الإعدادات').last);
-    await tester.pump(const Duration(milliseconds: 200));
+    await _openTab(tester, 'الإعدادات');
     expect(find.byType(SettingsPage), findsOneWidget);
     // الإعدادات قايمة بتتبني بالسكرول، فالصف اللي تحت الشاشة مش موجود في
     // الشجرة أصلاً: كل صف جديد في «بياناتك» بينزّل «الإصدار» و«سجل التغييرات»
@@ -117,8 +127,7 @@ void main() {
 
   testWidgets('contact opens from settings', (WidgetTester tester) async {
     await _boot(tester);
-    await tester.tap(find.text('الإعدادات').last);
-    await tester.pump(const Duration(milliseconds: 200));
+    await _openTab(tester, 'الإعدادات');
 
     // الصف بينزل تحت الشاشة مع كل صف جديد في «بياناتك» أو قسم جديد، فالاختبار
     // بينزل له بدل ما يفترض إنه ظاهر.

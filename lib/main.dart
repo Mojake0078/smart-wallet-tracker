@@ -1698,6 +1698,151 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     );
   }
 
+  /// شرط الـWHERE المشترك بين صفحة القايمة وعدّها، عشان الاتنين ما يفترقوش.
+  static (String, List<Object?>) _txWhere({
+    required String type,
+    required DateTime? month,
+    required int? accountId,
+    required bool unlinkedOnly,
+  }) {
+    final List<String> clauses = <String>[];
+    final List<Object?> args = <Object?>[];
+    if (unlinkedOnly) {
+      clauses.add('account_id IS NULL');
+    } else if (accountId != null) {
+      clauses.add('account_id = ?');
+      args.add(accountId);
+    }
+    if (type != 'all') {
+      clauses.add('type = ?');
+      args.add(type);
+    }
+    if (month != null) {
+      clauses.add("strftime('%Y-%m', COALESCE(received_at, created_at)) = ?");
+      args.add('${month.year}-${month.month.toString().padLeft(2, '0')}');
+    }
+    return (clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}', args);
+  }
+
+  static String _txOrder(String sort) => switch (sort) {
+        'oldest' => 'COALESCE(received_at, created_at) ASC, id ASC',
+        'amount' =>
+          'amount DESC, COALESCE(received_at, created_at) DESC, id DESC',
+        _ => 'COALESCE(received_at, created_at) DESC, id DESC',
+      };
+
+  /// صفحة واحدة من المعاملات: التصفية والترتيب والحد في القاعدة نفسها.
+  ///
+  /// القايمة ما بتحمّلش الجدول كله: الصفحة الأولى بس هي اللي بتيجي عند الفتح،
+  /// والباقي لما المستخدم ينزل.
+  Future<List<Map<String, dynamic>>> transactionsPage({
+    String type = 'all',
+    DateTime? month,
+    int? accountId,
+    bool unlinkedOnly = false,
+    String sort = 'newest',
+    required int limit,
+    required int offset,
+  }) async {
+    final db = await database;
+    final (String where, List<Object?> args) = _txWhere(
+        type: type,
+        month: month,
+        accountId: accountId,
+        unlinkedOnly: unlinkedOnly);
+    return db.rawQuery(
+      'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
+      'LIMIT ? OFFSET ?',
+      <Object?>[...args, limit, offset],
+    );
+  }
+
+  /// عدد الصفوف اللي بتطابق نفس التصفية — اللي بيقرر «فيه صفحات تانية ولا لأ».
+  Future<int> transactionsCount({
+    String type = 'all',
+    DateTime? month,
+    int? accountId,
+    bool unlinkedOnly = false,
+  }) async {
+    final db = await database;
+    final (String where, List<Object?> args) = _txWhere(
+        type: type,
+        month: month,
+        accountId: accountId,
+        unlinkedOnly: unlinkedOnly);
+    final List<Map<String, Object?>> rows =
+        await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// دخل ومصروف المعاملات المربوطة بحساب — أرقام شرائح الرئيسية.
+  ///
+  /// من القاعدة مش من الصفحة: الشرائح لازم تفضل صح مهما كانت الصفحة اللي
+  /// المستخدم واقف عليها.
+  Future<Map<String, double>> linkedTotals() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        "SELECT COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS income, "
+        "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS expense "
+        "FROM transactions WHERE account_id IS NOT NULL");
+    final Map<String, Object?> row = rows.first;
+    return <String, double>{
+      'income': (row['income'] as num?)?.toDouble() ?? 0,
+      'expense': (row['expense'] as num?)?.toDouble() ?? 0,
+    };
+  }
+
+  /// الشهور اللي فيها معاملات، الأحدث الأول.
+  Future<List<DateTime>> transactionMonths() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        "SELECT DISTINCT strftime('%Y-%m', COALESCE(received_at, created_at)) AS m "
+        "FROM transactions WHERE m IS NOT NULL AND m >= '2000-01' ORDER BY m DESC");
+    final List<DateTime> out = <DateTime>[];
+    for (final Map<String, Object?> row in rows) {
+      final List<String> parts = (row['m'] ?? '').toString().split('-');
+      if (parts.length != 2) continue;
+      final int? year = int.tryParse(parts[0]);
+      final int? month = int.tryParse(parts[1]);
+      if (year == null || month == null) continue;
+      out.add(DateTime(year, month));
+    }
+    return out;
+  }
+
+  /// عدد المعاملات اللي من غير حساب — صف الإعدادات.
+  Future<int> unlinkedTransactionsCount() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        'SELECT COUNT(*) AS c FROM transactions WHERE account_id IS NULL');
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// صفوف كافية لقياس زمن أول شاشة (اختبار بس): صفوف حقيقية الشكل من غير
+  /// تحليل رسايل، عشان القياس يقيس الشاشة مش المحلّل.
+  @visibleForTesting
+  Future<void> seedTransactionsForMeasurement(int count) async {
+    final db = await database;
+    final DateTime base = DateTime(2026, 12, 12, 20, 0);
+    await db.transaction((Transaction txn) async {
+      for (var i = 0; i < count; i++) {
+        final DateTime at = base.subtract(Duration(minutes: i * 7));
+        await txn.insert('transactions', <String, Object?>{
+          'account_id': null,
+          'title': 'متجر ${i % 40}',
+          'type': i % 5 == 0 ? 'credit' : 'debit',
+          'amount': 50.0 + (i % 900),
+          'category': i % 3 == 0 ? 'food' : 'other',
+          'raw_sms': 'رسالة تجريبية رقم $i',
+          'source_sender': 'cib',
+          'received_at': at.toIso8601String(),
+          'dedupe_key': 'measure-$i',
+          'created_at': at.toIso8601String(),
+        });
+      }
+    });
+  }
+
   Future<String> exportBackupJson() async {
     final accs = await getAccounts();
     final txs = await getTransactions();
@@ -2367,7 +2512,28 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _currentIndex = 0;
   int _cardIndex = 0;
   List<Map<String, dynamic>> accounts = [];
+  // الصفحة اللي على الشاشة. القايمة ما بتحمّلش الجدول كله: التصفية
+  // والترتيب والحد في القاعدة.
   List<Map<String, dynamic>> transactions = [];
+  static const int _txPageSize = 50;
+  int _txTotal = 0;
+  // شهور القايمة، بتتقرا مع الصفحة الأولى عشان شيت التصفية يفتح فوراً من غير
+  // استنّا قاعدة البيانات.
+  List<DateTime> _txMonths = <DateTime>[];
+  bool _txLoadingMore = false;
+  final ScrollController _homeScroll = ScrollController();
+
+  // التحليلات بتحتاج كل الصفوف، فبتتحمّل لما التبويب يتفتح — مش مع الفتح.
+  List<Map<String, dynamic>> _analyticsTransactions = [];
+  bool _analyticsLoaded = false;
+  bool _analyticsLoading = false;
+
+  // أرقام شرائح الرئيسية من القاعدة، عشان تفضل صح مهما كانت الصفحة.
+  double _linkedIncome = 0;
+  double _linkedExpense = 0;
+  int _unlinkedCount = 0;
+
+  bool get _txHasMore => transactions.length < _txTotal;
   // تصفية وفرز قائمة «أحدث المعاملات»: عرض فوق اللي متحمّل، مفيش جدول جديد.
   // الافتراضي: كل الشهور، كل الأنواع، الأحدث أولاً. مفيش حاجة مخفية من غير ما
   // المستخدم يطلب، عشان قائمة فاضية في أول الشهر ما تتفهمش إن الرسايل ضاعت.
@@ -2472,6 +2638,15 @@ class _DashboardScreenState extends State<DashboardScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // آخر القايمة = الصفحة اللي بعدها. الشرط بيشتغل مرة واحدة لكل صفحة،
+    // والحارس جوّه الدالة بيمنع التكرار.
+    _homeScroll.addListener(() {
+      if (!_homeScroll.hasClients) return;
+      final ScrollPosition position = _homeScroll.position;
+      if (position.pixels >= position.maxScrollExtent - 400) {
+        unawaited(_loadMoreTransactions());
+      }
+    });
     _inboxEventsSubscription = listenForQueuedSms(
       const EventChannel('smart_wallet/sms_inbox_events').receiveBroadcastStream(),
       _importQueuedSms,
@@ -2715,6 +2890,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_inboxEventsSubscription?.cancel());
+    _homeScroll.dispose();
     _inboxEventsSubscription = null;
     _inboxPoller.close();
     unawaited(_connectivitySubscription?.cancel());
@@ -2725,10 +2901,38 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<void> _refreshData() async {
     try {
       final loadedAccounts = await DatabaseService.instance.getAccounts();
-      final loadedTxs = await DatabaseService.instance.getTransactions();
-      final pendingReview =
-          await DatabaseService.instance.pendingReviewCount();
-      final learnedRules = await DatabaseService.instance.merchantRuleCount();
+      // كل قراءات الفتح بتتبعت مع بعض: خمس رحلات متتالية للقاعدة بيطوّلوا
+      // أول شاشة من غير أي فايدة.
+      final List<Object?> loaded = await Future.wait<Object?>(<Future<Object?>>[
+        DatabaseService.instance.transactionsPage(
+          type: _txType,
+          month: _txMonth,
+          accountId: _txAccount == _txUnlinkedAccount ? null : _txAccount,
+          unlinkedOnly: _txAccount == _txUnlinkedAccount,
+          sort: _txSort,
+          limit: _txPageSize,
+          offset: 0,
+        ),
+        DatabaseService.instance.transactionsCount(
+          type: _txType,
+          month: _txMonth,
+          accountId: _txAccount == _txUnlinkedAccount ? null : _txAccount,
+          unlinkedOnly: _txAccount == _txUnlinkedAccount,
+        ),
+        DatabaseService.instance.linkedTotals(),
+        DatabaseService.instance.unlinkedTransactionsCount(),
+        DatabaseService.instance.transactionMonths(),
+        DatabaseService.instance.pendingReviewCount(),
+        DatabaseService.instance.merchantRuleCount(),
+      ]);
+      final List<Map<String, dynamic>> loadedTxs =
+          loaded[0]! as List<Map<String, dynamic>>;
+      final int total = loaded[1]! as int;
+      final Map<String, double> totals = loaded[2]! as Map<String, double>;
+      final int unlinkedCountNow = loaded[3]! as int;
+      final List<DateTime> monthsNow = loaded[4]! as List<DateTime>;
+      final int pendingReview = loaded[5]! as int;
+      final int learnedRules = loaded[6]! as int;
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -2743,6 +2947,11 @@ class _DashboardScreenState extends State<DashboardScreen>
           transactions = loadedTxs;
           reviewCount = pendingReview;
           rulesCount = learnedRules;
+          _txTotal = total;
+          _linkedIncome = totals['income'] ?? 0;
+          _linkedExpense = totals['expense'] ?? 0;
+          _unlinkedCount = unlinkedCountNow;
+          _txMonths = monthsNow;
           loadErrorMessage = null;
         });
       }
@@ -3427,10 +3636,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     // A move between his own accounts is neither income nor spending.
     // The home chips describe recorded movement on linked accounts only.
     // This is presentation: don't change available cash, analytics or rows.
-    final linkedTransactions =
-        transactions.where((row) => row['account_id'] != null).toList();
-    final double totalIncome = sumIncome(linkedTransactions);
-    final double totalExpense = sumExpense(linkedTransactions);
+    final double totalIncome = _linkedIncome;
+    final double totalExpense = _linkedExpense;
 
     CrashLogger.instance.setScreen(
         const <String>['الرئيسية', 'التحليلات', 'الإعدادات'][_currentIndex]);
@@ -3553,7 +3760,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
+        onTap: (index) {
+          setState(() => _currentIndex = index);
+          if (index == 1) unawaited(_ensureAnalyticsLoaded());
+        },
         selectedItemColor: const Color(0xFF10B981),
         type: BottomNavigationBarType.fixed,
         items: const [
@@ -3642,12 +3852,15 @@ class _DashboardScreenState extends State<DashboardScreen>
       _txSort != 'newest' ||
       _txAccount != null;
 
-  void _clearTxFilter() => setState(() {
-        _txMonth = null;
-        _txType = 'all';
-        _txSort = 'newest';
-        _txAccount = null;
-      });
+  void _clearTxFilter() {
+    setState(() {
+      _txMonth = null;
+      _txType = 'all';
+      _txSort = 'newest';
+      _txAccount = null;
+    });
+    unawaited(_reloadTransactions());
+  }
 
   /// اسم الحساب زي ما بيتكتب في التصفية وفي وصفها.
   String _txAccountLabel(int id) {
@@ -3662,41 +3875,85 @@ class _DashboardScreenState extends State<DashboardScreen>
     return 'حساب مش موجود';
   }
 
-  List<Map<String, dynamic>> _visibleTransactions() {
-    final List<Map<String, dynamic>> out = transactions.where((tx) {
-      if (_txAccount == _txUnlinkedAccount) {
-        // «من غير حساب»: المعاملات اللي اتسجلت على حساب بتخرج من الشاشة.
-        if (tx['account_id'] != null) return false;
-      } else if (_txAccount != null && tx['account_id'] != _txAccount) {
-        return false;
-      }
-      if (_txType != 'all' && tx['type'] != _txType) return false;
-      if (_txMonth != null) {
-        final DateTime d = _txDate(tx);
-        if (d.year != _txMonth!.year || d.month != _txMonth!.month) {
-          return false;
-        }
-      }
-      return true;
-    }).toList();
-    switch (_txSort) {
-      case 'oldest':
-        out.sort((a, b) => _txDate(a).compareTo(_txDate(b)));
-        break;
-      case 'amount':
-        // المبلغ المطلق بغض النظر عن النوع، ولو اتساووا الأحدث أولاً عشان
-        // الترتيب يفضل ثابت.
-        out.sort((a, b) {
-          final int byAmount =
-              (b['amount'] as num).compareTo(a['amount'] as num);
-          return byAmount != 0 ? byAmount : _txDate(b).compareTo(_txDate(a));
-        });
-        break;
-      default:
-        out.sort((a, b) => _txDate(b).compareTo(_txDate(a)));
+  /// بتعيد تحميل الصفحة الأولى بالتصفية الشغالة.
+  Future<void> _reloadTransactions() async {
+    try {
+      final int? accountId =
+          _txAccount == _txUnlinkedAccount ? null : _txAccount;
+      final bool unlinkedOnly = _txAccount == _txUnlinkedAccount;
+      final List<Map<String, dynamic>> rows =
+          await DatabaseService.instance.transactionsPage(
+        type: _txType,
+        month: _txMonth,
+        accountId: accountId,
+        unlinkedOnly: unlinkedOnly,
+        sort: _txSort,
+        limit: _txPageSize,
+        offset: 0,
+      );
+      final int total = await DatabaseService.instance.transactionsCount(
+          type: _txType,
+          month: _txMonth,
+          accountId: accountId,
+          unlinkedOnly: unlinkedOnly);
+      if (!mounted) return;
+      setState(() {
+        transactions = rows;
+        _txTotal = total;
+      });
+    } catch (error) {
+      debugPrint('TX_PAGE_FAILED >>> $error');
     }
-    return out;
   }
+
+  /// الصفحة اللي بعدها، لما المستخدم يوصل لآخر اللي متحمّل.
+  Future<void> _loadMoreTransactions() async {
+    if (_txLoadingMore || !_txHasMore) return;
+    _txLoadingMore = true;
+    try {
+      final List<Map<String, dynamic>> rows =
+          await DatabaseService.instance.transactionsPage(
+        type: _txType,
+        month: _txMonth,
+        accountId: _txAccount == _txUnlinkedAccount ? null : _txAccount,
+        unlinkedOnly: _txAccount == _txUnlinkedAccount,
+        sort: _txSort,
+        limit: _txPageSize,
+        offset: transactions.length,
+      );
+      if (!mounted) return;
+      setState(() {
+        transactions = <Map<String, dynamic>>[...transactions, ...rows];
+      });
+    } catch (error) {
+      debugPrint('TX_PAGE_MORE_FAILED >>> $error');
+    } finally {
+      _txLoadingMore = false;
+    }
+  }
+
+  /// التحليلات: كل الصفوف، مرة واحدة، أول ما التبويب يتفتح.
+  Future<void> _ensureAnalyticsLoaded() async {
+    if (_analyticsLoaded || _analyticsLoading) return;
+    _analyticsLoading = true;
+    try {
+      final List<Map<String, dynamic>> all =
+          await DatabaseService.instance.getTransactions();
+      if (!mounted) return;
+      setState(() {
+        _analyticsTransactions = all;
+        _analyticsLoaded = true;
+      });
+    } catch (error) {
+      debugPrint('ANALYTICS_LOAD_FAILED >>> $error');
+    } finally {
+      _analyticsLoading = false;
+    }
+  }
+
+  /// الصفوف اللي على الشاشة: التصفية والترتيب والقص بقوا في قاعدة البيانات،
+  /// فـ `transactions` هي الصفحة الأولى اللي اتقرت خلاص.
+  List<Map<String, dynamic>> _visibleTransactions() => transactions;
 
   /// وصف التصفية الشغالة، الأهم الأول (النوع ثم الترتيب ثم الشهر) عشان لو
   /// اتقصّ في الزرار الصغير يفضل أول حاجة باينة.
@@ -3715,12 +3972,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     final DateTime now = DateTime.now();
     final Set<String> seen = <String>{};
     final List<DateTime> months = <DateTime>[];
+    // الشهور بتيجي من قاعدة البيانات، مش من الصفحة المحمّلة، عشان الشهر اللي
+    // معاملاته لسه ماوصلتش مايغيبش من الفلتر.
     for (final DateTime d in <DateTime>[
       DateTime(now.year, now.month),
-      ...transactions.map((t) {
-        final DateTime x = _txDate(t);
-        return DateTime(x.year, x.month);
-      })
+      ..._txMonths,
     ]) {
       if (d.year > 1970 && seen.add('${d.year}-${d.month}')) months.add(d);
     }
@@ -3740,6 +3996,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                   onSelected: (_) {
                     tap();
                     setSheet(() {});
+                    // التصفية بقت في القاعدة، فكل تغيير بيعيد تحميل
+                    // الصفحة الأولى.
+                    unawaited(_reloadTransactions());
                   },
                 ),
               );
@@ -3935,6 +4194,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
     return ListView(
+      controller: _homeScroll,
       padding: const EdgeInsets.all(16),
       children: [
         Container(
@@ -4169,6 +4429,23 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             );
           }),
+        // آخر القايمة: بتقول إن فيه معاملات أقدم لسه مااتحمّلتش، وبتفضل
+        // موجودة طول ما فيه حاجة تحتها عشان السحب ميبقاش تخمين.
+        if (_txHasMore)
+          Padding(
+            padding: const EdgeInsets.only(top: 4, bottom: 18),
+            child: Center(
+              child: Text(
+                _txLoadingMore
+                    ? 'بيحمّل معاملات أقدم…'
+                    : 'لسه فيه معاملات أقدم — اسحب لتحميل المزيد',
+                key: const Key('tx-load-more'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 11, color: AppColors.secondaryText(context)),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -4184,15 +4461,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     // قواعد الصرف في spending.dart: خصومات الشهر الحالي، والتحويل بين
     // حساباتك مش منها. نفس الدالة بتغذّي الحلقة والترتيب.
     final List<Map<String, dynamic>> monthDebits =
-        spendingTransactions(transactions);
-    final Map<String, double> spend = spendingByCategory(transactions);
+        spendingTransactions(_analyticsTransactions);
+    final Map<String, double> spend = spendingByCategory(_analyticsTransactions);
     // كارت الشهر هنا بيجاوب نفس سؤال القسم اللي تحته: الشهر الحالي، وإجمالي
     // الخصومات اللي في الحلقة والترتيب. الاسترداد مش دخل: بيتخصم من المصروف،
     // فبيظهر سطر لوحده والصافي = دخل − مصروف + استرداد. الأرقام دي للتحليلات
     // بس؛ الرئيسية ليها مجاميعها.
-    final double monthIn = monthIncome(transactions);
-    final double monthOut = monthSpending(transactions);
-    final double monthRefundTotal = monthRefund(transactions);
+    final double monthIn = monthIncome(_analyticsTransactions);
+    final double monthOut = monthSpending(_analyticsTransactions);
+    final double monthRefundTotal = monthRefund(_analyticsTransactions);
     final List<AppCategory> slices = kCategories
         .where((AppCategory c) => (spend[c.id] ?? 0) > 0)
         .toList()
@@ -4284,7 +4561,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(height: 10),
         AnalyticsBreakdown(transactions: monthDebits),
         const SizedBox(height: 22),
-        MonthCompareCard(transactions: transactions),
+        MonthCompareCard(transactions: _analyticsTransactions),
         const SizedBox(height: 22),
       ],
     );
@@ -4455,7 +4732,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onImportOldSms: _importOldSmsInbox,
       onSyncAccounts: _showAccountSync,
       unlinkedCount:
-          transactions.where((row) => row['account_id'] == null).length,
+          _unlinkedCount,
       onUnlinkedTransactions: _showUnlinkedTransactions,
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,

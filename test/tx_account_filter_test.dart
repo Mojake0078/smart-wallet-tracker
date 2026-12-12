@@ -134,7 +134,9 @@ void main() {
         .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تم'));
-    await tester.pumpAndSettle();
+    // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
+    // pumpAndSettle بس.
+    await _settle(tester, frames: 4);
 
     await _scrollToTransactions(tester);
     expect(find.textContaining('CARREFOUR'), findsOneWidget);
@@ -148,7 +150,9 @@ void main() {
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, const Key('tx-account-all'));
     await tester.tap(find.text('تم'));
-    await tester.pumpAndSettle();
+    // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
+    // pumpAndSettle بس.
+    await _settle(tester, frames: 4);
 
     await _scrollToTransactions(tester);
     expect(find.textContaining('AMAZON'), findsOneWidget);
@@ -193,12 +197,15 @@ void main() {
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تم'));
-    await tester.pumpAndSettle();
+    // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
+    // pumpAndSettle بس.
+    await _settle(tester, frames: 4);
     await _scrollToTransactions(tester);
     expect(find.textContaining('AMAZON'), findsNothing);
 
     // زرار المسح × جنب الوصف.
     await _tapFilter(tester, const Key('tx-filter-clear'));
+    await _settle(tester, frames: 4);
     await _scrollToTransactions(tester);
     expect(find.textContaining('AMAZON'), findsOneWidget);
   });
@@ -240,7 +247,9 @@ void main() {
     expect(find.byKey(const Key('tx-account-unlinked')), findsOneWidget);
     await _tapChip(tester, const Key('tx-account-unlinked'));
     await tester.tap(find.text('تم'));
-    await tester.pumpAndSettle();
+    // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
+    // pumpAndSettle بس.
+    await _settle(tester, frames: 4);
 
     await _scrollToTransactions(tester);
     expect(find.textContaining('UBER'), findsOneWidget,
@@ -252,7 +261,9 @@ void main() {
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تم'));
-    await tester.pumpAndSettle();
+    // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
+    // pumpAndSettle بس.
+    await _settle(tester, frames: 4);
 
     await _scrollToTransactions(tester);
     expect(find.textContaining('CARREFOUR'), findsOneWidget);
