@@ -255,6 +255,7 @@ const List<TransactionCategory> kDefaultCategories = <TransactionCategory>[
   TransactionCategory(slug: 'education', nameAr: 'تعليم', nameEn: 'Education', iconKey: 'school'),
   TransactionCategory(slug: 'entertainment', nameAr: 'ترفيه', nameEn: 'Entertainment', iconKey: 'movie'),
   TransactionCategory(slug: 'transfers', nameAr: 'تحويلات', nameEn: 'Transfers', iconKey: 'swap_horiz'),
+  TransactionCategory(slug: 'income', nameAr: 'دخل', nameEn: 'Income', iconKey: 'payments'),
   TransactionCategory(slug: 'other', nameAr: 'أخرى', nameEn: 'Other', iconKey: 'category'),
 ];
 
@@ -263,6 +264,9 @@ const List<TransactionCategory> kDefaultCategories = <TransactionCategory>[
 /// keyword appears in the merchant or the message wins, and `other` is the
 /// fallback that matches nothing.
 const Map<String, List<String>> kCategoryKeywords = <String, List<String>>{
+  // Salary first: a payroll message often mentions a transfer too, and income
+  // is the better answer there.
+  'income': <String>['راتب', 'مرتب', 'salary', 'payroll', 'مكافأة', 'bonus'],
   'food': <String>[
     'talabat', 'elmenus', 'breadfast', 'otlob', 'carrefour', 'spinneys',
     'seoudi', 'bim', 'kazyon', 'metro market', 'مطعم', 'كافيه', 'سوبر ماركت', 'بقالة',
@@ -988,7 +992,21 @@ class DatabaseService {
                 where: 'slug = ?',
                 whereArgs: <Object?>[slug],
                 limit: 1);
-            if (found.isNotEmpty) restoredCategoryId = found.first['id'] as int;
+            if (found.isNotEmpty) {
+              restoredCategoryId = found.first['id'] as int;
+            } else {
+              // A backup written by a build with a different slug set must
+              // still restore: an unknown category becomes "other" instead of
+              // failing the whole restore.
+              final fallback = await txn.query('categories',
+                  columns: <String>['id'],
+                  where: 'slug = ?',
+                  whereArgs: const <Object?>['other'],
+                  limit: 1);
+              if (fallback.isNotEmpty) {
+                restoredCategoryId = fallback.first['id'] as int;
+              }
+            }
           } else if (tx['category_id'] is num) {
             final found = await txn.query('categories',
                 columns: <String>['id'],

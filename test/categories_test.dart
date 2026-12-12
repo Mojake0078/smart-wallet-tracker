@@ -1,5 +1,6 @@
 // Categories: the seeded table, the one suggestion rule, the manual lock, and
 // the backup path. Same v3 migration as balance_applied.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,11 +14,11 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  test('a fresh database carries the ten default categories', () async {
+  test('a fresh database carries the canonical eleven categories', () async {
     final db = await freshDb();
     addTearDown(db.closeForTesting);
     final categories = await db.getCategories();
-    expect(categories, hasLength(10));
+    expect(categories, hasLength(11));
     expect(categories.map((c) => c['slug']), containsAll(<String>['food', 'transport', 'bills', 'other']));
     final food = categories.singleWhere((c) => c['slug'] == 'food');
     expect(food['name_ar'], 'أكل ومطاعم');
@@ -33,6 +34,7 @@ void main() {
     expect(DatabaseService.suggestCategorySlug('CARREFOUR', 'purchase'), 'food');
     expect(DatabaseService.suggestCategorySlug('NETFLIX', 'subscription'), 'entertainment');
     expect(DatabaseService.suggestCategorySlug('SOMETHING ELSE', 'no keyword here'), isNull);
+    expect(DatabaseService.suggestCategorySlug('NBE', 'تم إضافة راتب 15000'), 'income');
   });
 
   test('an imported transaction gets the suggested category automatically', () async {
@@ -134,11 +136,36 @@ void main() {
 
     final db = await DatabaseService.openForTesting(path: path);
     addTearDown(db.closeForTesting);
-    expect(await db.getCategories(), hasLength(10));
+    expect(await db.getCategories(), hasLength(11));
     final row = (await db.getTransactions()).single;
     expect(row['category'], 'طعام وبقالة', reason: 'the old text column is untouched');
     expect(row['category_id'], isNull, reason: 'the migration fills no row');
     expect(row['category_source'], 'legacy');
+  });
+
+  test('a backup carrying an unknown slug lands in other instead of failing', () async {
+    final db = await freshDb();
+    addTearDown(db.closeForTesting);
+    final backup = jsonEncode(<String, dynamic>{
+      'accounts': <Map<String, dynamic>>[],
+      'transactions': <Map<String, dynamic>>[
+        <String, dynamic>{
+          'title': 'OLD SHOP',
+          'type': 'debit',
+          'amount': 10.0,
+          'category': 'تسوق واشتراكات',
+          'raw_sms': 'old row',
+          'created_at': '2026-12-01T10:00:00.000',
+          'category_slug': 'internet',
+          'category_source': 'manual',
+        },
+      ],
+    });
+    expect(await db.restoreBackupJson(backup), 1);
+    final row = (await db.getTransactions()).single;
+    final other = (await db.getCategories()).singleWhere((c) => c['slug'] == 'other');
+    expect(row['category_id'], other['id']);
+    expect(row['category_source'], 'manual');
   });
 
   test('a category survives export and restore, by slug not by row id', () async {
