@@ -1,0 +1,5 @@
+      android.permission.READ_SMS
+      android.permission.RECEIVE_SMS
+        android.permission.READ_SMS: granted=true, flags=[ RESTRICTION_INSTALLER_EXEMPT]
+        android.permission.RECEIVE_SMS: granted=true, flags=[ RESTRICTION_INSTALLER_EXEMPT]
+com.google.andoid.as/com.google.andoid.apps.miphone.aiai.common.notification.sevice.AiAiNotificationListeneSevice:com.google.andoid.apps.nexuslaunche/com.andoid.launche3.notification.NotificationListene:com.example.smat_bank_tacke_egypt/notification.listene.sevice.NotificationListene
