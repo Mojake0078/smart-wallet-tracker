@@ -219,6 +219,82 @@ class EgyptSmsParser {
   }
 }
 
+/// One row of the categories table. [slug] is the stable identity: names and
+/// icons can change without breaking a stored transaction.
+class TransactionCategory {
+  const TransactionCategory({
+    required this.slug,
+    required this.nameAr,
+    required this.nameEn,
+    required this.iconKey,
+  });
+
+  final String slug;
+  final String nameAr;
+  final String nameEn;
+  final String iconKey;
+
+  Map<String, dynamic> toRow() => <String, dynamic>{
+        'slug': slug,
+        'name_ar': nameAr,
+        'name_en': nameEn,
+        'icon_key': iconKey,
+        'is_default': 1,
+      };
+}
+
+/// The default categories, seeded once. Editing this list adds a category; it
+/// never renames an existing one, because the slug is what rows point at.
+const List<TransactionCategory> kDefaultCategories = <TransactionCategory>[
+  TransactionCategory(slug: 'food', nameAr: 'أكل ومطاعم', nameEn: 'Food & dining', iconKey: 'restaurant'),
+  TransactionCategory(slug: 'transport', nameAr: 'مواصلات', nameEn: 'Transport', iconKey: 'directions_car'),
+  TransactionCategory(slug: 'bills', nameAr: 'فواتير ومرافق', nameEn: 'Bills & utilities', iconKey: 'receipt_long'),
+  TransactionCategory(slug: 'internet_mobile', nameAr: 'إنترنت وموبايل', nameEn: 'Internet & mobile', iconKey: 'wifi'),
+  TransactionCategory(slug: 'shopping', nameAr: 'تسوق', nameEn: 'Shopping', iconKey: 'shopping_bag'),
+  TransactionCategory(slug: 'health', nameAr: 'صحة', nameEn: 'Health', iconKey: 'local_hospital'),
+  TransactionCategory(slug: 'education', nameAr: 'تعليم', nameEn: 'Education', iconKey: 'school'),
+  TransactionCategory(slug: 'entertainment', nameAr: 'ترفيه', nameEn: 'Entertainment', iconKey: 'movie'),
+  TransactionCategory(slug: 'transfers', nameAr: 'تحويلات', nameEn: 'Transfers', iconKey: 'swap_horiz'),
+  TransactionCategory(slug: 'other', nameAr: 'أخرى', nameEn: 'Other', iconKey: 'category'),
+];
+
+/// The whole suggestion rule, in one place: category slug -> keywords that put
+/// a message in it. Order matters only inside the list; the first slug whose
+/// keyword appears in the merchant or the message wins, and `other` is the
+/// fallback that matches nothing.
+const Map<String, List<String>> kCategoryKeywords = <String, List<String>>{
+  'food': <String>[
+    'talabat', 'elmenus', 'breadfast', 'otlob', 'carrefour', 'spinneys',
+    'seoudi', 'bim', 'kazyon', 'metro market', 'مطعم', 'كافيه', 'سوبر ماركت', 'بقالة',
+  ],
+  'transport': <String>[
+    'uber', 'careem', 'indrive', 'swvl', 'blablacar', 'total', 'mobil',
+    'chillout', 'wataniya', 'بنزين', 'مواصلات', 'تاكسي', 'مترو',
+  ],
+  'bills': <String>[
+    'fawry', 'electricity', 'water', 'gas', 'كهرباء', 'مياه', 'غاز', 'فاتورة', 'مرافق',
+  ],
+  'internet_mobile': <String>[
+    'vodafone', 'orange', 'etisalat', 'we ', 'te data', 'internet',
+    'انترنت', 'إنترنت', 'شحن رصيد', 'باقة', 'داتا',
+  ],
+  'shopping': <String>[
+    'amazon', 'noon', 'jumia', 'zara', 'ikea', 'shein', 'b.tech', 'decathelon', 'تسوق',
+  ],
+  'health': <String>[
+    'pharmacy', 'صيدلية', 'مستشفى', 'hospital', 'عيادة', 'clinic', 'معمل', 'تحاليل', 'دكتور',
+  ],
+  'education': <String>[
+    'school', 'university', 'udemy', 'coursera', 'مدرسة', 'جامعة', 'كورس', 'دورة',
+  ],
+  'entertainment': <String>[
+    'netflix', 'spotify', 'shahid', 'cinema', 'سينما', 'playstation', 'anghami', 'ترفيه',
+  ],
+  'transfers': <String>[
+    'instapay', 'إنستاباي', 'انستاباي', 'ipn', '@instapay', 'تحويل',
+  ],
+};
+
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
@@ -277,9 +353,13 @@ class DatabaseService {
             received_at TEXT,
             dedupe_key TEXT UNIQUE,
             created_at TEXT NOT NULL,
-            balance_applied INTEGER NOT NULL DEFAULT 0
+            balance_applied INTEGER NOT NULL DEFAULT 0,
+            category_id INTEGER,
+            category_source TEXT NOT NULL DEFAULT 'auto'
           )
         ''');
+        await createCategoriesTable(db);
+        await seedCategories(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -330,6 +410,49 @@ class DatabaseService {
     await db.execute(
       'ALTER TABLE transactions ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0',
     );
+    await db.execute('ALTER TABLE transactions ADD COLUMN category_id INTEGER');
+    // 'legacy' marks a row that predates categories, so a later suggestion
+    // pass knows it may fill it in, and a manual choice is never confused
+    // with one the app made.
+    await db.execute(
+      "ALTER TABLE transactions ADD COLUMN category_source TEXT NOT NULL DEFAULT 'legacy'",
+    );
+    await createCategoriesTable(db);
+    await seedCategories(db);
+  }
+
+  @visibleForTesting
+  static Future<void> createCategoriesTable(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT NOT NULL UNIQUE,
+        name_ar TEXT NOT NULL,
+        name_en TEXT NOT NULL,
+        icon_key TEXT NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 1
+      )
+    ''');
+  }
+
+  @visibleForTesting
+  static Future<void> seedCategories(DatabaseExecutor db) async {
+    for (final category in kDefaultCategories) {
+      await db.insert('categories', category.toRow(),
+          conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+  }
+
+  /// The category slug for a merchant and message, or null when nothing
+  /// matches. Pure, so the rule is testable without a database.
+  static String? suggestCategorySlug(String merchant, String rawSms) {
+    final text = '${merchant.toLowerCase()} ${rawSms.toLowerCase()}';
+    for (final entry in kCategoryKeywords.entries) {
+      for (final keyword in entry.value) {
+        if (text.contains(keyword)) return entry.key;
+      }
+    }
+    return null;
   }
 
   @visibleForTesting
@@ -460,6 +583,15 @@ class DatabaseService {
       // A delayed live SMS must still be applied; event age alone cannot tell
       // whether its effect is already reflected in the current balance.
       final appliesMoney = matchedAccount != null && !isHistoricalImport;
+      final suggestedSlug =
+          suggestCategorySlug(parsed.merchant, parsed.normalizedRawSms);
+      final suggested = suggestedSlug == null
+          ? const <Map<String, dynamic>>[]
+          : await txn.query('categories',
+              columns: <String>['id'],
+              where: 'slug = ?',
+              whereArgs: <Object?>[suggestedSlug],
+              limit: 1);
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
         'title': parsed.merchant,
@@ -474,6 +606,10 @@ class DatabaseService {
         // Recorded at insert time, so a later pass can tell an already
         // applied row from one that never touched a balance.
         'balance_applied': appliesMoney ? 1 : 0,
+        'category_id': suggested.isEmpty ? null : suggested.first['id'] as int,
+        // 'auto' means the app chose it, so a later suggestion may refine it;
+        // a hand-picked category is 'manual' and is never overwritten.
+        'category_source': 'auto',
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       if (appliesMoney) {
@@ -709,6 +845,59 @@ class DatabaseService {
     });
   }
 
+  Future<List<Map<String, dynamic>>> getCategories() async {
+    final db = await database;
+    return db.query('categories', orderBy: 'id ASC');
+  }
+
+  /// Sets a category by hand. The row is marked manual, and no suggestion pass
+  /// touches it afterwards.
+  Future<bool> setTransactionCategory(int transactionId, int? categoryId) async {
+    final db = await database;
+    final changed = await db.update(
+      'transactions',
+      <String, dynamic>{'category_id': categoryId, 'category_source': 'manual'},
+      where: 'id = ?',
+      whereArgs: <Object?>[transactionId],
+    );
+    return changed == 1;
+  }
+
+  /// Fills in a category for rows that have none, and only where the app is
+  /// still the one deciding. A manual choice is skipped, always.
+  Future<int> applySuggestedCategories() async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'transactions',
+        columns: <String>['id', 'title', 'raw_sms'],
+        where: "category_id IS NULL AND category_source IN ('auto', 'legacy')",
+      );
+      if (rows.isEmpty) return 0;
+      final categories = await txn.query('categories', columns: <String>['id', 'slug']);
+      final bySlug = <String, int>{
+        for (final c in categories) c['slug'] as String: c['id'] as int,
+      };
+      var filled = 0;
+      for (final row in rows) {
+        final slug = suggestCategorySlug(
+          (row['title'] ?? '').toString(),
+          (row['raw_sms'] ?? '').toString(),
+        );
+        final id = slug == null ? null : bySlug[slug];
+        if (id == null) continue;
+        final changed = await txn.update(
+          'transactions',
+          <String, dynamic>{'category_id': id},
+          where: "id = ? AND category_source != 'manual'",
+          whereArgs: <Object?>[row['id']],
+        );
+        filled += changed;
+      }
+      return filled;
+    });
+  }
+
   Future<List<Map<String, dynamic>>> getAccounts() async {
     final db = await database;
     return await db.query('accounts');
@@ -726,7 +915,17 @@ class DatabaseService {
 
   Future<String> exportBackupJson() async {
     final accs = await getAccounts();
-    final txs = await getTransactions();
+    final categories = await getCategories();
+    final slugById = <int, String>{
+      for (final c in categories) c['id'] as int: c['slug'] as String,
+    };
+    // A slug travels between devices; a local row id does not.
+    final txs = (await getTransactions())
+        .map((row) => <String, dynamic>{
+              ...row,
+              'category_slug': slugById[(row['category_id'] as num?)?.toInt()],
+            })
+        .toList();
     final backupMap = {
       'app': 'SmartBankTrackerEgypt',
       'version': '1.1.0',
@@ -779,6 +978,25 @@ class DatabaseService {
             );
           }
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
+          // Resolve the category on this device: by slug when the backup has
+          // one, otherwise by the id it carried, otherwise leave it empty.
+          int? restoredCategoryId;
+          final slug = (tx['category_slug'] ?? '').toString();
+          if (slug.isNotEmpty) {
+            final found = await txn.query('categories',
+                columns: <String>['id'],
+                where: 'slug = ?',
+                whereArgs: <Object?>[slug],
+                limit: 1);
+            if (found.isNotEmpty) restoredCategoryId = found.first['id'] as int;
+          } else if (tx['category_id'] is num) {
+            final found = await txn.query('categories',
+                columns: <String>['id'],
+                where: 'id = ?',
+                whereArgs: <Object?>[(tx['category_id'] as num).toInt()],
+                limit: 1);
+            if (found.isNotEmpty) restoredCategoryId = found.first['id'] as int;
+          }
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
           final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
@@ -820,6 +1038,8 @@ class DatabaseService {
                 'dedupe_key': generatedDedupeKey,
                 'created_at': (tx['created_at'] ?? receivedAtText).toString(),
                 'balance_applied': (tx['balance_applied'] as num?)?.toInt() ?? 0,
+                'category_id': restoredCategoryId,
+                'category_source': (tx['category_source'] ?? 'auto').toString(),
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
