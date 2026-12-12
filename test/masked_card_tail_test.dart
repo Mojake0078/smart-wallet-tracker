@@ -35,6 +35,9 @@ void main() {
     expect(parsed!.merchant.toLowerCase(), isNot(contains('emirates')));
   });
 
+  group('merchant is never the bank name when the body names one',
+      merchantGuardTests);
+
   group('masked tail variants', () {
     const Map<String, String> cases = <String, String>{
       'three X and a dash':
@@ -64,5 +67,38 @@ void main() {
         expect(parsed!.last4Digits, '7655', reason: sms);
       });
     });
+  });
+}
+
+// The merchant in the body must never be replaced by the sender's bank name.
+// Each row is a message that names a merchant, and the bank name the sender
+// would otherwise fall back to.
+void merchantGuardTests() {
+  const Map<String, List<String>> cases = <String, List<String>>{
+    'EmiratesNBD': <String>[
+      'Valued customer, Your credit card XXX-7655 was charged for EGP463.75 '
+          'on 11/12/26 00:04:32 in My Fawry. Your available limit is now 21821.25.',
+      'Your card ending 7655 was charged for EGP 100.00 with TALABAT EGYPT.',
+    ],
+    'CIB': <String>[
+      'Purchase of EGP 350.00 on card ***3321 at TALABAT EGYPT on 10/12/2026 21:05. Avl Bal: EGP 11,010.00.',
+      'تم خصم مبلغ 250.00 جم من بطاقتك ***6520 لدى كارفور بتاريخ 11/12/2026.',
+      'تم الشراء في أمازون بمبلغ 100.00 جم من بطاقتك 6520.',
+    ],
+    'NBE': <String>[
+      'Card ...4410 was charged for EGP 75.50 at UBER EGYPT.',
+    ],
+  };
+
+  cases.forEach((String sender, List<String> messages) {
+    for (final String sms in messages) {
+      test('$sender merchant is not the bank name: $sms', () {
+        final ParsedSmsResult? parsed = EgyptSmsParser.parse(sender, sms);
+        expect(parsed, isNotNull, reason: sms);
+        expect(parsed!.merchant.toLowerCase(), isNot(equals(sender.toLowerCase())),
+            reason: 'the body names a merchant, so the sender must not be used: $sms');
+        expect(parsed.merchant.trim(), isNotEmpty, reason: sms);
+      });
+    }
   });
 }
