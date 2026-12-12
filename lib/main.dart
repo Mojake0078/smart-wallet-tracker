@@ -2513,48 +2513,44 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// التحليلات: الأرقام والاتجاهات مش حركة اليوم. الحلقة ومقارنة الشهور
   /// اتنقلوا هنا من الرئيسية عشان كل صفحة تبقى عن حاجة واحدة.
   Widget _buildAnalyticsTab(double income, double expense) {
-    // المصاريف متجمّعة على التصنيفات اللي في categories.dart، مش على أربع
-    // خانات مكتوبة هنا. أعلى 3 تصنيفات والباقي في «أخرى».
+    // قسم التحليلات كله بيتكلم عن شهر واحد: مصاريف الشهر الحالي بس، بنفس
+    // التصنيفات اللي في categories.dart. الحلقة والترتيب تحت منها بيتحسبوا من
+    // نفس القائمة ونفس الإجمالي، فالرقم اللي في الحلقة هو نفسه اللي في الصف.
+    // قبل كده الحلقة كانت بتلمّ كل تصنيف بعد التالت في «أخرى»، فكانت بتقول
+    // 55% والصف تحتها يقول 51% لنفس التصنيف.
+    final DateTime now = DateTime.now();
+    final List<Map<String, dynamic>> monthDebits = transactions.where(
+      (Map<String, dynamic> tx) {
+        if (tx['type'] != 'debit') return false;
+        final Object? raw = tx['received_at'] ?? tx['created_at'];
+        final DateTime? when = DateTime.tryParse(raw?.toString() ?? '');
+        if (when == null) return false;
+        return when.year == now.year && when.month == now.month;
+      },
+    ).toList();
+
     final Map<String, double> spend = <String, double>{};
-    for (final Map<String, dynamic> tx in transactions) {
-      if (tx['type'] != 'debit') continue;
+    for (final Map<String, dynamic> tx in monthDebits) {
       final AppCategory c = categoryFor(tx['category']?.toString());
       spend[c.id] = (spend[c.id] ?? 0) + (tx['amount'] as num).toDouble();
     }
-    final List<AppCategory> ranked = kCategories
+    final List<AppCategory> slices = kCategories
         .where((AppCategory c) => (spend[c.id] ?? 0) > 0)
         .toList()
       ..sort((AppCategory a, AppCategory b) =>
           (spend[b.id] ?? 0).compareTo(spend[a.id] ?? 0));
-
-    final List<AppCategory> top = ranked.take(3).toList();
-    final double restAmount = ranked
-        .skip(3)
-        .fold(0.0, (double s, AppCategory c) => s + (spend[c.id] ?? 0));
-    final List<AppCategory> slices = <AppCategory>[...top];
     final List<double> amounts = <double>[
-      for (final AppCategory c in top) spend[c.id] ?? 0
+      for (final AppCategory c in slices) spend[c.id] ?? 0
     ];
-    if (restAmount > 0) {
-      slices.add(kFallbackCategory);
-      amounts.add(restAmount);
-    }
     final double totalCat =
         amounts.fold(0.0, (double s, double v) => s + v);
 
-    // النِسب على الإجمالي، والأخيرة بتكمّل لـ100 عشان المجموع ما يطلعش 99%
-    // أو 101% بسبب التقريب. قبل كده لما مكنش فيه مصاريف كانت الحلقة بتعرض
-    // توزيع وهمي (35/25/22/18) كأنه بيانات حقيقية؛ دلوقتي بتفضل فاضية.
-    final List<int> percents = <int>[];
-    for (var i = 0; i < slices.length; i++) {
-      if (totalCat <= 0) {
-        percents.add(0);
-      } else if (i == slices.length - 1) {
-        percents.add(math.max(0, 100 - percents.fold(0, (int s, int v) => s + v)));
-      } else {
-        percents.add((amounts[i] / totalCat * 100).round());
-      }
-    }
+    // نفس تقريب الصفوف اللي تحت: (المبلغ / الإجمالي * 100).round()، عشان
+    // الرقم اللي في اللجند يطابق الرقم اللي في القائمة بالحرف.
+    final List<int> percents = <int>[
+      for (final double a in amounts)
+        totalCat <= 0 ? 0 : (a / totalCat * 100).round()
+    ];
 
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -2627,7 +2623,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
         _sectionTitle('المصاريف بالترتيب'),
         const SizedBox(height: 10),
-        AnalyticsBreakdown(transactions: transactions),
+        AnalyticsBreakdown(transactions: monthDebits),
         const SizedBox(height: 22),
         MonthCompareCard(transactions: transactions),
         const SizedBox(height: 22),
