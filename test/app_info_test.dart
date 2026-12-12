@@ -1,7 +1,9 @@
 // نسخة التطبيق في مكان واحد: الاختبار ده بيمسك أي انحراف بين
 // `lib/app_info.dart` و`pubspec.yaml` و`CHANGELOG.md`.
 //
-// محمد قرر إن أول إصدار هو 1، فالسجل لازم يقول 1.0.0 زي الـpubspec بالظبط.
+// القاعدة: التصنيفات major/minor/patch هي اللي بتحرّك الرقم، ورقم البناء بيزيد
+// واحد مع كل بناء. النسخة والبناء بيتكتبوا مع بعض دايماً: 1.2.0 (3).
+// الاختبارات دي هي المكان الوحيد اللي بيمسك إن رقم مكتوب في مكانين مختلفين.
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -15,8 +17,15 @@ void main() {
                 multiLine: true)
             .firstMatch(pubspec);
     expect(match, isNotNull, reason: 'مفيش سطر version في pubspec.yaml');
-    expect(kAppVersion, match!.group(1));
-    expect(kAppBuild, match.group(2));
+    final String pubspecVersion = match!.group(1)!;
+    final String pubspecBuild = match.group(2)!;
+    // الرسالة بتسمّي الرقمين، عشان اللي يشوف الفشل يعرف يصلّح مين.
+    expect(kAppVersion, pubspecVersion,
+        reason: 'pubspec.yaml بيقول $pubspecVersion و lib/app_info.dart بيقول '
+            '$kAppVersion — لازم يبقوا نفس الرقم');
+    expect(kAppBuild, pubspecBuild,
+        reason: 'pubspec.yaml بيقول build $pubspecBuild و lib/app_info.dart بيقول '
+            'build $kAppBuild — لازم يبقوا نفس رقم البناء');
   });
 
   test('the newest changelog entry matches the app version', () {
@@ -29,8 +38,13 @@ void main() {
         RegExp(r'^##\s*\[([0-9]+\.[0-9]+\.[0-9]+)\]', multiLine: true)
             .firstMatch(changelog);
     expect(newest, isNotNull, reason: 'CHANGELOG.md مفيهوش عنوان إصدار');
-    expect(newest!.group(1), kAppVersion);
-    expect(kAppChangelog.first.version, newest.group(1));
+    final String changelogVersion = newest!.group(1)!;
+    expect(changelogVersion, kAppVersion,
+        reason: 'CHANGELOG.md بيفتح بـ $changelogVersion والتطبيق بيقول '
+            '$kAppVersion — لازم يبقوا نفس الرقم');
+    expect(kAppChangelog.first.version, changelogVersion,
+        reason: 'أحدث سطر في kAppChangelog بيقول ${kAppChangelog.first.version} '
+            'و CHANGELOG.md بيقول $changelogVersion');
   });
 
   test('every changelog entry has a date and at least one line', () {
