@@ -125,7 +125,7 @@ void main() {
     debugPrint('CAPTURE_TEXT_HOME >>> ${_texts(tester).join(' || ')}');
     await _expectGoldenIfAvailable(tester, 'shots/01-home-dark.png');
 
-    await tester.tap(find.text('المحفظة').last);
+    await tester.tap(find.text('التحليلات').last);
     await _settle(tester);
     debugPrint('CAPTURE_TEXT_WALLET >>> ${_texts(tester).join(' || ')}');
     await _expectGoldenIfAvailable(tester, 'shots/02-wallet-cards-dark.png');

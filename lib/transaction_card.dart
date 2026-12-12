@@ -14,7 +14,7 @@ import 'money_format.dart';
 import 'bank_card_theme.dart';
 
 /// Direction of the money.
-enum TxDirection { expense, income }
+enum TxDirection { expense, income, transfer }
 
 /// What one transaction card shows. Every field is optional except the amount:
 /// a field the SMS did not contain stays null and is rendered as unknown.
@@ -63,7 +63,10 @@ class TransactionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool income = data.direction == TxDirection.income;
-    final Color accent = income ? const Color(0xFF2E9E6B) : const Color(0xFFB3453F);
+    final bool transfer = data.direction == TxDirection.transfer;
+    final Color accent = transfer
+        ? const Color(0xFF3B82F6)
+        : (income ? const Color(0xFF2E9E6B) : const Color(0xFFB3453F));
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -119,7 +122,7 @@ class TransactionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  Text('${income ? '+' : '-'}${data.amountText}',
+                  Text('${transfer ? '' : (income ? '+' : '-')}${data.amountText}',
                       textDirection: TextDirection.ltr,
                       style: TextStyle(
                           color: accent, fontSize: _u(7.2), fontWeight: FontWeight.w800)),
