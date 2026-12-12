@@ -203,6 +203,25 @@ DRIVE_RC=${PIPESTATUS[0]}
 FB_RC=125
 say "- drive exit: $DRIVE_RC at $(date -u +%H:%M:%S)"
 
+# The theme capture: a second, separate drive on the same device and the same
+# app data. It walks the four themes through light and dark and pulls a real
+# screenshot of each on home, transactions and settings, and it asserts that
+# switching a theme leaves the account filter, the app lock and the row count
+# alone. It runs only when the main drive passed, so a broken capture can never
+# hide the result of the test suite.
+THEME_RC=125
+if [ "$DRIVE_RC" -eq 0 ]; then
+  say "- theme capture start: $(date -u +%H:%M:%S)"
+  : > logs/theme-drive.log
+  stdbuf -oL -eL timeout -k 30 1500 flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/theme_screens_test.dart \
+    -d "$DEV" \
+    --no-pub --verbose 2>&1 | tee -a logs/theme-drive.log
+  THEME_RC=${PIPESTATUS[0]}
+  say "- theme capture exit: $THEME_RC at $(date -u +%H:%M:%S)"
+fi
+
 # Same tests, no driver: flutter test runs them through instrumentation, so
 # the numbers arrive even when the debug connection does not. Screenshots do
 # not, so a host-side screencap loop stands in for the callback.
@@ -235,7 +254,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log logs/theme-drive.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE|THEME_' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
@@ -262,4 +281,11 @@ if [ "$DRIVE_RC" -ne 0 ] && [ "$FB_RC" -ne 0 ]; then
 fi
 if [ "$DRIVE_RC" -ne 0 ] && [ "$FB_RC" -eq 0 ]; then
   say "- PASS: flutter drive transport failed, but fallback integration_test passed"
+fi
+
+# a theme capture that failed on a green suite is still a red step: the
+# screenshots are the deliverable, and a silent zero-shot run must not pass.
+if [ "$THEME_RC" -ne 125 ] && [ "$THEME_RC" -ne 0 ]; then
+  say "- FAILED: the theme capture drive exited $THEME_RC"
+  exit "$THEME_RC"
 fi
