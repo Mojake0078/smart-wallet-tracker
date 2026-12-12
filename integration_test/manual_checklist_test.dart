@@ -709,11 +709,26 @@ void main() {
       }
       await tester.tap(find.text('إضافة حساب أو بطاقة بنكية').last);
       await settle(tester, frames: 8);
+      // 1.3.0: the bank is a searchable picker sheet, not a dropdown; only the
+      // type is a DropdownButtonFormField.
+      await tester.tap(find.text('اختر البنك').last);
+      await settle(tester, frames: 10);
+      final searchField = find.byWidgetPredicate((w) =>
+          w is TextField &&
+          (w.decoration?.hintText ?? '').contains('دوّر بالاسم'));
+      final code = bank.contains(' - ') ? bank.split(' - ').last : bank;
+      if (searchField.evaluate().isNotEmpty) {
+        await tester.enterText(searchField.first, code);
+        await settle(tester, frames: 6);
+      }
+      final row = find.textContaining(bank.split(' - ').first);
+      if (row.evaluate().isEmpty) {
+        print('UI_ADD_FAILED $bank picker-row-missing');
+        return false;
+      }
+      await tester.tap(row.first);
+      await settle(tester, frames: 8);
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
-      await settle(tester, frames: 5);
-      await tester.tap(find.text(bank).last);
-      await settle(tester, frames: 5);
-      await tester.tap(find.byType(DropdownButtonFormField<String>).last);
       await settle(tester, frames: 5);
       await tester.tap(find.text(typeLabel).last);
       await settle(tester, frames: 5);
@@ -768,11 +783,29 @@ void main() {
           typeLabel: 'بطاقة خصم مباشر (Debit Card)',
           last4: '4410',
           balance: '28450');
-      final vf = await addAccountViaUi(tester,
-          bank: 'فودافون كاش - VF-Cash',
-          typeLabel: 'محفظة إلكترونية',
-          last4: '5678',
-          balance: '1499');
+      // فودافون كاش مش على سجل البنوك المركزي، فبنسجّل هل بتظهر في القائمة أصلاً.
+      await openSettingsAccounts(tester);
+      await tester.tap(find.text('إضافة حساب أو بطاقة بنكية').last);
+      await settle(tester, frames: 8);
+      await tester.tap(find.text('اختر البنك').last);
+      await settle(tester, frames: 10);
+      final probe = find.byWidgetPredicate((w) =>
+          w is TextField && (w.decoration?.hintText ?? '').contains('دوّر بالاسم'));
+      var vfInPicker = false;
+      if (probe.evaluate().isNotEmpty) {
+        await tester.enterText(probe.first, 'VF');
+        await settle(tester, frames: 6);
+        vfInPicker = find.textContaining('فودافون').evaluate().isNotEmpty ||
+            find.textContaining('VODAFONE').evaluate().isNotEmpty;
+        r.put('vf_rows_shown', find.byType(InkWell).evaluate().length);
+      }
+      r.put('vf_cash_in_picker', vfInPicker);
+      final closePicker = find.byTooltip('إغلاق');
+      if (closePicker.evaluate().isNotEmpty) {
+        await tester.tap(closePicker.first);
+        await settle(tester, frames: 6);
+      }
+      final vf = false;
       r.put('ui_add_nbe', nbe);
       r.put('ui_add_vf', vf);
       final accounts3 = await db.getAccounts();
@@ -787,7 +820,12 @@ void main() {
       }
       final creditCount =
           accounts3.where((a) => a['account_type'] == 'credit_card').length;
-      r.put('status', accounts3.length == 3 && creditCount == 1 ? 'PASS' : 'CHECK');
+      final debitCount =
+          accounts3.where((a) => a['account_type'] == 'debit_card').length;
+      r.put('credit_count', creditCount);
+      r.put('debit_count', debitCount);
+      r.put('status',
+          (creditCount == 1 && debitCount >= 1) ? 'PASS' : 'CHECK');
     } catch (e) {
       r.put('status', 'ERROR');
       r.put('error', e);
@@ -1486,6 +1524,30 @@ void main() {
           rows.length == uniqueCount;
       r.put('status', ok ? 'PASS' : 'FAIL');
       await shot(tester, 't26-sequential-200');
+    } catch (e) {
+      r.put('status', 'ERROR');
+      r.put('error', e);
+    }
+    r.emit();
+  });
+
+  if (parts.contains('F')) testWidgets('T06B offline line with the network off (item 6b)',
+      (tester) async {
+    final r = Rec('T06B');
+    try {
+      await db.clearAllForTesting();
+      await seedStandardAccounts();
+      await startApp(tester);
+      await settle(tester, frames: 12);
+      await tester.pump(const Duration(seconds: 3));
+      final texts = visibleTexts(tester);
+      final offline =
+          texts.firstWhere((t) => t.contains('أوفلاين'), orElse: () => '');
+      final online = texts.firstWhere((t) => t.contains('متصل'), orElse: () => '');
+      r.put('items', '6b');
+      r.put('line', offline.isNotEmpty ? offline : online);
+      r.put('status', offline.isNotEmpty ? 'PASS' : 'FAIL');
+      await shot(tester, 't06-offline-real');
     } catch (e) {
       r.put('status', 'ERROR');
       r.put('error', e);
