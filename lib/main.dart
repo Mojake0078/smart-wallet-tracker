@@ -4626,21 +4626,28 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// بيدخل من غير ما الصف يتحرك.
   Widget _bankLogoTile(String bankName, {double size = 42}) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final int? number = bankNumberFor(bankName);
+    // العلامة العريضة (wideMark في السجل) بتاخد بلاطة بعرض الضعف. البادج كان
+    // بيطلب ٢×size من جوه، بس المربع الثابت ٤٢ كان بيقصّه لـ٣٤، فاللوك-أب
+    // كان بيترسم صغير (فودافون كاش ٣٤×١٣). والبلاطة بقت بلون العلامة نفسه،
+    // فمفيش بلاطة بيضا ورا بلاطة غامقة.
+    final bool wide = bankLogoIsWide(number);
     return Container(
-      width: size,
+      width: wide ? size * 2 : size,
       height: size,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white : const Color(0xFFF3F4F6),
+        color: bankLogoPlateColor(number, dark: isDark),
         borderRadius: BorderRadius.circular(size * 0.28),
         border: Border.all(
             color: AppColors.secondaryText(context).withOpacity(0.18)),
       ),
       child: BankLogoBadge(
-        number: bankNumberFor(bankName),
+        number: number,
         monogram: bankMonogram(bankName),
         arabicName: bankName,
         size: size - 8,
+        dark: isDark,
       ),
     );
   }

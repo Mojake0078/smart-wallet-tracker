@@ -69,8 +69,25 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   102: BankLogoAsset(number: 102, asset: 'assets/logos/wallet-102.png', wideMark: true, note: 'اتصالات كاش — علامة etisalat by e& من موقع اتصالات، أبيض على شفاف'),
   103: BankLogoAsset(number: 103, asset: 'assets/logos/wallet-103.png', note: 'أورنج كاش — علامة أورنج من موقع أورنج'),
   104: BankLogoAsset(number: 104, asset: 'assets/logos/wallet-104.png', wideMark: true, note: 'WE Pay — علامة WE من موقع المصرية للاتصالات، أبيض على شفاف'),
-  105: BankLogoAsset(number: 105, asset: 'assets/logos/wallet-105.png', needsLightPlate: true, note: 'إنستاباي — الأصل من موقع إنستاباي بخلفية بيضاء مش شفافة'),
+  105: BankLogoAsset(number: 105, asset: 'assets/logos/wallet-105.png', needsLightPlate: true, wideMark: true, note: 'إنستاباي — الأصل من موقع إنستاباي بخلفية بيضاء مش شفافة، والكانفس ٥١٢×٥١٢ اتقص على الكلمة نفسها (٣٢٥×٤٢) فالكلمة بتكبر بدل ما تضيع في فراغ'),
 };
+
+/// هل العلامة دي عريضة (wideMark)؟ البلاطة بتتوسّع ليها بدل ما تتقص.
+bool bankLogoIsWide(int? number) {
+  final BankLogoAsset? logo = number == null ? null : kBankLogos[number];
+  return logo != null && logo.asset.trim().isNotEmpty && logo.wideMark;
+}
+
+/// لون البلاطة اللي العلامة بتقعد عليها: أبيض للحبر الغامق، غامق للحبر الأبيض،
+/// ورمادي للبنك اللي لسه مالوش ملف. البلاطة اللي برّه (صف الحساب) بتستخدم نفس
+/// اللون ده، فمينفعش يبقى فيه بلاطتين بلونين ورا بعض.
+Color bankLogoPlateColor(int? number, {required bool dark}) {
+  final BankLogoAsset? logo = number == null ? null : kBankLogos[number];
+  if (logo == null || logo.asset.trim().isEmpty) {
+    return dark ? const Color(0xFF263338) : const Color(0xFFF2F4F5);
+  }
+  return logo.needsLightPlate ? const Color(0xFFF7F7F7) : const Color(0xFF16202A);
+}
 
 /// Draws a bank's logo on the plate its colours need, or the fallback letters
 /// when we have no logo for that bank yet.
@@ -168,11 +185,7 @@ class BankLogoBadge extends StatelessWidget {
     // خالص ونرسم المونوجرام على طول. ده يمنع البلاكة الفاضية والفراغ.
     final bool hasAsset = logo != null && logo.asset.trim().isNotEmpty;
     final bool wide = hasAsset && logo.wideMark;
-    final Color plate = !hasAsset
-        ? (dark ? const Color(0xFF263338) : const Color(0xFFF2F4F5))
-        : (logo.needsLightPlate
-            ? const Color(0xFFF7F7F7)
-            : const Color(0xFF16202A));
+    final Color plate = bankLogoPlateColor(number, dark: dark);
     return Container(
       key: const Key('account-logo-square'),
       width: wide ? size * 2 : size,
