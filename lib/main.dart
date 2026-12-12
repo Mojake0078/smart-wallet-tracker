@@ -13,6 +13,7 @@ import 'app_colors.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'bank_picker.dart';
+import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
 import 'contact_screen.dart';
@@ -1048,8 +1049,8 @@ class DatabaseService implements InboxImportStore {
 
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
     // أداة تطوير بس، وبترمي بدل ما تزرع حسابات تجريبية في نسخة release.
-    // kDebugMode ثابت وقت الترجمة، فالفرع ده بيتشال من نسخة release أصلاً.
-    if (!kDebugMode) {
+    // kShowTestMenu ثابت وقت الترجمة، فالفرع ده بيتشال من نسخة release أصلاً.
+    if (!kShowTestMenu) {
       throw StateError('Mandatory 1000-message benchmark is debug-only');
     }
     final stopwatch = Stopwatch()..start();
@@ -1963,7 +1964,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _runMandatory1000MessagesTest() async {
-    if (!kDebugMode) return;
+    if (!kShowTestMenu) return;
     if (isRunning1000Test) return;
     setState(() => isRunning1000Test = true);
     try {
@@ -2216,9 +2217,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _showSmsSimulatorModal() {
-    // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kDebugMode، والده حزام
+    // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kShowTestMenu، والده حزام
     // تاني لو حد نادى الدالة من مكان تاني.
-    if (!kDebugMode) return;
+    if (!kShowTestMenu) return;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -2636,7 +2637,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   value: 'backup', child: Text('النسخ الاحتياطي والاسترداد')),
               const PopupMenuItem<String>(
                   value: 'crashlog', child: Text('سجل الأعطال')),
-              if (kDebugMode) ...<PopupMenuEntry<String>>[
+              if (kShowTestMenu) ...<PopupMenuEntry<String>>[
                 const PopupMenuDivider(),
                 const PopupMenuItem<String>(
                     value: 'tests', child: Text('قائمة الاختبار اليدوي')),
@@ -3222,10 +3223,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  /// فتح قائمة الاختبار اليدوي. الحراسة جوه الدالة نفسها، وkDebugMode ثابت
-  /// وقت الترجمة، فالكود ده بيتشال من نسخة release بالكامل.
+  /// فتح قائمة الاختبار اليدوي. الحراسة جوه الدالة نفسها، وkShowTestMenu
+  /// ثابت وقت الترجمة، فالكود ده بيتشال من نسخة release بالكامل.
   void _openManualTests() {
-    if (!kDebugMode) return;
+    if (!kShowTestMenu) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const ManualTestsScreen()),
     );
