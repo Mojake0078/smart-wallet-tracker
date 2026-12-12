@@ -208,6 +208,9 @@ void main() {
     await _settle(tester, frames: 4);
     await _scrollToTransactions(tester);
     expect(find.textContaining('AMAZON'), findsOneWidget);
+    // السنيك بار بيسيب مؤقت شغّال، والاختبار لازم يخليه يخلص.
+    await tester.pump(const Duration(seconds: 5));
+    await _settle(tester, frames: 2);
   });
 
   testWidgets('«من غير حساب» بيسيب اللي مش على حساب بس',

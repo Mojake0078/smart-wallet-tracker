@@ -158,6 +158,24 @@ String? walletTailFromRow(Map<String, dynamic> row) {
   return digits.length >= 4 ? digits.substring(digits.length - 4) : null;
 }
 
+/// تغيير واحد في صف بعد إعادة قراءة رسالته.
+class ReparseChange {
+  const ReparseChange({required this.id, required this.fields});
+
+  final int id;
+  final Map<String, Object?> fields;
+}
+
+/// وصف إعادة القراءة قبل تنفيذها: كل الرسايل المحفوظة، واللي هيتغيّر منها.
+class ReparsePlan {
+  const ReparsePlan({required this.total, required this.changes});
+
+  final int total;
+  final List<ReparseChange> changes;
+
+  int get changed => changes.length;
+}
+
 class EgyptSmsParser {
   /// التحويل نفسه في `digits.dart` عشان قايمة المراجعة تستخدمه من غير ما
   /// تستورد التطبيق كله. الدالة دي بتفضل زي ما هي لكل النداءات القديمة.
@@ -487,7 +505,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             sync_balance_excluded INTEGER NOT NULL DEFAULT 0,
             category_rule TEXT,
             account_tail TEXT,
-            counterparty TEXT
+            counterparty TEXT,
+            reference TEXT
           )
         ''');
         await _createSimulationProvenance(db);
@@ -540,6 +559,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
               'ALTER TABLE transactions ADD COLUMN counterparty TEXT');
           await db.execute(
               'ALTER TABLE accounts ADD COLUMN wallet_number TEXT');
+          await db.execute(
+              'ALTER TABLE transactions ADD COLUMN reference TEXT');
         }
         if (oldVersion < 10) {
           // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
@@ -1459,6 +1480,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'raw_sms': parsed.normalizedRawSms,
         'account_tail': parsed.last4Digits,
         'counterparty': parsed.counterparty,
+        'reference': parsed.reference,
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
@@ -1901,6 +1923,83 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         });
       }
     });
+  }
+
+  /// إعادة قراءة الرسايل المحفوظة بالبارسر الحالي.
+  ///
+  /// الرسالة الخام محفوظة مع كل صف، فإعادة القراءة مش محتاجة الصندوق ولا
+  /// الإنترنت. اللي بيتغيّر هو اللي البارسر بقى يقراه أحسن: النوع، التصنيف،
+  /// آخر الأرقام، الطرف التاني، المرجع، والعنوان لما يكون عنوان عملية (مش اسم
+  /// تاجر كتبته الرسالة). المبلغ مابيتغيّرش عن قصد: تغييره من غير تحريك رصيد
+  /// بيسيب الحساب غلط.
+  ///
+  /// مفيش صف بيتزاد ومفيش صف بيتمسح، والرصيد مابيتحركش. الشغل بيوصف نفسه قبل
+  /// ما يتنفّذ، فالمستخدم بيشوف العدد الأول، والتشغيل التاني بيلاقي صفر تغيير.
+  Future<ReparsePlan> planReparseAll() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query('transactions',
+        orderBy: 'id');
+    final Map<String, String> rules = <String, String>{};
+    for (final Map<String, Object?> rule in await db.query('merchant_rules',
+        columns: <String>['merchant_key', 'category'])) {
+      rules['${rule['merchant_key']}'] = '${rule['category']}';
+    }
+    final List<ReparseChange> changes = <ReparseChange>[];
+    for (final Map<String, Object?> row in rows) {
+      final Map<String, Object?>? fields = _reparseFields(row, rules);
+      if (fields != null && fields.isNotEmpty) {
+        changes.add(ReparseChange(id: row['id'] as int, fields: fields));
+      }
+    }
+    return ReparsePlan(total: rows.length, changes: changes);
+  }
+
+  /// الحقول اللي إعادة القراءة هتغيّرها في الصف، أو null لو مفيش تغيير.
+  static Map<String, Object?>? _reparseFields(
+    Map<String, Object?> row,
+    Map<String, String> rules,
+  ) {
+    final ParsedSmsResult? parsed = EgyptSmsParser.parse(
+      '${row['source_sender'] ?? ''}',
+      '${row['raw_sms'] ?? ''}',
+    );
+    if (parsed == null) return null;
+    final Map<String, Object?> out = <String, Object?>{};
+    void put(String column, Object? current, Object? next) {
+      final String now = current == null ? '' : '$current';
+      final String then = next == null ? '' : '$next';
+      if (now != then) out[column] = next;
+    }
+
+    put('type', row['type'], parsed.type);
+    // القاعدة اللي المستخدم علّمها بتغلب تصنيف البارسر، زي الاستيراد بالظبط.
+    final String? ruleCategory =
+        rules[ruleKeyFor(parsed.merchant) ?? ''] ?? rules['${row['category_rule']}'];
+    put('category', row['category'],
+        ruleCategory != null && ruleCategory.isNotEmpty ? ruleCategory : parsed.category);
+    // العنوان بيتغيّر بس لما يكون عنوان عملية ولّدناه إحنا. اسم تاجر كتبته
+    // الرسالة بيفضل زي ما هو.
+    if (isOperationTitle('${row['title'] ?? ''}')) {
+      put('title', row['title'], parsed.merchant);
+    }
+    put('account_tail', row['account_tail'], parsed.last4Digits);
+    put('counterparty', row['counterparty'], parsed.counterparty);
+    put('reference', row['reference'], parsed.reference);
+    return out;
+  }
+
+  /// بتنفّذ اللي [planReparseAll] وصفه. بترجّع عدد الصفوف اللي اتغيّرت.
+  Future<int> reparseAllMessages() async {
+    final ReparsePlan plan = await planReparseAll();
+    if (plan.changes.isEmpty) return 0;
+    final db = await database;
+    await db.transaction((Transaction txn) async {
+      for (final ReparseChange change in plan.changes) {
+        await txn.update('transactions', change.fields,
+            where: 'id = ?', whereArgs: <Object?>[change.id]);
+      }
+    });
+    return plan.changes.length;
   }
 
   Future<String> exportBackupJson() async {
@@ -4748,6 +4847,58 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) await _refreshData();
   }
 
+  /// «إعادة قراءة كل الرسائل»: بتوصف الشغل الأول (كام رسالة، كام صف هيتصلح)
+  /// وبعدين بتنفّذه. آمنة لو اتشغلت تاني: التاني بيلاقي صفر تغيير.
+  Future<void> _showReparseAll() async {
+    final ReparsePlan plan = await DatabaseService.instance.planReparseAll();
+    if (!mounted) return;
+    if (plan.total == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('مفيش رسايل محفوظة تعيد قراءتها.')),
+    );
+      return;
+    }
+    final bool? go = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        key: const Key('reparse-preview-dialog'),
+        title: const Text('إعادة قراءة كل الرسائل'),
+        content: Text(plan.changed == 0
+            ? '${plan.total} رسالة محفوظة، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
+            : '${plan.total} رسالة محفوظة. ${plan.changed} صف هيتصلح '
+                '(النوع والتصنيف وآخر الأرقام والمرجع). '
+                'مفيش صف بيتزاد أو بيتمسح، والرصيد مابيتحركش.'),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('reparse-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            key: const Key('reparse-confirm'),
+            onPressed: plan.changed == 0
+                ? null
+                : () => Navigator.of(ctx).pop(true),
+            child: const Text('إعادة القراءة'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    final int changed = await DatabaseService.instance.reparseAllMessages();
+    if (!mounted) return;
+    await _refreshData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const Key('reparse-result'),
+        content: Text(changed == 0
+            ? 'مفيش حاجة اتغيرت.'
+            : 'اتقرأت ${plan.total} رسالة، واتصلح $changed صف. مفيش رصيد اتحرك.'),
+      ),
+    );
+  }
+
   Future<void> _showReviewQueue() async {
     final db = DatabaseService.instance;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -4796,6 +4947,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onUnlinkedTransactions: _showUnlinkedTransactions,
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,
+      onReparseAll: _showReparseAll,
       rulesCount: rulesCount,
       onCategoryRules: _showMerchantRules,
       lock: widget.lock,
