@@ -143,7 +143,15 @@ class EgyptSmsParser {
           r'(?:على|من|إلى|لحسابكم|لحسابك)\s+(?:\*+)?(\d{4})(?!\d)',
           caseSensitive: false,
         ).firstMatch(sms);
-    final last4 = cardMatch?.group(1);
+    // Masked tails the prefixes above miss: XXX-7655, ***-7655, ...7655,
+    // card ...7655, Arabic "بطاقتك XXX-7655". The masked run is three or more
+    // X, asterisks, bullets or dots, then an optional separator, then the four
+    // digits the account matcher needs.
+    final maskedTailMatch = RegExp(
+      r'[Xx*•.]{3,}\s*[-–—]?\s*(\d{4})(?!\d)',
+      caseSensitive: false,
+    ).firstMatch(sms);
+    final last4 = cardMatch?.group(1) ?? maskedTailMatch?.group(1);
 
     final cashBalanceMatch = RegExp(
       r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
@@ -164,7 +172,7 @@ class EgyptSmsParser {
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
     final phoneMatch = RegExp(r'(01[0125]\d{8})').firstMatch(sms);
     final merchantMatch = RegExp(
-      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\s*\(|$)',
+      r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
       caseSensitive: false,
     ).firstMatch(sms);
 
@@ -490,14 +498,34 @@ class DatabaseService {
     });
   }
 
+  /// Imports one SMS. True when it was stored as a new transaction.
   Future<bool> processIncomingSms(
     String sender,
     String rawSms, {
     DateTime? receivedAt,
     bool isHistoricalImport = false,
   }) async {
+    final InboxImportOutcome outcome = await importSms(
+      sender,
+      rawSms,
+      receivedAt: receivedAt,
+      isHistoricalImport: isHistoricalImport,
+    );
+    return outcome == InboxImportOutcome.saved;
+  }
+
+  /// Imports one SMS and says what happened to it.
+  ///
+  /// The queue has to tell a duplicate from a record it could not read: a
+  /// duplicate is safe to acknowledge, a rejected record is not.
+  Future<InboxImportOutcome> importSms(
+    String sender,
+    String rawSms, {
+    DateTime? receivedAt,
+    bool isHistoricalImport = false,
+  }) async {
     final parsed = EgyptSmsParser.parse(sender, rawSms);
-    if (parsed == null) return false;
+    if (parsed == null) return InboxImportOutcome.rejected;
     final db = await instance.database;
     return db.transaction((txn) async {
       // receivedAt is the SMS event timestamp supplied by Android/inbox.
@@ -516,7 +544,7 @@ class DatabaseService {
         whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
-      if (existing.isNotEmpty) return false;
+      if (existing.isNotEmpty) return InboxImportOutcome.duplicate;
       // Legacy rows have no sender identity. Only suppress a matching body
       // when its preserved creation time is near this SMS; a global text-only
       // match can hide a legitimate transaction from another bank or date.
@@ -527,7 +555,7 @@ class DatabaseService {
         whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
-      if (legacy.isNotEmpty) return false;
+      if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
 
       Map<String, dynamic>? matchedAccount;
       if (parsed.last4Digits != null) {
@@ -599,7 +627,9 @@ class DatabaseService {
         await txn.update('accounts', {'balance': updated},
             where: 'id = ?', whereArgs: [accountId]);
       }
-      return txId > 0;
+      return txId > 0
+          ? InboxImportOutcome.saved
+          : InboxImportOutcome.rejected;
     });
   }
 
@@ -982,7 +1012,60 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+/// Subscribes to the receiver's queue events, calling [onMessage] for each one.
+///
+/// The native side emits as soon as a message is queued, so the app imports and
+/// refreshes while it is open instead of waiting for a restart. Stream errors
+/// are logged and do not stop the subscription.
+StreamSubscription<dynamic> listenForQueuedSms(
+  Stream<dynamic> events,
+  Future<void> Function() onMessage,
+) {
+  return events.listen(
+    (dynamic _) => unawaited(onMessage()),
+    onError: (Object error) {
+      debugPrint('SMS queue event stream error: $error');
+    },
+  );
+}
+
+/// True when returning to the foreground should drain the SMS queue.
+///
+/// The receiver only enqueues: while the app runs, nothing drains the queue, so
+/// a bank message that arrives with the app open would wait for a restart.
+bool shouldDrainInboxOnLifecycle(AppLifecycleState state) =>
+    state == AppLifecycleState.resumed;
+
+class _DashboardScreenState extends State<DashboardScreen>
+    with WidgetsBindingObserver {
+  StreamSubscription<dynamic>? _inboxEventsSubscription;
+  Timer? _inboxPollTimer;
+
+  /// Imports anything the receiver queued, then refreshes the list.
+  Future<void> _importQueuedSms() async {
+    await _drainNativeSmsInbox();
+    if (mounted) await _refreshData();
+  }
+
+  /// Drains the queue every few seconds while the app is in the foreground.
+  ///
+  /// The event channel covers the normal case; this is the fallback for a
+  /// missed or unavailable event, and it is why a queued record still appears
+  /// without the user touching anything. Five seconds keeps a bank message
+  /// feeling immediate without reading the queue file more than twelve times a
+  /// minute.
+  void _startInboxPolling() {
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = Timer.periodic(const Duration(seconds: 5), (Timer _) {
+      if (!mounted) return;
+      unawaited(_importQueuedSms());
+    });
+  }
+
+  void _stopInboxPolling() {
+    _inboxPollTimer?.cancel();
+    _inboxPollTimer = null;
+  }
   int _currentIndex = 0;
   int _cardIndex = 0;
   List<Map<String, dynamic>> accounts = [];
@@ -1072,6 +1155,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _inboxEventsSubscription = listenForQueuedSms(
+      const EventChannel('smart_wallet/sms_inbox_events').receiveBroadcastStream(),
+      _importQueuedSms,
+    );
+    _startInboxPolling();
     _initServices();
   }
 
@@ -1079,6 +1168,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     await _refreshData();
     if (mounted) setState(() => isInitialLoading = false);
     await _drainNativeSmsInbox();
+    await _catchUpInboxOnStartup();
     await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
@@ -1088,34 +1178,69 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<int> _drainNativeSmsInbox() async {
     const channel = MethodChannel('smart_wallet/sms_inbox');
-    var saved = 0;
+    // A previous interrupted batch is retried before any newer batch. The loop
+    // itself lives in sms_inbox.dart so its failure behaviour is unit tested.
+    final result = await drainInbox(
+      take: () => channel.invokeMethod<String>('takeInbox'),
+      acknowledge: () async =>
+          await channel.invokeMethod<bool>('ackInbox') == true,
+      importSms: (InboxSms message) =>
+          DatabaseService.instance.importSms(
+        message.sender,
+        message.body,
+        receivedAt: DateTime.tryParse(message.receivedAt),
+      ),
+    );
+    if (result.error != null) {
+      // Keep the pending batch on disk so it can be retried next launch.
+      debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (result.hasRejected) {
+      // The batch is still on disk, so nothing is lost; name what could not be
+      // read so it can be fixed instead of disappearing.
+      debugPrint('SMS inbox kept ${result.rejected.length} unreadable message(s) '
+          'on disk: ${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
+    } else if (result.stoppedOnAckFailure) {
+      debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
+    }
+    return result.saved;
+  }
+
+  /// Imports bank SMS from the system inbox that are not in the database yet.
+  ///
+  /// Android delivers no SMS_RECEIVED broadcast to a package that was
+  /// force-stopped or has never been launched, so the durable queue never sees
+  /// those messages. The system inbox still holds them, and the dedupe key
+  /// stops a message the queue already imported from being stored twice. It
+  /// runs on every launch, so it stays silent and bounded.
+  Future<void> _catchUpInboxOnStartup() async {
     try {
-      // A previous interrupted batch is retried before any newer batch.
-      for (var batch = 0; batch < 100; batch++) {
-        final jsonl = await channel.invokeMethod<String>('takeInbox');
-        if (jsonl == null || jsonl.trim().isEmpty) break;
-        final messages = parseInbox(jsonl);
-        for (final message in messages) {
-          final receivedAt = DateTime.tryParse(message.receivedAt);
-          final wasSaved = await DatabaseService.instance.processIncomingSms(
-            message.sender,
-            message.body,
-            receivedAt: receivedAt,
-          );
-          if (wasSaved) saved++;
-        }
-        // Acknowledge only after every row in the batch has been processed.
-        // Stop if deletion fails; the durable pending batch can be retried later.
-        final acknowledged = await channel.invokeMethod<bool>('ackInbox');
-        if (acknowledged != true) {
-          throw StateError('SMS inbox batch acknowledgement failed');
-        }
+      final PermissionStatus status = await Permission.sms.status;
+      if (status != PermissionStatus.granted) {
+        // Worth a line: without it the inbox catch-up silently does nothing,
+        // which looks exactly like "the message was never imported".
+        debugPrint('Startup inbox catch-up skipped: sms permission is $status');
+        return;
       }
+      final List<SmsMessage> messages = await SmsQuery().querySms(
+        kinds: [SmsQueryKind.inbox],
+        count: 200,
+      );
+      var saved = 0;
+      for (final SmsMessage message in messages) {
+        final bool wasSaved = await DatabaseService.instance.processIncomingSms(
+          message.address ?? '',
+          message.body ?? '',
+          receivedAt: message.date,
+          isHistoricalImport: true,
+        );
+        if (wasSaved) saved++;
+      }
+      debugPrint('Startup inbox catch-up scanned ${messages.length} inbox SMS, '
+          'imported $saved');
     } catch (error) {
       // Keep the pending batch on disk so it can be retried next launch.
       debugPrint('Native SMS inbox sync failed: $error');
     }
-    return saved;
   }
 
   Future<void> _monitorConnectivity() async {
@@ -1137,7 +1262,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!shouldDrainInboxOnLifecycle(state)) {
+      _stopInboxPolling();
+      return;
+    }
+    // The receiver wrote the message to the queue while the app was open; import
+    // it now and refresh, so it never needs a restart to appear.
+    unawaited(_importQueuedSms());
+    _startInboxPolling();
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_inboxEventsSubscription?.cancel());
+    _inboxEventsSubscription = null;
+    _stopInboxPolling();
     unawaited(_connectivitySubscription?.cancel());
     _connectivitySubscription = null;
     super.dispose();
