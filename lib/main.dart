@@ -157,7 +157,7 @@ class EgyptSmsParser {
       // The tail after "إلى حسابك" is the destination, so that one is money in.
       type = (toIndex >= 0 && tailIndex > toIndex) ? 'credit' : 'debit';
     } else if (RegExp(
-          r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|Refund|Reversal|Cashback|credited|received|Deposit|Clearance|payment.*received|تم عكس عملية|عكس عملية|تم عكس)',
+          r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|Refund|Reversal|Cashback|credited|received|Top-up|Deposit|Clearance|payment.*received)',
           caseSensitive: false,
         ).hasMatch(sms)) {
       type = 'credit';
