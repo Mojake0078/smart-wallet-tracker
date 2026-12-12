@@ -30,7 +30,8 @@ class _FakeQueue {
   bool ackResult = true;
   bool ackThrows = false;
   Object? importError;
-  bool importResult = true;
+  InboxImportOutcome importOutcome = InboxImportOutcome.saved;
+  final Set<String> rejectedBodies = <String>{};
 
   Future<String?> take() async {
     takeCalls++;
@@ -43,11 +44,12 @@ class _FakeQueue {
     return ackResult;
   }
 
-  Future<bool> importSms(InboxSms sms) async {
+  Future<InboxImportOutcome> importSms(InboxSms sms) async {
     final Object? error = importError;
     if (error != null) throw error;
     imported.add(sms);
-    return importResult;
+    if (rejectedBodies.contains(sms.body)) return InboxImportOutcome.rejected;
+    return importOutcome;
   }
 
   Future<InboxDrainResult> drain({int maxBatches = 100}) => drainInbox(
@@ -131,15 +133,46 @@ void main() {
     expect(queue.ackCalls, 0);
   });
 
-  test('a duplicate-only batch is still acknowledged', () async {
+  test('a duplicate-only batch is acknowledged and stores nothing twice', () async {
     final queue = _FakeQueue(<String>['${_line('CIB', 'مكرر')}\n'])
-      ..importResult = false;
+      ..importOutcome = InboxImportOutcome.duplicate;
 
     final result = await queue.drain();
 
     expect(result.isClean, isTrue);
     expect(result.saved, 0);
+    expect(result.hasRejected, isFalse);
     expect(queue.ackCalls, 1);
+  });
+
+  test('a batch with an unreadable record is never acknowledged', () async {
+    final queue = _FakeQueue(<String>[
+      '${_line('CIB', 'مقروءة')}\n${_line('NBE', 'غير مقروءة')}\n',
+    ])
+      ..rejectedBodies.add('غير مقروءة');
+
+    final result = await queue.drain();
+
+    expect(result.hasRejected, isTrue, reason: 'the rejection must be reported');
+    expect(result.rejected.single.body, 'غير مقروءة');
+    expect(result.stoppedOnAckFailure, isFalse);
+    // The whole batch stays on disk: no acknowledgement.
+    expect(queue.ackCalls, 0);
+    expect(result.batches, 1);
+  });
+
+  test('a rejected record keeps the readable ones in the same batch on disk', () async {
+    final queue = _FakeQueue(<String>[
+      '${_line('CIB', 'أولى')}\n${_line('CIB', 'تانية')}\n',
+    ]);
+    // First record imports, second is rejected.
+    queue.rejectedBodies.add('تانية');
+
+    final result = await queue.drain();
+
+    expect(result.hasRejected, isTrue);
+    expect(queue.ackCalls, 0, reason: 'acking would delete the rejected record');
+    expect(queue.takeCalls, 1);
   });
 
   test('the pending batch is retried before a newer one', () async {
