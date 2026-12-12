@@ -133,6 +133,11 @@ class ParsedSmsResult {
 
   final String normalizedRawSms;
 
+  /// فلوس بتتنقل بين حساباته هو (تحويل لبطاقته، سداد بطاقة، تحويل لحساب تاني
+  /// من حساباته). مش مصروف ومش دخل. الحقل بيتملى، والكتابة في القاعدة لسه مش
+  /// بتقراه — ده شغل منفصل على مسار الحفظ.
+  final bool isInternal;
+
   ParsedSmsResult({
     required this.bankCode,
     required this.type,
@@ -147,6 +152,7 @@ class ParsedSmsResult {
     required this.category,
     this.operation = OperationKind.merchant,
     required this.normalizedRawSms,
+    this.isInternal = false,
   });
 }
 
@@ -182,6 +188,37 @@ class EgyptSmsParser {
   /// تستورد التطبيق كله. الدالة دي بتفضل زي ما هي لكل النداءات القديمة.
   static String normalizeTo123(String input) => normalizeDigits(input);
 
+  /// كلمات الدخل. «Top-up» لوحدها مش منها: شحن الموبايل مصروف، واللي بيزيد
+  /// فلوس هو شحن البطاقة («Top-up Alert»، «has been added»).
+  /// و«عكس عملية» العربي كان ناقص خالص، فالعكس كان بيتسجّل مصروف.
+  static final RegExp _creditRe = RegExp(
+    r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تم استلام|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|عكس عملية|تم عكس|عكس مبلغ|Refund|Reversal|Cashback|credited|received|Top-up Alert|has been added|Deposit|Clearance|payment.*received)',
+    caseSensitive: false,
+  );
+
+  /// كلمات المصروف. «استخدام/استخدمت/used» كانت ناقصة، ورسالة استخدام البطاقة
+  /// اللي فيها رصيد متاح كانت بتترمي بالكامل بسبب الحارس اللي تحت.
+  static final RegExp _debitRe = RegExp(
+    r'(خصم|سحب|شراء|دفع|رسوم|سداد|تحويل|استلام|شحن|إيداع|عكس|استخدام|استخدمت|استعملت|Debited|Debit Alert|Charged|Purchase|Payment|Withdrawal|Transfer|Fee|used)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _balanceRe = RegExp(
+    r'(الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)',
+    caseSensitive: false,
+  );
+
+  /// فلوس على بطاقته هو، أو بتتنقل بين حساباته.
+  static final RegExp _cardInRe = RegExp(
+    r'(towards your credit card|credit card payment|has been added to your card|added to your card ending|في بطاقتك المنتهية|لبطاقتك الائتمانية)',
+    caseSensitive: false,
+  );
+
+  static final RegExp _internalRe = RegExp(
+    r'(بين حساباتك|تحويل داخلي|internal transfer|إلى حسابك|الى حسابك|إلى بطاقتك|الى بطاقتك|to your account|to your card)',
+    caseSensitive: false,
+  );
+
   static ParsedSmsResult? parse(String sender, String rawSms) {
     final sms = normalizeTo123(rawSms)
         .replaceAll(RegExp(r'[\u200e\u200f\u061c\u202a-\u202e]'), '')
@@ -212,10 +249,7 @@ class EgyptSmsParser {
       final tailIndex = RegExp(r'\*{2,}\s*(\d{4})|(\d{4})').firstMatch(sms)?.start ?? -1;
       // The tail after "إلى حسابك" is the destination, so that one is money in.
       type = (toIndex >= 0 && tailIndex > toIndex) ? 'credit' : 'debit';
-    } else if (RegExp(
-          r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|Refund|Reversal|Cashback|credited|received|Top-up|Deposit|Clearance|payment.*received)',
-          caseSensitive: false,
-        ).hasMatch(sms)) {
+    } else if (_creditRe.hasMatch(sms)) {
       type = 'credit';
     }
 
@@ -227,11 +261,17 @@ class EgyptSmsParser {
     // currency-first and currency-last layouts ("EGP450.00", "250.00 جم")
     final amountText = amountMatch?.group(2) ??
         RegExp(r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false).firstMatch(sms)?.group(1) ??
-        RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|EGP)', caseSensitive: false).firstMatch(sms)?.group(1);
+        RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|ج\.م|EGP)', caseSensitive: false).firstMatch(sms)?.group(1);
 
     if (amountText == null) return null;
     final amount = double.tryParse(amountText.replaceAll(',', '')) ?? 0.0;
     if (amount <= 0) return null;
+
+    // رسالة بتقول الرصيد وبس مش حركة: من غير الحارس ده «رصيدك الحالي 125.50»
+    // بتتسجّل عملية بـ125.50.
+    if (_balanceRe.hasMatch(sms) && !_creditRe.hasMatch(sms) && !_debitRe.hasMatch(sms)) {
+      return null;
+    }
 
     // The trailing (?!\d) matters: without it the first four digits of a phone
     // number (01098765432) were read as a card suffix, which then blocked the
@@ -387,6 +427,8 @@ class EgyptSmsParser {
       category: category,
       operation: label.kind,
       normalizedRawSms: sms,
+      isInternal: _cardInRe.hasMatch(sms) ||
+          (type != 'credit' && _internalRe.hasMatch(sms)),
     );
   }
 
