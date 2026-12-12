@@ -11,6 +11,7 @@ import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
 import 'package:smart_bank_tracker_egypt/safe_journal.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
+import 'package:smart_bank_tracker_egypt/transfer_rules.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Standard CRC-32 (the same polynomial SafeJournal uses) so a test can forge
@@ -477,6 +478,99 @@ void main() {
       expect(row['account_id'], isNull);
       expect(calculateCashBalance(await db.getAccounts()), 1000);
       expect(await db.linkUnassignedTransactions(), 0);
+    });
+  });
+
+  group('تحويل بين حسابات المستخدم — محايد', () {
+    const ownTransfer = 'تم تحويل مبلغ 700.00 جم من حسابك رقم ***4512 إلى حسابك الآخر';
+
+    test('a move between his own accounts is a debit filed as a transfer', () {
+      final parsed = EgyptSmsParser.parse('NBE', ownTransfer);
+      expect(parsed, isNotNull);
+      expect(parsed!.type, 'debit', reason: 'the money leaves the named account');
+      expect(parsed.last4Digits, '4512');
+      expect(parsed.category, 'تحويلات');
+      expect(
+        DatabaseService.suggestCategorySlug(parsed.merchant, parsed.normalizedRawSms),
+        'transfers',
+      );
+      expect(isOwnAccountTransferText(ownTransfer), isTrue);
+    });
+
+    test('an incoming own-account transfer names the destination after the phrase', () {
+      const incoming = 'تم تحويل مبلغ 700.00 جم من حسابك الآخر إلى حسابك رقم ***4512';
+      final parsed = EgyptSmsParser.parse('NBE', incoming);
+      expect(parsed!.type, 'credit');
+      expect(parsed.last4Digits, '4512');
+      expect(parsed.category, 'تحويلات');
+    });
+
+    test('a transfer to a person stays an expense', () {
+      const toPerson = 'تم تحويل مبلغ 500.00 جم إلى رقم 01012345678 بنجاح';
+      final parsed = EgyptSmsParser.parse('VF-Cash', toPerson);
+      expect(parsed!.type, 'debit');
+      expect(isOwnAccountTransferText(toPerson), isFalse);
+      expect(parsed.category, isNot('دخل واسترداد'));
+    });
+
+    test('money arriving from a person stays income', () {
+      const fromPerson = 'تم استلام مبلغ 500.00 جم من رقم 01098765432 إلى حسابك';
+      final parsed = EgyptSmsParser.parse('VF-Cash', fromPerson);
+      expect(parsed!.type, 'credit');
+      expect(isOwnAccountTransferText(fromPerson), isFalse);
+    });
+
+    test('the totals leave a neutral transfer out of income and spending', () {
+      final rows = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'type': 'debit',
+          'amount': 700.0,
+          'category': 'تحويلات',
+          'raw_sms': ownTransfer,
+          'received_at': DateTime(2026, 12, 10).toIso8601String(),
+          'created_at': DateTime(2026, 12, 10).toIso8601String(),
+        },
+        <String, dynamic>{
+          'type': 'credit',
+          'amount': 15000.0,
+          'category': 'دخل واسترداد',
+          'raw_sms': 'تم إضافة راتب',
+          'received_at': DateTime(2026, 12, 11).toIso8601String(),
+          'created_at': DateTime(2026, 12, 11).toIso8601String(),
+        },
+        <String, dynamic>{
+          'type': 'debit',
+          'amount': 250.0,
+          'category': 'طعام وبقالة',
+          'raw_sms': 'CARREFOUR',
+          'received_at': DateTime(2026, 12, 12).toIso8601String(),
+          'created_at': DateTime(2026, 12, 12).toIso8601String(),
+        },
+      ];
+      expect(sumIncome(rows), 15000.0);
+      expect(sumExpense(rows), 250.0);
+
+      final totals = monthlyTotals(rows, months: 1, now: DateTime(2026, 12, 15));
+      expect(totals.single.income, 15000.0);
+      expect(totals.single.expenseGross, 250.0);
+    });
+
+    test('storing the own-account transfer moves the named account only', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(
+        bankName: 'NBE',
+        accountType: 'bank_account',
+        last4: '4512',
+        initialBalance: 1000,
+      );
+      expect(await db.processIncomingSms('NBE', ownTransfer), isTrue);
+
+      final account = (await db.getAccounts()).single;
+      expect((account['balance'] as num).toDouble(), 300);
+      final row = (await db.getTransactions()).single;
+      expect(row['account_id'], account['id']);
+      expect(isNeutralTransfer(row), isTrue);
     });
   });
 

@@ -14,6 +14,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
 import 'sms_inbox.dart';
+import 'transfer_rules.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -96,8 +97,18 @@ class EgyptSmsParser {
       return null;
     }
 
+    // A move between his own accounts names one of his accounts on both ends.
+    // The money leaves the account printed first, so it is a debit, and it is
+    // never income: the same money must not show up as earnings.
+    final ownAccountTransfer = isOwnAccountTransferText(sms);
+
     String type = 'debit';
-    if (RegExp(
+    if (ownAccountTransfer) {
+      final toIndex = sms.indexOf(RegExp(r'إلى حساب|الى حساب|إلي حساب|to your'));
+      final tailIndex = RegExp(r'\*{2,}\s*(\d{4})|(\d{4})').firstMatch(sms)?.start ?? -1;
+      // The tail after "إلى حسابك" is the destination, so that one is money in.
+      type = (toIndex >= 0 && tailIndex > toIndex) ? 'credit' : 'debit';
+    } else if (RegExp(
           r'(رد مبلغ|لقد تم رد|تم رد|استرداد|إلغاء تفويض|كاش باك|إضافة|قيد مبلغ|إيداع|استلام مبلغ|تحويل وارد|تحصيل شيك|تم استلام دفعة سداد|إلى حسابك|إلى حسابكم|استقبلت|Refund|Reversal|Cashback|credited|received|Top-up|Deposit|Clearance|payment.*received)',
           caseSensitive: false,
         ).hasMatch(sms)) {
@@ -176,7 +187,9 @@ class EgyptSmsParser {
         .replaceAll(RegExp(r'[.,،؛:\s]+$'), '')
         .trim();
 
-    final category = _classifyCategory(merchant, sms, type);
+    final category = ownAccountTransfer
+        ? 'تحويلات'
+        : _classifyCategory(merchant, sms, type);
 
     return ParsedSmsResult(
       bankCode: sender.trim().isEmpty ? 'BANK' : sender.toUpperCase(),
@@ -2233,18 +2246,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     double totalBalance = calculateCashBalance(accounts);
     // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
     // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
-    double totalIncome = transactions
-        .where((t) => t['type'] == 'credit' && !isRefundCredit(t))
-        .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble());
-    double totalRefund = transactions
-        .where(isRefundCredit)
-        .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble());
-    double totalExpense = math.max(
-        0.0,
-        transactions
-                .where((t) => t['type'] == 'debit')
-                .fold(0.0, (sum, t) => sum + (t['amount'] as num).toDouble()) -
-            totalRefund);
+    // A move between his own accounts is neither income nor spending.
+    final double totalIncome = sumIncome(transactions);
+    final double totalExpense = sumExpense(transactions);
 
     return Scaffold(
       appBar: AppBar(
