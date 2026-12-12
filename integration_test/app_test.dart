@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/sms_benchmark_fixtures.dart';
 
 // pumpAndSettle waits for the frame queue to go idle. This app shows busy
 // spinners (CircularProgressIndicator) that never go idle, so pumpAndSettle
@@ -241,21 +242,16 @@ void main() {
     // Seed synthetic accounts in the emulator test database explicitly.
     // The production benchmark must never manufacture accounts in a user's DB.
     await app.DatabaseService.instance.clearAllForTesting();
-    const senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
-    const cards = ['6520', '4410', '3091', '5678'];
-    for (final sender in senders) {
-      for (final card in cards) {
-        await app.DatabaseService.instance.addAccount(
-          bankName: sender,
-          accountType: sender == 'CIB'
-              ? 'credit_card'
-              : sender == 'VF-Cash'
-                  ? 'wallet'
-                  : 'bank_account',
-          last4: card,
-          initialBalance: sender == 'CIB' ? 50000 : 100000,
-        );
-      }
+    for (final fixture in benchmarkAccountSuffixes.entries) {
+      final sender = fixture.key;
+      await app.DatabaseService.instance.addAccount(
+        bankName: sender,
+        accountType: sender == 'CIB'
+            ? 'credit_card'
+            : sender == 'VF-Cash' ? 'wallet' : 'bank_account',
+        last4: fixture.value,
+        initialBalance: sender == 'CIB' ? 50000 : 100000,
+      );
     }
     print('STAGE app.main');
     await startApp(tester);
@@ -288,7 +284,7 @@ void main() {
   // are exercised across separate moments instead of one tight loop.
   testWidgets('1000 messages in batches of 200', (tester) async {
     print('STAGE progressive-start');
-    const targetCount = 1000;
+    const targetCount = benchmarkMessageCount;
     const batchSize = 200;
     const batchGap = Duration(seconds: 3);
     int parsedValid = 0;
@@ -299,17 +295,6 @@ void main() {
 
     await app.DatabaseService.instance.clearAllForTesting();
 
-    final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
-    final merchantsDebit = [
-      'CARREFOUR EGYPT',
-      'TALABAT EGYPT',
-      'AMAZON.EG',
-      'VODAFONE EGYPT',
-      'UBER EGYPT',
-      'ZARA EGYPT',
-    ];
-    final cards = ['6520', '4410', '3091', '5678'];
-
     for (var start = 1; start <= targetCount; start += batchSize) {
       final end = (start + batchSize - 1) > targetCount
           ? targetCount
@@ -319,29 +304,7 @@ void main() {
       var batchDup = 0;
       var batchRejected = 0;
       for (var i = start; i <= end; i++) {
-        String sender;
-        String sms;
-        if (i % 15 == 0) {
-          sender = 'NBE';
-          sms =
-              'رمز التحقق الخاص بك هو ${100000 + i} لإتمام عملية بمبلغ 500.00 جم. لا تشارك الرمز مع أحد.';
-        } else if (i % 20 == 0) {
-          sender = 'CIB';
-          sms =
-              'Declined: Transaction of EGP 1,500.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined.';
-        } else if (i % 5 == 0) {
-          sender = 'NBE';
-          final amt = (1000 + (i % 40) * 100).toStringAsFixed(2);
-          sms =
-              'تم إضافة مبلغ $amt جم إلى حسابك رقم ***3091 بتاريخ 10/12/2026 (تحويل راتب) [دفعة اختبار رقم $i].';
-        } else {
-          sender = senders[i % senders.length];
-          final merchant = merchantsDebit[i % merchantsDebit.length];
-          final card = cards[i % cards.length];
-          final amt = (120 + (i % 25) * 35.5).toStringAsFixed(2);
-          sms =
-              'تم خصم مبلغ $amt جم من بطاقتك ***$card لدى $merchant بتاريخ 10/12/2026 [رسالة اختبار رقم $i].';
-        }
+        final (:sender, body: sms) = benchmarkSmsAt(i);
         if (app.EgyptSmsParser.parse(sender, sms) == null) {
           filteredOut++;
           batchRejected++;
