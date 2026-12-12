@@ -226,6 +226,12 @@ say "- shots=$(ls shots | wc -l | tr -d ' ')"
 adb devices > logs/devices.txt 2>&1 || true
 adb logcat -d -v threadtime 2>/dev/null | tail -n 20000 > logs/logcat.txt || true
 
+# ---------- the balance fix, three scenarios on the running app ----------
+say ""
+say "## balance fix scenarios"
+bash .github/scripts/balance-steps.sh || say "- balance-steps exit: $?"
+adb logcat -d -v threadtime 2>/dev/null | tail -n 20000 > logs/logcat.txt || true
+
 say ""
 say "**flutter drive log tail**"
 say '```'
@@ -235,7 +241,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_S1|RESULT_S2|RESULT_S3|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
