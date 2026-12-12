@@ -44,6 +44,8 @@ import 'spending.dart';
 import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
+import 'sms_benchmark_fixtures.dart';
+import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
 import 'transfer_rules.dart';
 import 'unlinked_transactions.dart';
@@ -325,7 +327,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 8,
+      version: 9,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -377,6 +379,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             sync_balance_excluded INTEGER NOT NULL DEFAULT 0
           )
         ''');
+        await _createSimulationProvenance(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -412,8 +415,34 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           // فالقايمة بتبدأ من أول رسالة تترفض بعد التحديث.
           await createReviewQueue(db);
         }
+        if (oldVersion < 9) await _createSimulationProvenance(db);
       },
   );
+
+  static Future<void> _createSimulationProvenance(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS simulator_transactions (
+        transaction_id INTEGER PRIMARY KEY,
+        ever_linked INTEGER NOT NULL CHECK (ever_linked IN (0, 1))
+      )
+    ''');
+    // Cover manual assignment, automatic sync and future SQLite link paths.
+    // Never re-enable cleanup after any link, even if later undone.
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS simulator_transaction_linked
+      AFTER UPDATE OF account_id ON transactions WHEN NEW.account_id IS NOT NULL
+      BEGIN
+        UPDATE simulator_transactions SET ever_linked = 1 WHERE transaction_id = NEW.id;
+      END
+    ''');
+    await db.execute('''
+      CREATE TRIGGER IF NOT EXISTS simulator_transaction_deleted
+      AFTER DELETE ON transactions
+      BEGIN
+        DELETE FROM simulator_transactions WHERE transaction_id = OLD.id;
+      END
+    ''');
+  }
 
   /// مفتاح علامة ترحيل العناوين القديمة في جدول app_meta. قيمته بتحمل عدّاد
   /// الترحيل نفسه، فالسطر في السجل بيبقى رقم على ورق مش كلام في شات.
@@ -1081,6 +1110,22 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     DateTime? receivedAt,
     bool? isHistoricalImport,
   }) async {
+    return _storeSms(sender, rawSms,
+        receivedAt: receivedAt, isHistoricalImport: isHistoricalImport);
+  }
+
+  Future<bool> _simulateSms(String sender, String body) async {
+    if (!kShowTestMenu) throw StateError('SMS simulation is disabled');
+    return await _storeSms(sender, body, simulator: true) == InboxImportOutcome.saved;
+  }
+
+  Future<InboxImportOutcome> _storeSms(
+    String sender,
+    String rawSms, {
+    DateTime? receivedAt,
+    bool? isHistoricalImport,
+    bool simulator = false,
+  }) async {
     final bool historical = isHistoricalImport ?? false;
     final parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return InboxImportOutcome.rejected;
@@ -1091,29 +1136,34 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       final arrivalTime = DateTime.now();
       final eventTime = receivedAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
-      final dedupeKey = '$senderKey|${parsed.normalizedRawSms}|'
+      final namespace = simulator ? 'simulator|' : '';
+      final dedupeKey = '$namespace$senderKey|${parsed.normalizedRawSms}|'
           '${eventTime.millisecondsSinceEpoch ~/ 60000}';
       final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
       final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
+      final sourceFilter = simulator ? 'IN' : 'NOT IN';
       final existing = await txn.query(
         'transactions',
         columns: ['id'],
-        where: '(dedupe_key = ?) OR (source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?)',
+        where: 'dedupe_key = ? OR '
+            '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
+            'AND id $sourceFilter (SELECT transaction_id FROM simulator_transactions))',
         whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
       if (existing.isNotEmpty) return InboxImportOutcome.duplicate;
-      // Legacy rows have no sender identity. Only suppress a matching body
-      // when its preserved creation time is near this SMS; a global text-only
-      // match can hide a legitimate transaction from another bank or date.
-      final legacy = await txn.query(
-        'transactions',
-        columns: ['id'],
-        where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
-        whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
-        limit: 1,
-      );
-      if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
+      if (!simulator) {
+        // Legacy rows have no sender identity. Only suppress a matching body
+        // when its preserved creation time is near this SMS.
+        final legacy = await txn.query(
+          'transactions',
+          columns: ['id'],
+          where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
+          whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
+          limit: 1,
+        );
+        if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
+      }
 
       final matchedAccount =
           _resolveSmsAccount(sender, parsed, await txn.query('accounts'));
@@ -1130,6 +1180,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'dedupe_key': dedupeKey,
         'created_at': arrivalTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
+
+      if (simulator) {
+        await txn.insert('simulator_transactions', {
+          'transaction_id': txId,
+          'ever_linked': matchedAccount == null ? 0 : 1,
+        });
+      }
 
       // Only the explicit historical inbox-sync path skips balance mutation.
       // A delayed live SMS must still be applied; event age alone cannot tell
@@ -1545,6 +1602,42 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     );
   }
 
+  Future<SimulatorCleanupPreview> previewSimulatorCleanup() async {
+    if (!kShowTestMenu) throw StateError('SMS simulation is disabled');
+    return (await database).transaction(_planSimulatorCleanup);
+  }
+
+  Future<SimulatorCleanupPreview> _planSimulatorCleanup(Transaction txn) async {
+    final rows = await txn.rawQuery('SELECT t.id, t.account_id, p.ever_linked '
+        'FROM simulator_transactions p JOIN transactions t ON p.transaction_id = t.id '
+        'ORDER BY t.id');
+    return SimulatorCleanupPreview(
+      [for (final row in rows)
+        if (row['account_id'] == null && row['ever_linked'] == 0) row['id'] as int],
+      rows.length,
+    );
+  }
+
+  /// No balances are reviewed or written by cleanup. Require exactly the
+  /// reviewed candidates and keep the confirmation valid only for that set.
+  Future<int?> applySimulatorCleanup(SimulatorCleanupPreview preview) async {
+    if (!kShowTestMenu) throw StateError('SMS simulation is disabled');
+    return (await database).transaction((txn) async {
+      final current = await _planSimulatorCleanup(txn);
+      if (current.ids.isEmpty ||
+          current.markedCount != preview.markedCount ||
+          !listEquals(current.ids, preview.ids)) {
+        return null;
+      }
+      var removed = 0;
+      for (final id in current.ids) {
+        removed += await txn.delete('transactions',
+            where: 'id = ? AND account_id IS NULL', whereArgs: [id]);
+      }
+      return removed;
+    });
+  }
+
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
     // أداة تطوير بس، وبترمي بدل ما تزرع حسابات تجريبية في نسخة release.
     // kShowTestMenu ثابت وقت الترجمة، فالفرع ده بيتشال من نسخة release أصلاً.
@@ -1552,44 +1645,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       throw StateError('Mandatory 1000-message benchmark is debug-only');
     }
     final stopwatch = Stopwatch()..start();
-    const int targetCount = 1000;
+    const int targetCount = benchmarkMessageCount;
     int parsedValid = 0;
     int filteredOut = 0;
     int savedNew = 0;
     int duplicatesIgnored = 0;
 
-    final senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
-    final merchantsDebit = [
-      'CARREFOUR EGYPT',
-      'TALABAT EGYPT',
-      'AMAZON.EG',
-      'VODAFONE EGYPT',
-      'UBER EGYPT',
-      'ZARA EGYPT',
-    ];
-    final cards = ['6520', '4410', '3091', '5678'];
-
     for (int i = 1; i <= targetCount; i++) {
-      String sender;
-      String sms;
-
-      if (i % 15 == 0) {
-        sender = 'NBE';
-        sms = 'رمز التحقق الخاص بك هو ${100000 + i} لإتمام عملية بمبلغ 500.00 جم. لا تشارك الرمز مع أحد.';
-      } else if (i % 20 == 0) {
-        sender = 'CIB';
-        sms = 'Declined: Transaction of EGP 1,500.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined.';
-      } else if (i % 5 == 0) {
-        sender = 'NBE';
-        final amt = (1000 + (i % 40) * 100).toStringAsFixed(2);
-        sms = 'تم إضافة مبلغ $amt جم إلى حسابك رقم ***3091 بتاريخ 10/12/2026 (تحويل راتب) [دفعة اختبار رقم $i].';
-      } else {
-        sender = senders[i % senders.length];
-        final merchant = merchantsDebit[i % merchantsDebit.length];
-        final card = cards[i % cards.length];
-        final amt = (120 + (i % 25) * 35.5).toStringAsFixed(2);
-        sms = 'تم خصم مبلغ $amt جم من بطاقتك ***$card لدى $merchant بتاريخ 10/12/2026 [رسالة اختبار رقم $i].';
-      }
+      final (:sender, body: sms) = benchmarkSmsAt(i);
 
       final parsed = EgyptSmsParser.parse(sender, sms);
       if (parsed == null) {
@@ -1598,7 +1661,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       }
       parsedValid++;
 
-      final wasSaved = await processIncomingSms(sender, sms);
+      final wasSaved = await _simulateSms(sender, sms);
       if (wasSaved) {
         savedNew++;
       } else {
@@ -2573,28 +2636,36 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  Future<void> _confirmAndClearTestData() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تأكيد مسح البيانات'),
-          content: const Text('هل أنت متأكد من حذف جميع الحسابات والمعاملات المسجلة؟'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('مسح الكل', style: TextStyle(color: Colors.redAccent)),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (confirmed == true) {
-      await DatabaseService.instance.clearAllForTesting();
-      await _refreshData();
-      if (mounted) Navigator.pop(context);
+  bool _simulatorCleanupRunning = false;
+
+  Future<void> _confirmSimulatorCleanup() async {
+    if (_simulatorCleanupRunning) return;
+    _simulatorCleanupRunning = true;
+    try {
+      final db = DatabaseService.instance;
+      final preview = await db.previewSimulatorCleanup();
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (_) => SimulatorCleanupDialog(preview: preview),
+      );
+      if (confirmed != true || !mounted) return;
+      final count = await db.applySimulatorCleanup(preview);
+      if (count != null) await _refreshData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(count == null
+            ? 'المعاملات اتغيّرت. راجع المعاينة تاني.'
+            : 'اتحذفت $count معاملة تجريبية. الأرصدة زي ما هي.'),
+      ));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('الحذف ماكملش. جرّب تاني.')),
+        );
+      }
+    } finally {
+      _simulatorCleanupRunning = false;
     }
   }
 
@@ -2831,7 +2902,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             await DatabaseService.instance.addAccount(
                               bankName: 'البنك الأهلي المصري - NBE',
                               accountType: 'debit_card',
-                              last4: '4410',
+                              last4: benchmarkAccountSuffixes['NBE']!,
                               initialBalance: 28450.00,
                             );
                             await DatabaseService.instance.addAccount(
@@ -2849,7 +2920,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           }
                           int count = 0;
                           for (var item in allTestMessages) {
-                            bool ok = await DatabaseService.instance.processIncomingSms(
+                            bool ok = await DatabaseService.instance._simulateSms(
                               item['sender']!,
                               item['sms']!,
                             );
@@ -2869,9 +2940,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      tooltip: 'مسح بيانات التجربة',
+                      tooltip: 'حذف معاملات المحاكاة الآمنة',
                       icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                      onPressed: _confirmAndClearTestData,
+                      onPressed: _confirmSimulatorCleanup,
                     ),
                   ],
                 ),
@@ -2889,7 +2960,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           subtitle: Text(item['sms']!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
                           trailing: const Icon(Icons.send, color: Color(0xFF10B981), size: 20),
                           onTap: () async {
-                            bool saved = await DatabaseService.instance.processIncomingSms(
+                            bool saved = await DatabaseService.instance._simulateSms(
                               item['sender']!,
                               item['sms']!,
                             );
