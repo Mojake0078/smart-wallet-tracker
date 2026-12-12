@@ -21,6 +21,8 @@ class SettingsPage extends StatelessWidget {
     this.onUnlinkedTransactions,
     this.reviewCount = 0,
     this.onReviewMessages,
+    this.rulesCount = 0,
+    this.onCategoryRules,
     this.lock,
     required this.onContact,
     required this.onCrashLog,
@@ -38,6 +40,10 @@ class SettingsPage extends StatelessWidget {
   /// اللي من غير حساب.
   final int reviewCount;
   final VoidCallback? onReviewMessages;
+
+  /// عدد قواعد التصنيف اللي التطبيق اتعلمها من تعديلاته.
+  final int rulesCount;
+  final VoidCallback? onCategoryRules;
 
   /// حالة القفل: الصفوف بتتغيّر معاها، فالصفحة بتسمع عليها. null في
   /// الاختبارات اللي بتفتح الصفحة لوحدها من غير التطبيق.
@@ -309,6 +315,19 @@ class SettingsPage extends StatelessWidget {
               subtitle: Text('$unlinkedCount معاملة'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onUnlinkedTransactions,
+            ),
+          ],
+          if (onCategoryRules != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-category-rules'),
+              leading: const Icon(Icons.auto_awesome, color: Color(0xFF10B981)),
+              title: const Text('قواعد التصنيف'),
+              subtitle: Text(rulesCount == 0
+                  ? 'مفيش قواعد لسه — بتتعلم لما تغيّر تصنيف معاملة'
+                  : '$rulesCount قاعدة اتعلمتها من تعديلاتك'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onCategoryRules,
             ),
           ],
           if (onReviewMessages != null) ...[

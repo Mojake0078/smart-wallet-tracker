@@ -29,6 +29,8 @@ import 'last4.dart';
 import 'legacy_title.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
+import 'merchant_rules.dart';
+import 'merchant_rules_page.dart';
 import 'money_format.dart';
 import 'operation_label.dart';
 import 'transaction_card.dart';
@@ -327,7 +329,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 9,
+      version: 10,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -362,6 +364,9 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         // رسايل المحلّل رفضها: جدول إضافة بس، فمفيش صف قديم بيتلمس.
         await createReviewQueue(db);
 
+        // قواعد التصنيف اللي التطبيق بيتعلمها من تعديلات المستخدم.
+        await createMerchantRules(db);
+
         await db.execute('''
           CREATE TABLE transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -376,7 +381,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             dedupe_key TEXT UNIQUE,
             created_at TEXT NOT NULL,
             manual_account_choice INTEGER NOT NULL DEFAULT 0,
-            sync_balance_excluded INTEGER NOT NULL DEFAULT 0
+            sync_balance_excluded INTEGER NOT NULL DEFAULT 0,
+            category_rule TEXT
           )
         ''');
         await _createSimulationProvenance(db);
@@ -416,6 +422,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await createReviewQueue(db);
         }
         if (oldVersion < 9) await _createSimulationProvenance(db);
+        if (oldVersion < 10) {
+          // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
+          // أنهي متجر. الاتنين إضافة: مفيش صف قديم بيتغيّر، وكل الصفوف
+          // القديمة category_rule فيها NULL (يعني تصنيف تلقائي).
+          await createMerchantRules(db);
+          await db.execute(
+              'ALTER TABLE transactions ADD COLUMN category_rule TEXT');
+        }
       },
   );
 
@@ -570,6 +584,120 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  // ---------------------------------------------------------------------
+  // قواعد التصنيف اللي التطبيق بيتعلمها من تعديلات المستخدم.
+
+  /// جدول القواعد: مفتاح متجر واحد لكل صف، والتصنيف اللي المستخدم اختاره.
+  static Future<void> createMerchantRules(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS merchant_rules (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        merchant_key TEXT NOT NULL UNIQUE,
+        category TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// كل القواعد، آخر واحدة اتعدّلت الأول.
+  Future<List<MerchantRule>> merchantRules() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows =
+        await db.query('merchant_rules', orderBy: 'updated_at DESC, id DESC');
+    return <MerchantRule>[
+      for (final Map<String, Object?> row in rows) MerchantRule.fromRow(row)
+    ];
+  }
+
+  /// عدد القواعد — اللي بيظهر على صفها في الإعدادات.
+  Future<int> merchantRuleCount() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows =
+        await db.rawQuery('SELECT COUNT(*) AS c FROM merchant_rules');
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  Future<MerchantRule?> merchantRuleFor(String key) async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'merchant_rules',
+      where: 'merchant_key = ?',
+      whereArgs: <Object?>[key],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return MerchantRule.fromRow(rows.first);
+  }
+
+  /// بيتعلم قاعدة من تعديل المستخدم، وبيرجّع التصنيف اللي كان محفوظ قبلها
+  /// (null يعني مفيش قاعدة كانت موجودة) عشان «تراجع» يقدر يرجّعها زي ما كانت.
+  ///
+  /// الاسم اللي مش صالح (فاضي) بيرجع null من غير ما يكتب حاجة: قاعدة على
+  /// مفتاح فاضي كانت هتمسك كل رسالة من غير اسم.
+  Future<String?> learnMerchantRule({
+    required String merchant,
+    required String category,
+  }) async {
+    final String? key = ruleKeyFor(merchant);
+    if (key == null || category.trim().isEmpty) return null;
+    final db = await database;
+    return db.transaction<String?>((Transaction txn) async {
+      final List<Map<String, Object?>> existing = await txn.query(
+        'merchant_rules',
+        columns: <String>['category'],
+        where: 'merchant_key = ?',
+        whereArgs: <Object?>[key],
+        limit: 1,
+      );
+      final String now = DateTime.now().toIso8601String();
+      if (existing.isEmpty) {
+        await txn.insert('merchant_rules', <String, Object?>{
+          'merchant_key': key,
+          'category': category.trim(),
+          'created_at': now,
+          'updated_at': now,
+        });
+        return null;
+      }
+      final String previous = (existing.first['category'] ?? '').toString();
+      await txn.update(
+        'merchant_rules',
+        <String, Object?>{'category': category.trim(), 'updated_at': now},
+        where: 'merchant_key = ?',
+        whereArgs: <Object?>[key],
+      );
+      return previous;
+    });
+  }
+
+  /// بيرجّع القاعدة لحالتها قبل التعلّم: تصنيف قديم، أو مفيش قاعدة خالص.
+  Future<void> restoreMerchantRule(String key, String? previousCategory) async {
+    final db = await database;
+    if (previousCategory == null) {
+      await db.delete('merchant_rules',
+          where: 'merchant_key = ?', whereArgs: <Object?>[key]);
+      return;
+    }
+    await db.update(
+      'merchant_rules',
+      <String, Object?>{
+        'category': previousCategory,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'merchant_key = ?',
+      whereArgs: <Object?>[key],
+    );
+  }
+
+  /// مسح قاعدة. الرسايل الجديدة بترجع للتصنيف التلقائي، والصفوف القديمة
+  /// بتفضل بتصنيفها زي ما هي.
+  Future<void> deleteMerchantRule(String key) async {
+    final db = await database;
+    await db.delete('merchant_rules',
+        where: 'merchant_key = ?', whereArgs: <Object?>[key]);
   }
 
   // ---------------------------------------------------------------------
@@ -1131,6 +1259,26 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     if (parsed == null) return InboxImportOutcome.rejected;
     final db = await database;
     return db.transaction((txn) async {
+      // قاعدة المتجر بتغلب تصنيف المحلّل. الصف بيحمل مفتاح القاعدة عشان
+      // الورقة تقدر تقول التصنيف جه منين.
+      final String? ruleKey = ruleKeyFor(parsed.merchant);
+      String category = parsed.category;
+      String? appliedRule;
+      if (ruleKey != null) {
+        final List<Map<String, Object?>> rule = await txn.query(
+          'merchant_rules',
+          columns: <String>['category'],
+          where: 'merchant_key = ?',
+          whereArgs: <Object?>[ruleKey],
+          limit: 1,
+        );
+        final String ruleCategory =
+            rule.isEmpty ? '' : (rule.first['category'] ?? '').toString();
+        if (ruleCategory.isNotEmpty) {
+          category = ruleCategory;
+          appliedRule = ruleKey;
+        }
+      }
       // receivedAt is the SMS event timestamp supplied by Android/inbox.
       // created_at records when this app actually imported the message.
       final arrivalTime = DateTime.now();
@@ -1173,7 +1321,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'title': parsed.merchant,
         'type': parsed.type,
         'amount': parsed.amount,
-        'category': parsed.category,
+        'category': category,
+        'category_rule': appliedRule,
         'raw_sms': parsed.normalizedRawSms,
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
@@ -1762,6 +1911,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     bool clearAccount = false,
     String? title,
     String? category,
+    bool clearCategoryRule = false,
   }) async {
     final Map<String, Object?> values = <String, Object?>{};
     if (type != null && type.trim().isNotEmpty) values['type'] = type.trim();
@@ -1775,8 +1925,12 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     if (title != null && title.trim().isNotEmpty) {
       values['title'] = title.trim();
     }
+    if (clearCategoryRule) values['category_rule'] = null;
     if (category != null && category.trim().isNotEmpty) {
       values['category'] = category.trim();
+      // تصنيف اختاره المستخدم بإيده، مش قاعدة: الصف ما يفضلش معلّق على
+      // قاعدة بتقول إن التصنيف جه منها.
+      values['category_rule'] = null;
     }
     await _writeTransactionFields(transactionId, values);
   }
@@ -2152,6 +2306,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// عدد الرسايل اللي محتاجة مراجعة — بيتعرض على صفها في الإعدادات.
   int reviewCount = 0;
+
+  /// عدد قواعد التصنيف اللي التطبيق اتعلمها.
+  int rulesCount = 0;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
@@ -2487,6 +2644,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final loadedTxs = await DatabaseService.instance.getTransactions();
       final pendingReview =
           await DatabaseService.instance.pendingReviewCount();
+      final learnedRules = await DatabaseService.instance.merchantRuleCount();
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -2500,6 +2658,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           accounts = loadedAccounts;
           transactions = loadedTxs;
           reviewCount = pendingReview;
+          rulesCount = learnedRules;
           loadErrorMessage = null;
         });
       }
@@ -4157,6 +4316,17 @@ class _DashboardScreenState extends State<DashboardScreen>
     ));
   }
 
+  Future<void> _showMerchantRules() async {
+    final db = DatabaseService.instance;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => MerchantRulesPage(
+        load: db.merchantRules,
+        remove: db.deleteMerchantRule,
+      ),
+    ));
+    if (mounted) await _refreshData();
+  }
+
   Future<void> _showReviewQueue() async {
     final db = DatabaseService.instance;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -4205,6 +4375,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       onUnlinkedTransactions: _showUnlinkedTransactions,
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,
+      rulesCount: rulesCount,
+      onCategoryRules: _showMerchantRules,
       lock: widget.lock,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
@@ -4357,6 +4529,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     // اللي حصل فيه التغيير.
     Map<String, dynamic>? undoBefore;
 
+    // القاعدة اللي اتعلّمت من آخر تعديل تصنيف، والتصنيف اللي كان محفوظ قبلها،
+    // عشان «تراجع» يرجّع الاتنين مع بعض: الصف والقاعدة.
+    String? learnedRuleKey;
+    String? learnedRulePrevious;
+
     Map<String, dynamic>? accountFor(Map<String, dynamic> row) {
       for (final Map<String, dynamic> a in accounts) {
         if (a['id'] == row['account_id']) return a;
@@ -4377,6 +4554,17 @@ class _DashboardScreenState extends State<DashboardScreen>
     }) async {
       final Map<String, dynamic> before =
           Map<String, dynamic>.from(current);
+      if (category != null &&
+          category != (current['category'] ?? '').toString()) {
+        final String? key = ruleKeyFor(current['title']?.toString());
+        if (key != null) {
+          learnedRulePrevious = await DatabaseService.instance
+              .learnMerchantRule(
+                  merchant: current['title']?.toString() ?? '',
+                  category: category);
+          learnedRuleKey = key;
+        }
+      }
       await DatabaseService.instance.updateTransactionFields(
         current['id'] as int,
         type: type,
@@ -4400,6 +4588,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     Future<void> undo(StateSetter setSheetState) async {
       final Map<String, dynamic>? before = undoBefore;
       if (before == null) return;
+      final String? learnedKey = learnedRuleKey;
+      if (learnedKey != null) {
+        // التراجع بيرجّع اللي اتعلم كمان، مش الصف بس: قاعدة اتكتبت من
+        // تعديل اترجع كانت هتفضل شغالة من غير ما حد يشوفها.
+        await DatabaseService.instance
+            .restoreMerchantRule(learnedKey, learnedRulePrevious);
+        learnedRuleKey = null;
+        learnedRulePrevious = null;
+      }
       await DatabaseService.instance.restoreTransactionFields(
         current['id'] as int,
         type: (before['type'] ?? 'debit').toString(),
@@ -4583,6 +4780,64 @@ class _DashboardScreenState extends State<DashboardScreen>
                       pill: cat,
                     ),
                   ),
+                  if (current['category_rule'] != null) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Container(
+                      key: const Key('tx-category-rule-note'),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .scaffoldBackgroundColor
+                            .withOpacity(0.6),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(Icons.auto_awesome,
+                              size: 16,
+                              color: AppColors.secondaryText(context)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'التصنيف ده جاي من قاعدة اتعلمتها من تعديلك '
+                              'على «${current['category_rule']}».',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.secondaryText(context)),
+                            ),
+                          ),
+                          TextButton(
+                            key: const Key('tx-category-rule-delete'),
+                            onPressed: () async {
+                              await DatabaseService.instance
+                                  .deleteMerchantRule(
+                                      current['category_rule'].toString());
+                              await DatabaseService.instance
+                                  .updateTransactionFields(current['id'] as int,
+                                      clearCategoryRule: true);
+                              await _refreshData();
+                              final Map<String, dynamic> updated =
+                                  transactions.firstWhere(
+                                (Map<String, dynamic> t) =>
+                                    t['id'] == current['id'],
+                                orElse: () => current,
+                              );
+                              if (!mounted) return;
+                              setSheetState(() => current =
+                                  Map<String, dynamic>.from(updated));
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(const SnackBar(
+                                    content: Text(
+                                        'القاعدة اتشالت. الرسايل الجديدة هترجع للتصنيف التلقائي.')));
+                            },
+                            child: const Text('امسح القاعدة'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
 
                   // اسم المتجر: نفس ارتفاع الصفوف، والقيمة قابلة للتعديل.
