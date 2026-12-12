@@ -1996,10 +1996,33 @@ class SmartBankTrackerApp extends StatefulWidget {
 /// كمان في أي نص جاي من بره: اسم تاجر فيه إيموجي أو رمز مش في الخط.
 ThemeData _appTheme(AppThemeTokens tokens) {
   // الألكسندريا مش فيها كل الرموز (● مثلًا)، فالخط الاحتياطي جزء من الثيم.
+  //
+  // والثيم اللي مالوش خط (الأصلي) لازم ياخد خط التطبيق بالاسم: أي TextStyle
+  // بيتحط صريح في ThemeData بيقطع الوراثة، و«family: null» معناها خط النظام
+  // مش الألكسندريا. من غير السطر ده عنوان «مرحباً» طلع مربعات فاضية في أول
+  // لقطة على الجهاز.
+  final String? family = tokens.type.family;
   final ThemeData base = tokens.toThemeData();
+  TextStyle? withAppFont(TextStyle? style) => style?.copyWith(
+        fontFamily: family ?? 'Alexandria',
+        fontFamilyFallback: tokens.fontFallback,
+      );
   return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamilyFallback: tokens.fontFallback),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: tokens.fontFallback),
+    textTheme: base.textTheme.apply(
+      fontFamily: family ?? 'Alexandria',
+      fontFamilyFallback: tokens.fontFallback,
+    ),
+    primaryTextTheme: base.primaryTextTheme.apply(
+      fontFamily: family ?? 'Alexandria',
+      fontFamilyFallback: tokens.fontFallback,
+    ),
+    appBarTheme: base.appBarTheme.copyWith(
+      titleTextStyle: withAppFont(base.appBarTheme.titleTextStyle),
+    ),
+    bottomNavigationBarTheme: base.bottomNavigationBarTheme.copyWith(
+      selectedLabelStyle: withAppFont(base.bottomNavigationBarTheme.selectedLabelStyle),
+      unselectedLabelStyle: withAppFont(base.bottomNavigationBarTheme.unselectedLabelStyle),
+    ),
   );
 }
 
