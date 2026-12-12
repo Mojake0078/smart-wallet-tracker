@@ -24,6 +24,7 @@ import 'last4.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
 import 'money_format.dart';
+import 'operation_label.dart';
 import 'transaction_card.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -66,8 +67,14 @@ class ParsedSmsResult {
   final String? last4Digits;
   final double? newBalance;
   final double? newAvailableCredit;
+  /// عنوان الصف: اسم تاجر سمّته الرسالة، أو نوع العملية لما الرسالة ما تسمّي حد.
   final String merchant;
   final String category;
+
+  /// نوع العملية اللي العنوان طالع منه، عشان الصف يعرف يخفي التصنيف في السطر
+  /// التاني لما يكون العنوان هو التصنيف نفسه.
+  final OperationKind operation;
+
   final String normalizedRawSms;
 
   ParsedSmsResult({
@@ -79,6 +86,7 @@ class ParsedSmsResult {
     this.newAvailableCredit,
     required this.merchant,
     required this.category,
+    this.operation = OperationKind.merchant,
     required this.normalizedRawSms,
   });
 }
@@ -185,24 +193,23 @@ class EgyptSmsParser {
         ? null
         : double.tryParse(creditLimitMatch.group(1)!.replaceAll(',', ''));
 
-    String merchant = sender.trim().isEmpty ? 'معاملة بنكية' : sender.trim();
+    // الاسم اللي الرسالة نفسها سمّته. المرسل مش مرشح هنا خالص: اسم البنك بيقول
+    // البنك، ومش اسم تاجر. ده اللي كان بيخلي الصف يكتب «NBE» مكان اسم المحل.
+    String? namedParty;
     final ipaMatch = RegExp(r'([a-zA-Z0-9._-]+@[a-zA-Z0-9]+)').firstMatch(sms);
-    final phoneMatch = RegExp(r'(01[0125]\d{8})').firstMatch(sms);
     final merchantMatch = RegExp(
       r'(?:لدى|عند|للشراء من|سداد فاتورة|إلى المستفيد|من التاجر|محفظة|من|إلى|على|at|from|to|by|\bin|with|merchant\s*:|التاجر\s*:|من متجر|في)\s+(?!حسابك|حسابكم|بطاقتك|بطاقتكم|بطاقة|شبكة|رقم)(?=[^\s]*[A-Za-z\u0600-\u06FF])([A-Za-z0-9\u0600-\u06FF\s._-]+?)(?=\s+بتاريخ|\s+عبر|\s+بمبلغ|\s+باستخدام|\s+برقم|\s+رقم|\s+في\s|\s+يوم|\s+الساعة|\s+on|\s+via|\s+for|\.\s|\s*\(|$)',
       caseSensitive: false,
     ).firstMatch(sms);
 
     if (ipaMatch != null) {
-      merchant = ipaMatch.group(1)!;
+      namedParty = ipaMatch.group(1)!;
     } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
-      merchant = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
-    } else if (phoneMatch != null) {
-      merchant = phoneMatch.group(1)!;
+      namedParty = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
     }
     // A balance clause after the merchant name is not part of the name.
-    merchant = merchant
-        .replaceAll(
+    namedParty = namedParty
+        ?.replaceAll(
           RegExp(
             r'\s*(?:رصيدك|رصيد|الرصيد|المتاح|Available|Avl|Balance|Limit).*$',
             caseSensitive: false,
@@ -211,10 +218,27 @@ class EgyptSmsParser {
         )
         .replaceAll(RegExp(r'[.,،؛:\s]+$'), '')
         .trim();
+    if (namedParty != null && namedParty.isEmpty) namedParty = null;
 
-    final category = ownAccountTransfer
+    // العنوان من نص الرسالة بس: اسم تاجر لو الرسالة سمّته، وإلا نوع العملية
+    // («سحب ATM»، «مرتب»، «إيداع من 01098765432»، «خصم من الحساب»).
+    final OperationLabel label = operationLabelFor(
+      body: sms,
+      type: type,
+      namedParty: namedParty,
+      ownAccountTransfer: ownAccountTransfer,
+    );
+    final String merchant = label.title;
+
+    // السحب بيروح على تصنيفه في السجل («سحب ATM») بدل «مصاريف عامة»، والراتب
+    // على تصنيف الراتب. الباقي زي ما هو.
+    final String category = ownAccountTransfer
         ? 'تحويلات'
-        : _classifyCategory(merchant, sms, type);
+        : label.kind == OperationKind.atmWithdrawal
+            ? kAtmWithdrawalCategory
+            : label.kind == OperationKind.salary
+                ? kSalaryCategory
+                : _classifyCategory(merchant, sms, type);
 
     return ParsedSmsResult(
       bankCode: sender.trim().isEmpty ? 'BANK' : sender.toUpperCase(),
@@ -225,6 +249,7 @@ class EgyptSmsParser {
       newAvailableCredit: newAvailableCredit,
       merchant: merchant,
       category: category,
+      operation: label.kind,
       normalizedRawSms: sms,
     );
   }
@@ -2463,6 +2488,27 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _sectionTitle(String title) => Text(title,
       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
 
+  /// شارة البنك في صف المعاملة: لوجو البنك نفسه على بلاطة.
+  ///
+  /// البلاطة مش زينة: أغلب لوجوهات البنوك حبر غامق أو أبيض بالكامل، وعلى صف
+  /// غامق اللوجو الغامق بيختفي واللوجو الأبيض بيبان. عشان كده كل لوجو بيقعد
+  /// على بلاطة لونه بتحدده `needsLightPlate` في `bank_logo.dart`، ومفيش لوجو
+  /// عريان على لون الصف. والمقاس 26 لأن الـ24 هو أرضية الوضوح مش أفضله.
+  ///
+  /// البنك اللي مالوش لوجو في السجل (فودافون كاش مثلاً، السجل فيه 37 بنك ومفيش
+  /// محافظ) بياخد الكود النصي بتاعه، فالمكان مايفضلش فاضي أبداً.
+  Widget _bankMark(String? sender) {
+    final String raw = (sender ?? '').trim();
+    if (raw.isEmpty) return const SizedBox.shrink();
+    final String letters = bankMarkLetters(raw);
+    if (letters.isEmpty) return const SizedBox.shrink();
+    return BankLogo(
+      number: bankNumberFor(raw) ?? 0,
+      height: 26,
+      fallbackLetters: letters,
+    );
+  }
+
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -2606,6 +2652,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 : (isCredit
                     ? AppColors.credit(context)
                     : AppColors.debit(context));
+            final String title = (tx['title'] ?? '').toString();
             return GestureDetector(
               onTap: () => _showTransactionDetail(tx),
               child: Container(
@@ -2630,9 +2677,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tx['title'], style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        // شارة البنك جنب الاسم على نفس السطر، مش مربع تاني في
+                        // أول الصف: المربع الكبير فضل لأيقونة التصنيف.
+                        Row(
+                          children: [
+                            _bankMark(tx['source_sender']?.toString()),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(title,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold, fontSize: 14)),
+                            ),
+                          ],
+                        ),
                         const SizedBox(height: 4),
-                        Text('${cat.label} • رسالة SMS',
+                        // السطر التاني مابيكررش العنوان: لما العنوان يكون نوع
+                        // العملية («سحب ATM») مفيش تصنيف تحتيه يتقال.
+                        Text(isOperationTitle(title) ? 'رسالة SMS' : '${cat.label} • رسالة SMS',
                             style: TextStyle(
                                 color: AppColors.secondaryText(context), fontSize: 11)),
                       ],
