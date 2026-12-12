@@ -547,6 +547,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await createReviewQueue(db);
         }
         if (oldVersion < 9) await _createSimulationProvenance(db);
+        if (oldVersion < 10) {
+          // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
+          // أنهي متجر. الاتنين إضافة: مفيش صف قديم بيتغيّر، وكل الصفوف
+          // القديمة category_rule فيها NULL (يعني تصنيف تلقائي).
+          await createMerchantRules(db);
+          await db.execute(
+              'ALTER TABLE transactions ADD COLUMN category_rule TEXT');
+        }
         if (oldVersion < 11) {
           // آخر أربع خانات زي ما الرسالة كتبتهم، وفيهم المقنّع (X675).
           // إضافة: الصفوف القديمة NULL وبتكمل بعرض رقم الحساب المرتبط.
@@ -562,14 +570,6 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
               'ALTER TABLE accounts ADD COLUMN wallet_number TEXT');
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN reference TEXT');
-        }
-        if (oldVersion < 10) {
-          // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
-          // أنهي متجر. الاتنين إضافة: مفيش صف قديم بيتغيّر، وكل الصفوف
-          // القديمة category_rule فيها NULL (يعني تصنيف تلقائي).
-          await createMerchantRules(db);
-          await db.execute(
-              'ALTER TABLE transactions ADD COLUMN category_rule TEXT');
         }
       },
   );
