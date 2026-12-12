@@ -323,14 +323,34 @@ class DatabaseService {
     }
   }
 
+  /// Imports one SMS. True when it was stored as a new transaction.
   Future<bool> processIncomingSms(
     String sender,
     String rawSms, {
     DateTime? receivedAt,
     bool isHistoricalImport = false,
   }) async {
+    final InboxImportOutcome outcome = await importSms(
+      sender,
+      rawSms,
+      receivedAt: receivedAt,
+      isHistoricalImport: isHistoricalImport,
+    );
+    return outcome == InboxImportOutcome.saved;
+  }
+
+  /// Imports one SMS and says what happened to it.
+  ///
+  /// The queue has to tell a duplicate from a record it could not read: a
+  /// duplicate is safe to acknowledge, a rejected record is not.
+  Future<InboxImportOutcome> importSms(
+    String sender,
+    String rawSms, {
+    DateTime? receivedAt,
+    bool isHistoricalImport = false,
+  }) async {
     final parsed = EgyptSmsParser.parse(sender, rawSms);
-    if (parsed == null) return false;
+    if (parsed == null) return InboxImportOutcome.rejected;
     final db = await instance.database;
     return db.transaction((txn) async {
       // receivedAt is the SMS event timestamp supplied by Android/inbox.
@@ -349,7 +369,7 @@ class DatabaseService {
         whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
-      if (existing.isNotEmpty) return false;
+      if (existing.isNotEmpty) return InboxImportOutcome.duplicate;
       // Legacy rows have no sender identity. Only suppress a matching body
       // when its preserved creation time is near this SMS; a global text-only
       // match can hide a legitimate transaction from another bank or date.
@@ -360,7 +380,7 @@ class DatabaseService {
         whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
-      if (legacy.isNotEmpty) return false;
+      if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
 
       Map<String, dynamic>? matchedAccount;
       if (parsed.last4Digits != null) {
@@ -432,7 +452,9 @@ class DatabaseService {
         await txn.update('accounts', {'balance': updated},
             where: 'id = ?', whereArgs: [accountId]);
       }
-      return txId > 0;
+      return txId > 0
+          ? InboxImportOutcome.saved
+          : InboxImportOutcome.rejected;
     });
   }
 
@@ -903,7 +925,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       acknowledge: () async =>
           await channel.invokeMethod<bool>('ackInbox') == true,
       importSms: (InboxSms message) =>
-          DatabaseService.instance.processIncomingSms(
+          DatabaseService.instance.importSms(
         message.sender,
         message.body,
         receivedAt: DateTime.tryParse(message.receivedAt),
@@ -912,6 +934,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (result.error != null) {
       // Keep the pending batch on disk so it can be retried next launch.
       debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (result.hasRejected) {
+      // The batch is still on disk, so nothing is lost; name what could not be
+      // read so it can be fixed instead of disappearing.
+      debugPrint('SMS inbox kept ${result.rejected.length} unreadable message(s) '
+          'on disk: ${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
     } else if (result.stoppedOnAckFailure) {
       debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
