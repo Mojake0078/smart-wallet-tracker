@@ -42,6 +42,8 @@ import 'spending.dart';
 import 'settings_page.dart';
 import 'sms_inbox.dart';
 import 'transfer_rules.dart';
+import 'unlinked_transactions.dart';
+import 'unlinked_transactions_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1096,6 +1098,99 @@ class DatabaseService implements InboxImportStore {
     });
   }
 
+  Future<UnlinkedSnapshot> loadUnlinkedTransactions() async {
+    final db = await database;
+    return db.transaction((txn) async => UnlinkedSnapshot(
+        await txn.query('transactions',
+            where: 'account_id IS NULL',
+            orderBy: 'COALESCE(received_at, created_at) DESC, id DESC'),
+        await txn.query('accounts',
+            where: 'closed_at IS NULL', orderBy: 'id')));
+  }
+
+  Future<TransactionRow?> _manualAssignmentRow(
+      Transaction txn, String table, int id) async {
+    final rows = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : rows.single;
+  }
+
+  Future<String> _manualAssignmentState(
+          Transaction txn, List<TransactionRow> rows, int? accountId) async =>
+      jsonEncode([
+        if (accountId != null) await _accountSyncState(txn, {accountId}),
+        for (final row in rows)
+          await _manualAssignmentRow(txn, 'transactions', row['id'] as int),
+      ]);
+
+  /// All selected rows must still be exactly as shown, or nothing changes.
+  Future<ManualAccountReceipt?> assignUnlinkedTransactions(
+      List<TransactionRow> selected, TransactionRow? account) async {
+    final rows = selected
+        .where((row) => account != null || row['manual_account_choice'] != 1)
+        .toList();
+    final ids = rows.map((row) => row['id'] as int).toSet();
+    if (ids.isEmpty || ids.length != rows.length) return null;
+    final accountId = account?['id'] as int?;
+    final db = await database;
+    return db.transaction((txn) async {
+      if (accountId != null) {
+        final target = await _manualAssignmentRow(txn, 'accounts', accountId);
+        if (target == null ||
+            target['closed_at'] != null ||
+            !mapEquals(target, account)) {
+          return null;
+        }
+      }
+      for (final row in rows) {
+        final current =
+            await _manualAssignmentRow(txn, 'transactions', row['id'] as int);
+        if (current == null ||
+            current['account_id'] != null ||
+            !mapEquals(current, row)) {
+          return null;
+        }
+      }
+      for (final row in rows) {
+        await _writeTransactionFieldsIn(txn, row['id'] as int, {
+          'account_id': accountId,
+          'manual_account_choice': 1,
+          // This confirmation explicitly includes the balance adjustment.
+          if (accountId != null) 'sync_balance_excluded': 0,
+        });
+      }
+      return ManualAccountReceipt(List.unmodifiable(rows), account,
+          await _manualAssignmentState(txn, rows, accountId));
+    });
+  }
+
+  Future<bool> undoManualAssignment(ManualAccountReceipt receipt) async {
+    final accountId = receipt.accountBefore?['id'] as int?;
+    final db = await database;
+    return db.transaction((txn) async {
+      if (receipt.stateAfter !=
+          await _manualAssignmentState(txn, receipt.rowsBefore, accountId)) {
+        return false;
+      }
+      for (final row in receipt.rowsBefore) {
+        await txn.update(
+            'transactions',
+            {
+              'account_id': null,
+              'manual_account_choice': row['manual_account_choice'],
+              'sync_balance_excluded': row['sync_balance_excluded'],
+            },
+            where: 'id = ?',
+            whereArgs: [row['id']]);
+      }
+      if (accountId != null) {
+        await txn.update(
+            'accounts', {'balance': receipt.accountBefore!['balance']},
+            where: 'id = ?', whereArgs: [accountId]);
+      }
+      return true;
+    });
+  }
+
   Future<List<Map<String, dynamic>>> getAccounts() async {
     final db = await database;
     return await db.query('accounts');
@@ -1346,40 +1441,50 @@ class DatabaseService implements InboxImportStore {
       int transactionId, Map<String, Object?> values) async {
     if (values.isEmpty) return;
     final db = await database;
-    await db.transaction((txn) async {
-      final List<Map<String, Object?>> rows = await txn.query(
-        'transactions',
-        columns: <String>['account_id', 'type', 'amount', 'sync_balance_excluded'],
-        where: 'id = ?',
-        whereArgs: <Object?>[transactionId],
-        limit: 1,
-      );
-      if (rows.isEmpty) return;
-      final Map<String, Object?> row = rows.first;
-      final int? oldAccount = row['account_id'] as int?;
-      final String oldType = (row['type'] ?? 'debit').toString();
-      final double amount = (row['amount'] as num?)?.toDouble() ?? 0.0;
-      final int? newAccount = values.containsKey('account_id')
-          ? values['account_id'] as int?
-          : oldAccount;
-      final String newType =
-          values['type'] == null ? oldType : values['type'].toString();
+    await db.transaction(
+        (txn) => _writeTransactionFieldsIn(txn, transactionId, values));
+  }
 
-      await txn.update('transactions', values,
-          where: 'id = ?', whereArgs: <Object?>[transactionId]);
+  Future<void> _writeTransactionFieldsIn(
+      Transaction txn, int transactionId, Map<String, Object?> values) async {
+    final List<Map<String, Object?>> rows = await txn.query(
+      'transactions',
+      columns: <String>[
+        'account_id',
+        'type',
+        'amount',
+        'sync_balance_excluded'
+      ],
+      where: 'id = ?',
+      whereArgs: <Object?>[transactionId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return;
+    final Map<String, Object?> row = rows.first;
+    final int? oldAccount = row['account_id'] as int?;
+    final String oldType = (row['type'] ?? 'debit').toString();
+    final double amount = (row['amount'] as num?)?.toDouble() ?? 0.0;
+    final int? newAccount = values.containsKey('account_id')
+        ? values['account_id'] as int?
+        : oldAccount;
+    final String newType =
+        values['type'] == null ? oldType : values['type'].toString();
 
-      // The user confirmed that this row should never affect balances.
-      if (row['sync_balance_excluded'] == 1) return;
-      final bool accountMoved = oldAccount != newAccount;
-      final bool typeMoved = newType != oldType;
-      if (!accountMoved && !typeMoved) return;
-      if (oldAccount != null) {
-        await _shiftBalance(txn, oldAccount, -balanceEffectOf(oldType, amount));
-      }
-      if (newAccount != null) {
-        await _shiftBalance(txn, newAccount, balanceEffectOf(newType, amount));
-      }
-    });
+    await txn.update('transactions', values,
+        where: 'id = ?', whereArgs: <Object?>[transactionId]);
+
+    final oldExcluded = row['sync_balance_excluded'] == 1;
+    final newExcluded =
+        (values['sync_balance_excluded'] ?? row['sync_balance_excluded']) == 1;
+    final bool accountMoved = oldAccount != newAccount;
+    final bool typeMoved = newType != oldType;
+    if (!accountMoved && !typeMoved && oldExcluded == newExcluded) return;
+    if (oldAccount != null && !oldExcluded) {
+      await _shiftBalance(txn, oldAccount, -balanceEffectOf(oldType, amount));
+    }
+    if (newAccount != null && !newExcluded) {
+      await _shiftBalance(txn, newAccount, balanceEffectOf(newType, amount));
+    }
   }
 
   /// تعديل حقول معاملة واحدة. بيتبعت اللي اتغيّر بس، و`clearAccount` بتفصل
@@ -3661,6 +3766,19 @@ class _DashboardScreenState extends State<DashboardScreen>
     ));
   }
 
+  Future<void> _showUnlinkedTransactions() async {
+    final db = DatabaseService.instance;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => UnlinkedTransactionsPage(
+        load: db.loadUnlinkedTransactions,
+        assign: db.assignUnlinkedTransactions,
+        undo: db.undoManualAssignment,
+        effect: DatabaseService.balanceEffectOf,
+      ),
+    ));
+    if (mounted) await _refreshData();
+  }
+
   /// Connects Settings to the dashboard actions.
   Widget _buildSettingsTab() {
     return SettingsPage(
@@ -3669,6 +3787,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       onBackupRestore: _showBackupRestoreModal,
       onImportOldSms: _importOldSmsInbox,
       onSyncAccounts: _showAccountSync,
+      unlinkedCount:
+          transactions.where((row) => row['account_id'] == null).length,
+      onUnlinkedTransactions: _showUnlinkedTransactions,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
       ),
