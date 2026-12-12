@@ -121,11 +121,11 @@ void main() {
     await tester.tap(find.text('التحليلات').last);
     await _settle(tester);
     debugPrint('CAPTURE_TEXT_WALLET >>> ${_texts(tester).join(' || ')}');
-    await _expectGoldenIfAvailable(tester, 'shots/02-wallet-cards-dark.png');
+    await _expectGoldenIfAvailable(tester, 'shots/02-analytics-dark.png');
 
     await tester.tap(find.byIcon(Icons.light_mode).first);
     await _settle(tester);
-    await _expectGoldenIfAvailable(tester, 'shots/03-wallet-cards-light.png');
+    await _expectGoldenIfAvailable(tester, 'shots/03-analytics-light.png');
 
     await tester.tap(find.text('الرئيسية').last);
     await _settle(tester);
