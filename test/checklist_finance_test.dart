@@ -11,6 +11,7 @@ import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
 import 'package:smart_bank_tracker_egypt/safe_journal.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
+import 'package:smart_bank_tracker_egypt/transfer_rules.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Standard CRC-32 (the same polynomial SafeJournal uses) so a test can forge
@@ -384,6 +385,179 @@ void main() {
       final account = (await db.getAccounts()).single;
       expect((account['balance'] as num).toDouble(), 900);
       expect((await db.getTransactions()).single['account_id'], account['id']);
+    });
+  });
+
+  group('ربط البطاقة بآخر أرقامها (عيب الجهاز)', () {
+    test('tail: a masked tail on a real card attaches the transaction', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(
+        bankName: 'بطاقة ائتمان',
+        accountType: 'credit_card',
+        last4: '7655',
+        initialBalance: 0,
+      );
+
+      expect(
+        await db.processIncomingSms(
+          'CIB',
+          'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 7655 لدى CARREFOUR',
+        ),
+        isTrue,
+      );
+      final account = (await db.getAccounts()).single;
+      final row = (await db.getTransactions()).single;
+      expect(row['account_id'], account['id']);
+      expect((account['balance'] as num).toDouble(), -250);
+    });
+
+    test('tail: a letter-bearing tail matches regardless of case', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: 'A4B2', initialBalance: 1000);
+
+      expect(
+        await db.processIncomingSms('CIB', 'تم خصم مبلغ 100.00 جم من بطاقتك ***a4b2 لدى BIM'),
+        isTrue,
+      );
+      final account = (await db.getAccounts()).single;
+      expect((account['balance'] as num).toDouble(), 900);
+      expect((await db.getTransactions()).single['account_id'], account['id']);
+    });
+
+    test('tail: a stored lower-case tail still matches an upper-case message', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'CIB', accountType: 'bank_account', last4: 'a4b2', initialBalance: 500);
+
+      expect(
+        await db.processIncomingSms('CIB', 'تم خصم مبلغ 50.00 جم من بطاقتك ***A4B2 لدى BIM'),
+        isTrue,
+      );
+      expect((await db.getAccounts()).single['balance'], 450);
+    });
+
+    test('tail: an unlinked row attaches on the next pass without moving the balance', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      const sms = 'تم خصم مبلغ 250.00 جم من بطاقتك ***7655 لدى CARREFOUR';
+      expect(await db.processIncomingSms('CIB', sms), isTrue);
+      expect((await db.getTransactions()).single['account_id'], isNull);
+
+      await db.createAccount(bankName: 'CIB', accountType: 'credit_card', last4: '7655', initialBalance: 0);
+      expect(await db.linkUnassignedTransactions(), 1);
+
+      final account = (await db.getAccounts()).single;
+      expect((await db.getTransactions()).single['account_id'], account['id']);
+      expect((account['balance'] as num).toDouble(), 0,
+          reason: 'backfill only links; it never re-applies money to a balance');
+      expect(await db.linkUnassignedTransactions(), 0, reason: 'the pass is idempotent');
+    });
+
+    test('tail: a row with no tail stays unlinked and outside the account total', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(bankName: 'NBE', accountType: 'bank_account', last4: '1234', initialBalance: 1000);
+
+      expect(await db.processIncomingSms('NBE', 'تم خصم مبلغ 300.00 جم لدى CARREFOUR'), isTrue);
+      final row = (await db.getTransactions()).single;
+      expect(row['account_id'], isNull);
+      expect(calculateCashBalance(await db.getAccounts()), 1000);
+      expect(await db.linkUnassignedTransactions(), 0);
+    });
+  });
+
+  group('تحويل بين حسابات المستخدم — محايد', () {
+    const ownTransfer = 'تم تحويل مبلغ 700.00 جم من حسابك رقم ***4512 إلى حسابك الآخر';
+
+    test('a move between his own accounts is a debit filed as a transfer', () {
+      final parsed = EgyptSmsParser.parse('NBE', ownTransfer);
+      expect(parsed, isNotNull);
+      expect(parsed!.type, 'debit', reason: 'the money leaves the named account');
+      expect(parsed.last4Digits, '4512');
+      expect(parsed.category, 'تحويلات');
+      expect(
+        DatabaseService.suggestCategorySlug(parsed.merchant, parsed.normalizedRawSms),
+        'transfers',
+      );
+      expect(isOwnAccountTransferText(ownTransfer), isTrue);
+    });
+
+    test('an incoming own-account transfer names the destination after the phrase', () {
+      const incoming = 'تم تحويل مبلغ 700.00 جم من حسابك الآخر إلى حسابك رقم ***4512';
+      final parsed = EgyptSmsParser.parse('NBE', incoming);
+      expect(parsed!.type, 'credit');
+      expect(parsed.last4Digits, '4512');
+      expect(parsed.category, 'تحويلات');
+    });
+
+    test('a transfer to a person stays an expense', () {
+      const toPerson = 'تم تحويل مبلغ 500.00 جم إلى رقم 01012345678 بنجاح';
+      final parsed = EgyptSmsParser.parse('VF-Cash', toPerson);
+      expect(parsed!.type, 'debit');
+      expect(isOwnAccountTransferText(toPerson), isFalse);
+      expect(parsed.category, isNot('دخل واسترداد'));
+    });
+
+    test('money arriving from a person stays income', () {
+      const fromPerson = 'تم استلام مبلغ 500.00 جم من رقم 01098765432 إلى حسابك';
+      final parsed = EgyptSmsParser.parse('VF-Cash', fromPerson);
+      expect(parsed!.type, 'credit');
+      expect(isOwnAccountTransferText(fromPerson), isFalse);
+    });
+
+    test('the totals leave a neutral transfer out of income and spending', () {
+      final rows = <Map<String, dynamic>>[
+        <String, dynamic>{
+          'type': 'debit',
+          'amount': 700.0,
+          'category': 'تحويلات',
+          'raw_sms': ownTransfer,
+          'received_at': DateTime(2026, 12, 10).toIso8601String(),
+          'created_at': DateTime(2026, 12, 10).toIso8601String(),
+        },
+        <String, dynamic>{
+          'type': 'credit',
+          'amount': 15000.0,
+          'category': 'دخل واسترداد',
+          'raw_sms': 'تم إضافة راتب',
+          'received_at': DateTime(2026, 12, 11).toIso8601String(),
+          'created_at': DateTime(2026, 12, 11).toIso8601String(),
+        },
+        <String, dynamic>{
+          'type': 'debit',
+          'amount': 250.0,
+          'category': 'طعام وبقالة',
+          'raw_sms': 'CARREFOUR',
+          'received_at': DateTime(2026, 12, 12).toIso8601String(),
+          'created_at': DateTime(2026, 12, 12).toIso8601String(),
+        },
+      ];
+      expect(sumIncome(rows), 15000.0);
+      expect(sumExpense(rows), 250.0);
+
+      final totals = monthlyTotals(rows, months: 1, now: DateTime(2026, 12, 15));
+      expect(totals.single.income, 15000.0);
+      expect(totals.single.expenseGross, 250.0);
+    });
+
+    test('storing the own-account transfer moves the named account only', () async {
+      final db = await freshDb();
+      addTearDown(db.closeForTesting);
+      await db.createAccount(
+        bankName: 'NBE',
+        accountType: 'bank_account',
+        last4: '4512',
+        initialBalance: 1000,
+      );
+      expect(await db.processIncomingSms('NBE', ownTransfer), isTrue);
+
+      final account = (await db.getAccounts()).single;
+      expect((account['balance'] as num).toDouble(), 300);
+      final row = (await db.getTransactions()).single;
+      expect(row['account_id'], account['id']);
+      expect(isNeutralTransfer(row), isTrue);
     });
   });
 

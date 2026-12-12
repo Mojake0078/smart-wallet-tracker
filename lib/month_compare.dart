@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'money_format.dart';
+import 'transfer_rules.dart';
 
 /// أسماء الشهور بالعربي، من يناير (0) لديسمبر (11).
 const List<String> kArabicMonths = <String>[
@@ -77,6 +78,9 @@ List<MonthTotal> monthlyTotals(
     order.add(m);
   }
   for (final tx in transactions) {
+    // A move between his own accounts is neutral: it is neither income nor
+    // spending, so it never lands in a month total.
+    if (isNeutralTransfer(tx)) continue;
     // A message imported later (inbox sync) still belongs to the month it
     // happened in, so the event time wins over the import time.
     final raw = tx['received_at'] ?? tx['created_at'];
