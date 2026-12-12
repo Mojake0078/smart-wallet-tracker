@@ -1270,6 +1270,31 @@ class SmartBankTrackerApp extends StatefulWidget {
   State<SmartBankTrackerApp> createState() => _SmartBankTrackerAppState();
 }
 
+/// ثيم التطبيق: ألكسندريا، ومعاها Roboto كخط احتياطي.
+///
+/// ألكسندريا بتغطي 969 حرف، وكل حرف مستخدم في الواجهة موجود فيها ما عدا «●»
+/// (U+25CF) اللي كان بيطلع مربع فاضي في شريحتي الحالة. والخط الاحتياطي بيفيد
+/// كمان في أي نص جاي من بره: اسم تاجر فيه إيموجي أو رمز مش في الخط.
+ThemeData _appTheme({
+  required Brightness brightness,
+  required Color background,
+  required Color card,
+  required Color primary,
+}) {
+  const List<String> fallback = <String>['Roboto'];
+  final ThemeData base = ThemeData(
+    fontFamily: 'Alexandria',
+    brightness: brightness,
+    scaffoldBackgroundColor: background,
+    cardColor: card,
+    primaryColor: primary,
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: fallback),
+  );
+}
+
 class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
   bool isDarkMode = true;
 
@@ -1288,19 +1313,17 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: ThemeData(
-        fontFamily: 'Alexandria',
+      theme: _appTheme(
         brightness: Brightness.light,
-        scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-        cardColor: Colors.white,
-        primaryColor: const Color(0xFF065F46),
+        background: const Color(0xFFF8FAFC),
+        card: Colors.white,
+        primary: const Color(0xFF065F46),
       ),
-      darkTheme: ThemeData(
-        fontFamily: 'Alexandria',
+      darkTheme: _appTheme(
         brightness: Brightness.dark,
-        scaffoldBackgroundColor: const Color(0xFF0B1315),
-        cardColor: const Color(0xFF132024),
-        primaryColor: const Color(0xFF10B981),
+        background: const Color(0xFF0B1315),
+        card: const Color(0xFF132024),
+        primary: const Color(0xFF10B981),
       ),
       home: Directionality(
         textDirection: TextDirection.rtl,
