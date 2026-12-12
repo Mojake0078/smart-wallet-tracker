@@ -122,7 +122,7 @@ class TransactionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  Text('${transfer ? '' : (income ? '+' : '-')}${data.amountText}',
+                  MoneyText('${transfer ? '' : (income ? '+' : '-')}${data.amountText}',
                       textDirection: TextDirection.ltr,
                       style: TextStyle(
                           color: accent, fontSize: _u(7.2), fontWeight: FontWeight.w800)),
@@ -140,7 +140,7 @@ class TransactionCard extends StatelessWidget {
           _fact('التاريخ المسجّل', data.dateText ?? 'مش مقروء'),
           _fact('آخر ٤ أرقام', data.last4 == null ? 'مش مقروء' : '•••• ${data.last4}'),
           if (data.availableLimit != null)
-            _fact('الرصيد المتاح', formatMoney(data.availableLimit!)),
+            _fact('الرصيد المتاح', formatMoney(data.availableLimit!), money: true),
           if (data.rawText.isNotEmpty) ...<Widget>[
             SizedBox(height: _u(1.6)),
             Divider(color: const Color(0xFF2C3639), height: _u(1.2)),
@@ -161,7 +161,7 @@ class TransactionCard extends StatelessWidget {
     );
   }
 
-  Widget _fact(String label, String value, {Key? valueKey}) {
+  Widget _fact(String label, String value, {Key? valueKey, bool money = false}) {
     return Padding(
       padding: EdgeInsets.only(bottom: _u(0.7)),
       child: Row(
@@ -177,7 +177,9 @@ class TransactionCard extends StatelessWidget {
             child: Text(value,
                 key: valueKey,
                 maxLines: 2,
-                style: TextStyle(color: Colors.white, fontSize: _u(2.75))),
+                style: money
+                    ? moneyStyle(TextStyle(color: Colors.white, fontSize: _u(2.75)))
+                    : TextStyle(color: Colors.white, fontSize: _u(2.75))),
           ),
         ],
       ),
