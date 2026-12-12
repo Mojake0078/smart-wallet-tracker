@@ -4161,9 +4161,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ),
               ),
               const SizedBox(width: 8),
-              const ContactlessGlyph(size: 18),
-              const SizedBox(width: 6),
-              const ChipGlyph(width: 40),
+              // الشريحة اتشالت: تفاصيلها (سبع خطوط تلامس) مش بتترسم صح على
+              // 2x، وكتلة ذهبية تانية جانب المبلغ بتزاحمه. الاتصال اللاتلامسي
+              // لوحده على الطرف، واللوجو على اليمين، والاسم في النص.
+              const ContactlessGlyph(size: 22),
             ],
           ),
           Column(
