@@ -4,9 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/last4.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'db_isolation.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(isolateTestDatabases);
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
