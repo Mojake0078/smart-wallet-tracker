@@ -4267,19 +4267,24 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// (لوجو، لودينج، مونوجرام)، فلما ملف اللوجو يوصل بيتغيّر من غير أي تغيير
   /// في المقاس.
   Widget _bankLogoSquare(String bankName, {double size = 34}) {
+    // البادّة كانت 3dp ونصف قطر الاستدارة 0.28×34 = 9.5dp، فقوس الزاوية
+    // (9.5×(1-1/√2) ≈ 2.8dp) كان بياكل البادّة كلها في الأربع أركان: شريط
+    // CIB الأزرق كان بيلزق في الحد وحيطة الحرف C كانت بتتقص. البادّة بقت
+    // 4dp والاستدارة 0.22×34 = 7.5dp، فالقوس 2.2dp وبيفضل 1.8dp فاضي.
+    // والأبيض بقى 92% بدل 100% عشان ما يبقاش بلوك أبيض بيزاحم المبلغ.
     return Container(
       width: size,
       height: size,
-      padding: const EdgeInsets.all(3),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(size * 0.28),
+        color: Colors.white.withOpacity(0.92),
+        borderRadius: BorderRadius.circular(size * 0.22),
       ),
       child: BankLogoBadge(
         number: bankNumberFor(bankName),
         monogram: bankMonogram(bankName),
         arabicName: bankName,
-        size: size - 6,
+        size: size - 8,
       ),
     );
   }
