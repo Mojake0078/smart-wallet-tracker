@@ -221,14 +221,19 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/share/boost /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo docker image prune -a -f || true
+          df -h / | tail -2
       - run: bash tools/v7_kvm.sh
       - uses: actions/setup-java@v4
         with: {distribution: temurin, java-version: '17'}
       - uses: subosito/flutter-action@v2
         with: {flutter-version: '3.24.5', channel: stable, cache: true}
-      - run: bash tools/v7_build_apks.sh tag
-      - uses: subosito/flutter-action@v2
-        with: {flutter-version: '3.50.3', channel: stable, cache: true}
+      - uses: gradle/actions/setup-gradle@v4
+        with: {gradle-version: '8.14'}
+      - run: bash tools/v7_build_apks.sh shipped
       - run: bash tools/v7_build_apks.sh merged
       - uses: reactivecircus/android-emulator-runner@v2
         with:
