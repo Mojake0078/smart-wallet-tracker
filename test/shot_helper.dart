@@ -3,10 +3,16 @@
 // الصورة المرجعية الغايبة مش «تخطي»: لو الملف مش موجود، اللقطة بتترسم وتتكتب
 // في test/failures عشان تتاخد وتتكومّت، والاختبار بيفشل باسم اللقطة. التخطي
 // الصامت كان بيخلّي سويت كاملة تبان خضرا وهي مش بتقارن حاجة.
+//
+// الفشل بيتأجّل لآخر الاختبار عن قصد: كده تشغيل واحد بيطلّع كل الصور الغايبة
+// في السويت، بدل تشغيل لكل صورة.
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+final Set<String> _missing = <String>{};
+bool _teardownRegistered = false;
 
 /// يقارن الشاشة الحالية بالصورة [path] (مثال `shots/nav-01-home.png`).
 Future<void> captureShot(WidgetTester tester, String path) async {
@@ -25,9 +31,20 @@ Future<void> captureShot(WidgetTester tester, String path) async {
     if (baseline.existsSync()) {
       copy.writeAsBytesSync(baseline.readAsBytesSync());
     }
-    fail('مفيش صورة مرجعية لـ $path. '
-        'اللقطة اتحفظت في test/failures/${name}_newBaseline.png — '
-        'خدها وحطها في test/shots/$name.png.');
+    _missing.add(path);
+    if (!_teardownRegistered) {
+      _teardownRegistered = true;
+      addTearDown(() {
+        if (_missing.isEmpty) return;
+        final List<String> gone = _missing.toList()..sort();
+        _missing.clear();
+        _teardownRegistered = false;
+        fail('مفيش صورة مرجعية لـ ${gone.length} لقطة: ${gone.join(', ')}. '
+            'الصور اتحفظت في test/failures كـ <الاسم>_newBaseline.png — '
+            'خدها وحطها في test/shots.');
+      });
+    }
+    return;
   }
   await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
 }
