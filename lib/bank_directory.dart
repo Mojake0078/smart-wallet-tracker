@@ -64,6 +64,20 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
   BankEntry(37, <String>['ONEBANK', 'ONE BANK'], 'ون بنك', 'ONE'),
 ];
 
+/// المحافظ المصرية. مش بنوك وملهاش رقم على سجل البنك المركزي، فبتاخد أرقام
+/// فوق السجل (101+) وأصولها في `assets/logos/wallet-NNN.png`.
+const List<BankEntry> kEgyptWallets = <BankEntry>[
+  BankEntry(101, <String>['VODAFONE CASH', 'VODAFONE', 'VF-CASH', 'VFCASH'], 'فودافون كاش', 'VFC'),
+  BankEntry(102, <String>['ETISALAT CASH', 'ETISALAT'], 'اتصالات كاش', 'ETI'),
+  BankEntry(103, <String>['ORANGE CASH', 'ORANGE'], 'أورنج كاش', 'ORA'),
+  BankEntry(104, <String>['WE PAY', 'WEPAY'], 'WE Pay', 'WE'),
+  BankEntry(105, <String>['INSTAPAY', 'INSTA PAY'], 'إنستاباي', 'INS'),
+  BankEntry(106, <String>['MEEZA'], 'ميزة', 'MEE'),
+  BankEntry(107, <String>['NBE PHONECASH', 'PHONECASH', 'AHLY CASH'], 'أهلي كاش', 'AHL'),
+];
+
+const List<BankEntry> _allEntries = <BankEntry>[...kEgyptBanks, ...kEgyptWallets];
+
 final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
 
 /// The name as the row should print it: the Arabic part only. «بنك مصر -
@@ -107,11 +121,70 @@ String bankMonogram(String raw) {
 String _lettersOnly(String value) =>
     value.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
 
+/// تطبيع الهمزات والتطويل: «الأهلي» و«الاهلي» اسم واحد، والناس بتكتب الاتنين.
+String _normalizeArabic(String value) => value
+    .replaceAll('أ', 'ا')
+    .replaceAll('إ', 'ا')
+    .replaceAll('آ', 'ا')
+    .replaceAll('ـ', '')
+    .trim();
+
+/// الأسماء العربية: السجل مكتوب زي ما البنك المركزي كتبه، والاسم المخزّن ساعات
+/// بيكون أقصر («البنك الأهلي» بدل «البنك الأهلي المصري»). فمرحلتين:
+/// - الاسم الكامل: أطول اسم في السجل موجود جوه الاسم اللي المستخدم كتبه.
+/// - الاسم المختصر: أقرب اسم في السجل بيحتوي اللي المستخدم كتبه — «البنك الأهلي»
+///   جوه المصري وجوه الكويتي، والمصري أقرب (الزيادة فيه أقل).
+/// «مصرف» لوحده كلمة عامة ومش بتطابق.
+List<String> _arabicCandidates(BankEntry entry) => <String>[
+      entry.nameAr,
+      if (entry.nameAr.contains(' - '))
+        entry.nameAr.substring(0, entry.nameAr.indexOf(' - ')).trim(),
+    ];
+
+BankEntry? _entryByArabicName(String raw) {
+  final String name = _normalizeArabic(raw);
+  BankEntry? best;
+  int bestLength = 0;
+  for (final BankEntry entry in _allEntries) {
+    for (final String candidate in _arabicCandidates(entry)) {
+      final String normalized = _normalizeArabic(candidate);
+      if (normalized.length < 4 || normalized.length <= bestLength) continue;
+      if (name.contains(normalized)) {
+        best = entry;
+        bestLength = normalized.length;
+      }
+    }
+  }
+  if (best != null) return best;
+  if (name.length < 4) return null;
+  // البنوك الأول: «أهلي» لوحدها أقرب للبنك الأهلي المصري منها لأهلي كاش،
+  // والمحافظ بتتجرب بعد ما البنوك تخلص.
+  for (final List<BankEntry> group in <List<BankEntry>>[kEgyptBanks, kEgyptWallets]) {
+    int closest = 1 << 30;
+    BankEntry? winner;
+    for (final BankEntry entry in group) {
+      for (final String candidate in _arabicCandidates(entry)) {
+        final String normalized = _normalizeArabic(candidate);
+        if (normalized.length < 4 || !normalized.contains(name)) continue;
+        final int extra = normalized.length - name.length;
+        if (extra < closest) {
+          closest = extra;
+          winner = entry;
+        }
+      }
+    }
+    if (winner != null) return winner;
+  }
+  return best;
+}
+
 BankEntry? bankEntryFor(String raw) {
+  final BankEntry? byArabic = _entryByArabicName(raw);
+  if (byArabic != null) return byArabic;
   final String name = raw.toUpperCase();
   BankEntry? best;
   int bestLength = 0;
-  for (final BankEntry entry in kEgyptBanks) {
+  for (final BankEntry entry in _allEntries) {
     for (final String code in entry.codes) {
       if (code.length <= bestLength) continue;
       if (code.length <= 2 ? _wholeWord(name, code) : name.contains(code)) {
@@ -123,7 +196,7 @@ BankEntry? bankEntryFor(String raw) {
   if (best != null) return best;
   final String tail = _tailCode(raw);
   if (tail.isEmpty) return null;
-  for (final BankEntry entry in kEgyptBanks) {
+  for (final BankEntry entry in _allEntries) {
     if (entry.codes.any((String code) => _wholeWord(tail, code))) return entry;
   }
   return null;
@@ -146,6 +219,20 @@ bool _wholeWord(String haystack, String needle) {
   final int end = at + needle.length;
   final bool after = end == haystack.length || !RegExp(r'[A-Z0-9]').hasMatch(haystack[end]);
   return before && after;
+}
+
+/// هوية الكارت للمحافظ اللي ليها theme في bank_card_theme.dart. المفتاح هو رقم
+/// السجل، فمفيش قايمة تانية للأسماء — الريجستر هو المصدر الوحيد.
+const Map<int, String> kWalletThemeIds = <int, String>{
+  101: 'vodafone_cash',
+  105: 'instapay',
+};
+
+/// هوية الكارت لمحفظة أو شبكة دفع، أو '' لو الاسم مش منهم.
+String nonBankIdentityFor(String raw) {
+  final BankEntry? entry = bankEntryFor(raw);
+  if (entry == null) return '';
+  return kWalletThemeIds[entry.number] ?? '';
 }
 
 /// الحروف اللي بتتكتب في الخانة لما البنك مالوش لوجو في السجل.
