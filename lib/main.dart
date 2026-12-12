@@ -19,6 +19,7 @@ import 'contact_screen.dart';
 import 'crash_log_screen.dart';
 import 'crash_log.dart';
 import 'inbox_backlog.dart';
+import 'inbox_poll.dart';
 import 'last4.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
@@ -1226,32 +1227,37 @@ bool shouldDrainInboxOnLifecycle(AppLifecycleState state) =>
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
   StreamSubscription<dynamic>? _inboxEventsSubscription;
-  Timer? _inboxPollTimer;
 
   /// Imports anything the receiver queued, then refreshes the list.
+  ///
+  /// Nothing starts if the screen is already gone: an import that outlives the
+  /// widget keeps a database read open, and sqflite holds a ten second lock
+  /// timer while it waits.
   Future<void> _importQueuedSms() async {
+    if (!mounted) return;
     await _drainNativeSmsInbox();
     if (mounted) await _refreshData();
   }
 
-  /// Drains the queue every few seconds while the app is in the foreground.
+  /// One tick every five seconds, and never a second one on top of a run that
+  /// has not finished yet.
   ///
   /// The event channel covers the normal case; this is the fallback for a
   /// missed or unavailable event, and it is why a queued record still appears
   /// without the user touching anything. Five seconds keeps a bank message
   /// feeling immediate without reading the queue file more than twelve times a
-  /// minute.
+  /// minute. The poller itself refuses to stack ticks, which is what used to
+  /// happen whenever the database was busy: every tick queued another read
+  /// behind the lock, each one holding a timeout timer of its own.
+  late final InboxPoller _inboxPoller =
+      InboxPoller(const Duration(seconds: 5), _importQueuedSms);
+
   void _startInboxPolling() {
-    _inboxPollTimer?.cancel();
-    _inboxPollTimer = Timer.periodic(const Duration(seconds: 5), (Timer _) {
-      if (!mounted) return;
-      unawaited(_importQueuedSms());
-    });
+    _inboxPoller.start();
   }
 
   void _stopInboxPolling() {
-    _inboxPollTimer?.cancel();
-    _inboxPollTimer = null;
+    _inboxPoller.stop();
   }
   int _currentIndex = 0;
   int _cardIndex = 0;
@@ -1579,7 +1585,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_inboxEventsSubscription?.cancel());
     _inboxEventsSubscription = null;
-    _stopInboxPolling();
+    _inboxPoller.close();
     unawaited(_connectivitySubscription?.cancel());
     _connectivitySubscription = null;
     super.dispose();
