@@ -308,7 +308,7 @@ class DatabaseService implements InboxImportStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 6,
+      version: 7,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -352,6 +352,12 @@ class DatabaseService implements InboxImportStore {
             source_sender TEXT,
             received_at TEXT,
             dedupe_key TEXT UNIQUE,
+            -- هل الصف ده حرّك رصيد حساب فعلاً؟ بيتكتب مرة واحدة عند الاستيراد،
+            -- فصف اتحفظ من غير حساب مطابق يفضل 0 ومايتخصمش مرتين بعدين.
+            balance_applied INTEGER NOT NULL DEFAULT 0,
+            -- مين اختار التصنيف: 'auto' اقتراح التطبيق، 'manual' اختيار
+            -- المستخدم، 'legacy' صف قديم قبل v7.
+            category_source TEXT NOT NULL DEFAULT 'legacy',
             created_at TEXT NOT NULL
           )
         ''');
@@ -379,8 +385,40 @@ class DatabaseService implements InboxImportStore {
           // هنا، فمستحيل يتكرر مع كل فتحة.
           await backfillOperationLabels(db);
         }
+        if (oldVersion < 7) {
+          // أعمدة جديدة بس: مفيش صف بيتلمس ومفيش رصيد بيتحرك. الصفوف القديمة
+          // بتاخد balance_applied = 0 (محدش يعرف إن كانت حرّكت رصيد) و
+          // category_source = 'legacy'.
+          await migrateV6ToV7(db);
+        }
       },
   );
+
+
+  /// v6 → v7: عمودين على `transactions` بس.
+  ///
+  /// `balance_applied` بيقول هل الصف ده حرّك رصيد حساب فعلاً، وبيتكتب مرة
+  /// واحدة من مسار الاستيراد (كاتب واحد). `category_source` بيقول مين اختار
+  /// التصنيف. الاتنين إضافة عمود بقيمة افتراضية، فالصفوف القديمة بتفضل زي ما
+  /// هي والأرصدة مابتتحركش.
+  ///
+  /// الدالة idempotent: لو العمود موجود بتتخطاه، فتشغيلها مرتين مش بيبوّظ حاجة.
+  @visibleForTesting
+  static Future<void> migrateV6ToV7(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> columns =
+        await db.rawQuery('PRAGMA table_info(transactions)');
+    final Set<String> names = columns
+        .map((Map<String, Object?> row) => (row['name'] ?? '').toString())
+        .toSet();
+    if (!names.contains('balance_applied')) {
+      await db.execute(
+          "ALTER TABLE transactions ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 0");
+    }
+    if (!names.contains('category_source')) {
+      await db.execute(
+          "ALTER TABLE transactions ADD COLUMN category_source TEXT NOT NULL DEFAULT 'legacy'");
+    }
+  }
 
   /// مفتاح علامة ترحيل العناوين القديمة في جدول app_meta. قيمته بتحمل عدّاد
   /// الترحيل نفسه، فالسطر في السجل بيبقى رقم على ورق مش كلام في شات.
@@ -841,6 +879,10 @@ class DatabaseService implements InboxImportStore {
       }
       // No account suffix means no automatic balance mutation: do not guess.
 
+      // Single writer for balance_applied: the row says at insert time whether
+      // this import moved an account balance. A row saved without a matching
+      // account stays 0, so nothing later can deduct it a second time.
+      final bool appliesMoney = matchedAccount != null && !historical;
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
         'title': parsed.merchant,
@@ -851,13 +893,15 @@ class DatabaseService implements InboxImportStore {
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
+        'balance_applied': appliesMoney ? 1 : 0,
+        'category_source': 'auto',
         'created_at': arrivalTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
       // Only the explicit historical inbox-sync path skips balance mutation.
       // A delayed live SMS must still be applied; event age alone cannot tell
       // whether its effect is already reflected in the current balance.
-      if (matchedAccount != null && !historical) {
+      if (appliesMoney) {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
