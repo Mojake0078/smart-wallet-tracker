@@ -53,9 +53,9 @@ each entry names its tag on the commits line.
   so the parser stores registry labels («سحب ATM»، «راتب») without a keyword
   entry per category.
 - `ParsedSmsResult.operation` carries the kind the title came from.
-- The reference images that show the transaction list are stale until they are
-  taken again on the CI renderer: nav-01-home, the dashboard capture, the
-  analytics and detail-sheet captures, and the merchants capture.
+- The reference images that show the transaction list were taken again on the
+  CI renderer for nav_capture, detail_sheet_capture, merchants_alias_capture,
+  analytics_capture and analytics_summary_capture.
 
 ## [1.2.0] - 2026-12-12
 
