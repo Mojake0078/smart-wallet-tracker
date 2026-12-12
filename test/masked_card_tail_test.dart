@@ -35,6 +35,20 @@ void main() {
     expect(parsed!.merchant.toLowerCase(), isNot(contains('emirates')));
   });
 
+  // The emulator's canonical injected message: the Arabic «المنتهية بـ 6520»
+  // wording must yield the tail, the amount and the merchant.
+  test('canonical emulator message with the Arabic ending wording', () {
+    const String sms = 'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 '
+        'لدى CARREFOUR. الرصيد المتاح 4750.00 EGP';
+    final ParsedSmsResult? parsed = EgyptSmsParser.parse('01012345678', sms);
+    expect(parsed, isNotNull);
+    expect(parsed!.amount, 250.00);
+    expect(parsed.last4Digits, '6520');
+    expect(parsed.merchant.toUpperCase(), contains('CARREFOUR'));
+    expect(parsed.type, 'debit');
+    expect(parsed.newBalance, 4750.00);
+  });
+
   group('merchant is never the bank name when the body names one',
       merchantGuardTests);
 
