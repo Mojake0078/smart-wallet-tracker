@@ -11,7 +11,9 @@ import 'package:file_picker/file_picker.dart';
 import 'account_sync.dart';
 import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
-import 'app_colors.dart';
+import 'theme/app_theme_tokens.dart';
+import 'theme/theme_registry.dart';
+import 'theme/theme_store.dart';
 import 'app_lock.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
@@ -311,7 +313,8 @@ class EgyptSmsParser {
   }
 }
 
-class DatabaseService implements InboxImportStore, LockKeyValueStore {
+class DatabaseService
+    implements InboxImportStore, LockKeyValueStore, ThemeKeyValueStore {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
@@ -1961,28 +1964,23 @@ class SmartBankTrackerApp extends StatefulWidget {
 /// ألكسندريا بتغطي 969 حرف، وكل حرف مستخدم في الواجهة موجود فيها ما عدا «●»
 /// (U+25CF) اللي كان بيطلع مربع فاضي في شريحتي الحالة. والخط الاحتياطي بيفيد
 /// كمان في أي نص جاي من بره: اسم تاجر فيه إيموجي أو رمز مش في الخط.
-ThemeData _appTheme({
-  required Brightness brightness,
-  required Color background,
-  required Color card,
-  required Color primary,
-}) {
-  const List<String> fallback = <String>['Roboto'];
-  final ThemeData base = ThemeData(
-    fontFamily: 'Alexandria',
-    brightness: brightness,
-    scaffoldBackgroundColor: background,
-    cardColor: card,
-    primaryColor: primary,
-  );
+ThemeData _appTheme(AppThemeTokens tokens) {
+  // الألكسندريا مش فيها كل الرموز (● مثلًا)، فالخط الاحتياطي جزء من الثيم.
+  final ThemeData base = tokens.toThemeData();
   return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: fallback),
+    textTheme: base.textTheme.apply(fontFamilyFallback: tokens.fontFallback),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: tokens.fontFallback),
   );
 }
 
 class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
   bool isDarkMode = true;
+
+  /// اختيار الثيم: مفتاح واحد في app_meta، والافتراضي «الأصلي» لحد ما
+  /// المستخدم يختار غيره.
+  late final ThemeController theme = ThemeController(
+    ThemeStore(DatabaseService.instance),
+  );
 
   /// حالة القفل عايشة على مستوى التطبيق كله: الشاشة اللي فوق كل الصفحات،
   /// والغلاف اللي بيقرا الإعدادات من القاعدة مرة واحدة عند الفتح.
@@ -1998,16 +1996,27 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     // القراءة غير متزامنة، والشاشة محايدة لحد ما تخلص (initializing)، فالرصيد
     // ما بيظهرش لحظة قبل القفل.
     unawaited(lock.load());
+    // الثيم بيتقرا من نفس المخزن، وبنفس الطريقة: التطبيق بيفتح على «الأصلي»
+    // لحد ما القراءة ترجع، فمفيش وميض ثيم تاني.
+    unawaited(theme.load());
   }
 
   @override
   void dispose() {
+    theme.dispose();
     lock.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: theme,
+      builder: (BuildContext context, Widget? _) => _buildApp(context),
+    );
+  }
+
+  Widget _buildApp(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'محفظتي الذكية',
@@ -2021,30 +2030,25 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: _appTheme(
-        brightness: Brightness.light,
-        background: const Color(0xFFF8FAFC),
-        card: Colors.white,
-        primary: const Color(0xFF065F46),
-      ),
-      darkTheme: _appTheme(
-        brightness: Brightness.dark,
-        background: const Color(0xFF0B1315),
-        card: const Color(0xFF132024),
-        primary: const Color(0xFF10B981),
-      ),
+      theme: _appTheme(tokensFor(theme.id, Brightness.light)),
+      darkTheme: _appTheme(tokensFor(theme.id, Brightness.dark)),
       // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
       // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
       builder: (BuildContext context, Widget? child) => AppLockGate(
         controller: lock,
         child: child ?? const SizedBox.shrink(),
       ),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: DashboardScreen(
-          isDarkMode: isDarkMode,
-          onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
-          lock: lock,
+      home: AppThemeScope(
+        tokens: tokensFor(theme.id, isDarkMode ? Brightness.dark : Brightness.light),
+        child: Directionality(
+          textDirection: TextDirection.rtl,
+          child: DashboardScreen(
+            isDarkMode: isDarkMode,
+            onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
+            lock: lock,
+            themeId: theme.id,
+            onThemeChanged: theme.select,
+          ),
         ),
       ),
     );
@@ -2053,6 +2057,8 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
 
 class DashboardScreen extends StatefulWidget {
   final bool isDarkMode;
+  final AppThemeId themeId;
+  final ValueChanged<AppThemeId> onThemeChanged;
   final VoidCallback onToggleTheme;
   final AppLockController lock;
 
@@ -2060,6 +2066,8 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.isDarkMode,
     required this.onToggleTheme,
+    required this.themeId,
+    required this.onThemeChanged,
     required this.lock,
   });
 
@@ -2764,7 +2772,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: context.tokens.colours.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -2787,7 +2795,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               Text(
                 'النسخة الاحتياطية ملف تحفظه في أي مكان تحبه (الملفات، بطاقة الذاكرة، Drive). '
                 'لو مسحت التطبيق أو غيّرت الموبايل، تختار الملف ده وتستعيد منه كل حساباتك ورسائلك.',
-                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12),
+                style: TextStyle(color: context.tokens.colours.muted, fontSize: 12),
               ),
               const SizedBox(height: 16),
               SizedBox(
@@ -2819,7 +2827,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               const SizedBox(height: 18),
               Text('أو الصق كود النسخة الاحتياطية يدوياً:',
                   style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 12)),
+                      color: context.tokens.colours.muted, fontSize: 12)),
               const SizedBox(height: 8),
               TextField(
                 controller: restoreController,
@@ -2858,9 +2866,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                       }
                     }
                   },
-                  icon: Icon(Icons.restore, color: AppColors.credit(context)),
+                  icon: Icon(Icons.restore, color: context.tokens.colours.positive),
                   label: Text('استرداد الرسائل والحسابات الآن (Restore)',
-                      style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
+                      style: TextStyle(color: context.tokens.colours.positive, fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -2877,7 +2885,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: context.tokens.colours.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3012,7 +3020,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: context.tokens.colours.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3058,13 +3066,13 @@ class _DashboardScreenState extends State<DashboardScreen>
                               style: TextStyle(
                                 fontSize: 13,
                                 color: selectedBank.isEmpty
-                                    ? AppColors.secondaryText(context)
+                                    ? context.tokens.colours.muted
                                     : null,
                               ),
                             ),
                           ),
                           Icon(Icons.arrow_drop_down,
-                              color: AppColors.secondaryText(context)),
+                              color: context.tokens.colours.muted),
                         ],
                       ),
                     ),
@@ -3311,7 +3319,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       bottomNavigationBar: BottomNavigationBar(
         currentIndex: _currentIndex,
         onTap: (index) => setState(() => _currentIndex = index),
-        selectedItemColor: const Color(0xFF10B981),
+        selectedItemColor: context.tokens.colours.primary,
         type: BottomNavigationBarType.fixed,
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'الرئيسية'),
@@ -3666,8 +3674,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _sectionTitle(String title) => Text(title,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
+  Widget _sectionTitle(String title) {
+    final AppThemeTokens t = context.tokens;
+    return Text(title, style: t.text(t.type.section, t.colours.text));
+  }
 
   /// شارة البنك في صف المعاملة: لوجو البنك نفسه على بلاطة.
   ///
@@ -3691,34 +3701,30 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
+    final AppThemeTokens t = context.tokens;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF064E3B), Color(0xFF0F766E)],
+            gradient: LinearGradient(
+              colors: <Color>[t.colours.cardFace, t.colours.cardFaceAlt],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF064E3B).withOpacity(0.35),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            borderRadius: BorderRadius.circular(t.shape.cardRadius),
+            boxShadow: t.cardShadow,
           ),
           child: Column(
             children: [
-              const Text('إجمالي الرصيد المتاح', style: TextStyle(color: Colors.white70, fontSize: 13)),
+              Text('إجمالي الرصيد المتاح',
+                  style: t.text(t.type.cardLabel, t.colours.cardMuted)),
               const SizedBox(height: 6),
               MoneyText(
                 formatMoney(totalBalance),
                 textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white),
+                style: t.money(t.type.balance, t.colours.onCard),
               ),
               const SizedBox(height: 16),
               Row(
@@ -3727,20 +3733,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.22),
-                        borderRadius: BorderRadius.circular(14),
+                        color: t.colours.overlay,
+                        borderRadius: BorderRadius.circular(t.shape.chipRadius),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.arrow_upward, color: Color(0xFF34D399), size: 16),
+                          Icon(Icons.arrow_upward, color: t.colours.positive, size: 16),
                           const SizedBox(width: 4),
                           Flexible(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
                               child: MoneyText('إضافة: +${formatMoney(income, decimals: false)}',
-                                  style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
+                                  style: t.money(t.type.chip, t.colours.positive)),
                             ),
                           ),
                         ],
@@ -3752,20 +3758,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                       decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.22),
-                        borderRadius: BorderRadius.circular(14),
+                        color: t.colours.overlay,
+                        borderRadius: BorderRadius.circular(t.shape.chipRadius),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.arrow_downward, color: Color(0xFFF87171), size: 16),
+                          Icon(Icons.arrow_downward, color: t.colours.negative, size: 16),
                           const SizedBox(width: 4),
                           Flexible(
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
                               child: MoneyText('خصم: -${formatMoney(expense, decimals: false)}',
-                                  style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
+                                  style: t.money(t.type.chip, t.colours.negative)),
                             ),
                           ),
                         ],
@@ -3859,10 +3865,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             // التحويل بين حساباتك مش دخل ولا مصروف، فبياخد لون محايد ومن غير
             // إشارة + أو -.
             final Color amountColor = isTransfer
-                ? AppColors.secondaryText(context)
-                : (isCredit
-                    ? AppColors.credit(context)
-                    : AppColors.debit(context));
+                ? t.colours.muted
+                : (isCredit ? t.colours.positive : t.colours.debit);
             final String title = (tx['title'] ?? '').toString();
             return GestureDetector(
               onTap: () => _showTransactionDetail(tx),
@@ -3870,8 +3874,10 @@ class _DashboardScreenState extends State<DashboardScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
-                borderRadius: BorderRadius.circular(16),
+                color: t.colours.surface,
+                borderRadius: BorderRadius.circular(t.shape.rowRadius),
+                boxShadow: t.rowShadow,
+                border: t.rowBorder,
               ),
               child: Row(
                 children: [
@@ -3898,8 +3904,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               child: Text(title,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 14)),
+                                  style: t.text(t.type.row, t.colours.text)),
                             ),
                           ],
                         ),
@@ -3907,8 +3912,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         // السطر التاني مابيكررش العنوان: لما العنوان يكون نوع
                         // العملية («سحب ATM») مفيش تصنيف تحتيه يتقال.
                         Text(isOperationTitle(title) ? 'رسالة SMS' : '${cat.label} • رسالة SMS',
-                            style: TextStyle(
-                                color: AppColors.secondaryText(context), fontSize: 11)),
+                            style: t.text(t.type.meta, t.colours.muted)),
                       ],
                     ),
                   ),
@@ -3983,7 +3987,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: context.tokens.colours.surface,
             borderRadius: BorderRadius.circular(20),
           ),
           child: LayoutBuilder(
@@ -4013,7 +4017,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     Text('مفيش مصاريف متسجلة بعد، فمفيش توزيع يتعرض.',
                         style: TextStyle(
                             fontSize: 11,
-                            color: AppColors.secondaryText(context))),
+                            color: context.tokens.colours.muted)),
                 ],
               );
               if (constraints.maxWidth < 250) {
@@ -4058,7 +4062,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               Text(label,
                   style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 11)),
+                      color: context.tokens.colours.muted, fontSize: 11)),
               const SizedBox(height: 4),
               FittedBox(
                 fit: BoxFit.scaleDown,
@@ -4076,22 +4080,22 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: context.tokens.colours.surface,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
           cell('دخل', '+${formatMoney(income, decimals: false)}',
-              AppColors.credit(context)),
+              context.tokens.colours.positive),
           cell('مصروف', '-${formatMoney(expense, decimals: false)}',
-              AppColors.debit(context)),
+              context.tokens.colours.debit),
           if (refund > 0)
             cell('استرداد', '+${formatMoney(refund, decimals: false)}',
-                AppColors.credit(context)),
+                context.tokens.colours.positive),
           cell(
               'الصافي',
               '${net < 0 ? '-' : '+'}${formatMoney(net.abs(), decimals: false)}',
-              net < 0 ? AppColors.debit(context) : AppColors.credit(context)),
+              net < 0 ? context.tokens.colours.debit : context.tokens.colours.positive),
         ],
       ),
     );
@@ -4197,6 +4201,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     return SettingsPage(
       isDarkMode: widget.isDarkMode,
       onToggleTheme: widget.onToggleTheme,
+      themeId: widget.themeId,
+      onThemeChanged: widget.onThemeChanged,
       onBackupRestore: _showBackupRestoreModal,
       onImportOldSms: _importOldSmsInbox,
       onSyncAccounts: _showAccountSync,
@@ -4244,7 +4250,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(width: 6),
           Text(percent,
               style: TextStyle(
-                  color: AppColors.secondaryText(context),
+                  color: context.tokens.colours.muted,
                   fontWeight: FontWeight.bold,
                   fontSize: 12)),
         ],
@@ -4421,7 +4427,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: context.tokens.colours.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -4466,7 +4472,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       size: 16,
                       color: selected
                           ? Colors.white
-                          : AppColors.secondaryText(context)),
+                          : context.tokens.colours.muted),
                   label: Text(label,
                       style: TextStyle(
                           fontSize: 12,
@@ -4553,7 +4559,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: _sheetValueRow(
                       context,
                       icon: Icons.account_balance,
-                      iconColor: AppColors.secondaryText(context),
+                      iconColor: context.tokens.colours.muted,
                       label: 'الحساب',
                       value: account == null
                           ? 'مش مرتبط بحساب'
@@ -4596,7 +4602,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Row(
                       children: <Widget>[
                         Icon(Icons.storefront,
-                            size: 20, color: AppColors.secondaryText(context)),
+                            size: 20, color: context.tokens.colours.muted),
                         const SizedBox(width: 12),
                         Expanded(
                           child: TextField(
@@ -4609,7 +4615,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                               labelText: 'اسم المتجر',
                               labelStyle: TextStyle(
                                   fontSize: 11,
-                                  color: AppColors.secondaryText(context)),
+                                  color: context.tokens.colours.muted),
                               border: InputBorder.none,
                               isDense: true,
                             ),
@@ -4700,7 +4706,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   size: 16,
                   color: selected
                       ? Colors.white
-                      : AppColors.secondaryText(context)),
+                      : context.tokens.colours.muted),
               const SizedBox(width: 6),
               Text(label,
                   style: TextStyle(
@@ -4708,7 +4714,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       fontWeight: FontWeight.w700,
                       color: selected
                           ? Colors.white
-                          : AppColors.secondaryText(context))),
+                          : context.tokens.colours.muted)),
             ],
           ),
         ),
@@ -4740,7 +4746,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(width: 12),
           Text(label,
               style: TextStyle(
-                  fontSize: 12, color: AppColors.secondaryText(context))),
+                  fontSize: 12, color: context.tokens.colours.muted)),
           const Spacer(),
           if (pill != null)
             Container(
@@ -4772,12 +4778,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: hint
-                          ? AppColors.debit(context)
+                          ? context.tokens.colours.debit
                           : Theme.of(context).textTheme.bodyMedium?.color)),
             ),
           const SizedBox(width: 6),
           Icon(Icons.chevron_left,
-              size: 18, color: AppColors.secondaryText(context)),
+              size: 18, color: context.tokens.colours.muted),
         ],
       ),
     );
@@ -4791,7 +4797,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         .toList();
     return showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: context.tokens.colours.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -4819,7 +4825,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   leading: Icon(Icons.account_balance,
                       color: a['id'] == currentId
                           ? const Color(0xFF10B981)
-                          : AppColors.secondaryText(context)),
+                          : context.tokens.colours.muted),
                   title: Text(a['bank_name'].toString(),
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   subtitle: Text('***${a['last4']}'),
@@ -4831,7 +4837,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               ListTile(
                 key: const Key('tx-account-none'),
                 leading: Icon(Icons.link_off,
-                    color: AppColors.secondaryText(context)),
+                    color: context.tokens.colours.muted),
                 title: const Text('من غير حساب'),
                 onTap: () => Navigator.pop(context, -1),
               ),
@@ -4847,7 +4853,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<AppCategory?> _pickCategoryForTransaction(String currentId) async {
     return showModalBottomSheet<AppCategory>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: context.tokens.colours.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -4882,7 +4888,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       : Text(c.nameEn,
                           style: TextStyle(
                               fontSize: 11,
-                              color: AppColors.secondaryText(context))),
+                              color: context.tokens.colours.muted)),
                   trailing: c.id == currentId
                       ? const Icon(Icons.check, color: Color(0xFF10B981))
                       : null,
@@ -4902,7 +4908,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 title: const Text('+ تصنيف جديد'),
                 subtitle: Text('بيتحفظ في حسابك',
                     style: TextStyle(
-                        fontSize: 11, color: AppColors.secondaryText(context))),
+                        fontSize: 11, color: context.tokens.colours.muted)),
                 onTap: () async {
                   final AppCategory? created = await _createCategoryFromPicker();
                   if (created != null && context.mounted) {
@@ -5098,7 +5104,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               'اضغط مطوّل على البطاقة لحذفها، أو على أيقونة الحذف في قائمة الحسابات.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                  color: context.tokens.colours.muted, fontSize: 11),
             ),
           ),
           const SizedBox(height: 18),
@@ -5116,7 +5122,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Text('كل حساباتك بطاقات بنكية، ومعروضة فوق.',
-                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12)),
+                style: TextStyle(color: context.tokens.colours.muted, fontSize: 12)),
           )
         else ...[
           _sectionTitle('الحسابات والمحافظ المرتبطة'),
@@ -5132,7 +5138,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: context.tokens.colours.surface,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -5154,7 +5160,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: AppColors.secondaryText(context),
+                              color: context.tokens.colours.muted,
                               fontSize: 11),
                         ),
                       ],
@@ -5183,7 +5189,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 width: 30, height: 30),
                             icon: Icon(Icons.edit_outlined,
                                 size: 18,
-                                color: AppColors.secondaryText(context)),
+                                color: context.tokens.colours.muted),
                             onPressed: () => _showEditAccountDialog(acc),
                           ),
                           IconButton(
@@ -5194,7 +5200,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             constraints: const BoxConstraints.tightFor(
                                 width: 30, height: 30),
                             icon: Icon(Icons.delete_outline,
-                                size: 18, color: AppColors.debit(context)),
+                                size: 18, color: context.tokens.colours.debit),
                             onPressed: () => _confirmDeleteAccount(acc),
                           ),
                         ],
@@ -5212,17 +5218,17 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(height: 4),
           Text('أرقامها اتغيرت، ومعاملاتها القديمة محفوظة عليها.',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11)),
+                  color: context.tokens.colours.muted, fontSize: 11)),
           const SizedBox(height: 10),
           ...closedAccounts.map((acc) {
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: context.tokens.colours.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                    color: AppColors.secondaryText(context).withOpacity(0.25)),
+                    color: context.tokens.colours.muted.withOpacity(0.25)),
               ),
               child: Row(
                 children: [
@@ -5238,7 +5244,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                         const SizedBox(height: 2),
                         Text('مقفول — معاملاته محفوظة',
                             style: TextStyle(
-                                color: AppColors.secondaryText(context),
+                                color: context.tokens.colours.muted,
                                 fontSize: 11)),
                       ],
                     ),
@@ -5250,7 +5256,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     constraints:
                         const BoxConstraints.tightFor(width: 32, height: 32),
                     icon: Icon(Icons.delete_outline,
-                        size: 20, color: AppColors.debit(context)),
+                        size: 20, color: context.tokens.colours.debit),
                     onPressed: () => _confirmDeleteAccount(acc),
                   ),
                 ],
@@ -5289,7 +5295,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(context.tokens.shape.cardRadius),
         boxShadow: shadow
             ? [
                 BoxShadow(
@@ -5305,7 +5311,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       // ما يبلعش أي لمسة موجّهة للكارت. الكارت اللي ورا (bare) بياخده كمان:
       // طرفه اللي بيبان جزء من كارت.
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(context.tokens.shape.cardRadius),
         child: Stack(
           children: <Widget>[
             Positioned.fill(
@@ -5445,7 +5451,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         color: bankLogoPlateColor(number, dark: isDark),
         borderRadius: BorderRadius.circular(size * 0.28),
         border: Border.all(
-            color: AppColors.secondaryText(context).withOpacity(0.18)),
+            color: context.tokens.colours.muted.withOpacity(0.18)),
       ),
       child: BankLogoBadge(
         number: number,
@@ -5563,7 +5569,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       decoration: BoxDecoration(
                         color: i == index
                             ? const Color(0xFF10B981)
-                            : AppColors.secondaryText(context)
+                            : context.tokens.colours.muted
                                 .withOpacity(0.35),
                         borderRadius: BorderRadius.circular(3),
                       ),
