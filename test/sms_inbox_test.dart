@@ -25,11 +25,23 @@ void main() {
     expect(got.first.parts, 1);
   });
 
-  test('drops a torn last line instead of throwing', () {
+  test('rejects a torn last line so the caller cannot acknowledge the batch', () {
     final String jsonl = '${_line('CIB', 'رسالة كاملة')}\n{"sender":"NBE","body":"ناق';
-    final List<InboxSms> got = parseInbox(jsonl);
-    expect(got.length, 1);
-    expect(got.single.body, 'رسالة كاملة');
+    expect(() => parseInbox(jsonl), throwsFormatException);
+  });
+
+  test('rejects a malformed complete line instead of silently dropping it', () {
+    final String jsonl = '${_line('CIB', 'رسالة كاملة')}\nnot-json\n';
+    expect(() => parseInbox(jsonl), throwsFormatException);
+  });
+
+  test('rejects a valid JSON value that is not an object', () {
+    expect(() => parseInbox('[]\n'), throwsFormatException);
+  });
+
+  test('accepts a complete final JSON record without a trailing newline', () {
+    final List<InboxSms> got = parseInbox(_line('CIB', 'رسالة مكتملة'));
+    expect(got.single.body, 'رسالة مكتملة');
   });
 
   test('drops empty bodies and blank lines', () {
@@ -51,6 +63,14 @@ void main() {
     final Set<String> seen = <String>{inbox[1].id};
     final List<InboxSms> fresh = newOnly(inbox, seen);
     expect(fresh.map((InboxSms s) => s.body).toList(), <String>['أ', 'ج']);
+  });
+
+  test('message identifiers are deterministic and distinguish exact bodies', () {
+    final first = parseInbox(_line('CIB', 'تم خصم 250.00')).single;
+    final same = parseInbox(_line('CIB', 'تم خصم 250.00')).single;
+    final different = parseInbox(_line('CIB', 'تم خصم 251.00')).single;
+    expect(first.id, same.id);
+    expect(first.id, isNot(different.id));
   });
 
   test('the same message written twice is imported once', () {

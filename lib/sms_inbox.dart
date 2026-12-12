@@ -23,26 +23,43 @@ class InboxSms {
   final int parts;
   final String source;
 
-  /// Stable id for de-duplication: sender + timestamp + body hash.
-  String get id => '$sender|$receivedAt|${body.hashCode}';
+  /// Deterministic id for de-duplication across app launches and platforms.
+  /// Base64url encodes the exact UTF-8 body, avoiding runtime-dependent hashes.
+  String get id => '$sender|$receivedAt|${base64Url.encode(utf8.encode(body))}';
 
   @override
   String toString() => 'InboxSms($sender, ${body.length} chars, $receivedAt)';
 }
 
-/// Parses the JSONL file. A torn last line (the app died mid-write) is dropped
-/// instead of throwing, so one bad write cannot block the whole inbox.
+/// Parses the JSONL file. A non-empty trailing fragment is treated as an
+/// integrity error: callers must not acknowledge/delete the durable batch,
+/// otherwise a torn SMS record could be silently lost.
 List<InboxSms> parseInbox(String jsonl) {
+  if (jsonl.isNotEmpty && !jsonl.endsWith('\n')) {
+    final int lastNewline = jsonl.lastIndexOf('\n');
+    final String tail = jsonl.substring(lastNewline + 1).trim();
+    if (tail.isNotEmpty) {
+      try {
+        final Object? decoded = json.decode(tail);
+        if (decoded is! Map<String, dynamic>) {
+          throw const FormatException('Incomplete SMS inbox tail');
+        }
+      } on FormatException {
+        throw const FormatException('Incomplete SMS inbox tail; batch retained');
+      }
+    }
+  }
   final List<InboxSms> out = <InboxSms>[];
   for (final String raw in const LineSplitter().convert(jsonl)) {
     final String line = raw.trim();
-    if (line.isEmpty || !line.startsWith('{') || !line.endsWith('}')) {
-      continue;
+    if (line.isEmpty) continue;
+    if (!line.startsWith('{') || !line.endsWith('}')) {
+      throw const FormatException('Malformed SMS inbox record; batch retained');
     }
     try {
       final Object? decoded = json.decode(line);
       if (decoded is! Map<String, dynamic>) {
-        continue;
+        throw const FormatException('SMS inbox record must be a JSON object');
       }
       final String body = (decoded['body'] as String?) ?? '';
       if (body.isEmpty) {
@@ -55,9 +72,10 @@ List<InboxSms> parseInbox(String jsonl) {
         parts: (decoded['parts'] as num?)?.toInt() ?? 1,
         source: (decoded['source'] as String?) ?? 'sms_receiver',
       ));
-    } catch (_) {
-      // A malformed or partially written row must not block later messages.
-      continue;
+    } on FormatException {
+      rethrow;
+    } catch (error) {
+      throw FormatException('Invalid SMS inbox record; batch retained: $error');
     }
   }
   return out;

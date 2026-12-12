@@ -2,7 +2,7 @@ name: emulator-ubuntu
 on:
   workflow_dispatch:
   push:
-    branches: [fix/financial-integrity-p0]
+    branches: [fix/financial-integrity-p0, 'work/checklist-*']
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -18,6 +18,11 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
           ls -l /dev/kvm
+
+      - name: Install test fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-dejavu-core
 
       - name: Free disk space
         run: |
@@ -55,20 +60,32 @@ jobs:
           flutter --version
           flutter pub get
 
-      - name: Flutter test
+      # This job exists to install the APK, run the integration test and
+      # capture screenshots. Unit suites run in their own workflow and gate
+      # there, so a red unit test must not stop the emulator from starting.
+      - name: Focused parser tests
         run: |
-          set -euo pipefail
-          {
-            echo "## flutter test"
-            echo '```'
-            flutter test --reporter expanded 2>&1 | tee /tmp/flutter-test.log | tail -100
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          set -euxo pipefail
+          flutter test test/bank_formats_test.dart --reporter expanded
+          flutter test test/financial_integrity_test.dart --reporter expanded
+          flutter test test/database_migration_test.dart --reporter expanded
+          flutter test test/parser_accuracy_test.dart --reporter expanded
+
+      - name: Full Flutter test suite
+        run: |
+          set -euxo pipefail
+          flutter test --reporter expanded
+
+      - name: Android SMS inbox unit tests
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build release APK
+        if: always()
         run: flutter build apk --release
 
       - name: Show APK
+        if: always()
         run: |
           ls -l build/app/outputs/flutter-apk/
           sha256sum build/app/outputs/flutter-apk/app-release.apk || true
@@ -83,6 +100,7 @@ jobs:
           retention-days: 1
 
       - name: Host facts
+        if: always()
         run: |
           {
             echo "## host"
@@ -98,6 +116,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Emulator steps
+        if: always()
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -115,12 +134,13 @@ jobs:
 
       - name: Post-emulator diagnostics
         if: always()
+        timeout-minutes: 10
         run: |
           {
             echo "## post-emulator diagnostics"
             echo '```'
-            adb devices 2>&1 || true
-            adb shell getprop sys.boot_completed 2>&1 || true
+            timeout 60 adb devices 2>&1 || true
+            timeout 60 adb shell getprop sys.boot_completed 2>&1 || true
             ls -la "$RUNNER_TEMP" 2>&1 | head -40
             find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' -printf '%p %s bytes\n' 2>&1 | head -20
             for f in $(find "$RUNNER_TEMP" -maxdepth 4 -name '*.log' 2>/dev/null | head -4); do
@@ -129,6 +149,30 @@ jobs:
             done
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Capture final emulator diagnostics
+        if: always()
+        timeout-minutes: 10
+        run: |
+          mkdir -p diagnostics
+          {
+            echo "utc=$(date -u +%FT%TZ)"
+            echo "runner_temp=$RUNNER_TEMP"
+            timeout 60 adb devices -l 2>&1 || true
+            timeout 60 adb shell getprop sys.boot_completed 2>&1 || true
+            timeout 60 adb shell pidof com.example.smart_bank_tracker_egypt 2>&1 || true
+            timeout 120 adb logcat -d -v threadtime 2>&1 | tail -n 12000 || true
+            find logs shots -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>&1 || true
+          } > diagnostics/final-emulator-diagnostics.txt
+
+      - name: Upload diagnostic bundle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-diagnostics
+          path: diagnostics/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload screenshots
         if: always()
@@ -141,6 +185,7 @@ jobs:
 
       - name: Trim logs
         if: always()
+        timeout-minutes: 5
         run: bash .github/scripts/trim-logs.sh logs
 
       - name: Upload logs
