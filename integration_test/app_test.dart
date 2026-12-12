@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
@@ -51,17 +53,53 @@ Future<void> expectTextsEventually(
   bool Function(List<String> texts) condition, {
   Duration timeout = const Duration(seconds: 30),
   required String what,
+  Future<String> Function()? onTimeoutDetails,
 }) async {
   final Stopwatch elapsed = Stopwatch()..start();
   while (elapsed.elapsed < timeout) {
     if (condition(visibleTexts(tester))) return;
     await tester.pump(const Duration(milliseconds: 200));
   }
+  final List<String> seen = visibleTexts(tester);
+  if (condition(seen)) return;
+  final String details =
+      onTimeoutDetails == null ? '' : '\n${await onTimeoutDetails()}';
   expect(
-    condition(visibleTexts(tester)),
+    false,
     isTrue,
-    reason: 'waited ${timeout.inSeconds}s and the message never appeared: $what',
+    reason: 'waited ${timeout.inSeconds}s and the message never appeared: $what'
+        '\nvisible texts (${seen.length}): ${seen.join(' | ')}$details',
   );
+}
+
+/// Polls the database until [condition] holds, then asserts it.
+///
+/// The home list is a lazy ListView, so a row that exists in the database may
+/// not be built into the widget tree at all. Import is proved on the stored
+/// row - amount equality and the merchant field - not on a substring of a
+/// rendered text.
+Future<void> expectTransactionsEventually(
+  WidgetTester tester,
+  bool Function(List<Map<String, dynamic>> rows) condition, {
+  Duration timeout = const Duration(seconds: 30),
+  required String what,
+}) async {
+  final Stopwatch elapsed = Stopwatch()..start();
+  while (elapsed.elapsed < timeout) {
+    final List<Map<String, dynamic>> rows =
+        await app.DatabaseService.instance.getTransactions();
+    if (condition(rows)) return;
+    await tester.pump(const Duration(milliseconds: 250));
+  }
+  final List<Map<String, dynamic>> rows =
+      await app.DatabaseService.instance.getTransactions();
+  final String sample = rows
+      .take(5)
+      .map((Map<String, dynamic> r) => '${r['title']}|${r['amount']}')
+      .join(' ; ');
+  expect(condition(rows), isTrue,
+      reason: 'waited ${timeout.inSeconds}s and the row never appeared: $what'
+          '\nrows (${rows.length}): $sample');
 }
 
 Future<void> startApp(WidgetTester tester) async {
@@ -306,11 +344,15 @@ void main() {
     // and startup also catches up from the system inbox, which is the only
     // path left once the app was force-stopped or the database was cleared.
     // Both run after the first frame, so wait for the result.
-    await expectTextsEventually(
+    //
+    // "أحدث المعاملات التلقائية" on the home tab is where a transaction's
+    // title and amount are rendered (main.dart _buildHomeTab), so the list is
+    // read there; the wallet tab shows accounts and cards, not transactions.
+    await expectTransactionsEventually(
       tester,
-      (List<String> texts) =>
-          texts.any((String x) => x.contains('250')) &&
-          texts.any((String x) => x.contains('CARREFOUR')),
+      (List<Map<String, dynamic>> rows) => rows.any((Map<String, dynamic> r) =>
+          (r['amount'] as num?)?.toDouble() == 250.0 &&
+          (r['title'] as String?)?.toUpperCase().contains('CARREFOUR') == true),
       what: 'the injected CIB 250.00 EGP CARREFOUR SMS was never imported',
     );
     final before = visibleTexts(tester);
@@ -445,4 +487,37 @@ void main() {
     expect(storedDebits, debits);
     expect((await db.getAccounts()).single['balance'], 5000.0);
   }, timeout: const Timeout(Duration(minutes: 6)));
+  // The case the user hits: the app is open, a bank message arrives, and the
+  // transaction must appear without the user leaving the app or restarting it.
+  // The record is written straight into the receiver's queue, which is exactly
+  // what SmsReceiver does before it emits on the queue channel.
+  testWidgets('a record queued while the app is open is imported without a restart',
+      (tester) async {
+    await startApp(tester);
+
+    const MethodChannel channel = MethodChannel('smart_wallet/sms_inbox');
+    final String? queuePath = await channel.invokeMethod<String>('inboxPath');
+    expect(queuePath, isNotNull, reason: 'the queue path must be available');
+
+    final File queue = File(queuePath!);
+    final String record = jsonEncode(<String, Object>{
+      'sender': 'CIB',
+      'body': 'تم خصم مبلغ 375.50 EGP من بطاقتك المنتهية بـ 6520 لدى METRO. '
+          'الرصيد المتاح 4374.50 EGP',
+      'received_at': DateTime.now().toIso8601String(),
+      'parts': 1,
+      'source': 'sms_receiver',
+    });
+    queue.writeAsStringSync('$record\n', mode: FileMode.append, flush: true);
+    print('QUEUED_WHILE_OPEN >>> $queuePath');
+
+    // No lifecycle change and no restart: the app has to pick it up itself.
+    await expectTransactionsEventually(
+      tester,
+      (List<Map<String, dynamic>> rows) => rows.any((Map<String, dynamic> r) =>
+          (r['amount'] as num?)?.toDouble() == 375.5 &&
+          (r['title'] as String?)?.toUpperCase().contains('METRO') == true),
+      what: 'the SMS queued while the app was open was never imported',
+    );
+  });
 }

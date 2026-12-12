@@ -31,6 +31,13 @@ class InboxSms {
   String toString() => 'InboxSms($sender, ${body.length} chars, $receivedAt)';
 }
 
+/// What happened to one queued record when it was imported.
+///
+/// The queue needs to tell these apart: a duplicate is safe to drop, a record
+/// the importer could not read is not. Acknowledging a rejected record would
+/// delete the only copy of a bank message, so the batch stays on disk instead.
+enum InboxImportOutcome { saved, duplicate, rejected }
+
 /// Parses the JSONL file. A non-empty trailing fragment is treated as an
 /// integrity error: callers must not acknowledge/delete the durable batch,
 /// otherwise a torn SMS record could be silently lost.
@@ -100,6 +107,7 @@ class InboxDrainResult {
     this.batches = 0,
     this.error,
     this.stoppedOnAckFailure = false,
+    this.rejected = const <InboxSms>[],
   });
 
   /// Records the importer reported as new.
@@ -113,6 +121,13 @@ class InboxDrainResult {
 
   /// True when the pass stopped because the batch could not be acknowledged.
   final bool stoppedOnAckFailure;
+
+  /// Records the importer rejected. The batch holding them is never
+  /// acknowledged, so they stay on disk for a retry or a manual fix.
+  final List<InboxSms> rejected;
+
+  /// True when a record in the batch could not be imported.
+  bool get hasRejected => rejected.isNotEmpty;
 
   /// True when the queue was drained without an error.
   bool get isClean => error == null && !stoppedOnAckFailure;
@@ -134,7 +149,7 @@ class InboxDrainResult {
 Future<InboxDrainResult> drainInbox({
   required Future<String?> Function() take,
   required Future<bool> Function() acknowledge,
-  required Future<bool> Function(InboxSms sms) importSms,
+  required Future<InboxImportOutcome> Function(InboxSms sms) importSms,
   int maxBatches = 100,
 }) async {
   var saved = 0;
@@ -157,15 +172,32 @@ Future<InboxDrainResult> drainInbox({
       return InboxDrainResult(saved: saved, batches: batches, error: error);
     }
     batches++;
+    final List<InboxSms> rejected = <InboxSms>[];
     for (final InboxSms message in messages) {
+      final InboxImportOutcome outcome;
       try {
-        if (await importSms(message)) {
-          saved++;
-        }
+        outcome = await importSms(message);
       } catch (error) {
         // Do not acknowledge a batch that was only partly imported.
         return InboxDrainResult(saved: saved, batches: batches, error: error);
       }
+      switch (outcome) {
+        case InboxImportOutcome.saved:
+          saved++;
+        case InboxImportOutcome.duplicate:
+          break;
+        case InboxImportOutcome.rejected:
+          rejected.add(message);
+      }
+    }
+    if (rejected.isNotEmpty) {
+      // Keep the whole batch: acknowledging it would delete the only copy of a
+      // message the importer could not read.
+      return InboxDrainResult(
+        saved: saved,
+        batches: batches,
+        rejected: rejected,
+      );
     }
     final bool acknowledged;
     try {
