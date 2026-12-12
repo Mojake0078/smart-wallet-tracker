@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'money_format.dart';
-import 'transfer_rules.dart';
+import 'spending.dart';
+
+// نفس دالة الاسترداد من spending.dart، متصدّرة هنا عشان كل اللي كان
+// بيستوردها من الملف ده يفضل شغال.
+export 'spending.dart' show isRefundCredit;
 
 /// أسماء الشهور بالعربي، من يناير (0) لديسمبر (11).
 const List<String> kArabicMonths = <String>[
@@ -19,17 +23,6 @@ const List<String> kArabicMonths = <String>[
   'ديسمبر',
 ];
 
-/// الحركات الداخلة اللي بترجّع فلوس اتصرفت قبل كده (استرداد، كاش باك،
-/// إلغاء تفويض). دي مش دخل جديد، فبتتخصم من مصروف الشهر بدل ما تتضاف للدخل.
-bool isRefundCredit(Map<String, dynamic> tx) {
-  if (tx['type'] != 'credit') return false;
-  final text = '${tx['title'] ?? ''} ${tx['raw_sms'] ?? ''}'.toLowerCase();
-  return RegExp(
-    r'(استرداد|رد مبلغ|لقد تم رد|تم رد|كاش باك|cashback|refund|reversal|'
-    r'إلغاء تفويض|credited back|refund alert)',
-  ).hasMatch(text);
-}
-
 /// إجمالي شهر واحد: الدخل، والمصروف قبل الاسترداد، والاسترداد، والصافي.
 class MonthTotal {
   const MonthTotal(this.month, this.income, this.expenseGross, this.refund);
@@ -37,16 +30,16 @@ class MonthTotal {
   /// أول يوم في الشهر.
   final DateTime month;
 
-  /// الوارد اللي مش استرداد (راتب، تحويل وارد، إيداع، شيك).
+  /// الوارد اللي مش استرداد ومش حركة محايدة: راتب وإيداع وتحويل من حد تاني.
   final double income;
 
-  /// المصروف قبل خصم الاسترداد — ده اللي بيتعرض في سطر «المصروف».
+  /// إجمالي خصومات الشهر قبل خصم الاسترداد، من غير الحركات المحايدة.
   final double expenseGross;
 
   /// الاسترداد والكاش باك اللي رجع في الشهر.
   final double refund;
 
-  /// الصافي = الدخل − المصروف + الاسترداد.
+  /// الصافي = الدخل − المصروف + الاسترداد. الاسترداد مش دخل، هو مصروف رجع.
   double get net => income - expenseGross + refund;
 
   /// شهر مفيهوش أي حركة مسجّلة، وده مش زي شهر صافي صفر.
@@ -66,43 +59,21 @@ List<MonthTotal> monthlyTotals(
   DateTime? now,
 }) {
   final today = now ?? DateTime.now();
-  final income = <DateTime, double>{};
-  final expense = <DateTime, double>{};
-  final refund = <DateTime, double>{};
-  final order = <DateTime>[];
+  // كل شهر بيتحسب بنفس دوال spending.dart اللي صفحة التحليلات بتقرا منها،
+  // فما فيش قاعدة تانية هنا ممكن تتفرّع عنها وتخلي رقمين لنفس الحاجة.
+  // ورسالة اتستوردت متأخر (مزامنة الصندوق) بتفضل في شهرها، عشان وقت الحركة
+  // هو اللي بيحدد الشهر مش وقت الاستيراد.
+  final List<MonthTotal> totals = <MonthTotal>[];
   for (var i = months - 1; i >= 0; i--) {
     final m = DateTime(today.year, today.month - i);
-    income[m] = 0;
-    expense[m] = 0;
-    refund[m] = 0;
-    order.add(m);
+    totals.add(MonthTotal(
+      m,
+      monthIncome(transactions, now: m),
+      monthSpending(transactions, now: m),
+      monthRefund(transactions, now: m),
+    ));
   }
-  for (final tx in transactions) {
-    // A move between his own accounts is neutral: it is neither income nor
-    // spending, so it never lands in a month total.
-    if (isNeutralTransfer(tx)) continue;
-    // A message imported later (inbox sync) still belongs to the month it
-    // happened in, so the event time wins over the import time.
-    final raw = tx['received_at'] ?? tx['created_at'];
-    if (raw == null) continue;
-    final when = DateTime.tryParse(raw.toString());
-    if (when == null) continue;
-    final key = DateTime(when.year, when.month);
-    if (!income.containsKey(key)) continue;
-    final amount = (tx['amount'] as num?)?.toDouble() ?? 0;
-    if (tx['type'] == 'credit') {
-      if (isRefundCredit(tx)) {
-        refund[key] = refund[key]! + amount;
-      } else {
-        income[key] = income[key]! + amount;
-      }
-    } else if (tx['type'] == 'debit') {
-      expense[key] = expense[key]! + amount;
-    }
-  }
-  return order
-      .map((m) => MonthTotal(m, income[m]!, expense[m]!, refund[m]!))
-      .toList();
+  return totals;
 }
 
 /// حصص فئات المصروف في شهر واحد، للدايرة اللي في الرئيسية.
