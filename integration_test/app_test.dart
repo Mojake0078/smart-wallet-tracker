@@ -108,7 +108,7 @@ Future<void> startApp(WidgetTester tester) async {
   await settle(tester);
   await pumpUntil(
     tester,
-    () => find.byTooltip('مزامنة رسائل SMS').evaluate().isNotEmpty,
+    () => find.byTooltip('استيراد من الرسايل القديمة').evaluate().isNotEmpty,
     timeout: const Duration(seconds: 45),
   );
 }
@@ -341,8 +341,10 @@ void main() {
     // The emulator script injects the test SMS after installing the APK. The
     // app must end up with that transaction whichever way it arrives: the
     // receiver writes the durable JSONL queue when the broadcast reaches it,
-    // and startup also catches up from the system inbox, which is the only
-    // path left once the app was force-stopped or the database was cleared.
+    // and startup also catches up from the system inbox for messages newer
+    // than the last import, which is the only path left once the app was
+    // force-stopped. Older inbox messages are not imported on launch any
+    // more; the button below is what fetches them.
     // Both run after the first frame, so wait for the result.
     //
     // "أحدث المعاملات التلقائية" on the home tab is where a transaction's
@@ -359,18 +361,24 @@ void main() {
     print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
 
     print('STAGE tap-sync');
-    expect(find.byTooltip('مزامنة رسائل SMS'), findsOneWidget);
-    await tester.tap(find.byTooltip('مزامنة رسائل SMS'));
+    expect(find.byTooltip('استيراد من الرسايل القديمة'), findsOneWidget);
+    await tester.tap(find.byTooltip('استيراد من الرسايل القديمة'));
+    await settle(tester);
+    // الاستيراد القديم بقى بدوسة تأكيد واحدة: الزر بيفتح سؤال، و«استيراد»
+    // هي اللي بتبدأ القراءة.
+    expect(find.text('استيراد'), findsOneWidget,
+        reason: 'the old-messages button must ask before importing the archive');
+    await tester.tap(find.text('استيراد'));
     await expectTextsEventually(
       tester,
-      (List<String> texts) => texts.any((String x) => x.contains('تمت مزامنة')),
+      (List<String> texts) => texts.any((String x) => x.contains('تم استيراد')),
       timeout: const Duration(seconds: 90),
-      what: 'the sync button never reported a completed sync',
+      what: 'the old-messages import never reported a completed import',
     );
     await settle(tester);
     final after = visibleTexts(tester);
     print('SYNC_AFTER >>> ${after.join(' || ')}');
-    expect(after.any((x) => x.contains('تمت مزامنة')), isTrue);
+    expect(after.any((x) => x.contains('تم استيراد')), isTrue);
     await shot(binding, '06-after-sync', tester: tester);
 
     print('STAGE tap-wallet');
