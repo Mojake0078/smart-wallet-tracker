@@ -26,6 +26,9 @@ class ThemePicker extends StatelessWidget {
       children: <Widget>[
         for (final ThemePickerEntry entry in themePickerEntries(brightness))
           _ThemeTile(
+            // مفتاح لكل ثيم: اختبار الجهاز بيدوس عليه بالاسم، ومحتاجش
+            // يخمّن مكانه في الشجرة.
+            key: Key('theme-tile-${entry.id.name}'),
             entry: entry,
             tokens: tokensFor(entry.id, brightness),
             selected: entry.id == selected,
@@ -39,6 +42,7 @@ class ThemePicker extends StatelessWidget {
 
 class _ThemeTile extends StatelessWidget {
   const _ThemeTile({
+    super.key,
     required this.entry,
     required this.tokens,
     required this.selected,
