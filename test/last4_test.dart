@@ -3,6 +3,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/last4.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/review_queue.dart';
+import 'package:smart_bank_tracker_egypt/sms_reader_v2.dart' show SmsReaderV2;
+
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'db_isolation.dart';
 
@@ -98,4 +101,91 @@ void main() {
           isNotNull);
     });
   });
+
+  group('maskedTailLast4', () {
+    test('the four digits after the last mask run', () {
+      expect(maskedTailLast4('1234XXXXXXX3091'), '3091');
+      expect(maskedTailLast4('****6520'), '6520');
+      expect(maskedTailLast4('بطاقتك XXX-4456'), '4456');
+      expect(maskedTailLast4('حسابك # ******3091'), '3091');
+      expect(maskedTailLast4('المنتهي بـ ********1234'), '1234');
+      expect(maskedTailLast4('**8765 من CIB'), '8765');
+    });
+
+    test('not exactly four digits after the last mask is null, not a guess', () {
+      expect(maskedTailLast4('101XX58XXX01'), isNull,
+          reason: 'آخر قناع وراه رقمين: الرقم مش معروف، ومانخمّنش');
+      expect(maskedTailLast4('667XXX67XXX07'), isNull);
+      expect(maskedTailLast4('987XXX76XXX06'), isNull);
+      expect(maskedTailLast4('XXX005'), isNull);
+      expect(maskedTailLast4('XXX 12345'), isNull,
+          reason: 'خمسة أرقام بعد القناع مش آخر أربعة');
+      expect(maskedTailLast4('1234'), isNull, reason: 'مفيش قناع أصلاً');
+    });
+
+    test('a mask anywhere means the mask decides', () {
+      expect(hasMaskedTail('1234XXXXXXX3091'), isTrue);
+      expect(hasMaskedTail('1234'), isFalse);
+      expect(hasMaskedTail('رقم 6520'), isFalse);
+      expect(hasMaskedTail('سعر 12..13'), isFalse,
+          reason: 'نقطتين في نص عادي مش قناع');
+      expect(hasMaskedTail('بطاقة ...7655'), isTrue);
+    });
+  });
+
+  group('the parsers read the masked tail, not the leading digits', () {
+    const String masked =
+        'تم خصم مبلغ 250.00 جم من بطاقتك 1234XXXXXXX3091 لدى CARREFOUR. الرصيد المتاح 4,750.00 جم';
+
+    test('EgyptSmsParser (the import path)', () {
+      expect(app.EgyptSmsParser.parse('CIB', masked)?.last4Digits, '3091');
+    });
+
+    test('SmsReaderV2', () {
+      expect(SmsReaderV2.parse('CIB', masked)?.last4Digits, '3091');
+    });
+
+    test('the review queue prefill', () {
+      final ReviewPrefill p = prefillFromReviewMessage(masked);
+      expect(p.last4, '3091');
+    });
+
+    test('a mask with only two digits after it pre-fills nothing', () {
+      final ReviewPrefill p = prefillFromReviewMessage(
+          'تم خصم مبلغ 250.00 جم من حسابك 101XX58XXX01 بتاريخ 10/12/2026');
+      expect(p.last4, isNull);
+    });
+
+    test('an unmasked tail still comes from its keyword', () {
+      expect(
+          app.EgyptSmsParser.parse('NBE',
+                  'تم خصم 250.00 جم من بطاقة الائتمان رقم 6520 عند CARREFOUR يوم 10/12/2026. المتاح 4750.00')
+              ?.last4Digits,
+          '6520');
+    });
+
+    test('the transaction lands on the 3091 account and moves its balance', () async {
+      await db.addAccount(
+          bankName: 'CIB',
+          accountType: 'credit_card',
+          last4: '3091',
+          initialBalance: 48759.50);
+      await db.addAccount(
+          bankName: 'CIB',
+          accountType: 'credit_card',
+          last4: '1234',
+          initialBalance: 1000.00);
+      expect(await db.processIncomingSms('CIB', masked), isTrue);
+      final List<Map<String, dynamic>> accounts = await db.getAccounts();
+      final Map<String, dynamic> right =
+          accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '3091');
+      final Map<String, dynamic> other =
+          accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '1234');
+      expect((right['balance'] as num).toDouble(), 48509.50,
+          reason: 'الرصيد بيتحرك على صاحب 3091');
+      expect((other['balance'] as num).toDouble(), 1000.00,
+          reason: 'حساب 1234 مايتلمسش');
+    });
+  });
+
 }
