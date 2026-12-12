@@ -1298,6 +1298,21 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     Iterable<Map<String, Object?>> accounts,
   ) {
     final open = accounts.where((account) => account['closed_at'] == null);
+    // هوية المرسل من نفس السجل اللي البادچ بيتحسب منه. الجدول واحد، فمستحيل
+    // الصف يعرض «NBE» والقاعدة ترفض الربط لأنه مش عارف إن المرسل هو نفسه.
+    final BankEntry? senderBank = bankEntryFor(sender);
+    bool sameBank(Map<String, Object?> account) {
+      final BankEntry? accountBank =
+          bankEntryFor('${account['bank_name'] ?? ''}');
+      if (senderBank != null && accountBank != null) {
+        return senderBank.number == accountBank.number;
+      }
+      // واحد من الاتنين مش على السجل: المقارنة الحرفية بس، مفيش تخمين.
+      final String bank = (account['bank_name'] ?? '').toString().trim().toLowerCase();
+      final String senderKey = sender.trim().toLowerCase();
+      return bank.isNotEmpty && bank == senderKey;
+    }
+
     if (parsed.last4Digits != null) {
       // ذيل فيه خانة مقنّعة («X675») بيتطابق بالأرقام الظاهرة: أي حساب
       // آخره 675. الذيل الرقمي الكامل («6520») بيفضل مطابقة أربع أرقام
@@ -1308,68 +1323,17 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         final String stored = normalizeLast4('${a['last4']}');
         if (!maskedTail) return stored == parsed.last4Digits;
         return visibleTail.length >= 3 && stored.endsWith(visibleTail);
-      });
-      final senderKey = sender.trim().toLowerCase();
-      final bankMatches = matches.where((account) {
-        final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-        bool hasWords(String value, String words) =>
-            RegExp('(^|[^a-z])${RegExp.escape(words)}([^a-z]|\$)')
-                .hasMatch(value);
-        bool hasAlias(String alias) => hasWords(senderKey, alias);
-        if (hasAlias('nbe') ||
-            hasAlias('national bank') ||
-            senderKey.contains('البنك الأهلي') ||
-            senderKey.contains('البنك الاهلي')) {
-          // The Egyptian and Kuwaiti Al Ahli banks are different institutions.
-          if (bankEntryFor(sender)?.number == 18) {
-            return bankEntryFor(bank)?.number == 18;
-          }
-          final entry = bankEntryFor(bank);
-          if (entry != null) return entry.number == 2;
-          return hasWords(bank, 'nbe') ||
-              hasWords(bank, 'national bank') ||
-              bank == 'البنك الأهلي' ||
-              bank == 'البنك الاهلي';
-        }
-        if (hasAlias('cib') ||
-            senderKey.contains('commercial international') ||
-            senderKey.contains('التجاري الدولي')) {
-          return bank.contains('cib') ||
-              bank.contains('commercial international') ||
-              bank.contains('التجاري الدولي');
-        }
-        if (senderKey.contains('banque misr') ||
-            senderKey.contains('bank misr') ||
-            senderKey.contains('banquemisr') ||
-            senderKey.contains('bankmisr') ||
-            hasAlias('bm')) {
-          return bank == 'bm' ||
-              bank.contains('banque misr') ||
-              bank.contains('bank misr') ||
-              bank.contains('بنك مصر') ||
-              bank == 'مصر';
-        }
-        if (hasAlias('qnb') || senderKey.contains('qatar national')) {
-          return bank.contains('qnb') || bank.contains('قطر');
-        }
-        if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) {
-          return bank.contains('mashreq') || bank.contains('المشرق');
-        }
-        if (bank.isEmpty || senderKey.isEmpty) return false;
-        // Unknown institutions may match only by exact sender/bank name.
-        return bank.trim() == senderKey.trim();
-      }).toList();
-      return bankMatches.length == 1 ? bankMatches.single : null;
+      }).where(sameBank).toList();
+      return matches.length == 1 ? matches.single : null;
     }
-    if (parsed.bankCode.contains('VF-CASH') ||
-        parsed.bankCode.contains('VODAFONE')) {
+    // محفظة: المرسل محفظة على السجل، والحساب اللي عليها محفظة من نفس المحفظة.
+    if (senderBank != null && senderBank.number >= 101) {
       final wallets = open
           .where((a) {
-            final name = (a['bank_name'] ?? '').toString().toLowerCase();
-            return a['account_type'] == 'wallet' &&
-                (name.contains('فودافون') ||
-                    name.contains('vodafone') ||
-                    name.contains('vf-cash'));
+            if (a['account_type'] != 'wallet') return false;
+            final BankEntry? accountBank =
+                bankEntryFor('${a['bank_name'] ?? ''}');
+            return accountBank != null && accountBank.number == senderBank.number;
           })
           .take(2)
           .toList();
