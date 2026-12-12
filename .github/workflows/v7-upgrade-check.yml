@@ -1,0 +1,74 @@
+name: v7-upgrade-check
+# بوابة v7 — البند ٦: ترقية على جهاز فوق 1.3.0.
+#
+# Job لوحده مش جوه emulator-ubuntu.yml، عشان يبقى ممكن يفشل من غير ما يلمس
+# الـworkflow اللي الإصدار بيمشي منه. بيتشغّل بالطلب بس (workflow_dispatch).
+#
+# ليه بيبني 1.3.0 هنا: 1.3.0 بيطلب Dart ^3.12، فالـ3.24.5 بتاع الـjob التاني
+# مابيبنيش الـAPK بتاعه. وبيبنيها من التاج 1.3.0، مش من راس الفرع، عشان اللي
+# بيتثبت على الجهاز هو البناء اللي المستخدم معاه فعلاً.
+#
+# الخطوات نفسها والأسيرشنز محفوظة في tools/v7_upgrade_emulator.sh
+# وtools/v7_upgrade_check.py.
+on:
+  workflow_dispatch:
+jobs:
+  upgrade-over-1.3.0:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM (udev rule)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Flutter 3.50.3 (the SDK 1.3.0 asks for)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Build the 1.3.0 APK from the tag
+        run: |
+          set -euxo pipefail
+          git fetch --depth=1 origin refs/tags/1.3.0
+          git worktree add /tmp/v130 FETCH_HEAD
+          cd /tmp/v130
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/old-1.3.0.apk"
+          sha256sum "$GITHUB_WORKSPACE/old-1.3.0.apk"
+      - name: Build the merged APK
+        run: |
+          set -euxo pipefail
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk "$GITHUB_WORKSPACE/new-v7.apk"
+          sha256sum "$GITHUB_WORKSPACE/new-v7.apk"
+      - name: Emulator upgrade over 1.3.0
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 2048M
+          cores: 2
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
+          script: bash tools/v7_upgrade_emulator.sh
+      - name: Upload upgrade diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-over-1.3.0
+          path: logs/upgrade/
+          if-no-files-found: warn
+          retention-days: 7
