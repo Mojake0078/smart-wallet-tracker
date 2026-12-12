@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'shot_helper.dart';
 
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
@@ -47,15 +48,7 @@ void _expectTransactionOnScreen() {
       reason: 'المعاملة مش على الشاشة: البيانات اختفت قبل اللقطة');
 }
 
-Future<void> _shot(WidgetTester tester, String path) async {
-  // مع --update-goldens بيتكتب الملف؛ من غيره (أو لو الملف مش موجود) اللقطة
-  // بتتخطى بدل ما تفشّل باقي السويت.
-  try {
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
-  } catch (e) {
-    debugPrint('SHOT_SKIPPED >>> $path');
-  }
-}
+Future<void> _shot(WidgetTester tester, String path) => captureShot(tester, path);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

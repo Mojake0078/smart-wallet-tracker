@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/sheet_designs.dart';
+import 'shot_helper.dart';
 
 Future<void> _loadFont(String path, String family) async {
   final bytes = File(path).readAsBytesSync();
@@ -16,13 +17,7 @@ Future<void> _loadFont(String path, String family) async {
   await loader.load();
 }
 
-Future<void> _shot(WidgetTester tester, String path) async {
-  try {
-    await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
-  } catch (e) {
-    debugPrint('SHOT_SKIPPED >>> $path');
-  }
-}
+Future<void> _shot(WidgetTester tester, String path) => captureShot(tester, path);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
