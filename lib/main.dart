@@ -438,6 +438,18 @@ class DatabaseService implements InboxImportStore {
     return service;
   }
 
+  /// الاختبارات اللي بتشغّل الشاشة الحقيقية بتستخدم نفس الـinstance، والـffi
+  /// بيحط ملف قاعدة البيانات في مسار واحد ثابت لكل الاختبارات. فلما سويتين
+  /// يشتغلوا في نفس الوقت (flutter test -j N) كل واحد فيهم بيمسح صفوف التاني
+  /// وهو شغال، واللقطة بتصوّر شاشة فاضية أو أرقام حد تاني. اللي بيشغّل
+  /// الشاشة بينادي الدالة دي في الأول، فكل سويت بيقعد على قاعدة في الذاكرة
+  /// لوحده ومفيش ملف مشترك خالص.
+  @visibleForTesting
+  static Future<void> useInMemoryDatabaseForTesting() async {
+    instance._database =
+        await _openAt(inMemoryDatabasePath, singleInstance: false);
+  }
+
   @visibleForTesting
   Future<void> createAccount({
     required String bankName,
