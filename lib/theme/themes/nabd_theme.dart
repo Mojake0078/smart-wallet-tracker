@@ -1,0 +1,126 @@
+// GENERATED from tokens.json by gen_dart.py — edit tokens.json, not this file.
+import 'package:flutter/material.dart';
+
+import '../app_theme_tokens.dart';
+
+/// نبض (Nabd) — اللي بيحب إحساس تطبيقات الفينتك العالمية: لون وعمق وحركة، ومش متضايق من كارت بنك جرافيك.
+class NabdTheme {
+  const NabdTheme._();
+
+  static const AppThemeTokens light = AppThemeTokens(
+    id: AppThemeId.nabd,
+    nameAr: "نبض",
+    nameEn: "Nabd",
+    suitsAr: "اللي بيحب إحساس تطبيقات الفينتك العالمية: لون وعمق وحركة، ومش متضايق من كارت بنك جرافيك.",
+    brightness: Brightness.light,
+    colours: AppColourRoles(
+      bg: Color(0xFFF1F2FB),
+      surface: Color(0xFFFFFFFF),
+      surfaceAlt: Color(0xFFEDEDF9),
+      text: Color(0xFF14141F),
+      muted: Color(0xFF5F6178),
+      primary: Color(0xFF4338CA),
+      onPrimary: Color(0xFFFFFFFF),
+      positive: Color(0xFF0A7350),
+      negative: Color(0xFFC81E45),
+      debit: Color(0xFFC81E45),
+      border: Color(0xFFE6E6F3),
+      accent: Color(0xFF4338CA),
+      cardFace: Color(0xFF0B6E49),
+      cardFaceAlt: Color(0xFF033A26),
+      onCard: Color(0xFFFFFFFF),
+      cardMuted: Color(0xFFCFE9DC),
+      cardTrack: Color(0x3DFFFFFF),
+      cardBar: Color(0xFFD8FFEA),
+      overlay: Color(0x3D000000),
+    ),
+    chart: const [Color(0xFF4338CA), Color(0xFF0A7350), Color(0xFFC2760A), Color(0xFFC81E45)],
+    type: AppTypeScale(
+      family: "Alexandria",
+      appBar: AppTextRole(size: 19, weight: 700),
+      balance: AppTextRole(size: 37, weight: 700, letterSpacing: -0.6),
+      section: AppTextRole(size: 15.5, weight: 700),
+      row: AppTextRole(size: 14.5, weight: 600),
+      meta: AppTextRole(size: 11.5, weight: 400),
+      chip: AppTextRole(size: 12, weight: 600),
+      nav: AppTextRole(size: 10.5, weight: 600),
+      cardLabel: AppTextRole(size: 10.5, weight: 500),
+      cardAmount: AppTextRole(size: 37, weight: 700, letterSpacing: -0.6),
+      badge: AppTextRole(size: 9, weight: 600),
+    ),
+    shape: AppShape(
+      cardRadius: 22, rowRadius: 18, chipRadius: 12, plateRadius: 9,
+      buttonRadius: 14, sheetRadius: 22, groupRadius: 18, borderWidth: 0,
+      shadow: AppShadow.soft, rowStyle: AppRowStyle.elevated, rowBankBorder: 0,
+    ),
+    icon: const AppIconSpec(style: AppIconStyle.filled, strokeWidth: 2.0),
+    nav: const AppNavSpec(style: AppNavStyle.pillHighlight, height: 86, background: 'surface',
+      borderTop: false, itemRadius: 26, items: 3),
+    bankCard: const BankCardSpec(face: AppCardFace.gradientGloss, pattern: AppCardPattern.none, gloss: 0.34,
+      plate: AppPlateStyle.frosted, platePlacement: 'start', usage: BankColourUsage.fullFace, rowAccent: 'none'),
+    spacing: const AppSpacing(page: 18, rowGap: 9, sectionGap: 20, rowPadX: 15, rowPadY: 13),
+    fontFallback: const ["Roboto"],
+    tabularFigures: true,
+  );
+
+  static const AppThemeTokens dark = AppThemeTokens(
+    id: AppThemeId.nabd,
+    nameAr: "نبض",
+    nameEn: "Nabd",
+    suitsAr: "اللي بيحب إحساس تطبيقات الفينتك العالمية: لون وعمق وحركة، ومش متضايق من كارت بنك جرافيك.",
+    brightness: Brightness.dark,
+    colours: AppColourRoles(
+      bg: Color(0xFF0A0A15),
+      surface: Color(0xFF15162B),
+      surfaceAlt: Color(0xFF1D1E38),
+      text: Color(0xFFF3F3FB),
+      muted: Color(0xFFA0A3BD),
+      primary: Color(0xFFA9A2FF),
+      onPrimary: Color(0xFF14103D),
+      positive: Color(0xFF3BD9A0),
+      negative: Color(0xFFFF8095),
+      debit: Color(0xFFFF8095),
+      border: Color(0xFF262742),
+      accent: Color(0xFFA9A2FF),
+      cardFace: Color(0xFF0A6343),
+      cardFaceAlt: Color(0xFF02301D),
+      onCard: Color(0xFFFFFFFF),
+      cardMuted: Color(0xFFCFE9DC),
+      cardTrack: Color(0x3DFFFFFF),
+      cardBar: Color(0xFFD8FFEA),
+      overlay: Color(0x52000000),
+    ),
+    chart: const [Color(0xFFA9A2FF), Color(0xFF3BD9A0), Color(0xFFE0B15A), Color(0xFFFF8095)],
+    type: AppTypeScale(
+      family: "Alexandria",
+      appBar: AppTextRole(size: 19, weight: 700),
+      balance: AppTextRole(size: 37, weight: 700, letterSpacing: -0.6),
+      section: AppTextRole(size: 15.5, weight: 700),
+      row: AppTextRole(size: 14.5, weight: 600),
+      meta: AppTextRole(size: 11.5, weight: 400),
+      chip: AppTextRole(size: 12, weight: 600),
+      nav: AppTextRole(size: 10.5, weight: 600),
+      cardLabel: AppTextRole(size: 10.5, weight: 500),
+      cardAmount: AppTextRole(size: 37, weight: 700, letterSpacing: -0.6),
+      badge: AppTextRole(size: 9, weight: 600),
+    ),
+    shape: AppShape(
+      cardRadius: 22, rowRadius: 18, chipRadius: 12, plateRadius: 9,
+      buttonRadius: 14, sheetRadius: 22, groupRadius: 18, borderWidth: 0,
+      shadow: AppShadow.soft, rowStyle: AppRowStyle.elevated, rowBankBorder: 0,
+    ),
+    icon: const AppIconSpec(style: AppIconStyle.filled, strokeWidth: 2.0),
+    nav: const AppNavSpec(style: AppNavStyle.pillHighlight, height: 86, background: 'surface',
+      borderTop: false, itemRadius: 26, items: 3),
+    bankCard: const BankCardSpec(face: AppCardFace.gradientGloss, pattern: AppCardPattern.none, gloss: 0.34,
+      plate: AppPlateStyle.frosted, platePlacement: 'start', usage: BankColourUsage.fullFace, rowAccent: 'none'),
+    spacing: const AppSpacing(page: 18, rowGap: 9, sectionGap: 20, rowPadX: 15, rowPadY: 13),
+    fontFallback: const ["Roboto"],
+    tabularFigures: true,
+  );
+
+  static const Map<Brightness, AppThemeTokens> all = {
+    Brightness.light: light,
+    Brightness.dark: dark,
+  };
+}

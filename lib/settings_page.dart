@@ -5,15 +5,18 @@
 // ميت.
 import 'package:flutter/material.dart';
 
-import 'app_colors.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
+import 'theme/app_theme_tokens.dart';
+import 'theme/theme_picker.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
     required this.isDarkMode,
     required this.onToggleTheme,
+    this.themeId = AppThemeId.original,
+    this.onThemeChanged,
     required this.onBackupRestore,
     required this.onImportOldSms,
     required this.onSyncAccounts,
@@ -28,6 +31,10 @@ class SettingsPage extends StatelessWidget {
 
   final bool isDarkMode;
   final VoidCallback onToggleTheme;
+
+  /// الثيم المختار. الافتراضي «الأصلي» عشان أي حد ما اختارش يفضل زي ما هو.
+  final AppThemeId themeId;
+  final ValueChanged<AppThemeId>? onThemeChanged;
   final VoidCallback onBackupRestore;
   final VoidCallback onImportOldSms;
   final VoidCallback onSyncAccounts;
@@ -101,7 +108,7 @@ class SettingsPage extends StatelessWidget {
                 child: Text('ده وقت الرجوع للتطبيق، مش وقت القفل نفسه.',
                     style: TextStyle(
                         fontSize: 11,
-                        color: AppColors.secondaryText(context))),
+                        color: context.tokens.colours.muted)),
               ),
               for (final LockTimeout timeout in LockTimeout.values)
                 ListTile(
@@ -145,14 +152,14 @@ class SettingsPage extends StatelessWidget {
                         TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
               ListTile(
-                leading: const Icon(Icons.check_circle, color: Color(0xFF10B981)),
+                leading: Icon(Icons.check_circle, color: context.tokens.colours.primary),
                 title: const Text('العربية'),
                 subtitle: const Text('لغة التطبيق الحالية'),
                 onTap: () => Navigator.pop(context),
               ),
               ListTile(
                 leading: Icon(Icons.translate,
-                    color: AppColors.secondaryText(context)),
+                    color: context.tokens.colours.muted),
                 title: const Text('English'),
                 subtitle: const Text(
                     'لسه مش متاحة — التطبيق كله عربي دلوقتي. لو عايزها، ده شغل ترجمة منفصل.'),
@@ -209,7 +216,7 @@ class SettingsPage extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(context.tokens.shape.groupRadius),
       ),
       child: Column(children: children),
     );
@@ -218,7 +225,8 @@ class SettingsPage extends StatelessWidget {
   Widget _sectionTitle(BuildContext context, String title) => Padding(
         padding: const EdgeInsets.only(right: 4, bottom: 8, top: 4),
         child: Text(title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            style: context.tokens.text(context.tokens.type.section,
+                context.tokens.colours.text)),
       );
 
   @override
@@ -239,6 +247,17 @@ class SettingsPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: <Widget>[
+        _sectionTitle(context, 'الثيم'),
+        _card(
+          context,
+          <Widget>[
+            ThemePicker(
+              selected: themeId,
+              brightness: Theme.of(context).brightness,
+              onChanged: (AppThemeId id) => onThemeChanged?.call(id),
+            ),
+          ],
+        ),
         _sectionTitle(context, 'المظهر واللغة'),
         _card(context, <Widget>[
           SwitchListTile(
@@ -249,7 +268,7 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               isDarkMode ? 'غامق دلوقتي' : 'فاتح دلوقتي',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                  color: context.tokens.colours.muted, fontSize: 11),
             ),
             onChanged: (_) => onToggleTheme(),
           ),
@@ -260,7 +279,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('اللغة'),
             subtitle: Text('العربية',
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: () => _showLanguageSheet(context),
           ),
@@ -274,7 +293,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('النسخ الاحتياطي والاسترداد'),
             subtitle: Text('حفظ نسخة في ملف، أو استعادة من ملف',
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: onBackupRestore,
           ),
@@ -287,7 +306,7 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
                 'الرسائل البنكية القديمة من صندوق الرسائل. مسح تخزين أندرويد بيتعامل كتثبيت جديد.',
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: onImportOldSms,
           ),
@@ -337,7 +356,7 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               _lockSubtitle(),
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                  color: context.tokens.colours.muted, fontSize: 11),
             ),
             onChanged: (bool value) => _toggleLock(context, value),
           ),
@@ -349,7 +368,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('يقفل بعد'),
             subtitle: Text(lock.settings.timeout.label,
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: lock.settings.enabled
                 ? () => _showLockTimeout(context)
@@ -366,7 +385,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('اتصل بينا'),
             subtitle: Text('مشكلة أو اقتراح — على GitHub Issues',
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: onContact,
           ),
@@ -377,7 +396,7 @@ class SettingsPage extends StatelessWidget {
             title: const Text('سجل الأعطال'),
             subtitle: Text('من غير أرقام حسابات ولا مبالغ ولا نص رسائل',
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: onCrashLog,
           ),
@@ -391,7 +410,7 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text('$kAppVersion ($kAppBuild)',
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+                    color: context.tokens.colours.muted, fontSize: 11)),
           ),
           const Divider(height: 1),
           ListTile(
