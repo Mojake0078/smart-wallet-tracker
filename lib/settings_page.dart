@@ -15,6 +15,7 @@ class SettingsPage extends StatelessWidget {
     required this.onToggleTheme,
     required this.onBackupRestore,
     required this.onImportOldSms,
+    required this.onSyncAccounts,
     required this.onContact,
     required this.onCrashLog,
   });
@@ -23,6 +24,7 @@ class SettingsPage extends StatelessWidget {
   final VoidCallback onToggleTheme;
   final VoidCallback onBackupRestore;
   final VoidCallback onImportOldSms;
+  final VoidCallback onSyncAccounts;
   final VoidCallback onContact;
   final VoidCallback onCrashLog;
 
@@ -179,6 +181,15 @@ class SettingsPage extends StatelessWidget {
                     color: AppColors.secondaryText(context), fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: onImportOldSms,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            key: const Key('settings-sync-accounts'),
+            leading: const Icon(Icons.sync, color: Color(0xFF10B981)),
+            title: const Text('مزامنة الحسابات'),
+            subtitle: const Text('راجع المعاملات اللي ممكن تتربط بحساباتك'),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onSyncAccounts,
           ),
         ]),
         _sectionTitle(context, 'المساعدة'),

@@ -8,6 +8,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 
+import 'account_sync.dart';
+import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
 import 'app_colors.dart';
 import 'bank_directory.dart';
@@ -325,7 +327,7 @@ class DatabaseService implements InboxImportStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 6,
+      version: 7,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -369,7 +371,9 @@ class DatabaseService implements InboxImportStore {
             source_sender TEXT,
             received_at TEXT,
             dedupe_key TEXT UNIQUE,
-            created_at TEXT NOT NULL
+            created_at TEXT NOT NULL,
+            manual_account_choice INTEGER NOT NULL DEFAULT 0,
+            sync_balance_excluded INTEGER NOT NULL DEFAULT 0
           )
         ''');
       },
@@ -395,6 +399,12 @@ class DatabaseService implements InboxImportStore {
           // ترحيل عناوين الصفوف القديمة على القاعدة الجديدة. بيشتغل مرة واحدة
           // هنا، فمستحيل يتكرر مع كل فتحة.
           await backfillOperationLabels(db);
+        }
+        if (oldVersion < 7) {
+          await db.execute('ALTER TABLE transactions ADD COLUMN '
+              'manual_account_choice INTEGER NOT NULL DEFAULT 0');
+          await db.execute('ALTER TABLE transactions ADD COLUMN '
+              'sync_balance_excluded INTEGER NOT NULL DEFAULT 0');
         }
       },
   );
@@ -778,6 +788,84 @@ class DatabaseService implements InboxImportStore {
     return outcome == InboxImportOutcome.saved;
   }
 
+  /// Conservative identity rules shared by import and account sync.
+  static Map<String, Object?>? _resolveSmsAccount(
+    String sender,
+    ParsedSmsResult parsed,
+    Iterable<Map<String, Object?>> accounts,
+  ) {
+    final open = accounts.where((account) => account['closed_at'] == null);
+    if (parsed.last4Digits != null) {
+      final matches = open.where((a) => a['last4'] == parsed.last4Digits);
+      final senderKey = sender.trim().toLowerCase();
+      final bankMatches = matches.where((account) {
+        final bank = (account['bank_name'] ?? '').toString().toLowerCase();
+        bool hasWords(String value, String words) =>
+            RegExp('(^|[^a-z])${RegExp.escape(words)}([^a-z]|\$)')
+                .hasMatch(value);
+        bool hasAlias(String alias) => hasWords(senderKey, alias);
+        if (hasAlias('nbe') ||
+            hasAlias('national bank') ||
+            senderKey.contains('البنك الأهلي') ||
+            senderKey.contains('البنك الاهلي')) {
+          // The Egyptian and Kuwaiti Al Ahli banks are different institutions.
+          if (bankEntryFor(sender)?.number == 18) {
+            return bankEntryFor(bank)?.number == 18;
+          }
+          final entry = bankEntryFor(bank);
+          if (entry != null) return entry.number == 2;
+          return hasWords(bank, 'nbe') ||
+              hasWords(bank, 'national bank') ||
+              bank == 'البنك الأهلي' ||
+              bank == 'البنك الاهلي';
+        }
+        if (hasAlias('cib') ||
+            senderKey.contains('commercial international') ||
+            senderKey.contains('التجاري الدولي')) {
+          return bank.contains('cib') ||
+              bank.contains('commercial international') ||
+              bank.contains('التجاري الدولي');
+        }
+        if (senderKey.contains('banque misr') ||
+            senderKey.contains('bank misr') ||
+            senderKey.contains('banquemisr') ||
+            senderKey.contains('bankmisr') ||
+            hasAlias('bm')) {
+          return bank == 'bm' ||
+              bank.contains('banque misr') ||
+              bank.contains('bank misr') ||
+              bank.contains('بنك مصر') ||
+              bank == 'مصر';
+        }
+        if (hasAlias('qnb') || senderKey.contains('qatar national')) {
+          return bank.contains('qnb') || bank.contains('قطر');
+        }
+        if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) {
+          return bank.contains('mashreq') || bank.contains('المشرق');
+        }
+        if (bank.isEmpty || senderKey.isEmpty) return false;
+        // Unknown institutions may match only by exact sender/bank name.
+        return bank.trim() == senderKey.trim();
+      }).toList();
+      return bankMatches.length == 1 ? bankMatches.single : null;
+    }
+    if (parsed.bankCode.contains('VF-CASH') ||
+        parsed.bankCode.contains('VODAFONE')) {
+      final wallets = open
+          .where((a) {
+            final name = (a['bank_name'] ?? '').toString().toLowerCase();
+            return a['account_type'] == 'wallet' &&
+                (name.contains('فودافون') ||
+                    name.contains('vodafone') ||
+                    name.contains('vf-cash'));
+          })
+          .take(2)
+          .toList();
+      return wallets.length == 1 ? wallets.single : null;
+    }
+    return null;
+  }
+
   /// Imports one SMS and says what happened to it.
   ///
   /// The queue has to tell a duplicate from a record it could not read: a
@@ -823,40 +911,8 @@ class DatabaseService implements InboxImportStore {
       );
       if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
 
-      Map<String, dynamic>? matchedAccount;
-      if (parsed.last4Digits != null) {
-        final matches = await txn.query('accounts',
-            where: 'last4 = ?', whereArgs: [parsed.last4Digits]);
-        final senderKey = sender.toLowerCase();
-        final bankMatches = matches.where((account) {
-          final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-          bool hasAlias(String alias) =>
-              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|\$)')
-                  .hasMatch(senderKey);
-          if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
-            return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
-          }
-          if (hasAlias('cib') || senderKey.contains('commercial international') || senderKey.contains('التجاري الدولي')) {
-            return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
-          }
-          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || hasAlias('bm')) {
-            return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('بنك مصر') || bank == 'مصر';
-          }
-          if (hasAlias('qnb') || senderKey.contains('qatar national')) return bank.contains('qnb') || bank.contains('قطر');
-          if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) return bank.contains('mashreq') || bank.contains('المشرق');
-          if (bank.isEmpty || senderKey.isEmpty) return false;
-          // Unknown institutions may match only by exact sender/bank name.
-          return bank.trim() == senderKey.trim();
-        }).toList();
-        if (bankMatches.length == 1) matchedAccount = bankMatches.first;
-      } else if (parsed.bankCode.contains('VF-CASH') ||
-          parsed.bankCode.contains('VODAFONE')) {
-        final wallets = await txn.query('accounts',
-            where: '(bank_name LIKE ? OR bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
-            whereArgs: ['%فودافون%', '%Vodafone%', '%VF-Cash%', 'wallet'], limit: 2);
-        if (wallets.length == 1) matchedAccount = wallets.first;
-      }
-      // No account suffix means no automatic balance mutation: do not guess.
+      final matchedAccount =
+          _resolveSmsAccount(sender, parsed, await txn.query('accounts'));
 
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
@@ -896,6 +952,147 @@ class DatabaseService implements InboxImportStore {
       return txId > 0
           ? InboxImportOutcome.saved
           : InboxImportOutcome.rejected;
+    });
+  }
+
+  Future<AccountSyncPreview> previewAccountSync() async {
+    final db = await database;
+    return db.transaction(_planAccountSync);
+  }
+
+  Future<AccountSyncPreview> _planAccountSync(Transaction db) async {
+    final accounts = await db.query('accounts', orderBy: 'id');
+    final rows = await db.query('transactions',
+        columns: [
+          'id',
+          'account_id',
+          'source_sender',
+          'raw_sms',
+          'type',
+          'amount',
+          'manual_account_choice',
+          'sync_balance_excluded'
+        ],
+        orderBy: 'id');
+    final links = <int, int>{};
+    final totals = <int, double>{};
+    final deltas = <int, double>{};
+    final counts = <int, int>{};
+    for (final row in rows) {
+      final effect = balanceEffectOf(
+          row['type'] as String, (row['amount'] as num).toDouble());
+      final existingId = row['account_id'] as int?;
+      if (existingId != null) {
+        totals.update(existingId, (value) => value + effect,
+            ifAbsent: () => effect);
+        continue;
+      }
+      if (row['manual_account_choice'] == 1 ||
+          row['sync_balance_excluded'] == 1) {
+        continue;
+      }
+      final sender = (row['source_sender'] as String?)?.trim() ?? '';
+      if (sender.isEmpty) continue;
+      final parsed = EgyptSmsParser.parse(sender, row['raw_sms'] as String);
+      if (parsed == null) continue;
+      final account = _resolveSmsAccount(sender, parsed, accounts);
+      if (account == null) continue;
+      final id = account['id'] as int;
+      links[row['id'] as int] = id;
+      totals.update(id, (value) => value + effect, ifAbsent: () => effect);
+      counts.update(id, (value) => value + 1, ifAbsent: () => 1);
+      deltas.update(id, (value) => value + effect, ifAbsent: () => effect);
+    }
+    return AccountSyncPreview(links: links, accounts: [
+      for (final account in accounts)
+        if (account['closed_at'] == null)
+          AccountSyncAccount(
+            id: account['id'] as int,
+            name: account['bank_name'] as String,
+            last4: account['last4'] as String,
+            isCreditCard: account['account_type'] == 'credit_card',
+            balance: (account['balance'] as num).toDouble(),
+            delta: deltas[account['id']] ?? 0,
+            transactionNet: totals[account['id']] ?? 0,
+            links: counts[account['id']] ?? 0,
+          ),
+    ]);
+  }
+
+  /// Returns null if the confirmation is stale. Checking and writing use the
+  /// same SQLite transaction so an import or a manual link can't race this.
+  Future<AccountSyncReceipt?> applyAccountSync(
+      AccountSyncPreview preview, AccountSyncMode mode) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final current = await _planAccountSync(txn);
+      if (current.links.isEmpty ||
+          !mapEquals(preview.links, current.links) ||
+          jsonEncode(preview.accounts.map((a) => a.snapshot).toList()) !=
+              jsonEncode(current.accounts.map((a) => a.snapshot).toList())) {
+        return null;
+      }
+      final oldBalances = <int, double>{};
+      for (final link in current.links.entries) {
+        await txn.update(
+            'transactions',
+            {
+              'account_id': link.value,
+              if (mode == AccountSyncMode.linkOnly) 'sync_balance_excluded': 1,
+            },
+            where: 'id = ? AND account_id IS NULL',
+            whereArgs: [link.key]);
+      }
+      if (mode == AccountSyncMode.linkAndAdjust) {
+        for (final a in current.accounts.where((a) => a.delta != 0)) {
+          oldBalances[a.id] = a.balance;
+          await _shiftBalance(txn, a.id, a.delta);
+        }
+      }
+      return AccountSyncReceipt(
+        preview: current,
+        accountStateAfter:
+            await _accountSyncState(txn, current.links.values.toSet()),
+        oldBalances: oldBalances,
+      );
+    });
+  }
+
+  Future<String> _accountSyncState(Transaction db, Set<int> ids) async {
+    // Filter in memory rather than hitting SQLite's parameter limit.
+    final accounts = (await db.query('accounts', orderBy: 'id'))
+        .where((a) => ids.contains(a['id']))
+        .toList();
+    final rows = (await db.query('transactions', orderBy: 'id'))
+        .where((row) => ids.contains(row['account_id']))
+        .toList();
+    return jsonEncode([accounts, rows]);
+  }
+
+  Future<bool> undoAccountSync(AccountSyncReceipt receipt) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      if (receipt.preview.links.isEmpty ||
+          receipt.accountStateAfter !=
+              await _accountSyncState(
+                  txn, receipt.preview.links.values.toSet())) {
+        return false;
+      }
+      for (final id in receipt.preview.links.keys) {
+        await txn.update(
+            'transactions',
+            {
+              'account_id': null,
+              'sync_balance_excluded': 0,
+            },
+            where: 'id = ?',
+            whereArgs: [id]);
+      }
+      for (final balance in receipt.oldBalances.entries) {
+        await txn.update('accounts', {'balance': balance.value},
+            where: 'id = ?', whereArgs: [balance.key]);
+      }
+      return true;
     });
   }
 
@@ -1018,6 +1215,10 @@ class DatabaseService implements InboxImportStore {
                 'received_at': receivedAtText,
                 'dedupe_key': generatedDedupeKey,
                 'created_at': (tx['created_at'] ?? receivedAtText).toString(),
+                'manual_account_choice':
+                    tx['manual_account_choice'] == 1 ? 1 : 0,
+                'sync_balance_excluded':
+                    tx['sync_balance_excluded'] == 1 ? 1 : 0,
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
@@ -1148,7 +1349,7 @@ class DatabaseService implements InboxImportStore {
     await db.transaction((txn) async {
       final List<Map<String, Object?>> rows = await txn.query(
         'transactions',
-        columns: <String>['account_id', 'type', 'amount'],
+        columns: <String>['account_id', 'type', 'amount', 'sync_balance_excluded'],
         where: 'id = ?',
         whereArgs: <Object?>[transactionId],
         limit: 1,
@@ -1167,6 +1368,8 @@ class DatabaseService implements InboxImportStore {
       await txn.update('transactions', values,
           where: 'id = ?', whereArgs: <Object?>[transactionId]);
 
+      // The user confirmed that this row should never affect balances.
+      if (row['sync_balance_excluded'] == 1) return;
       final bool accountMoved = oldAccount != newAccount;
       final bool typeMoved = newType != oldType;
       if (!accountMoved && !typeMoved) return;
@@ -1194,8 +1397,10 @@ class DatabaseService implements InboxImportStore {
     if (type != null && type.trim().isNotEmpty) values['type'] = type.trim();
     if (clearAccount) {
       values['account_id'] = null;
+      values['manual_account_choice'] = 1;
     } else if (accountId != null) {
       values['account_id'] = accountId;
+      values['manual_account_choice'] = 1;
     }
     if (title != null && title.trim().isNotEmpty) {
       values['title'] = title.trim();
@@ -1215,12 +1420,14 @@ class DatabaseService implements InboxImportStore {
     required String title,
     required String category,
     required int? accountId,
+    int? manualAccountChoice,
   }) async {
     await _writeTransactionFields(transactionId, <String, Object?>{
       'type': type,
       'title': title,
       'category': category,
       'account_id': accountId,
+      if (manualAccountChoice != null) 'manual_account_choice': manualAccountChoice,
     });
   }
 }
@@ -3394,14 +3601,74 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  /// تبويب الإعدادات: الصفحة نفسها في settings_page.dart، وهنا بنوصلها
-  /// بالأفعال اللي في الشاشة دي.
+  bool _accountSyncRunning = false;
+
+  Future<void> _showAccountSync() async {
+    if (_accountSyncRunning) return;
+    _accountSyncRunning = true;
+    try {
+      final db = DatabaseService.instance;
+      final preview = await db.previewAccountSync();
+      if (!mounted) return;
+      final mode = await showDialog<AccountSyncMode>(
+        context: context,
+        builder: (_) => AccountSyncDialog(preview: preview),
+      );
+      if (mode == null || !mounted) return;
+      final applied = await db.applyAccountSync(preview, mode);
+      if (applied != null) await _refreshData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(applied != null
+            ? 'اتربطت ${preview.links.length} معاملة بالحسابات.'
+            : 'البيانات اتغيّرت. افتح المزامنة تاني وراجع المعاينة الجديدة.'),
+        action: applied == null
+            ? null
+            : SnackBarAction(
+                label: 'تراجع',
+                onPressed: () => _undoAccountSync(applied),
+              ),
+      ));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('المزامنة ماكملتش. جرّب تاني.'),
+        ));
+      }
+    } finally {
+      _accountSyncRunning = false;
+    }
+  }
+
+  Future<void> _undoAccountSync(AccountSyncReceipt receipt) async {
+    final bool undone;
+    try {
+      undone = await DatabaseService.instance.undoAccountSync(receipt);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('التراجع ماكملش. مفيش حاجة اتغيّرت.'),
+        ));
+      }
+      return;
+    }
+    if (undone) await _refreshData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(undone
+          ? 'المزامنة اتلغت.'
+          : 'مقدرناش نتراجع من غير ما نمسح تغييرات حصلت بعد المزامنة.'),
+    ));
+  }
+
+  /// Connects Settings to the dashboard actions.
   Widget _buildSettingsTab() {
     return SettingsPage(
       isDarkMode: widget.isDarkMode,
       onToggleTheme: widget.onToggleTheme,
       onBackupRestore: _showBackupRestoreModal,
       onImportOldSms: _importOldSmsInbox,
+      onSyncAccounts: _showAccountSync,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
       ),
@@ -3602,6 +3869,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         title: (before['title'] ?? '').toString(),
         category: (before['category'] ?? '').toString(),
         accountId: before['account_id'] as int?,
+        manualAccountChoice: before['manual_account_choice'] as int?,
       );
       await _refreshData();
       final Map<String, dynamic> restored = transactions.firstWhere(
