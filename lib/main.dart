@@ -984,7 +984,12 @@ class DatabaseService implements InboxImportStore {
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
-            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+            // A restore never writes the balance of an account that already
+            // exists. That balance has moved since the backup was taken (an SMS
+            // arrived, a row applied), and writing the old number back leaves
+            // the account disagreeing with its own transactions. Missing
+            // accounts are created with their backup balance; existing ones
+            // keep theirs.
           } else {
             final newAccountId = await txn.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
             if (acc['id'] is num) {
