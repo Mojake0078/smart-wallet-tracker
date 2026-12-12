@@ -65,6 +65,8 @@ internal fun persistSmsBatch(dir: java.io.File, parts: List<SmsPart>) {
     val lines = SmsBatchEncoder.encode(parts)
     if (lines.isEmpty()) return
     SmsInboxStore.appendTo(dir, lines)
+    // Wake the running app; a no-op when it is closed, the record is on disk.
+    SmsInboxEvents.emit()
 }
 
 /**
