@@ -116,12 +116,28 @@ void main() {
     expect(seededRows?.length, 5,
         reason: 'الرسايل الخمسة لازم تكون في القاعدة قبل ما الواجهة تتفتح');
 
+    // مسح أربع نقاط: الملف اللي الاتصال ماسكه، وهوية الاتصال، وعدد الصفوف.
+    // لو المسار بيتغيّر يبقى الاتصال انتقل لقاعدة تانية (مشكلة في الاختبار).
+    // لو المسار ثابت والصفوف بتنزل من ٥ لصفر، يبقى حد مسحها (مشكلة في التطبيق).
+    Future<void> probe(String label) async {
+      final handle = await tester.runAsync(() => db.database);
+      final int? rows =
+          (await tester.runAsync(() => db.getTransactions()))?.length;
+      final int? accounts =
+          (await tester.runAsync(() => db.getAccounts()))?.length;
+      debugPrint('MERCHANTS_PROBE $label path=${handle?.path} '
+          'handle=${handle?.hashCode} rows=$rows accounts=$accounts');
+    }
+
+    await probe('after_seed');
+
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 6; i++) {
       await tester
           .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
       await _settle(tester, frames: 4);
     }
+    await probe('after_pump');
 
     await tester.tap(find.text('التحليلات').last);
     await _settle(tester, frames: 10);
@@ -129,6 +145,7 @@ void main() {
     await _settle(tester, frames: 8);
     await tester.tap(find.byKey(const Key('breakdown-mode-merchants')));
     await _settle(tester, frames: 10);
+    await probe('after_taps');
 
     // الصفحة بتقرا من قاعدة البيانات في زمن حقيقي، فساعات كانت بتتصور وهي
     // لسه فاضية: #267 و#272 طلعوا صورة «مفيش بيانات»، و#270 طلع الصفوف. نفس
@@ -145,6 +162,7 @@ void main() {
     debugPrint('MERCHANTS_AFTER_WAIT rows_still_in_db='
         '${(await tester.runAsync(() => db.getTransactions()))?.length} '
         'waited=$waited');
+    await probe('after_wait');
     debugPrint('MERCHANTS_TEXTS >>> '
         '${tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).where((String? d) => d != null && d.trim().isNotEmpty).take(25).join(" || ")}');
     expect(find.text('CARREFOUR EGYPT'), findsWidgets,
