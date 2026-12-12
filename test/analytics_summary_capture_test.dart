@@ -57,6 +57,12 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  // قاعدة السويت دي لوحدها في الذاكرة: الملف المشترك على القرص بيخلي سويت
+  // تانية تمسح صفوفها وهي شغالة.
+  setUpAll(() async {
+    await app.DatabaseService.useInMemoryDatabaseForTesting();
+  });
+
   setUpAll(() async {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -126,6 +132,10 @@ void main() {
 
     await tester.tap(find.text('التحليلات').last);
     await _settle(tester, frames: 12);
+    // الصفحة الفاضية مش تصميم: لو البيانات اختفت قبل اللقطة، الاختبار بيفشل
+    // ويقول كده بدل ما يقارن صورة فاضية بالـbaseline ويسكت.
+    expect(find.textContaining('مفيش مصاريف متسجلة'), findsNothing,
+        reason: 'الصفحة رجعت فاضية: بيانات التحليلات اختفت قبل اللقطة');
     await _shot(tester, shot);
 
     // كارت مقارنة الشهور تحت آخر الشاشة. لقطة تانية اختيارية بالنزول عليه،

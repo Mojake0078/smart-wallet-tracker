@@ -40,6 +40,13 @@ Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
   }
 }
 
+/// الصفحة الفاضية مش تصميم: لو البيانات اختفت قبل اللقطة، الاختبار بيفشل
+/// ويقول كده بدل ما يقارن صورة فاضية بالـbaseline ويسكت.
+void _expectPageHasData() {
+  expect(find.textContaining('مفيش مصاريف متسجلة'), findsNothing,
+      reason: 'الصفحة رجعت فاضية: بيانات التحليلات اختفت قبل اللقطة');
+}
+
 Future<void> _shot(WidgetTester tester, String path) async {
   try {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
@@ -52,6 +59,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  // قاعدة السويت دي لوحدها في الذاكرة: الملف المشترك على القرص بيخلي سويت
+  // تانية تمسح صفوفها وهي شغالة.
+  setUpAll(() async {
+    await app.DatabaseService.useInMemoryDatabaseForTesting();
+  });
 
   setUpAll(() async {
     for (final String name in _mockedChannels) {
@@ -126,16 +139,19 @@ void main() {
     // انزل للترتيب.
     await tester.drag(find.byType(ListView).last, const Offset(0, -260));
     await _settle(tester, frames: 8);
+    _expectPageHasData();
     await _shot(tester, 'shots/analytics-01-dark.png');
 
     // التجار.
     await tester.tap(find.byKey(const Key('breakdown-mode-merchants')));
     await _settle(tester, frames: 8);
+    _expectPageHasData();
     await _shot(tester, 'shots/analytics-02-merchants-dark.png');
 
     // فاتح.
     await tester.tap(find.byIcon(Icons.light_mode).first);
     await _settle(tester, frames: 12);
+    _expectPageHasData();
     await _shot(tester, 'shots/analytics-03-light.png');
   });
 }

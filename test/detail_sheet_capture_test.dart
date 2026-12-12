@@ -40,6 +40,13 @@ Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
   }
 }
 
+/// الصفحة الفاضية مش تصميم: لو المعاملة اللي الورقة بتتكلم عنها مش على
+/// الشاشة، الاختبار بيفشل ويقول كده بدل ما يقارن صورة فاضية بالـbaseline.
+void _expectTransactionOnScreen() {
+  expect(find.text('CARREFOUR EGYPT'), findsWidgets,
+      reason: 'المعاملة مش على الشاشة: البيانات اختفت قبل اللقطة');
+}
+
 Future<void> _shot(WidgetTester tester, String path) async {
   // مع --update-goldens بيتكتب الملف؛ من غيره (أو لو الملف مش موجود) اللقطة
   // بتتخطى بدل ما تفشّل باقي السويت.
@@ -54,6 +61,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  // قاعدة السويت دي لوحدها في الذاكرة: الملف المشترك على القرص بيخلي سويت
+  // تانية تمسح صفوفها وهي شغالة، واللقطة بتصوّر بيانات حد تاني.
+  setUpAll(() async {
+    await app.DatabaseService.useInMemoryDatabaseForTesting();
+  });
 
   setUpAll(() async {
     for (final String name in _mockedChannels) {
@@ -106,6 +119,7 @@ void main() {
     // افتح أول معاملة من القائمة.
     await tester.tap(find.text('CARREFOUR EGYPT').first);
     await _settle(tester, frames: 16);
+    _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-01-open.png');
 
     // حوّلها لتحويل: النوع بيتحفظ فوراً والبطاقة بتتغيّر. الكتابة في قاعدة
@@ -115,6 +129,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 900));
     });
     await _settle(tester, frames: 16);
+    _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-02-transfer.png');
 
     // «تراجع»: بيرجّع النوع والمجاميع، مش الاسم بس.
@@ -123,6 +138,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 900));
     });
     await _settle(tester, frames: 12);
+    _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-04-undone.png');
 
     // الثيم الفاتح: نفس الورقة بنفس الجودة.
@@ -132,6 +148,7 @@ void main() {
     await _settle(tester, frames: 12);
     await tester.tap(find.text('CARREFOUR EGYPT').first);
     await _settle(tester, frames: 16);
+    _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-05-light.png');
     await tester.tapAt(const Offset(200, 60));
     await _settle(tester, frames: 12);
@@ -139,6 +156,7 @@ void main() {
     // اقفل الورقة وبص على الصف في القائمة.
     await tester.tapAt(const Offset(200, 60));
     await _settle(tester, frames: 16);
+    _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-03-row-after.png');
   });
 }
