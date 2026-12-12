@@ -20,8 +20,8 @@ each entry names its tag on the commits line.
 **1.2.0 (3)**
 
 ### Minor — new features and behaviour changes
-- The old SMS backlog is now behind a button in Settings, بياناتك. It is imported
-  only when he presses it.
+- The old SMS backlog is now behind «استيراد من الرسايل القديمة» in Settings, بياناتك.
+  It is imported only when he presses it.
 - Launch imports new messages only. Clearing the data leaves the app empty, and
   the old backlog is no longer pulled in on every start.
 - Analytics uses one spending rule everywhere: a move between his own accounts is
@@ -40,7 +40,12 @@ each entry names its tag on the commits line.
 - A test now pins the merchant name that ends at a full stop. The parser already
   handled it; nothing in the app changed for it.
 
-Commits: `v0.0.2-combined..f73558a` (7 commits).
+### Known limit
+- Clearing storage from Android's own settings cannot be told apart from a fresh
+  install, so it imports messages from the install date again. Clearing from
+  inside the app keeps it empty, and that is the supported path.
+
+Commits: `v0.0.2-combined..68701b6` (9 commits).
 
 ## [1.1.0] - 2026-12-12
 

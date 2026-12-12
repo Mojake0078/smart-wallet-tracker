@@ -174,7 +174,7 @@ class SettingsPage extends StatelessWidget {
                 color: Color(0xFF10B981)),
             title: const Text('استيراد من الرسايل القديمة'),
             subtitle: Text(
-                'الرسائل البنكية القديمة اللي في صندوق الرسائل تتدخل السجل',
+                'الرسائل البنكية القديمة من صندوق الرسائل. مسح تخزين أندرويد بيتعامل كتثبيت جديد.',
                 style: TextStyle(
                     color: AppColors.secondaryText(context), fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),

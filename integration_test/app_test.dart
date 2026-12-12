@@ -151,6 +151,65 @@ Future<void> shot(
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
+  // Runs first, before the three tests that clear the database, and that is
+  // deliberate: the emulator injects the SMS before this run starts, and an
+  // in-app wipe is meant to keep messages from before the wipe out. The old
+  // launch catch-up re-imported the whole inbox on every app.main(), so this
+  // test used to pass even after a wipe; that is the behaviour we removed, so
+  // the test now proves the surviving path instead of depending on it.
+  testWidgets('inbox sync of an injected bank sms', (tester) async {
+    print('STAGE app.main for inbox sync');
+    await startApp(tester);
+
+    // The emulator script injects the test SMS after installing the APK. The
+    // app must end up with that transaction whichever way it arrives: the
+    // receiver writes the durable JSONL queue when the broadcast reaches it,
+    // and startup also catches up from the system inbox for messages newer
+    // than the last import, which is the only path left once the app was
+    // force-stopped. Older inbox messages are not imported on launch any
+    // more; the button below is what fetches them.
+    // Both run after the first frame, so wait for the result.
+    //
+    // "أحدث المعاملات التلقائية" on the home tab is where a transaction's
+    // title and amount are rendered (main.dart _buildHomeTab), so the list is
+    // read there; the wallet tab shows accounts and cards, not transactions.
+    await expectTransactionsEventually(
+      tester,
+      (List<Map<String, dynamic>> rows) => rows.any((Map<String, dynamic> r) =>
+          (r['amount'] as num?)?.toDouble() == 250.0 &&
+          (r['title'] as String?)?.toUpperCase().contains('CARREFOUR') == true),
+      what: 'the injected CIB 250.00 EGP CARREFOUR SMS was never imported',
+    );
+    final before = visibleTexts(tester);
+    print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
+
+    print('STAGE tap-sync');
+    expect(find.byTooltip('استيراد من الرسايل القديمة'), findsOneWidget);
+    await tester.tap(find.byTooltip('استيراد من الرسايل القديمة'));
+    await settle(tester);
+    // الاستيراد القديم بقى بدوسة تأكيد واحدة: الزر بيفتح سؤال، و«استيراد»
+    // هي اللي بتبدأ القراءة.
+    expect(find.text('استيراد'), findsOneWidget,
+        reason: 'the old-messages button must ask before importing the archive');
+    await tester.tap(find.text('استيراد'));
+    await expectTextsEventually(
+      tester,
+      (List<String> texts) => texts.any((String x) => x.contains('تم استيراد')),
+      timeout: const Duration(seconds: 90),
+      what: 'the old-messages import never reported a completed import',
+    );
+    await settle(tester);
+    final after = visibleTexts(tester);
+    print('SYNC_AFTER >>> ${after.join(' || ')}');
+    expect(after.any((x) => x.contains('تم استيراد')), isTrue);
+    await shot(binding, '06-after-sync', tester: tester);
+
+    print('STAGE tap-wallet');
+    await tester.tap(find.text('التحليلات').last);
+    await settle(tester);
+    await shot(binding, '07-wallet', tester: tester);
+  });
+
   testWidgets('1000 message benchmark', (tester) async {
     // Seed synthetic accounts in the emulator test database explicitly.
     // The production benchmark must never manufacture accounts in a user's DB.
@@ -332,59 +391,6 @@ void main() {
     print('RESULT_14 >>> ${res.join(' || ')}');
     await shot(binding, '05-simulator-result', tester: tester);
     expect(res.isNotEmpty, true);
-  });
-
-  testWidgets('inbox sync of an injected bank sms', (tester) async {
-    print('STAGE app.main for inbox sync');
-    await startApp(tester);
-
-    // The emulator script injects the test SMS after installing the APK. The
-    // app must end up with that transaction whichever way it arrives: the
-    // receiver writes the durable JSONL queue when the broadcast reaches it,
-    // and startup also catches up from the system inbox for messages newer
-    // than the last import, which is the only path left once the app was
-    // force-stopped. Older inbox messages are not imported on launch any
-    // more; the button below is what fetches them.
-    // Both run after the first frame, so wait for the result.
-    //
-    // "أحدث المعاملات التلقائية" on the home tab is where a transaction's
-    // title and amount are rendered (main.dart _buildHomeTab), so the list is
-    // read there; the wallet tab shows accounts and cards, not transactions.
-    await expectTransactionsEventually(
-      tester,
-      (List<Map<String, dynamic>> rows) => rows.any((Map<String, dynamic> r) =>
-          (r['amount'] as num?)?.toDouble() == 250.0 &&
-          (r['title'] as String?)?.toUpperCase().contains('CARREFOUR') == true),
-      what: 'the injected CIB 250.00 EGP CARREFOUR SMS was never imported',
-    );
-    final before = visibleTexts(tester);
-    print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
-
-    print('STAGE tap-sync');
-    expect(find.byTooltip('استيراد من الرسايل القديمة'), findsOneWidget);
-    await tester.tap(find.byTooltip('استيراد من الرسايل القديمة'));
-    await settle(tester);
-    // الاستيراد القديم بقى بدوسة تأكيد واحدة: الزر بيفتح سؤال، و«استيراد»
-    // هي اللي بتبدأ القراءة.
-    expect(find.text('استيراد'), findsOneWidget,
-        reason: 'the old-messages button must ask before importing the archive');
-    await tester.tap(find.text('استيراد'));
-    await expectTextsEventually(
-      tester,
-      (List<String> texts) => texts.any((String x) => x.contains('تم استيراد')),
-      timeout: const Duration(seconds: 90),
-      what: 'the old-messages import never reported a completed import',
-    );
-    await settle(tester);
-    final after = visibleTexts(tester);
-    print('SYNC_AFTER >>> ${after.join(' || ')}');
-    expect(after.any((x) => x.contains('تم استيراد')), isTrue);
-    await shot(binding, '06-after-sync', tester: tester);
-
-    print('STAGE tap-wallet');
-    await tester.tap(find.text('التحليلات').last);
-    await settle(tester);
-    await shot(binding, '07-wallet', tester: tester);
   });
 
   // Checklist item 29. Android's SQLite is not the host's: locking, journal
