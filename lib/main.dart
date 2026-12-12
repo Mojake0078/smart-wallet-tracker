@@ -18,6 +18,7 @@ import 'bank_picker.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
+import 'digits.dart';
 import 'contact_screen.dart';
 import 'crash_log_screen.dart';
 import 'crash_log.dart';
@@ -39,6 +40,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
 import 'spending.dart';
+import 'review_queue.dart';
+import 'review_queue_page.dart';
 import 'settings_page.dart';
 import 'sms_inbox.dart';
 import 'transfer_rules.dart';
@@ -114,19 +117,9 @@ class ParsedSmsResult {
 }
 
 class EgyptSmsParser {
-  static String normalizeTo123(String input) {
-    const digits = {
-      '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
-      '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
-      '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
-      '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
-    };
-    var out = input;
-    for (final entry in digits.entries) {
-      out = out.replaceAll(entry.key, entry.value);
-    }
-    return out.replaceAll('٫', '.').replaceAll('٬', ',');
-  }
+  /// التحويل نفسه في `digits.dart` عشان قايمة المراجعة تستخدمه من غير ما
+  /// تستورد التطبيق كله. الدالة دي بتفضل زي ما هي لكل النداءات القديمة.
+  static String normalizeTo123(String input) => normalizeDigits(input);
 
   static ParsedSmsResult? parse(String sender, String rawSms) {
     final sms = normalizeTo123(rawSms)
@@ -329,7 +322,7 @@ class DatabaseService implements InboxImportStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 7,
+      version: 8,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -360,6 +353,9 @@ class DatabaseService implements InboxImportStore {
         // مفتاح/قيمة لبيانات التطبيق اللي مش حساب ولا معاملة: دلوقتي علامة
         // آخر استيراد من صندوق الرسائل.
         await createAppMeta(db);
+
+        // رسايل المحلّل رفضها: جدول إضافة بس، فمفيش صف قديم بيتلمس.
+        await createReviewQueue(db);
 
         await db.execute('''
           CREATE TABLE transactions (
@@ -407,6 +403,11 @@ class DatabaseService implements InboxImportStore {
               'manual_account_choice INTEGER NOT NULL DEFAULT 0');
           await db.execute('ALTER TABLE transactions ADD COLUMN '
               'sync_balance_excluded INTEGER NOT NULL DEFAULT 0');
+        }
+        if (oldVersion < 8) {
+          // جدول جديد بس. الرسايل اللي اتقريت قبل الترقية مش موجودة فيه،
+          // فالقايمة بتبدأ من أول رسالة تترفض بعد التحديث.
+          await createReviewQueue(db);
         }
       },
   );
@@ -537,6 +538,177 @@ class DatabaseService implements InboxImportStore {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  // ---------------------------------------------------------------------
+  // قايمة المراجعة: الرسايل اللي المحلّل رفضها.
+
+  /// جدول الرسايل اللي المحلّل ما قدرش يحوّلها لمعاملة.
+  ///
+  /// `message_key` هو معرّف صندوق الرسائل، والـUNIQUE هو اللي بيمنع نفس
+  /// الرسالة تدخل مرتين: الرسالة المرفوضة بتفضل في الصندوق (التطبيق ما
+  /// بيشيلهاش)، فكل فتحة بتشوفها تاني — والصف بيتكتب مرة واحدة.
+  ///
+  /// `body` هو نص الرسالة زي ما وصل، ومفيش أي عملية بتعدّله: المعاملة اللي
+  /// بتتعمل منه بتاخده هو نفسه في raw_sms.
+  static Future<void> createReviewQueue(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS sms_review_queue (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        message_key TEXT NOT NULL UNIQUE,
+        sender TEXT NOT NULL,
+        body TEXT NOT NULL,
+        received_at TEXT,
+        created_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'pending',
+        dismiss_reason TEXT,
+        resolved_at TEXT
+      )
+    ''');
+  }
+
+  /// بيسجّل الرسايل اللي المحلّل رفضها في قايمة المراجعة، وبيرجّع عدد
+  /// الجديد منها. الرسالة اللي ليها صف (حتى لو اتشالت) ما بتتكتبش تاني،
+  /// فالمرفوضة ما ترجعش بعد ما المستخدم يشيلها.
+  Future<int> recordRejectedMessages(List<InboxSms> messages) async {
+    if (messages.isEmpty) return 0;
+    final db = await database;
+    return db.transaction<int>((Transaction txn) async {
+      var added = 0;
+      for (final InboxSms message in messages) {
+        final List<Map<String, Object?>> existing = await txn.query(
+          'sms_review_queue',
+          columns: <String>['id'],
+          where: 'message_key = ?',
+          whereArgs: <Object?>[message.id],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) continue;
+        await txn.insert('sms_review_queue', <String, Object?>{
+          'message_key': message.id,
+          'sender': message.sender,
+          'body': message.body,
+          'received_at': message.receivedAt,
+          'created_at': DateTime.now().toIso8601String(),
+          'status': 'pending',
+        });
+        added++;
+      }
+      return added;
+    });
+  }
+
+  /// الرسايل اللي لسه محتاجة مراجعة، الأحدث الأول.
+  Future<List<ReviewMessage>> pendingReviewMessages() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'sms_review_queue',
+      where: "status = 'pending'",
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
+    return <ReviewMessage>[for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)];
+  }
+
+  /// عدد الرسايل اللي محتاجة مراجعة — اللي بيظهر على صف الإعدادات.
+  Future<int> pendingReviewCount() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        "SELECT COUNT(*) AS c FROM sms_review_queue WHERE status = 'pending'");
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// بيشيل رسالة من القايمة بسبب مكتوب. الصف بيفضل موجود بحالته الجديدة،
+  /// فلو نفس الرسالة اتقرت تاني من الصندوق ما بترجعش.
+  Future<void> dismissReviewMessage(int id, String reason) async {
+    final db = await database;
+    await db.update(
+      'sms_review_queue',
+      <String, Object?>{
+        'status': 'dismissed',
+        'dismiss_reason': reason.trim().isEmpty ? 'بدون سبب' : reason.trim(),
+        'resolved_at': DateTime.now().toIso8601String(),
+      },
+      where: "id = ? AND status = 'pending'",
+      whereArgs: <Object?>[id],
+    );
+  }
+
+  /// بيسجّل معاملة من رسالة في القايمة، وبيعلّم الرسالة إنها اتسجلت في نفس
+  /// الترانزاكشن: يا الاتنين يحصلوا يا ولا حاجة.
+  ///
+  /// نص الرسالة بيتكتب في `raw_sms` زي ما هو، والمعاملة بتاخد مفتاح تكرار
+  /// من معرّف الرسالة نفسها، فمستحيل تتسجل مرتين لو المستخدم داس مرتين.
+  Future<int> createTransactionFromReviewMessage({
+    required int reviewId,
+    required String title,
+    required String type,
+    required double amount,
+    required String category,
+    required DateTime date,
+    int? accountId,
+  }) async {
+    final db = await database;
+    return db.transaction<int>((Transaction txn) async {
+      final List<Map<String, Object?>> rows = await txn.query(
+        'sms_review_queue',
+        where: 'id = ?',
+        whereArgs: <Object?>[reviewId],
+        limit: 1,
+      );
+      if (rows.isEmpty) {
+        throw StateError('الرسالة مش موجودة');
+      }
+      final Map<String, Object?> row = rows.first;
+      if ((row['status'] ?? '') != 'pending') {
+        throw StateError('الرسالة اتعالجت بالفعل');
+      }
+      final String messageKey = (row['message_key'] ?? '').toString();
+      final String dedupeKey = 'review|$messageKey';
+      final List<Map<String, Object?>> duplicate = await txn.query(
+        'transactions',
+        columns: <String>['id'],
+        where: 'dedupe_key = ?',
+        whereArgs: <Object?>[dedupeKey],
+        limit: 1,
+      );
+      if (duplicate.isNotEmpty) {
+        throw StateError('الرسالة اتسجلت بالفعل');
+      }
+
+      // وقت العملية: تاريخ المستخدم + وقت وصول الرسالة لو معروف، وإلا
+      // الظهر. تاريخ لوحده كان بيخلي الصف الساعة 00:00 لكل رسالة.
+      final DateTime? received =
+          DateTime.tryParse((row['received_at'] ?? '').toString());
+      final DateTime eventTime = DateTime(date.year, date.month, date.day,
+          received?.hour ?? 12, received?.minute ?? 0);
+
+      final int txId = await txn.insert('transactions', <String, Object?>{
+        'account_id': accountId,
+        'title': title.trim(),
+        'type': type,
+        'amount': amount,
+        'category': category,
+        'raw_sms': (row['body'] ?? '').toString(),
+        'source_sender': (row['sender'] ?? '').toString().trim().toLowerCase(),
+        'received_at': eventTime.toIso8601String(),
+        'dedupe_key': dedupeKey,
+        'created_at': DateTime.now().toIso8601String(),
+        'manual_account_choice': accountId == null ? 0 : 1,
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
+      if (accountId != null) {
+        await _shiftBalance(txn, accountId, balanceEffectOf(type, amount));
+      }
+      await txn.update(
+        'sms_review_queue',
+        <String, Object?>{
+          'status': 'created',
+          'resolved_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[reviewId],
+      );
+      return txId;
+    });
   }
 
   /// جدول تصنيفات المستخدم. معرّف التصنيف المخصص بيبقى `custom_<id>` عشان
@@ -1843,6 +2015,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   // لحظة، وده كان بيبين للمستخدم إن رصيده صفر.
   bool isInitialLoading = true;
   String? loadErrorMessage;
+
+  /// عدد الرسايل اللي محتاجة مراجعة — بيتعرض على صفها في الإعدادات.
+  int reviewCount = 0;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
@@ -2053,10 +2228,18 @@ class _DashboardScreenState extends State<DashboardScreen>
       // Keep the pending batch on disk so it can be retried next launch.
       debugPrint('Native SMS inbox sync failed: ${result.error}');
     } else if (result.hasRejected) {
-      // The batch is still on disk, so nothing is lost; name what could not be
-      // read so it can be fixed instead of disappearing.
+      // The batch stays on disk (it is the only copy of the message), and the
+      // same messages go into the review queue so he can act on them instead
+      // of the app only logging a count.
+      final int added = await DatabaseService.instance
+          .recordRejectedMessages(result.rejected);
       debugPrint('SMS inbox kept ${result.rejected.length} unreadable message(s) '
-          'on disk: ${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
+          'on disk and queued $added for review: '
+          '${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
+      if (mounted) {
+        final int pending = await DatabaseService.instance.pendingReviewCount();
+        if (mounted) setState(() => reviewCount = pending);
+      }
     } else if (result.stoppedOnAckFailure) {
       debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
@@ -2168,10 +2351,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     try {
       final loadedAccounts = await DatabaseService.instance.getAccounts();
       final loadedTxs = await DatabaseService.instance.getTransactions();
+      final pendingReview =
+          await DatabaseService.instance.pendingReviewCount();
       if (mounted) {
         setState(() {
           accounts = loadedAccounts;
           transactions = loadedTxs;
+          reviewCount = pendingReview;
           loadErrorMessage = null;
         });
       }
@@ -3766,6 +3952,28 @@ class _DashboardScreenState extends State<DashboardScreen>
     ));
   }
 
+  Future<void> _showReviewQueue() async {
+    final db = DatabaseService.instance;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ReviewQueuePage(
+        load: db.pendingReviewMessages,
+        dismiss: db.dismissReviewMessage,
+        createTransaction: (ReviewTransactionDraft draft) =>
+            db.createTransactionFromReviewMessage(
+          reviewId: draft.reviewId,
+          title: draft.title,
+          type: draft.type,
+          amount: draft.amount,
+          category: draft.category,
+          date: draft.date,
+          accountId: draft.accountId,
+        ),
+        loadAccounts: db.getAccounts,
+      ),
+    ));
+    if (mounted) await _refreshData();
+  }
+
   Future<void> _showUnlinkedTransactions() async {
     final db = DatabaseService.instance;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -3790,6 +3998,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       unlinkedCount:
           transactions.where((row) => row['account_id'] == null).length,
       onUnlinkedTransactions: _showUnlinkedTransactions,
+      reviewCount: reviewCount,
+      onReviewMessages: _showReviewQueue,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
       ),

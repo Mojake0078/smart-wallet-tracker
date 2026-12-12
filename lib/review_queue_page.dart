@@ -1,0 +1,515 @@
+// شاشة «رسايل محتاجة مراجعة».
+//
+// بتعرض الرسايل اللي المحلّل رفضها بنصها الكامل، الأحدث الأول، وكل واحدة
+// منها ليها طريقين: تتسجل معاملة بإيد المستخدم، أو تتشال بسبب. الرسالة
+// المعروضة هنا هي نص الرسالة زي ما وصل — الشاشة ما بتعدّلش حاجة فيه،
+// والمعاملة اللي بتتعمل بتاخده زي ما هو في عمود raw_sms.
+import 'package:flutter/material.dart';
+
+import 'app_colors.dart';
+import 'bank_directory.dart';
+import 'categories.dart';
+import 'money_format.dart';
+import 'review_queue.dart';
+
+/// معاملة المستخدم بناها من رسالة، قبل ما تتكتب في قاعدة البيانات.
+class ReviewTransactionDraft {
+  const ReviewTransactionDraft({
+    required this.reviewId,
+    required this.title,
+    required this.type,
+    required this.amount,
+    required this.category,
+    required this.date,
+    this.accountId,
+  });
+
+  final int reviewId;
+  final String title;
+  final String type;
+  final double amount;
+  final String category;
+  final DateTime date;
+  final int? accountId;
+}
+
+class ReviewQueuePage extends StatefulWidget {
+  const ReviewQueuePage({
+    super.key,
+    required this.load,
+    required this.dismiss,
+    required this.createTransaction,
+    required this.loadAccounts,
+  });
+
+  final Future<List<ReviewMessage>> Function() load;
+  final Future<void> Function(int id, String reason) dismiss;
+  final Future<int> Function(ReviewTransactionDraft draft) createTransaction;
+  final Future<List<Map<String, dynamic>>> Function() loadAccounts;
+
+  @override
+  State<ReviewQueuePage> createState() => _ReviewQueuePageState();
+}
+
+class _ReviewQueuePageState extends State<ReviewQueuePage> {
+  late Future<List<ReviewMessage>> _messages = widget.load();
+  bool _busy = false;
+
+  void _refresh() => setState(() => _messages = widget.load());
+
+  void _notify(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  String _dateText(DateTime? at) {
+    if (at == null) return 'وقت غير معروف';
+    final DateTime local = at.toLocal();
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(local.day)}/${two(local.month)}/${local.year} · '
+        '${two(local.hour)}:${two(local.minute)}';
+  }
+
+  String _accountLabel(Map<String, dynamic> account) {
+    final String kind = switch (account['account_type']) {
+      'credit_card' => 'بطاقة ائتمان',
+      'debit_card' => 'بطاقة خصم',
+      'wallet' => 'محفظة',
+      _ => 'حساب بنكي',
+    };
+    return '${bankDisplayName(account['bank_name'] as String)} • '
+        '${account['last4']} ($kind)';
+  }
+
+  Future<void> _dismiss(ReviewMessage message) async {
+    if (_busy) return;
+    final String? reason = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Theme.of(context).cardColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
+                child: Text('ليه بتشيل الرسالة؟',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Text('السبب بيتحفظ مع الرسالة، والرسالة ما ترجعش تاني.',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondaryText(context))),
+              ),
+              for (final String reason in kDismissReasons)
+                ListTile(
+                  key: Key('review-dismiss-reason-$reason'),
+                  title: Text(reason),
+                  onTap: () => Navigator.of(context).pop(reason),
+                ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.dismiss(message.id, reason);
+      if (!mounted) return;
+      _refresh();
+      _notify('الرسالة اتشالت.');
+    } catch (_) {
+      if (mounted) _notify('ما قدرناش نشيل الرسالة. جرّب تاني.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _createTransaction(ReviewMessage message) async {
+    if (_busy) return;
+    final ReviewPrefill prefill =
+        prefillFromReviewMessage(message.body, receivedAt: message.receivedAt);
+    final List<Map<String, dynamic>> accounts;
+    try {
+      accounts = await widget.loadAccounts();
+    } catch (_) {
+      if (mounted) _notify('ما قدرناش نقرا الحسابات. جرّب تاني.');
+      return;
+    }
+    if (!mounted) return;
+
+    final ReviewTransactionDraft? draft =
+        await showDialog<ReviewTransactionDraft>(
+      context: context,
+      builder: (BuildContext context) => _ReviewDraftDialog(
+        message: message,
+        prefill: prefill,
+        accounts: accounts,
+        accountLabel: _accountLabel,
+      ),
+    );
+    if (draft == null || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await widget.createTransaction(draft);
+      if (!mounted) return;
+      _refresh();
+      _notify('المعاملة اتسجلت.');
+    } catch (_) {
+      if (mounted) _notify('التسجيل ماكملش. جرّب تاني.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('رسايل محتاجة مراجعة')),
+        body: FutureBuilder<List<ReviewMessage>>(
+          future: _messages,
+          builder: (BuildContext context,
+              AsyncSnapshot<List<ReviewMessage>> result) {
+            if (result.hasError) {
+              return Center(
+                child: TextButton(
+                  onPressed: _refresh,
+                  child: const Text('التحميل ماكملش. جرّب تاني'),
+                ),
+              );
+            }
+            if (result.connectionState != ConnectionState.done ||
+                !result.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final List<ReviewMessage> messages = result.data!
+                .where((ReviewMessage m) => m.status == ReviewStatus.pending)
+                .toList();
+            if (messages.isEmpty) {
+              return const Center(
+                  child: Text('مفيش رسايل محتاجة مراجعة.'));
+            }
+            return ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: messages.length,
+              itemBuilder: (BuildContext context, int index) {
+                final ReviewMessage message = messages[index];
+                return Container(
+                  key: Key('review-row-${message.id}'),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              message.sender.isEmpty
+                                  ? 'مرسل غير معروف'
+                                  : message.sender,
+                              style: const TextStyle(
+                                  fontSize: 14, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                          Text(
+                            _dateText(message.receivedAt),
+                            textDirection: TextDirection.ltr,
+                            style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.secondaryText(context)),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color:
+                              Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF0B1315)
+                              : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: SelectableText(
+                          message.body,
+                          key: Key('review-body-${message.id}'),
+                          style: const TextStyle(fontSize: 12, height: 1.6),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          FilledButton.tonalIcon(
+                            key: Key('review-create-${message.id}'),
+                            onPressed:
+                                _busy ? null : () => _createTransaction(message),
+                            icon: const Icon(Icons.add, size: 18),
+                            label: const Text('سجّل معاملة'),
+                          ),
+                          TextButton(
+                            key: Key('review-dismiss-${message.id}'),
+                            onPressed: _busy ? null : () => _dismiss(message),
+                            child: const Text('تجاهل'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// نموذج التسجيل: كل خانة بتبدأ من النص، وكل خانة المستخدم يقدر يغيّرها.
+class _ReviewDraftDialog extends StatefulWidget {
+  const _ReviewDraftDialog({
+    required this.message,
+    required this.prefill,
+    required this.accounts,
+    required this.accountLabel,
+  });
+
+  final ReviewMessage message;
+  final ReviewPrefill prefill;
+  final List<Map<String, dynamic>> accounts;
+  final String Function(Map<String, dynamic> account) accountLabel;
+
+  @override
+  State<_ReviewDraftDialog> createState() => _ReviewDraftDialogState();
+}
+
+class _ReviewDraftDialogState extends State<_ReviewDraftDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: widget.prefill.amount == null
+        ? ''
+        : formatMoney(widget.prefill.amount!, withCurrency: false),
+  );
+  late final TextEditingController _title = TextEditingController(
+      text: widget.prefill.title ??
+          (widget.message.sender.isEmpty
+              ? 'رسالة محتاجة مراجعة'
+              : 'رسالة من ${widget.message.sender}'));
+  late String _type = widget.prefill.type ?? 'debit';
+  late DateTime _date = widget.prefill.date ?? DateTime.now();
+  late int? _accountId = _initialAccount();
+  late String _category = _defaultCategory(_type);
+  String? _error;
+
+  int? _initialAccount() {
+    final String? last4 = widget.prefill.last4;
+    if (last4 == null) return null;
+    for (final Map<String, dynamic> account in widget.accounts) {
+      if ('${account['last4']}'.trim() == last4) return account['id'] as int;
+    }
+    return null;
+  }
+
+  String _defaultCategory(String type) {
+    final CategoryKind kind =
+        type == 'credit' ? CategoryKind.income : CategoryKind.expense;
+    for (final AppCategory category in kAllCategories) {
+      if (category.kind == kind) return category.id;
+    }
+    return 'other';
+  }
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    _title.dispose();
+    super.dispose();
+  }
+
+  String _dateText(DateTime date) {
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '${two(date.day)}/${two(date.month)}/${date.year}';
+  }
+
+  Future<void> _pickDate() async {
+    final DateTime? picked = await showDatePicker(
+      context: context,
+      initialDate: _date,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (picked != null && mounted) setState(() => _date = picked);
+  }
+
+  void _save() {
+    final double? amount = double.tryParse(
+        _amount.text.replaceAll(RegExp(r'[,،\s]'), '').trim());
+    if (amount == null || amount <= 0) {
+      setState(() => _error = 'اكتب مبلغ أكبر من صفر');
+      return;
+    }
+    final String title = _title.text.trim();
+    if (title.isEmpty) {
+      setState(() => _error = 'اكتب اسم للمعاملة');
+      return;
+    }
+    Navigator.of(context).pop(ReviewTransactionDraft(
+      reviewId: widget.message.id,
+      title: title,
+      type: _type,
+      amount: amount,
+      category: _category,
+      date: _date,
+      accountId: _accountId,
+    ));
+  }
+
+  Widget _typeButton(String value, String label) {
+    final bool selected = _type == value;
+    final VoidCallback onPressed = () => setState(() {
+          _type = value;
+          _category = _defaultCategory(value);
+        });
+    final Widget child = Text(label);
+    return selected
+        ? FilledButton(
+            key: Key('review-type-$value'), onPressed: onPressed, child: child)
+        : OutlinedButton(
+            key: Key('review-type-$value'), onPressed: onPressed, child: child);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final List<AppCategory> categories = <AppCategory>[
+      for (final AppCategory category in kAllCategories)
+        if (category.kind ==
+            (_type == 'credit' ? CategoryKind.income : CategoryKind.expense))
+          category,
+    ];
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        title: const Text('تسجيل معاملة من الرسالة'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              // زرارين بدل SegmentedButton: التاني بيحجز مساحة علامة
+              // الاختيار وبيفيض في عرض النموذج على شاشة 411.
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: _typeButton('debit', 'مصروف'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _typeButton('credit', 'دخل'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                key: const Key('review-amount'),
+                controller: _amount,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(
+                  labelText: 'المبلغ',
+                  suffixText: 'ج.م',
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('review-title'),
+                controller: _title,
+                decoration: const InputDecoration(labelText: 'الاسم'),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                key: const Key('review-date'),
+                contentPadding: EdgeInsets.zero,
+                title: const Text('التاريخ'),
+                subtitle: Text(_dateText(_date)),
+                trailing: const Icon(Icons.calendar_today, size: 18),
+                onTap: _pickDate,
+              ),
+              DropdownButtonFormField<int?>(
+                key: const Key('review-account'),
+                isExpanded: true,
+                value: _accountId,
+                decoration: const InputDecoration(labelText: 'الحساب'),
+                items: <DropdownMenuItem<int?>>[
+                  const DropdownMenuItem<int?>(
+                      value: null, child: Text('من غير حساب')),
+                  for (final Map<String, dynamic> account in widget.accounts)
+                    DropdownMenuItem<int?>(
+                      value: account['id'] as int,
+                      child: Text(widget.accountLabel(account),
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (int? value) => setState(() => _accountId = value),
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                key: const Key('review-category'),
+                isExpanded: true,
+                value: categories.any((AppCategory c) => c.id == _category)
+                    ? _category
+                    : null,
+                decoration: const InputDecoration(labelText: 'التصنيف'),
+                items: <DropdownMenuItem<String>>[
+                  for (final AppCategory category in categories)
+                    DropdownMenuItem<String>(
+                      value: category.id,
+                      child: Text(category.nameAr,
+                          overflow: TextOverflow.ellipsis),
+                    ),
+                ],
+                onChanged: (String? value) {
+                  if (value != null) setState(() => _category = value);
+                },
+              ),
+              if (_error != null) ...<Widget>[
+                const SizedBox(height: 10),
+                Text(_error!,
+                    style: TextStyle(color: AppColors.debit(context))),
+              ],
+            ],
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            key: const Key('review-save'),
+            onPressed: _save,
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+  }
+}

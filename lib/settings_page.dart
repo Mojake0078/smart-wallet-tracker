@@ -18,6 +18,8 @@ class SettingsPage extends StatelessWidget {
     required this.onSyncAccounts,
     this.unlinkedCount = 0,
     this.onUnlinkedTransactions,
+    this.reviewCount = 0,
+    this.onReviewMessages,
     required this.onContact,
     required this.onCrashLog,
   });
@@ -29,6 +31,12 @@ class SettingsPage extends StatelessWidget {
   final VoidCallback onSyncAccounts;
   final int unlinkedCount;
   final VoidCallback? onUnlinkedTransactions;
+
+  /// عدد الرسايل اللي المحلّل رفضها — بيتعرض على صفها زي صف المعاملات
+  /// اللي من غير حساب.
+  final int reviewCount;
+  final VoidCallback? onReviewMessages;
+
   final VoidCallback onContact;
   final VoidCallback onCrashLog;
 
@@ -204,6 +212,20 @@ class SettingsPage extends StatelessWidget {
               subtitle: Text('$unlinkedCount معاملة'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onUnlinkedTransactions,
+            ),
+          ],
+          if (onReviewMessages != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-review-queue'),
+              leading: const Icon(Icons.mark_chat_unread_outlined,
+                  color: Color(0xFF10B981)),
+              title: const Text('رسايل محتاجة مراجعة'),
+              subtitle: Text(reviewCount == 0
+                  ? 'مفيش رسايل محتاجة مراجعة'
+                  : '$reviewCount رسالة المحلّل ما قدرش يقراها'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onReviewMessages,
             ),
           ],
         ]),
