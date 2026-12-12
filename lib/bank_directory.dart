@@ -147,3 +147,20 @@ bool _wholeWord(String haystack, String needle) {
   final bool after = end == haystack.length || !RegExp(r'[A-Z0-9]').hasMatch(haystack[end]);
   return before && after;
 }
+
+/// الحروف اللي بتتكتب في الخانة لما البنك مالوش لوجو في السجل.
+///
+/// الأولوية: الكود اللاتيني المحفوظ مع الاسم، وبعده كود السجل، وبعده حروف
+/// المرسل نفسه. فودافون كاش مرسلها «VF-CASH» ومش على سجل البنوك، فبتاخد «VF»
+/// بدل خانة فاضية. ومرسل عربي بالكامل بياخد أول حرف عربي.
+String bankMarkLetters(String raw) {
+  final String monogram = bankMonogram(raw);
+  if (monogram.isNotEmpty) return monogram;
+  final String latin = _lettersOnly(raw);
+  if (latin.isNotEmpty) return latin.length <= 3 ? latin : latin.substring(0, 2);
+  for (final int unit in raw.trim().runes) {
+    final String ch = String.fromCharCode(unit);
+    if (RegExp(r'[\u0600-\u06FF]').hasMatch(ch)) return ch;
+  }
+  return '';
+}

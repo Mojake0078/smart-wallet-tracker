@@ -33,10 +33,12 @@ const cases = <Case>[
       'CIB',
       'لقد تم رد EGP450.00 على بطاقتكم الائتمانية المنتهية بـ# 4321 من Amazon Marketplace.',
       type: 'credit', amount: 450.00, last4: '4321', merchant: 'Amazon Marketplace'),
+  // السحب مابياخدش اسم الفرع: «CIB NASR CITY BR» مش تاجر، فالعنوان بقى نوع
+  // العملية، والفرع لسه موجود في نص الرسالة تحت الصف.
   Case('CIB ATM withdrawal',
       'CIB',
       'تم سحب مبلغ EGP 2000.00 من بطاقة الخصم المباشر المنتهية بـ **8765 من CIB NASR CITY BR في 08/01/26 20:49 ، الرصيد المتاح EGP 10500.50',
-      type: 'debit', amount: 2000.00, last4: '8765', balance: 10500.50, merchant: 'CIB NASR CITY BR'),
+      type: 'debit', amount: 2000.00, last4: '8765', balance: 10500.50, merchant: 'سحب ATM'),
   Case('CIB instant purchase',
       'CIB',
       'تم تنفيذ عملية شراء لحظي من حسابك المنتهي بـ ********1234 بمبلغ 250.00 جم من CARREFOUR برقم مرجعي X1 ، الرصيد المتاح 4750.00 جم',
