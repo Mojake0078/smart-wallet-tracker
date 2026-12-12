@@ -22,7 +22,7 @@ void main() {
     }
   });
 
-  test('every bank renders a logo or a deliberate fallback', () {
+  test('every entry renders a logo or a deliberate fallback', () {
     // مفيش بنك من غير بديل: إما لوجو في السجل، أو مونوجرام، أو أول حرف عربي.
     for (final BankEntry b in kEgyptBanks) {
       final bool hasLogo = kBankLogos.containsKey(b.number);
@@ -30,9 +30,13 @@ void main() {
       expect(hasLogo || hasFallback, isTrue,
           reason: '${b.number} ${b.nameAr} مالوش لوجو ولا بديل');
     }
-    // البنوك اللي ليها لوجو ملفه موجود في الأصول.
+    // كل مدخل في الريجستر لازم يشاور على ملف في الأصول: البنوك باسم
+    // bank-NN والمحافظ باسم wallet-NNN، زي ما bank_directory بيقول.
     for (final BankLogoAsset asset in kBankLogos.values) {
-      expect(asset.asset, startsWith('assets/logos/bank-'));
+      expect(
+        asset.asset,
+        anyOf(startsWith('assets/logos/bank-'), startsWith('assets/logos/wallet-')),
+      );
     }
   });
 

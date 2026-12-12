@@ -141,14 +141,40 @@ List<String> _arabicCandidates(BankEntry entry) => <String>[
         entry.nameAr.substring(0, entry.nameAr.indexOf(' - ')).trim(),
     ];
 
+/// كلمات معناها «بنك» أو «كاش» ومش أسماء بنوك. لو المستخدم كتب واحدة منهم
+/// لوحده مش بنطابقها بحد — «مصرف» لوحدها مش المصرف المتحد.
+///
+/// ليه موجودة: البنوك بتدخل المطابقة الجزئية بحد ٤ حروف (عشان «أهلي» توصل
+/// للمصري)، وساعتها «مصرف» بقت تلاقي «المصرف المتحد». القايمة دي بتمنع الكلمة
+/// العامة إنها تتاخد كاسم، وبتتخطى بعد المطابقة الكاملة فمش بتأثر على أي اسم
+/// حقيقي فيه زيادة («مصرف أبوظبي الإسلامي - مصر» بيفضل ٢٥).
+///
+/// أي كلمة تتزود هنا لازم يتزود معاها اختبار في
+/// `test/wallet_register_test.dart`: الكلمة لوحدها مفيش، والاسم اللي فيها
+/// الكلمة بيفضل بيتطابق.
+const Set<String> kGenericBankWords = <String>{'بنك', 'مصرف', 'كاش'};
+
 BankEntry? _entryByArabicName(String raw) {
   final String name = _normalizeArabic(raw);
+
+  // المرحلة الأولى: مطابقة كاملة لاسم في السجل — تفوز مهما كان طول الاسم،
+  // لأن الاسم اللي اتكتب كله ماينفعش يتلبّس على بنك تاني.
+  for (final BankEntry entry in _allEntries) {
+    for (final String candidate in _arabicCandidates(entry)) {
+      if (_normalizeArabic(candidate) == name) return entry;
+    }
+  }
+
+  if (kGenericBankWords.contains(name)) return null;
+
+  // المرحلة التانية جزئية. (أ) الاسم اللي كتبه المستخدم بيحتوي اسم من السجل —
+  // الأطول يفوز، وحد أدنى ٦ حروف للاسم الموجود في السجل.
   BankEntry? best;
   int bestLength = 0;
   for (final BankEntry entry in _allEntries) {
     for (final String candidate in _arabicCandidates(entry)) {
       final String normalized = _normalizeArabic(candidate);
-      if (normalized.length < 4 || normalized.length <= bestLength) continue;
+      if (normalized.length < 6 || normalized.length <= bestLength) continue;
       if (name.contains(normalized)) {
         best = entry;
         bestLength = normalized.length;
@@ -156,26 +182,32 @@ BankEntry? _entryByArabicName(String raw) {
     }
   }
   if (best != null) return best;
-  if (name.length < 4) return null;
-  // البنوك الأول: «أهلي» لوحدها أقرب للبنك الأهلي المصري منها لأهلي كاش،
-  // والمحافظ بتتجرب بعد ما البنوك تخلص.
-  for (final List<BankEntry> group in <List<BankEntry>>[kEgyptBanks, kEgyptWallets]) {
-    int closest = 1 << 30;
-    BankEntry? winner;
-    for (final BankEntry entry in group) {
-      for (final String candidate in _arabicCandidates(entry)) {
-        final String normalized = _normalizeArabic(candidate);
-        if (normalized.length < 4 || !normalized.contains(name)) continue;
-        final int extra = normalized.length - name.length;
-        if (extra < closest) {
-          closest = extra;
-          winner = entry;
-        }
+
+  // (ب) الاسم أقصر من اسم السجل — الأقرب يفوز (أقل حروف زيادة). البنوك بتتجرب
+  // الأول وبحد أدنى ٤ حروف، عشان «أهلي» توصل للمصري. المحافظ أسماء ماركات
+  // والاختصار فيها أخطر، فبتفضل على ٦ حروف.
+  final BankEntry? bankClosest = _closestArabic(name, kEgyptBanks, 4);
+  if (bankClosest != null) return bankClosest;
+  return _closestArabic(name, kEgyptWallets, 6);
+}
+
+/// أقرب اسم في [group] بيحتوي [name]، بحد أدنى [minLength] حروف.
+BankEntry? _closestArabic(String name, List<BankEntry> group, int minLength) {
+  if (name.length < minLength) return null;
+  int closest = 1 << 30;
+  BankEntry? winner;
+  for (final BankEntry entry in group) {
+    for (final String candidate in _arabicCandidates(entry)) {
+      final String normalized = _normalizeArabic(candidate);
+      if (normalized.length < minLength || !normalized.contains(name)) continue;
+      final int extra = normalized.length - name.length;
+      if (extra < closest) {
+        closest = extra;
+        winner = entry;
       }
     }
-    if (winner != null) return winner;
   }
-  return best;
+  return winner;
 }
 
 BankEntry? bankEntryFor(String raw) {

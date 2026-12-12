@@ -13,18 +13,24 @@ void main() {
       expect(bankEntryFor('أهلي كاش')?.number, 107);
     });
 
-    test('a short wallet name still finds its wallet', () {
-      expect(bankEntryFor('فودافون')?.number, 101);
+    test('a full name wins at any length', () {
+      // «ميزة» أربع حروف، وبتتطابق كاملة — الحد الأدنى للجزئي مش بيأثر عليها.
+      expect(bankEntryFor('ميزة')?.number, 106);
     });
 
-    test('a short bank word stays with the bank, not the wallet', () {
-      // «أهلي» أقرب للبنك الأهلي المصري منها لأهلي كاش.
+    test('a short bank word finds its bank', () {
+      // «أهلي» اختصار بيتكتب كل يوم، والبنوك بتتجرب قبل المحافظ.
       expect(bankEntryFor('أهلي')?.number, 2);
       expect(bankEntryFor('اهلي')?.number, 2);
+      expect(bankEntryFor('الأهلي')?.number, 2);
+      // والكويتي بيفضل كويتي.
+      expect(bankEntryFor('الأهلي الكويتي')?.number, 18);
     });
 
-    test('the generic word for wallet matches nothing', () {
-      expect(bankEntryFor('كاش'), isNull);
+    test('a wallet is never matched from a short partial name', () {
+      // المحافظ أسماء ماركات، والاختصار فيها أخطر، فبتفضل على ستة حروف.
+      expect(bankEntryFor('ميز'), isNull);
+      expect(bankEntryFor('فودافون')?.number, 101);
     });
 
     test('hamza spelling does not change the identity', () {
@@ -43,6 +49,22 @@ void main() {
       expect(nonBankIdentityFor('فودافون كاش'), 'vodafone_cash');
       expect(nonBankIdentityFor('InstaPay'), 'instapay');
       expect(nonBankIdentityFor('بنك مصر'), '');
+    });
+  });
+
+  // كل كلمة في kGenericBankWords ليها اختبارين: لوحدها مفيش، وجوه اسم حقيقي
+  // بتفضل بتطابق. اللي يزوّد كلمة في القايمة يزوّد اختبارها هنا.
+  group('kGenericBankWords', () {
+    for (final String word in kGenericBankWords) {
+      test('«$word» لوحدها مش بتعرّف بنك ولا محفظة', () {
+        expect(bankEntryFor(word), isNull);
+      });
+    }
+
+    test('الكلمة جوه اسم أطول مش بتأثر على المطابقة', () {
+      expect(bankEntryFor('بنك مصر')?.number, 1);
+      expect(bankEntryFor('مصرف أبوظبي الإسلامي - مصر')?.number, 25);
+      expect(bankEntryFor('أهلي كاش')?.number, 107);
     });
   });
 }
