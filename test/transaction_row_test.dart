@@ -163,7 +163,8 @@ void main() {
         reason: 'NBE ليه لوجو في السجل');
     expect(find.byKey(const Key('logo-plate-10')), findsWidgets,
         reason: 'CIB ليه لوجو في السجل');
-    expect(find.text('VF'), findsOneWidget,
+    // صفين في العيّنة من VF-Cash (تحويل واستلام)، فالكود النصي بيتكرر معاهم.
+    expect(find.text('VFC'), findsWidgets,
         reason: 'فودافون كاش مالها لوجو، فبتاخد كودها النصي');
 
     // ٨. السحب بقى على أيقونة تصنيفه، مش «أخرى».
