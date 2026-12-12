@@ -1173,6 +1173,10 @@ class DatabaseService implements InboxImportStore {
     }
     if (category != null && category.trim().isNotEmpty) {
       values['category'] = category.trim();
+      // Whoever edits a row here is a person, so the row records a manual
+      // choice. A suggestion may not write over it later, and anything that
+      // reads category_source can tell a pick from the parser's guess.
+      values['category_source'] = 'manual';
     }
     if (values.isEmpty) return;
     final db = await database;
@@ -1188,6 +1192,7 @@ class DatabaseService implements InboxImportStore {
     required String type,
     required String title,
     required String category,
+    required String categorySource,
     required int? accountId,
   }) async {
     final db = await database;
@@ -1197,6 +1202,9 @@ class DatabaseService implements InboxImportStore {
         'type': type,
         'title': title,
         'category': category,
+        // Undo puts back who had chosen the category too, otherwise an edit
+        // followed by undo would leave the row claiming a manual pick.
+        'category_source': categorySource,
         'account_id': accountId,
       },
       where: 'id = ?',
@@ -3242,6 +3250,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         type: (before['type'] ?? 'debit').toString(),
         title: (before['title'] ?? '').toString(),
         category: (before['category'] ?? '').toString(),
+        categorySource: (before['category_source'] ?? 'legacy').toString(),
         accountId: before['account_id'] as int?,
       );
       await _refreshData();
