@@ -179,6 +179,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: Upload golden failures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: test/failures/
+          if-no-files-found: warn
+          retention-days: 3
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v4
