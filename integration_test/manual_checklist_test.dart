@@ -178,6 +178,17 @@ Future<void> seedStandardAccounts() async {
       initialBalance: 1499.00);
 }
 
+// The accounts section sits below the other settings blocks, so scroll until
+// the add-account button is on screen before touching anything there.
+Future<void> openSettingsAccounts(WidgetTester tester) async {
+  await openWallet(tester);
+  for (var i = 0; i < 6; i++) {
+    if (find.text('إضافة حساب أو بطاقة بنكية').evaluate().isNotEmpty) return;
+    await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+    await settle(tester, frames: 3);
+  }
+}
+
 // The analytics page shows several percentage lists; read the ring legend only,
 // by finding the title text and taking the percent inside the same Row.
 String? legendPercent(WidgetTester tester, String title) {
@@ -495,25 +506,42 @@ void main() {
           : [food, transfers, bills, other]
               .map((v) => (v / total * 100).round())
               .toList();
-      final legendTitles = <String>[
-        'طعام وبقالة',
-        'تحويلات إنستاباي',
-        'فواتير واتصالات',
-        'تسوق وأخرى',
-      ];
-      final shown = legendTitles
-          .map((t) =>
-              int.tryParse((legendPercent(tester, t) ?? '').replaceAll('%', '')) ??
-                  -1)
+      // The ring legend lists only categories that have spending, sorted by
+      // amount, and the names come from the app's category table, so compare
+      // the ordered percentages rather than fixed labels.
+      final shownPairs = <String>[];
+      for (final w in tester.widgetList<Text>(find.byType(Text))) {
+        final d = w.data?.trim();
+        if (d == null || !d.endsWith('%')) continue;
+        shownPairs.add(d);
+      }
+      final shown = shownPairs
+          .map((t) => int.tryParse(t.replaceAll('%', '')) ?? -1)
+          .toList();
+      // expected: same grouping the app does, computed from the stored rows
+      final catTotals = <String, double>{};
+      for (final tx in rows) {
+        if (tx['type'] != 'debit') continue;
+        final when = DateTime.tryParse('${tx['received_at']}');
+        if (when == null || when.year != today.year || when.month != today.month) {
+          continue;
+        }
+        final cat = '${tx['category']}';
+        catTotals[cat] = (catTotals[cat] ?? 0) + (tx['amount'] as num).toDouble();
+      }
+      final expectedSorted = catTotals.values.toList()
+        ..sort((a, b) => b.compareTo(a));
+      final expectedPct = expectedSorted
+          .map((v) => (v / total * 100).round())
           .toList();
       r.put('items', '4,21');
       r.put('rows', rows.length);
-      r.put('expected_pct', expected.join('/'));
+      r.put('expected_pct', expectedPct.join('/'));
       r.put('shown_pct', shown.join('/'));
       r.put('month_net', firstContaining(tester, 'صافي'));
       r.put('formula',
           visibleTexts(tester).firstWhere((t) => t.contains('='), orElse: () => ''));
-      r.put('status', shown.join('/') == expected.join('/') ? 'PASS' : 'FAIL');
+      r.put('status', shown.join('/') == expectedPct.join('/') ? 'PASS' : 'FAIL');
       await shot(tester, 't03-ring');
       await scrollHomeDown(tester, times: 1);
       await shot(tester, 't03-month-card');
@@ -556,7 +584,7 @@ void main() {
       await tapTooltip(tester, 'تبديل الوضع الليلي والنهاري');
       await settle(tester, frames: 6);
       await shot(tester, 't04-dark-transactions');
-      await openWallet(tester);
+      await openSettingsAccounts(tester);
       final ex2 = tester.takeException();
       await shot(tester, 't04-dark-wallet');
       await tapMenuItem(tester, 'النسخ الاحتياطي والاسترداد');
@@ -601,8 +629,7 @@ void main() {
       await scrollHomeDown(tester, times: 4);
       final emptyCard = firstContaining(tester, 'لا توجد معاملات مسجّلة');
       await shot(tester, 't05-empty-transactions');
-      await openWallet(tester);
-      await scrollHomeDown(tester, times: 2);
+      await openSettingsAccounts(tester);
       final emptyWallet = firstContaining(tester, 'إضافة حساب أو بطاقة بنكية');
       await shot(tester, 't05-empty-wallet');
       r.put('items', '6');
@@ -660,7 +687,7 @@ void main() {
       required String last4,
       required String balance}) async {
     try {
-      await openWallet(tester);
+      await openSettingsAccounts(tester);
       await tester.tap(find.text('إضافة حساب أو بطاقة بنكية').last);
       await settle(tester, frames: 8);
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
@@ -689,7 +716,7 @@ void main() {
     try {
       await db.clearAllForTesting();
       await startApp(tester);
-      await openWallet(tester);
+      await openSettingsAccounts(tester);
       await tester.tap(find.text('إضافة حساب أو بطاقة بنكية').last);
       await settle(tester, frames: 8);
       r.put('sheet_title', firstContaining(tester, 'إضافة حساب أو بطاقة'));
@@ -754,8 +781,7 @@ void main() {
           last4: '3091',
           initialBalance: 14200);
       await startApp(tester);
-      await openWallet(tester);
-      await scrollHomeDown(tester, times: 2);
+      await openSettingsAccounts(tester);
       r.put('items', '10');
       r.put('edit_tooltip', find.byTooltip('تعديل الحساب').evaluate().isNotEmpty);
       r.put('delete_tooltip',
@@ -839,7 +865,7 @@ void main() {
       final ok = (nbe['balance'] as num).toDouble() == 7500.0 &&
           (cib['balance'] as num).toDouble() == 20000.0;
       r.put('status', ok ? 'PASS' : 'FAIL');
-      await openWallet(tester);
+      await openSettingsAccounts(tester);
       await shot(tester, 't09-wallet-two-banks');
     } catch (e) {
       r.put('status', 'ERROR');
@@ -863,7 +889,7 @@ void main() {
       r.put('items', '12');
       r.put('snackbar_12', out12);
       r.put('bm_balance_after_12', after12);
-      await openWallet(tester);
+      await openSettingsAccounts(tester);
       await shot(tester, 't10-bm-balance');
       await db.clearAllForTesting();
       await startApp(tester);
