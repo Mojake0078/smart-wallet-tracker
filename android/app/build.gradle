@@ -31,9 +31,26 @@ android {
         versionName = flutter.versionName
     }
 
+    // مفتاح ثابت لنسخ الاختبار بس (قائمة الاختبار اليدوي). الـCI بيولّد
+    // debug.keystore جديد في كل رن، فكل APK بيطلع بتوقيع مختلف وأندرويد
+    // بيرفضه فوق اللي قبله. المفتاح ده موجود عشان نسخ الاختبار تركّب فوق
+    // بعضها، وممنوع تماماً إنه يوقّع أي حاجة بتتشحن: البناء العادي بيفضل
+    // على signingConfigs.debug زي ما هو، والفرق بيتحدد بمتغير بيئة بيحطه
+    // الـworkflow لبناء الاختبار وحده (TESTMENU_SIGNING=true).
+    signingConfigs {
+        testMenu {
+            storeFile file("../test-signing/testmenu.jks")
+            storePassword "testmenu-only"
+            keyAlias "testmenu"
+            keyPassword "testmenu-only"
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig = System.getenv("TESTMENU_SIGNING") == "true"
+                    ? signingConfigs.testMenu
+                    : signingConfigs.debug
         }
     }
 }
