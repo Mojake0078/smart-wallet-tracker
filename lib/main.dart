@@ -135,12 +135,15 @@ class EgyptSmsParser {
     final amount = double.tryParse(amountText.replaceAll(',', '')) ?? 0.0;
     if (amount <= 0) return null;
 
+    // The trailing (?!\d) matters: without it the first four digits of a phone
+    // number (01098765432) were read as a card suffix, which then blocked the
+    // wallet match and left the transaction attached to no account.
     final cardMatch = RegExp(
-      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(\d{4})',
+      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
       caseSensitive: false,
     ).firstMatch(sms) ??
         RegExp(
-          r'(?:على|من|إلى|لحسابكم|لحسابك)\s+(?:\*+)?(\d{4})(?!\d)',
+          r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
           caseSensitive: false,
         ).firstMatch(sms);
     // Masked tails the prefixes above miss: XXX-7655, ***-7655, ...7655,
@@ -183,6 +186,17 @@ class EgyptSmsParser {
     } else if (phoneMatch != null) {
       merchant = phoneMatch.group(1)!;
     }
+    // A balance clause after the merchant name is not part of the name.
+    merchant = merchant
+        .replaceAll(
+          RegExp(
+            r'\s*(?:رصيدك|رصيد|الرصيد|المتاح|Available|Avl|Balance|Limit).*$',
+            caseSensitive: false,
+          ),
+          '',
+        )
+        .replaceAll(RegExp(r'[.,،؛:\s]+$'), '')
+        .trim();
 
     final category = _classifyCategory(merchant, sms, type);
 
