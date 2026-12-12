@@ -4414,7 +4414,9 @@ class _CardPatternPainter extends CustomPainter {
 
     switch (pattern) {
       case CardPattern.diagonalLines:
-        for (double x = -size.height; x < size.width; x += 14) {
+        // المسافة الأفقية 14 كانت بتدي دورة عمودية ≈ 9.9dp على 45°، فالخط
+        // 1.4dp كان بيطلع 1px في مكان و2px في مكان على 2x. 20 بتدي ≈14.1dp.
+        for (double x = -size.height; x < size.width; x += 20) {
           canvas.drawLine(
               Offset(x, size.height), Offset(x + size.height, 0), paint);
         }
