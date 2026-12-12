@@ -26,7 +26,21 @@ class BankEntry {
 
 const List<BankEntry> kEgyptBanks = <BankEntry>[
   BankEntry(1, <String>['BANQUE MISR', 'BANQUEMISR', 'BM'], 'بنك مصر', 'BM'),
-  BankEntry(2, <String>['NATIONAL BANK OF EGYPT', 'NBE'], 'البنك الأهلي المصري', 'NBE'),
+  // «الأهلي» لوحدها بتوصل للبنك ده من الاسم العربي، والمرسلين بيكتبوه
+  // بالإنجليزي كده كمان. «AHLY CASH» محفظة (١٠٧) والكود الأطول بيفوز، فمفيش
+  // تعارض.
+  BankEntry(
+      2,
+      <String>[
+        'NATIONAL BANK OF EGYPT',
+        'NBE',
+        'NBE EGYPT',
+        'AL AHLY',
+        'ALAHY',
+        'AHLY',
+      ],
+      'البنك الأهلي المصري',
+      'NBE'),
   BankEntry(3, <String>['EGYPTIAN ARAB LAND BANK', 'EALB'], 'البنك العقاري المصري العربي', 'EAL'),
   BankEntry(4, <String>['AGRICULTURAL BANK OF EGYPT', 'ABE'], 'البنك الزراعي المصري', 'ABE'),
   BankEntry(5, <String>['INDUSTRIAL DEVELOPMENT BANK', 'IDB'], 'بنك التنمية الصناعية', 'IDB'),
