@@ -427,7 +427,7 @@ class DatabaseService {
     required String bankName,
     required double balance,
   }) async {
-    final db = await instance.database;
+    final db = await database;
     await db.update(
       'accounts',
       {'bank_name': bankName.trim(), 'balance': balance},
@@ -445,7 +445,7 @@ class DatabaseService {
     required String last4,
     required double balance,
   }) async {
-    final db = await instance.database;
+    final db = await database;
     return db.transaction<int>((txn) async {
       await txn.update(
         'accounts',
@@ -465,7 +465,7 @@ class DatabaseService {
   /// عدد المعاملات المرتبطة بحساب — بتتعرض في تأكيد الحذف قبل ما المستخدم
   /// يوافق، عشان يعرف حجم اللي بيروح.
   Future<int> countTransactionsForAccount(int accountId) async {
-    final db = await instance.database;
+    final db = await database;
     final rows = await db.rawQuery(
       'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
       [accountId],
@@ -476,7 +476,7 @@ class DatabaseService {
   /// بتحذف الحساب وكل معاملاته في معاملة ذرية واحدة: يا الاتنين يتحذفوا، يا
   /// ولا حاجة. وبترجّع عدد المعاملات اللي اتحذفت.
   Future<int> deleteAccountCascade(int accountId) async {
-    final db = await instance.database;
+    final db = await database;
     return db.transaction<int>((txn) async {
       final rows = await txn.rawQuery(
         'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
@@ -518,7 +518,7 @@ class DatabaseService {
   }) async {
     final parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return InboxImportOutcome.rejected;
-    final db = await instance.database;
+    final db = await database;
     return db.transaction((txn) async {
       // receivedAt is the SMS event timestamp supplied by Android/inbox.
       // created_at records when this app actually imported the message.
@@ -858,7 +858,7 @@ class DatabaseService {
       values['category'] = category.trim();
     }
     if (values.isEmpty) return;
-    final db = await instance.database;
+    final db = await database;
     await db.update('transactions', values,
         where: 'id = ?', whereArgs: <Object?>[transactionId]);
   }
@@ -873,7 +873,7 @@ class DatabaseService {
     required String category,
     required int? accountId,
   }) async {
-    final db = await instance.database;
+    final db = await database;
     await db.update(
       'transactions',
       <String, Object?>{
