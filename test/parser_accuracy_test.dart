@@ -4,6 +4,8 @@
 // fields came out right. This one carries the expected amount, direction,
 // account ending and category for every message and reports each mismatch
 // separately, per template, so one aggregate number cannot hide a failure type.
+import 'dart:io';
+
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -197,6 +199,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  // Each test file gets its own database file. All three DB-using test files
+  // used to open the same .dart_tool/sqflite_common_ffi/databases/<app>.db, and
+  // `flutter test` runs files in parallel isolates, so two concurrent
+  // transactions collided on the file and raised 'database is locked (5)'.
+  // The failure landed on whichever test happened to be running, so the failing
+  // test name changed from run to run. A per-file path removes the shared file.
+  late Directory databaseDir;
+  setUpAll(() async {
+    databaseDir = Directory.systemTemp.createTempSync('wallet_test_');
+    await databaseFactory.setDatabasesPath(databaseDir.path);
+  });
+  tearDownAll(() async {
+    // The temp directory is not cleaned up by the OS on its own, and the
+    // singleton still holds the file open, so close it before deleting.
+    try {
+      final db = await app.DatabaseService.instance.database;
+      await db.close();
+    } catch (_) {}
+    try {
+      databaseDir.deleteSync(recursive: true);
+    } catch (_) {}
+  });
 
   test('parser accuracy against ground truth', () async {
     final cases = _build(100);

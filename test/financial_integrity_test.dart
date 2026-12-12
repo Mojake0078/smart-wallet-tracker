@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -6,6 +8,29 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  // Each test file gets its own database file. All three DB-using test files
+  // used to open the same .dart_tool/sqflite_common_ffi/databases/<app>.db, and
+  // `flutter test` runs files in parallel isolates, so two concurrent
+  // transactions collided on the file and raised 'database is locked (5)'.
+  // The failure landed on whichever test happened to be running, so the failing
+  // test name changed from run to run. A per-file path removes the shared file.
+  late Directory databaseDir;
+  setUpAll(() async {
+    databaseDir = Directory.systemTemp.createTempSync('wallet_test_');
+    await databaseFactory.setDatabasesPath(databaseDir.path);
+  });
+  tearDownAll(() async {
+    // The temp directory is not cleaned up by the OS on its own, and the
+    // singleton still holds the file open, so close it before deleting.
+    try {
+      final db = await DatabaseService.instance.database;
+      await db.close();
+    } catch (_) {}
+    try {
+      databaseDir.deleteSync(recursive: true);
+    } catch (_) {}
+  });
 
   test('home cash total excludes available credit on credit cards', () {
     final total = calculateCashBalance(<Map<String, dynamic>>[
