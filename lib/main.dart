@@ -2635,7 +2635,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               const Text('إجمالي الرصيد المتاح', style: TextStyle(color: Colors.white70, fontSize: 13)),
               const SizedBox(height: 6),
-              Text(
+              MoneyText(
                 formatMoney(totalBalance),
                 textDirection: TextDirection.ltr,
                 style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white),
@@ -2659,7 +2659,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: Text('إضافة: +${formatMoney(income, decimals: false)}',
+                              child: MoneyText('إضافة: +${formatMoney(income, decimals: false)}',
                                   style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -2684,7 +2684,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: Text('خصم: -${formatMoney(expense, decimals: false)}',
+                              child: MoneyText('خصم: -${formatMoney(expense, decimals: false)}',
                                   style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -2802,7 +2802,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       ],
                     ),
                   ),
-                  Text(
+                  MoneyText(
                     '${isTransfer ? '' : (isCredit ? '+' : '-')}${formatMoney(tx['amount'] as num, withCurrency: false)}',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
@@ -2953,7 +2953,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.center,
-                child: Text(value,
+                child: MoneyText(value,
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                         color: color,
@@ -3942,7 +3942,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text(
+                      MoneyText(
                         formatMoney(acc['balance'] as num),
                         textDirection: TextDirection.ltr,
                         style: const TextStyle(
@@ -4148,7 +4148,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: AlignmentDirectional.centerStart,
-                child: Text(
+                child: MoneyText(
                   formatMoney(card['balance'] as num),
                   textDirection: TextDirection.ltr,
                   maxLines: 1,

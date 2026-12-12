@@ -6,6 +6,8 @@
 /// لمكان لو حد عدّل واحد منهم بس.
 library;
 
+import 'package:flutter/widgets.dart';
+
 /// بترجّع المبلغ منسّق: `44209` → `44,209.00`، و`2000000` → `2,000,000.00`.
 ///
 /// [withCurrency] بيضيف «ج.م» في الآخر، و[decimals] لو false بيقرّب لعدد صحيح
@@ -32,4 +34,51 @@ String formatMoney(
   final String number =
       parts.length > 1 ? '$grouped.${parts[1]}' : grouped.toString();
   return withCurrency ? '$sign$number ج.م' : '$sign$number';
+}
+
+/// خط المبالغ: Alexandria، بنفس الوزن اللي الطلب بيحدده.
+const String kMoneyFontFamily = 'Alexandria';
+
+/// كل رقم بياخد نفس العرض، فالمبلغ ما بيتزحلقش لما رقم يتغيّر.
+///
+/// من غيرها `1,111.00` أضيق من `9,999.00`، فالعمود بيرقص مع كل تحديث.
+const List<FontFeature> kMoneyFontFeatures = <FontFeature>[
+  FontFeature.tabularFigures(),
+];
+
+/// النمط اللي بيتحط على أي مبلغ: بياخد [base] زي ما هو، وبيضيف عليه الخط
+/// والأرقام الثابتة. مفيش مكان بيكتب الاتنين بإيده، فمفيش مكان هينسى واحد منهم.
+TextStyle moneyStyle([TextStyle? base]) => (base ?? const TextStyle()).copyWith(
+      fontFamily: kMoneyFontFamily,
+      fontFeatures: kMoneyFontFeatures,
+    );
+
+/// زي `Text` بالظبط، بس بيعدّي النمط على [moneyStyle] الأول.
+class MoneyText extends StatelessWidget {
+  const MoneyText(
+    this.data, {
+    super.key,
+    this.style,
+    this.textDirection,
+    this.textAlign,
+    this.maxLines,
+    this.overflow,
+  });
+
+  final String data;
+  final TextStyle? style;
+  final TextDirection? textDirection;
+  final TextAlign? textAlign;
+  final int? maxLines;
+  final TextOverflow? overflow;
+
+  @override
+  Widget build(BuildContext context) => Text(
+        data,
+        style: moneyStyle(style),
+        textDirection: textDirection,
+        textAlign: textAlign,
+        maxLines: maxLines,
+        overflow: overflow,
+      );
 }
