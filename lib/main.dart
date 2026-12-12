@@ -5180,12 +5180,25 @@ class _DashboardScreenState extends State<DashboardScreen>
                                 fontWeight: FontWeight.bold, fontSize: 14)),
                         const SizedBox(height: 3),
                         Text(
-                          '${_accountKindLabel(acc['account_type'])} •••• $last4',
+                          _accountKindLabel(acc['account_type']),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                               color: AppColors.secondaryText(context),
                               fontSize: 11),
+                        ),
+                        const SizedBox(height: 2),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text('•••• $last4',
+                            key: Key('account-tail-${acc['id']}'),
+                            textDirection: TextDirection.ltr,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11)),
                         ),
                       ],
                     ),
