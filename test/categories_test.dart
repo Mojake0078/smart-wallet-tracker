@@ -48,6 +48,35 @@ void main() {
     expect(row['category_source'], 'auto');
   });
 
+  test('a larger registry is added without disturbing what the device holds', () async {
+    final db = await freshDb();
+    addTearDown(db.closeForTesting);
+    await db.processIncomingSms('CIB', 'تم خصم مبلغ 250.00 جم من بطاقتك ***7655 لدى CARREFOUR');
+    final row = (await db.getTransactions()).single;
+    final before = await db.getCategories();
+    final foodId = before.singleWhere((c) => c['slug'] == 'food')['id'];
+
+    // The UI track's 50-concept union will arrive as a bigger list; two of its
+    // concepts are separate here where this build had one.
+    final added = await db.syncCategoryRegistry(<TransactionCategory>[
+      ...kDefaultCategories,
+      const TransactionCategory(slug: 'food_dining_out', nameAr: 'مطاعم', nameEn: 'Restaurants', iconKey: 'restaurant'),
+      const TransactionCategory(slug: 'groceries', nameAr: 'بقالة', nameEn: 'Groceries', iconKey: 'shopping_basket'),
+    ]);
+    expect(added, 2);
+
+    final after = await db.getCategories();
+    expect(after, hasLength(before.length + 2));
+    // Existing rows keep their id, so a stored choice still resolves.
+    expect(after.singleWhere((c) => c['slug'] == 'food')['id'], foodId);
+    expect((await db.getTransactions()).single['category_id'], foodId);
+
+    // Syncing again adds nothing.
+    expect(await db.syncCategoryRegistry(kDefaultCategories), 0);
+    expect(await db.getCategories(), hasLength(after.length));
+    expect(row['category_source'], 'auto');
+  });
+
   test('a hand-picked category is never overwritten by a later pass', () async {
     final db = await freshDb();
     addTearDown(db.closeForTesting);

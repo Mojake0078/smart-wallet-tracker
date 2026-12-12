@@ -243,8 +243,10 @@ class TransactionCategory {
       };
 }
 
-/// The default categories, seeded once. Editing this list adds a category; it
-/// never renames an existing one, because the slug is what rows point at.
+/// The category registry this build ships. It is the single place the list
+/// lives: the migration seeds it, startup syncs it, and the picker reads the
+/// table. Adding a category here adds it on the next start; renaming a slug is
+/// what breaks a stored choice, so slugs never change.
 const List<TransactionCategory> kDefaultCategories = <TransactionCategory>[
   TransactionCategory(slug: 'food', nameAr: 'أكل ومطاعم', nameEn: 'Food & dining', iconKey: 'restaurant'),
   TransactionCategory(slug: 'transport', nameAr: 'مواصلات', nameEn: 'Transport', iconKey: 'directions_car'),
@@ -849,6 +851,30 @@ class DatabaseService {
     });
   }
 
+  /// Brings the categories table in line with [registry] by adding whatever is
+  /// missing. It never deletes and never renames: an existing slug keeps its
+  /// row id, so a category the user picked keeps pointing at the same row.
+  ///
+  /// This is what keeps the table from being a fixed list in code: the app can
+  /// ship a larger registry later, and the rows a device already holds stay
+  /// valid.
+  Future<int> syncCategoryRegistry(List<TransactionCategory> registry) async {
+    final db = await database;
+    return db.transaction((txn) async {
+      final existing = await txn.query('categories', columns: <String>['slug']);
+      final known = existing.map((row) => row['slug'] as String).toSet();
+      var added = 0;
+      for (final category in registry) {
+        if (known.contains(category.slug)) continue;
+        await txn.insert('categories', category.toRow(),
+            conflictAlgorithm: ConflictAlgorithm.ignore);
+        known.add(category.slug);
+        added++;
+      }
+      return added;
+    });
+  }
+
   Future<List<Map<String, dynamic>>> getCategories() async {
     final db = await database;
     return db.query('categories', orderBy: 'id ASC');
@@ -1396,6 +1422,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _initServices() async {
+    // Whatever registry this build ships, the table ends up holding it.
+    await DatabaseService.instance.syncCategoryRegistry(kDefaultCategories);
     await _refreshData();
     await _drainNativeSmsInbox();
     // A transaction imported before its card existed attaches on this pass.
