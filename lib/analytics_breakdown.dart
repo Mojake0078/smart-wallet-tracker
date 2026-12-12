@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'categories.dart';
+import 'merchant_alias.dart';
 import 'money_format.dart';
 
 enum BreakdownMode { categories, merchants }
@@ -51,10 +52,8 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
         sums[c.nameAr] = (sums[c.nameAr] ?? 0) + amount;
         cats[c.nameAr] = c;
       } else {
-        final String name =
-            (tx['title'] ?? '').toString().trim().isEmpty
-                ? 'بدون اسم'
-                : tx['title'].toString().trim();
+        final String key = merchantKey((tx['title'] ?? '').toString());
+        final String name = key.isEmpty ? 'بدون اسم' : key;
         sums[name] = (sums[name] ?? 0) + amount;
       }
     }

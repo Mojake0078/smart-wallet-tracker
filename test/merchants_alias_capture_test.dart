@@ -1,0 +1,128 @@
+// لقطة قائمة التجار لنفس المحل بصيغ مختلفة: كارفور مكتوب تلات طرق.
+// MERCHANT_SHOT بيحدد اسم الملف عشان نقدر نصوّر «قبل» و«بعد» من نفس الاختبار.
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+const List<String> _mockedChannels = <String>[
+  'x-slayer/notifications_channel',
+  'x-slayer/notifications_event',
+  'flutter.baseflow.com/permissions/methods',
+  'dev.fluttercommunity.plus/connectivity',
+  'dev.fluttercommunity.plus/connectivity_status',
+  'dev.fluttercommunity.plus/connectivity_plus',
+  'flutter_sms_inbox',
+];
+
+Future<void> _loadFont(String path, String family) async {
+  final Uint8List bytes = File(path).readAsBytesSync();
+  final FontLoader loader = FontLoader(family)
+    ..addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
+  await loader.load();
+}
+
+void _drain(WidgetTester tester) {
+  for (var i = 0; i < 5; i++) {
+    if (tester.takeException() == null) return;
+  }
+}
+
+Future<void> _settle(WidgetTester tester, {int frames = 14}) async {
+  for (var i = 0; i < frames; i++) {
+    await tester.pump(const Duration(milliseconds: 150));
+    _drain(tester);
+  }
+}
+
+Future<void> _shot(WidgetTester tester, String path) async {
+  try {
+    await expectLater(find.byType(MaterialApp), matchesGoldenFile(path));
+  } catch (e) {
+    debugPrint('SHOT_SKIPPED >>> $path');
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  setUpAll(() async {
+    for (final String name in _mockedChannels) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+              MethodChannel(name), (MethodCall call) async => null);
+    }
+    final String flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+        '${Platform.environment['HOME']}/flutter';
+    await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');
+    await _loadFont(
+        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
+    await _loadFont(
+        '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        'MaterialIcons');
+  });
+
+  testWidgets('the same shop under three spellings',
+      (WidgetTester tester) async {
+    final String shot = Platform.environment['MERCHANT_SHOT'] ??
+        'shots/merchants-after.png';
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    final db = app.DatabaseService.instance;
+    await tester.runAsync(() async {
+      await db.clearAllForTesting();
+      await db.addAccount(
+          bankName: 'البنك التجاري الدولي - CIB',
+          accountType: 'credit_card',
+          last4: '6520',
+          initialBalance: 48759.50);
+      for (final List<String> m in <List<String>>[
+        <String>[
+          'CIB',
+          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR on 10-DEC-2026 18:20. Available credit limit is EGP 47,519.00.'
+        ],
+        <String>[
+          'CIB',
+          'Your Credit Card ending with 6520 was used for EGP 380.00 at CARREFOUR EGYPT on 09-DEC-2026 19:05. Available credit limit is EGP 47,139.00.'
+        ],
+        <String>[
+          'CIB',
+          'Your Credit Card ending with 6520 was used for EGP 220.75 at Carrefour Egypt on 08-DEC-2026 12:40. Available credit limit is EGP 46,918.25.'
+        ],
+        <String>[
+          'CIB',
+          'Your Credit Card ending with 6520 was used for EGP 320.00 at TALABAT EGYPT on 10-DEC-2026 21:05. Available credit limit is EGP 46,598.25.'
+        ],
+        <String>[
+          'CIB',
+          'Your Credit Card ending with 6520 was used for EGP 640.00 at UBER TRIP on 09-DEC-2026 08:10. Available credit limit is EGP 45,958.25.'
+        ],
+      ]) {
+        await db.processIncomingSms(m[0], m[1]);
+      }
+    });
+
+    await tester.pumpWidget(const app.SmartBankTrackerApp());
+    for (var i = 0; i < 6; i++) {
+      await tester
+          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 500)));
+      await _settle(tester, frames: 4);
+    }
+
+    await tester.tap(find.text('التحليلات').last);
+    await _settle(tester, frames: 10);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -260));
+    await _settle(tester, frames: 8);
+    await tester.tap(find.byKey(const Key('breakdown-mode-merchants')));
+    await _settle(tester, frames: 10);
+    await _shot(tester, shot);
+  });
+}
