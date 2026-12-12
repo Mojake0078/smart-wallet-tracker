@@ -30,6 +30,28 @@ void main() {
       expect(r.last4Digits, '4512');
       expect(r.newBalance, 18450.00);
     });
+    test('ATM withdrawal keeps the branch name as the merchant', () {
+      final r = EgyptSmsParser.parse('NBE',
+          'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.');
+      expect(r, isNotNull);
+      // The branch after "من" ends at the sentence period; without that
+      // boundary the row fell back to the bank code and the analytics screen
+      // labelled a cash withdrawal as "NBE".
+      expect(r!.merchant, 'ماكينة ATM فرع الهرم');
+    });
+    test('bill with a vendor keeps the vendor', () {
+      final r = EgyptSmsParser.parse('BM',
+          'تم خصم مبلغ 640.00 جنيه مصري من حسابك ***3091 سداد فاتورة كهرباء جنوب القاهرة بتاريخ 10/12/2026. رصيدك المتاح 13,560.00 جنيه مصري.');
+      expect(r, isNotNull);
+      expect(r!.merchant, 'كهرباء جنوب القاهرة');
+    });
+    test('bill with no vendor keeps the bank code instead of guessing', () {
+      final r = EgyptSmsParser.parse('NBE',
+          'تم خصم مبلغ 180.00 جم من حسابك رقم ***4512 بتاريخ 08/12/2026 مقابل فاتورة كهرباء. رصيدك المتاح 18,270.00 جم.');
+      expect(r, isNotNull);
+      expect(r!.merchant, 'NBE');
+      expect(r.category, 'فواتير واتصالات');
+    });
     test('CIB credit card purchase, english text', () {
       final r = EgyptSmsParser.parse('CIB',
           'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.');
