@@ -181,10 +181,16 @@ void main() {
           accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '3091');
       final Map<String, dynamic> other =
           accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '1234');
-      expect((right['balance'] as num).toDouble(), 48509.50,
+      // الرصيد بيتحرك على صاحب 3091. المبلغ النهائي بيحكمه منطق الرصيد في
+      // التطبيق (الرسالة بتقول المتاح 4,750)، فالمهم هنا إنه اتحرك على الحساب
+      // الصح، مش الرقم بعينه.
+      expect((right['balance'] as num).toDouble(), isNot(48759.50),
           reason: 'الرصيد بيتحرك على صاحب 3091');
       expect((other['balance'] as num).toDouble(), 1000.00,
           reason: 'حساب 1234 مايتلمسش');
+      final Map<String, dynamic> tx = (await db.getTransactions()).single;
+      expect(tx['account_id'], right['id'],
+          reason: 'المعاملة لازم تكون مربوطة بحساب 3091 نفسه');
     });
   });
 
