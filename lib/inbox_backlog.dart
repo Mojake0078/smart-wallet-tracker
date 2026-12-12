@@ -1,0 +1,201 @@
+// مين بيتستورد لوحده ومين مستني المستخدم يطلبه.
+//
+// قبل كده كل فتح للتطبيق كان بياخد آخر 200 رسالة من صندوق النظام ويستوردهم،
+// فاللي يمسح بياناته يلاقي معاملاته القديمة رجعت لوحدها. دلوقتي الفتح محدود
+// بالرسايل اللي وصلت بعد آخر استيراد، والأرشيف كله ورا زر واحد:
+// «استيراد من الرسايل القديمة».
+//
+// المنطق هنا بره main.dart عشان الاختبار يشغّله بمصدر رسائل مزيّف ومن غير
+// جهاز: القرار (جديدة ولا قديمة) والحساب (كام اتسجل) هو اللي بيتحاسب، مش
+// الـwidget.
+import 'sms_inbox.dart';
+
+/// عدد الرسايل اللي الفتح العادي بيبص عليها. الفتح بيتشغّل كل مرة، فحدوده
+/// صغيرة ومحدودة؛ أي أرشيف أقدم من كده مكانه الزر.
+const int kStartupInboxScanLimit = 200;
+
+/// عدد الرسايل اللي زر الاستيراد القديم بيقراها. ده الأرشيف كله تقريباً.
+const int kBacklogInboxScanLimit = 5000;
+
+/// رسالة واحدة كما بيقراها صندوق الرسائل في النظام.
+class InboxMessage {
+  const InboxMessage({
+    required this.sender,
+    required this.body,
+    this.receivedAt,
+  });
+
+  final String sender;
+  final String body;
+
+  /// وقت وصول الرسالة عند النظام. null معناها رسالة ملهاش تاريخ معروف،
+  /// ودي بتتعامل كقديمة: مش بتستورد لوحدها.
+  final DateTime? receivedAt;
+}
+
+/// الجزء اللي الاستيراد محتاجه من قاعدة البيانات.
+abstract class InboxImportStore {
+  Future<InboxImportOutcome> importSms(
+    String sender,
+    String body, {
+    DateTime? receivedAt,
+    bool? isHistoricalImport,
+  });
+
+  /// آخر مرة التطبيق استورد فيها من الصندوق. null يعني أول تشغيل على
+  /// التثبيت ده (أو بعد مسح البيانات).
+  Future<DateTime?> lastInboxImportAt();
+
+  Future<void> setLastInboxImportAt(DateTime value);
+}
+
+/// صندوق الرسائل في النظام. بيتحقن عشان الاختبار يشتغل من غير جهاز.
+abstract class InboxMessageSource {
+  Future<List<InboxMessage>> recent({required int limit});
+}
+
+/// نتيجة محاولة استيراد واحدة، بالأرقام اللي المستخدم بيشوفها.
+class InboxImportSummary {
+  const InboxImportSummary({
+    this.scanned = 0,
+    this.saved = 0,
+    this.duplicates = 0,
+    this.notBank = 0,
+    this.skippedOld = 0,
+    this.firstRun = false,
+  });
+
+  /// كام رسالة اتقرأت من الصندوق.
+  final int scanned;
+
+  /// كام معاملة جديدة اتسجلت.
+  final int saved;
+
+  /// كام رسالة كانت متسجلة قبل كده.
+  final int duplicates;
+
+  /// كام رسالة مش رسالة بنكية (OTP، مرفوضة، أو نص مش مفهوم).
+  final int notBank;
+
+  /// كام رسالة أقدم من آخر استيراد، فاتسابت للأرشيف.
+  final int skippedOld;
+
+  /// أول تشغيل على التثبيت ده: الصندوق كله أرشيف، ومفيش حاجة اتستوردت.
+  final bool firstRun;
+
+  @override
+  String toString() => 'InboxImportSummary(scanned: $scanned, saved: $saved, '
+      'duplicates: $duplicates, notBank: $notBank, skippedOld: $skippedOld, '
+      'firstRun: $firstRun)';
+}
+
+class InboxBacklogImporter {
+  InboxBacklogImporter({required this.store, required this.source});
+
+  final InboxImportStore store;
+  final InboxMessageSource source;
+
+  /// الفتح العادي: الرسايل اللي وصلت بعد آخر استيراد بس.
+  ///
+  /// أول تشغيل على التثبيت ده بيحطّ العلامة على دلوقتي ويسيب الصندوق كله
+  /// للأرشيف، عشان تطبيق لسه متثبت ما يبدأش بمعاملات قديمة.
+  Future<InboxImportSummary> importNewSinceLastRun({DateTime? now}) async {
+    final DateTime startedAt = now ?? DateTime.now();
+    final DateTime? lastImport = await store.lastInboxImportAt();
+    if (lastImport == null) {
+      await store.setLastInboxImportAt(startedAt);
+      return const InboxImportSummary(firstRun: true);
+    }
+
+    final List<InboxMessage> messages =
+        await source.recent(limit: kStartupInboxScanLimit);
+    int saved = 0;
+    int duplicates = 0;
+    int notBank = 0;
+    int skippedOld = 0;
+    for (final InboxMessage message in messages) {
+      final DateTime? arrivedAt = message.receivedAt;
+      if (arrivedAt == null || !arrivedAt.isAfter(lastImport)) {
+        skippedOld++;
+        continue;
+      }
+      final InboxImportOutcome outcome = await store.importSms(
+        message.sender,
+        message.body,
+        receivedAt: arrivedAt,
+        isHistoricalImport: true,
+      );
+      switch (outcome) {
+        case InboxImportOutcome.saved:
+          saved++;
+        case InboxImportOutcome.duplicate:
+          duplicates++;
+        case InboxImportOutcome.rejected:
+          notBank++;
+      }
+    }
+    // العلامة بتتقدّم لوقت بداية الفحص مش لنهايته: رسالة توصل أثناء الفحص
+    // تفضل "جديدة" في الفتح اللي بعده بدل ما تضيع بين الاتنين.
+    await store.setLastInboxImportAt(startedAt);
+    return InboxImportSummary(
+      scanned: messages.length,
+      saved: saved,
+      duplicates: duplicates,
+      notBank: notBank,
+      skippedOld: skippedOld,
+    );
+  }
+
+  /// زر «استيراد من الرسايل القديمة»: الصندوق كله، مهما كان قديم.
+  ///
+  /// مابيغيّرش علامة آخر استيراد: العلامة ملك الفتح العادي، والاستيراد
+  /// اليدوي مش عايز يخلي رسالة وصلت في نصه تتخطى بعدين.
+  Future<InboxImportSummary> importBacklog() async {
+    final List<InboxMessage> messages =
+        await source.recent(limit: kBacklogInboxScanLimit);
+    int saved = 0;
+    int duplicates = 0;
+    int notBank = 0;
+    for (final InboxMessage message in messages) {
+      final InboxImportOutcome outcome = await store.importSms(
+        message.sender,
+        message.body,
+        receivedAt: message.receivedAt,
+        isHistoricalImport: true,
+      );
+      switch (outcome) {
+        case InboxImportOutcome.saved:
+          saved++;
+        case InboxImportOutcome.duplicate:
+          duplicates++;
+        case InboxImportOutcome.rejected:
+          notBank++;
+      }
+    }
+    return InboxImportSummary(
+      scanned: messages.length,
+      saved: saved,
+      duplicates: duplicates,
+      notBank: notBank,
+    );
+  }
+}
+
+/// النص اللي بيقول للمستخدم إيه اللي حصل بالظبط، بأرقام حقيقية.
+String oldSmsImportMessage(InboxImportSummary summary) {
+  if (summary.scanned == 0) {
+    return 'مفيش رسائل في صندوق الرسائل.';
+  }
+  if (summary.saved == 0) {
+    if (summary.duplicates > 0) {
+      return 'مفيش جديد: ${summary.duplicates} رسالة من صندوق الرسائل '
+          'متسجلة قبل كده.';
+    }
+    return 'مفيش رسائل بنكية جديدة في صندوق الرسائل.';
+  }
+  final String duplicates = summary.duplicates > 0
+      ? ' (${summary.duplicates} كانت متسجلة قبل كده)'
+      : '';
+  return 'تم استيراد ${summary.saved} معاملة جديدة من الرسائل القديمة'
+      '$duplicates.';
+}
