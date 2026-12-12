@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/categories.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
 import 'package:smart_bank_tracker_egypt/safe_journal.dart';
@@ -138,7 +139,10 @@ void main() {
         'تم إضافة مبلغ 15,000.00 جم إلى حسابك رقم ***4512 بتاريخ 10/12/2026 (تحويل راتب).',
       );
       expect(p!.type, 'credit');
-      expect(p.category, 'دخل واسترداد');
+      // الراتب بقى على تصنيفه في السجل. اللي يهم الاختبار ده (دخل، مش تحويل)
+      // بيتأكد من نوع التصنيف نفسه، مش من نصه.
+      expect(p.category, 'راتب');
+      expect(categoryFor(p.category).kind, CategoryKind.income);
     });
 
     test('02e: incoming InstaPay transfer is classified as a transfer', () {

@@ -30,14 +30,15 @@ void main() {
       expect(r.last4Digits, '4512');
       expect(r.newBalance, 18450.00);
     });
-    test('ATM withdrawal keeps the branch name as the merchant', () {
+    test('ATM withdrawal is named by the operation, not by the branch', () {
       final r = EgyptSmsParser.parse('NBE',
           'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.');
       expect(r, isNotNull);
-      // The branch after "من" ends at the sentence period; without that
-      // boundary the row fell back to the bank code and the analytics screen
-      // labelled a cash withdrawal as "NBE".
-      expect(r!.merchant, 'ماكينة ATM فرع الهرم');
+      // 1.2.0 printed the branch here because the alternative was the bank
+      // code. The row now names the operation itself: a branch is not a
+      // merchant, and «سحب ATM» says what happened without inventing a shop.
+      expect(r!.merchant, 'سحب ATM');
+      expect(r.merchant, isNot(contains('الهرم')));
     });
     test('bill with a vendor keeps the vendor', () {
       final r = EgyptSmsParser.parse('BM',
@@ -45,11 +46,14 @@ void main() {
       expect(r, isNotNull);
       expect(r!.merchant, 'كهرباء جنوب القاهرة');
     });
-    test('bill with no vendor keeps the bank code instead of guessing', () {
+    test('bill with no vendor is named by its utility, not the bank', () {
       final r = EgyptSmsParser.parse('NBE',
           'تم خصم مبلغ 180.00 جم من حسابك رقم ***4512 بتاريخ 08/12/2026 مقابل فاتورة كهرباء. رصيدك المتاح 18,270.00 جم.');
       expect(r, isNotNull);
-      expect(r!.merchant, 'NBE');
+      // 1.2.0 kept the bank code here rather than guess a vendor. The bank is
+      // not a merchant either, so the row names the bill: «فاتورة كهرباء».
+      expect(r!.merchant, 'فاتورة كهرباء');
+      expect(r.merchant, isNot('NBE'));
       expect(r.category, 'فواتير واتصالات');
     });
     test('CIB credit card purchase, english text', () {
@@ -88,7 +92,10 @@ void main() {
       expect(r, isNotNull);
       expect(r!.type, 'credit');
       expect(r.amount, 15000.00);
-      expect(r.category, 'دخل واسترداد');
+      // الراتب بقى له تصنيفه في السجل («راتب») بعد ما الصف بقى يكتب «مرتب»،
+      // والاتنين دخل في التحليلات لأن الحساب فيها بالنوع مش بالتصنيف.
+      expect(r.merchant, 'مرتب');
+      expect(r.category, 'راتب');
     });
     test('CIB refund credit', () {
       final r = EgyptSmsParser.parse('CIB',

@@ -518,6 +518,10 @@ AppCategory categoryFor(String? stored) {
     }
   }
   for (final AppCategory c in kCategories) {
+    // الاسم العربي بتاع التصنيف نفسه: المحلّل بيكتب نصوص من السجل مباشرة
+    // («سحب ATM»، «راتب»)، ودي لازم ترجع لتصنيفها بالاسم من غير ما نضيف كلمة
+    // مفتاحية لكل واحدة. المطابقة بالكلمة اللي بعدها زي ما هي.
+    if (text == c.nameAr) return c;
     for (final String word in c.matches) {
       if (text.contains(word)) return c;
     }
