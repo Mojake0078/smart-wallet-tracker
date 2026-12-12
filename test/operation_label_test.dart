@@ -55,7 +55,7 @@ void main() {
   test('a transfer to a phone number keeps the number too', () {
     final ParsedSmsResult parsed = _parse('VF-Cash',
         'تم تحويل مبلغ 500.00 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 2699.00 جنيه.');
-    expect(parsed.merchant, 'تحويل إلى 01012345678');
+    expect(parsed.merchant, 'تحويل إلى محفظة 01012345678');
     expect(parsed.operation, OperationKind.transferToNumber);
   });
 
@@ -165,7 +165,7 @@ void main() {
     expect(isOperationTitle('سحب ATM'), isTrue);
     expect(isOperationTitle('مرتب'), isTrue);
     expect(isOperationTitle('إيداع من 01098765432'), isTrue);
-    expect(isOperationTitle('تحويل إلى 01012345678'), isTrue);
+    expect(isOperationTitle('تحويل إلى محفظة 01012345678'), isTrue);
     expect(isOperationTitle('فاتورة كهرباء'), isTrue);
     expect(isOperationTitle('خصم من الحساب'), isTrue);
     expect(isOperationTitle('CARREFOUR EGYPT'), isFalse);
