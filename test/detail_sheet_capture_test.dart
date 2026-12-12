@@ -101,6 +101,15 @@ void main() {
           'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.');
       await db.processIncomingSms('NBE',
           'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.');
+      // «التاريخ المسجّل» في الورقة بياخد وقت التسجيل، والتسجيل بيحصل
+      // بـDateTime.now(). لقطة فيها ساعة حقيقية بتتحرك كل تشغيل (14:19 في
+      // تشغيل و14:39 في اللي بعده)، فمش baseline. بنثبّت الوقت على وقت
+      // الرسالة نفسها قبل الالتقاط.
+      final Database raw = await db.database;
+      await raw.rawUpdate(
+        'UPDATE transactions SET received_at = ?, created_at = ?',
+        <Object?>['2026-12-10T18:20:00.000', '2026-12-10T18:20:00.000'],
+      );
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
