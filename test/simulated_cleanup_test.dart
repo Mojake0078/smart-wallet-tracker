@@ -1,5 +1,6 @@
 // معاملات المحاكاة: الصفوف اللي زرعها الاختبار في السجل الحقيقي بتتشال كلها،
-// وأثرها على الرصيد بيترجع، والرسايل الحقيقية مابتتلمسش.
+// أثرها على الرصيد بيرجع، والأربعة المزروعين بيتحذفوا بس لو ماعليهمش أي رسالة
+// حقيقية. أي حساب بتاعه — أو واحد من الأربعة عليه رسالة حقيقية — بيفضل زي ما هو.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
@@ -44,7 +45,7 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  test('بتحذف المحاكاة بس وترجّع الرصيد', () async {
+  test('حساب عليه رسالة حقيقية بيفضل، والمحاكاة بتتشال', () async {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -67,31 +68,90 @@ void main() {
         amount: 50,
         simulated: true,
         key: 'b');
-    // رسالة حقيقية: مالهاش صف في جدول المحاكاة.
+    // رسالة حقيقية على نفس الحساب: مالهاش صف في جدول المحاكاة.
     await _insertTx(raw,
-        title: 'CARREFOUR', type: 'debit', amount: 300, simulated: false, key: 'real');
-    // الرصيد بعد ما الـ120 اللي على الحساب اتخصمت. الـ50 التانية من غير حساب،
-    // فمالمستش أي رصيد.
-    await raw.update('accounts', <String, Object?>{'balance': 880.0},
+        title: 'CARREFOUR',
+        type: 'debit',
+        amount: 300,
+        accountId: accountId,
+        simulated: false,
+        key: 'real');
+    // الرصيد بعد الـ120 (محاكاة) والـ300 (حقيقية).
+    await raw.update('accounts', <String, Object?>{'balance': 580.0},
         where: 'id = ?', whereArgs: <Object?>[accountId]);
 
     final SimulatedCleanupReview review =
         await db.reviewSimulatedTransactions();
     expect(review.total, 2);
     expect(review.accountsMoved, 1);
-    expect(review.rows.map((SimulatedRow r) => r.title).toList(),
-        <String>['UBER EGYPT', 'ZARA EGYPT']);
-    expect(review.rows.first.accountLabel, contains('4512'));
+    // شكله من الأربعة، بس عليه رسالة حقيقية → مش هيتحذف.
+    expect(review.removableAccounts, isEmpty);
+    expect(review.keptAccounts.length, 1);
+    expect(review.keptAccounts.single.reason, contains('1 رسالة حقيقية'));
 
-    expect(await db.applySimulatedTransactionsCleanup(review), 2);
+    final SimulatedCleanupResult? result =
+        await db.applySimulatedTransactionsCleanup(review);
+    expect(result, isNotNull);
+    expect(result!.removedRows, 2);
+    expect(result.deletedAccounts, isEmpty);
+    expect(result.keptAccounts.single.reason, contains('رسالة حقيقية'));
 
     final List<Map<String, dynamic>> left = await db.getTransactions();
     expect(left.length, 1, reason: 'الرسالة الحقيقية بس اللي تفضل');
     expect(left.single['title'], 'CARREFOUR');
-    // 880 + 120: أثر الصف اللي على الحساب اتشال.
-    expect((await db.getAccounts()).single['balance'], 1000);
-    // مفيش صفوف محاكاة فاضلة.
+    // 580 + 120: أثر صف المحاكاة بس اتشال.
+    expect((await db.getAccounts()).single['balance'], 700);
     expect((await db.reviewSimulatedTransactions()).total, 0);
+  });
+
+  test('حساب مزروع ماعليهوش غير محاكاة بيتحذف، وحسابه هو مابيتلمسش', () async {
+    final app.DatabaseService db = app.DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 47700);
+    await db.addAccount(
+        bankName: 'بنك مصر - Banque Misr',
+        accountType: 'bank_account',
+        last4: '7788',
+        initialBalance: 5000);
+    final List<Map<String, dynamic>> accounts = await db.getAccounts();
+    final int seededId = accounts
+        .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
+    final int mineId = accounts
+        .firstWhere((Map<String, dynamic> a) => a['last4'] == '7788')['id'] as int;
+    final Database raw = await db.database;
+    await _insertTx(raw,
+        title: 'AMAZON.EG',
+        type: 'debit',
+        amount: 200,
+        accountId: seededId,
+        simulated: true,
+        key: 'c');
+    await _insertTx(raw,
+        title: 'CARREFOUR',
+        type: 'debit',
+        amount: 40,
+        accountId: mineId,
+        simulated: false,
+        key: 'real2');
+
+    final SimulatedCleanupReview review =
+        await db.reviewSimulatedTransactions();
+    expect(review.removableAccounts.length, 1);
+    expect(review.removableAccounts.single.id, seededId);
+
+    final SimulatedCleanupResult? result =
+        await db.applySimulatedTransactionsCleanup(review);
+    expect(result!.removedRows, 1);
+    expect(result.deletedAccounts.single.id, seededId);
+
+    final List<Map<String, dynamic>> after = await db.getAccounts();
+    expect(after.length, 1, reason: 'الحساب المزروع بس اللي اتحذف');
+    expect(after.single['id'], mineId);
+    expect((await db.getTransactions()).single['title'], 'CARREFOUR');
   });
 
   test('قايمة اتغيّرت بين المراجعة والتنفيذ: مفيش حذف', () async {
@@ -135,13 +195,29 @@ void main() {
             amount: 50,
             accountLabel: ''),
       ],
+      seededAccounts: <SeededAccountRow>[
+        SeededAccountRow(
+            id: 1,
+            label: 'البنك الأهلي المصري • 4512',
+            removable: false,
+            reason: 'عليه 1 رسالة حقيقية — هيفضل زي ما هو'),
+      ],
     );
     await tester.pumpWidget(MaterialApp(
       home: SimulatedTransactionsPage(
         review: review,
         onDelete: () async {
           deleted = 2;
-          return 2;
+          return const SimulatedCleanupResult(
+            removedRows: 2,
+            accounts: <SeededAccountRow>[
+              SeededAccountRow(
+                  id: 1,
+                  label: 'البنك الأهلي المصري • 4512',
+                  removable: false,
+                  reason: 'عليه 1 رسالة حقيقية — هيفضل زي ما هو'),
+            ],
+          );
         },
       ),
     ));
@@ -152,10 +228,12 @@ void main() {
     await tester.tap(find.byKey(const Key('simulated-delete-all')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('simulated-cleanup-dialog')), findsOneWidget);
+    expect(find.textContaining('هيفضل زي ما هو'), findsOneWidget);
     await tester.tap(find.byKey(const Key('simulated-cleanup-confirm')));
     await tester.pumpAndSettle();
     expect(deleted, 2);
-    expect(find.byKey(const Key('simulated-cleanup-result')), findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
+    expect(find.byKey(const Key('simulated-cleanup-summary')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('simulated-cleanup-done')));
+    await tester.pumpAndSettle();
   });
 }

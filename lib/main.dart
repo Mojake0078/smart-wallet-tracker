@@ -2140,10 +2140,24 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     });
   }
 
+  /// شكل الحسابات اللي زرعها الاختبار: الذيل، النوع، ورقم البنك على السجل.
+  /// المطابقة بالهوية (رقم البنك) مش بالاسم، زي قاعدة الربط.
+  static const List<({String tail, String type, int bank})> _seededAccounts =
+      <({String tail, String type, int bank})>[
+    (tail: '6520', type: 'credit_card', bank: 10), // CIB
+    (tail: '4512', type: 'debit_card', bank: 2), // NBE
+    (tail: '3091', type: 'bank_account', bank: 1), // Banque Misr
+    (tail: '5678', type: 'wallet', bank: 101), // Vodafone Cash
+  ];
+
   /// كل الصفوف اللي زرعها مسار المحاكاة، من غير ما نلمس أي صف تاني.
   ///
   /// العلامة هي جدول `simulator_transactions` نفسه (بيتكتب من مسار المحاكاة
   /// بس)، و`dedupe_key` اللي بيبدأ بـ`simulator|` علامة تانية مستقلة.
+  ///
+  /// ومعاها الأربعة اللي زرعهم الاختبار: كل واحد بيتحذف بس لو ماعليهوش أي
+  /// رسالة حقيقية. أي حساب تاني — أو واحد من الأربعة عليه رسالة حقيقية —
+  /// بيتساب زي ما هو وبيتعرض في القايمة بسببه.
   Future<SimulatedCleanupReview> reviewSimulatedTransactions() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
@@ -2152,33 +2166,68 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       'JOIN transactions t ON p.transaction_id = t.id '
       'LEFT JOIN accounts a ON a.id = t.account_id ORDER BY t.id',
     );
-    return SimulatedCleanupReview(rows: <SimulatedRow>[
-      for (final Map<String, Object?> row in rows)
-        SimulatedRow(
-          id: row['id'] as int,
-          title: '${row['title'] ?? ''}',
-          type: '${row['type'] ?? 'debit'}',
-          amount: (row['amount'] as num?)?.toDouble() ?? 0,
-          accountId: row['account_id'] as int?,
-          accountLabel: row['account_id'] == null
-              ? ''
-              : '${bankDisplayName('${row['bank_name'] ?? ''}')} • ${row['last4'] ?? ''}',
-        ),
-    ]);
+    final List<Map<String, Object?>> accounts =
+        await db.rawQuery('SELECT * FROM accounts ORDER BY id');
+    final List<SeededAccountRow> seeded = <SeededAccountRow>[];
+    for (final Map<String, Object?> account in accounts) {
+      final String tail = normalizeLast4('${account['last4'] ?? ''}');
+      final String type = '${account['account_type'] ?? ''}';
+      final int? bank = bankEntryFor('${account['bank_name'] ?? ''}')?.number;
+      final bool shapeMatches = _seededAccounts.any((s) =>
+          s.tail == tail && s.type == type && s.bank == bank);
+      if (!shapeMatches) continue;
+      final int realRows = await _realTransactionsOn(db, account['id'] as int);
+      final String label =
+          '${bankDisplayName('${account['bank_name'] ?? ''}')} • $tail';
+      seeded.add(SeededAccountRow(
+        id: account['id'] as int,
+        label: label,
+        removable: realRows == 0,
+        reason: realRows == 0
+            ? 'زرعه الاختبار وماعليهوش رسالة حقيقية — هيتحذف'
+            : 'عليه $realRows رسالة حقيقية — هيفضل زي ما هو',
+      ));
+    }
+    return SimulatedCleanupReview(
+      rows: <SimulatedRow>[
+        for (final Map<String, Object?> row in rows)
+          SimulatedRow(
+            id: row['id'] as int,
+            title: '${row['title'] ?? ''}',
+            type: '${row['type'] ?? 'debit'}',
+            amount: (row['amount'] as num?)?.toDouble() ?? 0,
+            accountId: row['account_id'] as int?,
+            accountLabel: row['account_id'] == null
+                ? ''
+                : '${bankDisplayName('${row['bank_name'] ?? ''}')} • ${row['last4'] ?? ''}',
+          ),
+      ],
+      seededAccounts: seeded,
+    );
   }
 
-  /// بيحذف معاملات المحاكاة ويرجّع أثرها على الأرصدة.
+  /// عدد الصفوف الحقيقية (اللي مش من المحاكاة) على حساب.
+  static Future<int> _realTransactionsOn(DatabaseExecutor db, int accountId) async {
+    final List<Map<String, Object?>> real = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM transactions t WHERE t.account_id = ? '
+      'AND t.id NOT IN (SELECT transaction_id FROM simulator_transactions)',
+      <Object?>[accountId],
+    );
+    return (real.first['n'] as num?)?.toInt() ?? 0;
+  }
+
+  /// بيحذف معاملات المحاكاة، ويرجّع أثرها على الأرصدة، وبعدها يحذف الأربعة
+  /// المزروعين اللي ماعليهمش أي رسالة حقيقية.
   ///
-  /// لكل صف مربوط بحساب: الرصيد بيترجع عكس `balanceEffectOf`. الحسابات نفسها
-  /// مابتتحذفش — اللي زرعها الاختبار بيفضل قراره.
+  /// الترتيب مقصود: (١) عكس أثر الرصيد، (٢) حذف صفوف المحاكاة، (٣) الحسابات.
+  /// شرط الحساب بيتأكد جوه المعاملة نفسها بعد الحذف، فلو فيه أي صف حقيقي
+  /// بيفضل الحساب وبيتبلّغ بيه. أي حساب مش من الأربعة مابيتلمسش خالص.
   ///
-  /// حد معروف: لو رسالة المحاكاة كان فيها رصيد مكتوب واتاخد كلقطة (زي رسايل
-  /// البطاقة والمحفظة)، الأثر اللي بيتشال هو أثر المبلغ مش الفرق بين اللقطة
-  /// والرصيد. الحالة دي بتتصلّح بمراجعة الرصيد، مش بالحساب.
+  /// حد معروف: لو رسالة المحاكاة كان فيها رصيد مكتوب واتاخد كلقطة، اللي
+  /// بيتشال هو أثر المبلغ مش الفرق بين اللقطة والرصيد.
   ///
-  /// بيرجّع عدد الصفوف اللي اتحذفت، أو null لو القايمة اتغيّرت بين المراجعة
-  /// والتنفيذ.
-  Future<int?> applySimulatedTransactionsCleanup(
+  /// بيرجّع النتيجة، أو null لو القايمة اتغيّرت بين المراجعة والتنفيذ.
+  Future<SimulatedCleanupResult?> applySimulatedTransactionsCleanup(
       SimulatedCleanupReview review) async {
     final db = await database;
     return db.transaction((Transaction txn) async {
@@ -2188,8 +2237,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       );
       final List<int> now = <int>[for (final r in rows) r['id'] as int];
       final List<int> reviewed = <int>[for (final r in review.rows) r.id];
-      if (now.length != reviewed.length ||
-          !listEquals(now, reviewed)) {
+      if (now.length != reviewed.length || !listEquals(now, reviewed)) {
         return null;
       }
       for (final Map<String, Object?> row in rows) {
@@ -2204,7 +2252,54 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         removed += await txn
             .delete('transactions', where: 'id = ?', whereArgs: <Object?>[id]);
       }
-      return removed;
+
+      final List<SeededAccountRow> outcomes = <SeededAccountRow>[];
+      for (final SeededAccountRow account in review.seededAccounts) {
+        final List<Map<String, Object?>> still = await txn.query('accounts',
+            columns: <String>['id', 'bank_name', 'last4', 'account_type'],
+            where: 'id = ?',
+            whereArgs: <Object?>[account.id]);
+        if (still.isEmpty) {
+          outcomes.add(SeededAccountRow(
+              id: account.id,
+              label: account.label,
+              removable: true,
+              reason: 'اتحذف'));
+          continue;
+        }
+        // الشرط الحقيقي: مفيش ولا صف مش من المحاكاة على الحساب.
+        final int realRows = await _realTransactionsOn(txn, account.id);
+        if (realRows > 0) {
+          outcomes.add(SeededAccountRow(
+              id: account.id,
+              label: account.label,
+              removable: false,
+              reason: 'عليه $realRows رسالة حقيقية — هيفضل زي ما هو'));
+          continue;
+        }
+        final String tail = normalizeLast4('${still.first['last4'] ?? ''}');
+        final String type = '${still.first['account_type'] ?? ''}';
+        final int? bank =
+            bankEntryFor('${still.first['bank_name'] ?? ''}')?.number;
+        final bool shapeMatches = _seededAccounts.any(
+            (s) => s.tail == tail && s.type == type && s.bank == bank);
+        if (!shapeMatches) {
+          outcomes.add(SeededAccountRow(
+              id: account.id,
+              label: account.label,
+              removable: false,
+              reason: 'مابقاش مطابق للأربعة — هيفضل زي ما هو'));
+          continue;
+        }
+        await txn.delete('accounts',
+            where: 'id = ?', whereArgs: <Object?>[account.id]);
+        outcomes.add(SeededAccountRow(
+            id: account.id,
+            label: account.label,
+            removable: true,
+            reason: 'اتحذف'));
+      }
+      return SimulatedCleanupResult(removedRows: removed, accounts: outcomes);
     });
   }
 
@@ -4916,10 +5011,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       builder: (BuildContext ctx) => SimulatedTransactionsPage(
         review: review,
         onDelete: () async {
-          final int? removed = await DatabaseService.instance
+          final SimulatedCleanupResult? result = await DatabaseService.instance
               .applySimulatedTransactionsCleanup(review);
-          if (removed != null) await _refreshData();
-          return removed;
+          if (result != null) await _refreshData();
+          return result;
         },
       ),
     ));
