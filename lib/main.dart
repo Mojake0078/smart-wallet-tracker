@@ -18,6 +18,7 @@ import 'categories.dart';
 import 'contact_screen.dart';
 import 'crash_log_screen.dart';
 import 'crash_log.dart';
+import 'inbox_backlog.dart';
 import 'last4.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
@@ -255,7 +256,7 @@ class EgyptSmsParser {
   }
 }
 
-class DatabaseService {
+class DatabaseService implements InboxImportStore {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
@@ -271,7 +272,7 @@ class DatabaseService {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 4,
+      version: 5,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -298,6 +299,10 @@ class DatabaseService {
         ''');
 
         await _createCustomCategories(db);
+
+        // مفتاح/قيمة لبيانات التطبيق اللي مش حساب ولا معاملة: دلوقتي علامة
+        // آخر استيراد من صندوق الرسائل.
+        await createAppMeta(db);
 
         await db.execute('''
           CREATE TABLE transactions (
@@ -328,8 +333,56 @@ class DatabaseService {
           // ومفيش صف بيتلمس، فأي حساب قديم بيفتح زي ما هو.
           await _createCustomCategories(db);
         }
+        if (oldVersion < 5) {
+          // إضافة جدول بس: مفيش صف قديم بيتلمس. علامة آخر استيراد بتتولد
+          // عند أول فتح بعد الترقية، فالصندوق القديم بيفضل أرشيف.
+          await createAppMeta(db);
+        }
       },
   );
+
+  /// جدول مفتاح/قيمة لبيانات التطبيق الصغيرة اللي مالهاش مكان في جدول
+  /// الحسابات أو المعاملات. عامة عشان اختبار الترقية يشغّل نفس الخطوة على
+  /// قاعدة v4 زي ما التطبيق بيعمل بالظبط.
+  @visibleForTesting
+  static Future<void> createAppMeta(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS app_meta (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      )
+    ''');
+  }
+
+  /// مفتاح علامة آخر استيراد من صندوق الرسائل في جدول app_meta.
+  static const String lastInboxImportKey = 'last_inbox_import_at';
+
+  @override
+  Future<DateTime?> lastInboxImportAt() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'app_meta',
+      columns: <String>['value'],
+      where: 'key = ?',
+      whereArgs: <Object?>[lastInboxImportKey],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return DateTime.tryParse((rows.first['value'] ?? '').toString());
+  }
+
+  @override
+  Future<void> setLastInboxImportAt(DateTime value) async {
+    final db = await database;
+    await db.insert(
+      'app_meta',
+      <String, Object?>{
+        'key': lastInboxImportKey,
+        'value': value.toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
 
   /// جدول تصنيفات المستخدم. معرّف التصنيف المخصص بيبقى `custom_<id>` عشان
   /// مايتلخبطش مع أي معرّف من الافتراضيين.
@@ -574,12 +627,14 @@ class DatabaseService {
   ///
   /// The queue has to tell a duplicate from a record it could not read: a
   /// duplicate is safe to acknowledge, a rejected record is not.
+  @override
   Future<InboxImportOutcome> importSms(
     String sender,
     String rawSms, {
     DateTime? receivedAt,
-    bool isHistoricalImport = false,
+    bool? isHistoricalImport,
   }) async {
+    final bool historical = isHistoricalImport ?? false;
     final parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return InboxImportOutcome.rejected;
     final db = await database;
@@ -664,7 +719,7 @@ class DatabaseService {
       // Only the explicit historical inbox-sync path skips balance mutation.
       // A delayed live SMS must still be applied; event age alone cannot tell
       // whether its effect is already reflected in the current balance.
-      if (matchedAccount != null && !isHistoricalImport) {
+      if (matchedAccount != null && !historical) {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
@@ -824,6 +879,9 @@ class DatabaseService {
     final db = await database;
     await db.delete('transactions');
     await db.delete('accounts');
+    // علامة آخر استيراد بتتمسح معاهم: من غير كده، الفتح اللي بعد المسح
+    // بيعتبر كل اللي في الصندوق "جديد" ويرجّع المعاملات القديمة تاني.
+    await db.delete('app_meta');
   }
 
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
@@ -1406,13 +1464,17 @@ class _DashboardScreenState extends State<DashboardScreen>
     return result.saved;
   }
 
-  /// Imports bank SMS from the system inbox that are not in the database yet.
+  /// Imports bank SMS that arrived since the last launch and are not in the
+  /// database yet.
   ///
   /// Android delivers no SMS_RECEIVED broadcast to a package that was
   /// force-stopped or has never been launched, so the durable queue never sees
   /// those messages. The system inbox still holds them, and the dedupe key
-  /// stops a message the queue already imported from being stored twice. It
-  /// runs on every launch, so it stays silent and bounded.
+  /// stops a message the queue already imported from being stored twice.
+  ///
+  /// Only messages newer than the last import are taken. The older inbox is
+  /// the archive: it stays behind «استيراد من الرسايل القديمة» until the user
+  /// asks for it, so clearing the app data leaves the app genuinely empty.
   Future<void> _catchUpInboxOnStartup() async {
     try {
       final PermissionStatus status = await Permission.sms.status;
@@ -1422,27 +1484,26 @@ class _DashboardScreenState extends State<DashboardScreen>
         debugPrint('Startup inbox catch-up skipped: sms permission is $status');
         return;
       }
-      final List<SmsMessage> messages = await SmsQuery().querySms(
-        kinds: [SmsQueryKind.inbox],
-        count: 200,
-      );
-      var saved = 0;
-      for (final SmsMessage message in messages) {
-        final bool wasSaved = await DatabaseService.instance.processIncomingSms(
-          message.address ?? '',
-          message.body ?? '',
-          receivedAt: message.date,
-          isHistoricalImport: true,
-        );
-        if (wasSaved) saved++;
+      final InboxImportSummary summary =
+          await _inboxImporter().importNewSinceLastRun();
+      if (summary.firstRun) {
+        debugPrint('Startup inbox catch-up: first launch on this install, the '
+            'old inbox stays behind the manual import');
+        return;
       }
-      debugPrint('Startup inbox catch-up scanned ${messages.length} inbox SMS, '
-          'imported $saved');
+      debugPrint('Startup inbox catch-up scanned ${summary.scanned} inbox SMS, '
+          'imported ${summary.saved}, duplicates ${summary.duplicates}, '
+          'not bank ${summary.notBank}, older than last import '
+          '${summary.skippedOld}');
     } catch (error) {
-      // Keep the pending batch on disk so it can be retried next launch.
-      debugPrint('Native SMS inbox sync failed: $error');
+      debugPrint('Startup inbox catch-up failed: $error');
     }
   }
+
+  InboxBacklogImporter _inboxImporter() => InboxBacklogImporter(
+        store: DatabaseService.instance,
+        source: const _SystemInboxSource(),
+      );
 
   Future<void> _monitorConnectivity() async {
     final connectivity = Connectivity();
@@ -1502,7 +1563,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
   }
 
-  Future<void> _syncExistingSmsInbox() async {
+  /// Imports the whole system inbox, old messages included, because the user
+  /// asked for it from «استيراد من الرسايل القديمة».
+  ///
+  /// The count it reports is what actually landed: pressing it twice adds
+  /// nothing the second time, and it says so.
+  Future<void> _importOldSmsInbox() async {
+    if (isSyncing) return;
+    final bool confirmed = await _confirmOldSmsImport();
+    if (!confirmed || !mounted) return;
     setState(() => isSyncing = true);
     // من غير finally، أي استثناء من قراءة صندوق الرسائل (بيحصل على أجهزة
     // معينة) كان بيسيب أيقونة المزامنة بتلف للأبد ومن غير أي رسالة.
@@ -1524,33 +1593,28 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!permission.isGranted) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('مزامنة الرسائل محتاجة إذن قراءة الرسائل.')),
+            const SnackBar(content: Text('استيراد الرسايل القديمة محتاج إذن قراءة الرسائل.')),
           );
         }
         return;
       }
 
-      final SmsQuery query = SmsQuery();
-      final List<SmsMessage> messages = await query.querySms(
-        kinds: [SmsQueryKind.inbox],
-        count: 5000,
+      // الطابور الداخلي الأول: رسالة وصلت والتطبيق مقفول ومكانتش في الصندوق
+      // لأي سبب بتتسجل هنا، والعدّاد بيضمها للرقم اللي المستخدم بيشوفه.
+      final int queued = await _drainNativeSmsInbox();
+      final InboxImportSummary backlog =
+          await _inboxImporter().importBacklog();
+      final InboxImportSummary summary = InboxImportSummary(
+        scanned: backlog.scanned,
+        saved: backlog.saved + queued,
+        duplicates: backlog.duplicates,
+        notBank: backlog.notBank,
       );
-
-      int processedCount = await _drainNativeSmsInbox();
-      for (var msg in messages) {
-        bool saved = await DatabaseService.instance.processIncomingSms(
-          msg.address ?? '',
-          msg.body ?? '',
-          receivedAt: msg.date,
-          isHistoricalImport: true,
-        );
-        if (saved) processedCount++;
-      }
 
       await _refreshData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تمت مزامنة $processedCount معاملة بنكية جديدة!')),
+          SnackBar(content: Text(oldSmsImportMessage(summary))),
         );
       }
     } catch (e) {
@@ -1558,13 +1622,45 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('فشلت مزامنة الرسائل. جرّب تاني، ولو المشكلة استمرت اقفل التطبيق وافتحه.'),
+            content: Text('فشل استيراد الرسايل القديمة. جرّب تاني، ولو المشكلة استمرت اقفل التطبيق وافتحه.'),
           ),
         );
       }
     } finally {
       if (mounted) setState(() => isSyncing = false);
     }
+  }
+
+  /// تأكيد قبل ما سنة رسايل تدخل السجل مرة واحدة. دوسة واحدة («استيراد»)
+  /// وبعدها بيبدأ، ومكتوب فيها إن الأرصدة الحالية مش هتتغير.
+  Future<bool> _confirmOldSmsImport() async {
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('استيراد من الرسايل القديمة'),
+          content: const Text(
+              'هيقرا الرسائل البنكية اللي في صندوق الرسائل ويضيف اللي مش متسجل. '
+              'القديم بيتضاف للسجل من غير ما يغيّر أرصدة حساباتك الحالية، '
+              'والرسايل اللي بتوصل من دلوقتي بتتسجل لوحدها.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF10B981),
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('استيراد'),
+            ),
+          ],
+        ),
+      ),
+    );
+    return confirmed ?? false;
   }
 
   Future<void> _runMandatory1000MessagesTest() async {
@@ -2150,14 +2246,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           // بتتقص على 360dp ومحمد مكانش شايفها خالص. أدوات التطوير بقت جوه
           // القائمة، فالشريط ثابت على 4 عناصر مهما كانت نسخة البناء.
           IconButton(
-            tooltip: 'مزامنة رسائل SMS',
+            tooltip: 'استيراد من الرسايل القديمة',
             iconSize: actionIconSize,
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
             icon: isSyncing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.sync),
-            onPressed: _syncExistingSmsInbox,
+            onPressed: _importOldSmsInbox,
           ),
           IconButton(
             tooltip: 'تفعيل قراءة إشعارات التطبيقات',
@@ -2689,6 +2785,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       isDarkMode: widget.isDarkMode,
       onToggleTheme: widget.onToggleTheme,
       onBackupRestore: _showBackupRestoreModal,
+      onImportOldSms: _importOldSmsInbox,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
       ),
@@ -4005,5 +4102,27 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
       ],
     );
+  }
+}
+
+/// صندوق الرسائل في النظام كمصدر للاستيراد. اللف هنا بس: المنطق كله في
+/// inbox_backlog.dart عشان يتختبر من غير جهاز.
+class _SystemInboxSource implements InboxMessageSource {
+  const _SystemInboxSource();
+
+  @override
+  Future<List<InboxMessage>> recent({required int limit}) async {
+    final List<SmsMessage> messages = await SmsQuery().querySms(
+      kinds: <SmsQueryKind>[SmsQueryKind.inbox],
+      count: limit,
+    );
+    return <InboxMessage>[
+      for (final SmsMessage message in messages)
+        InboxMessage(
+          sender: message.address ?? '',
+          body: message.body ?? '',
+          receivedAt: message.date,
+        ),
+    ];
   }
 }

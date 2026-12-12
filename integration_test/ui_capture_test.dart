@@ -96,7 +96,7 @@ Future<void> startApp(WidgetTester tester) async {
   await settle(tester);
   await pumpUntil(
     tester,
-    () => find.byTooltip('مزامنة رسائل SMS').evaluate().isNotEmpty,
+    () => find.byTooltip('استيراد من الرسايل القديمة').evaluate().isNotEmpty,
     timeout: const Duration(seconds: 60),
   );
   // أول تحميل من قاعدة البيانات بيخلص في لحظة؛ بنستنى الشاشة تسيب حالة التحميل.

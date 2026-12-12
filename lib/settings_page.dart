@@ -14,6 +14,7 @@ class SettingsPage extends StatelessWidget {
     required this.isDarkMode,
     required this.onToggleTheme,
     required this.onBackupRestore,
+    required this.onImportOldSms,
     required this.onContact,
     required this.onCrashLog,
   });
@@ -21,6 +22,7 @@ class SettingsPage extends StatelessWidget {
   final bool isDarkMode;
   final VoidCallback onToggleTheme;
   final VoidCallback onBackupRestore;
+  final VoidCallback onImportOldSms;
   final VoidCallback onContact;
   final VoidCallback onCrashLog;
 
@@ -164,6 +166,19 @@ class SettingsPage extends StatelessWidget {
                     color: AppColors.secondaryText(context), fontSize: 11)),
             trailing: const Icon(Icons.chevron_left),
             onTap: onBackupRestore,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            key: const Key('settings-import-old-sms'),
+            leading: const Icon(Icons.mark_email_unread_outlined,
+                color: Color(0xFF10B981)),
+            title: const Text('استيراد من الرسايل القديمة'),
+            subtitle: Text(
+                'الرسائل البنكية القديمة اللي في صندوق الرسائل تتدخل السجل',
+                style: TextStyle(
+                    color: AppColors.secondaryText(context), fontSize: 11)),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onImportOldSms,
           ),
         ]),
         _sectionTitle(context, 'المساعدة'),
