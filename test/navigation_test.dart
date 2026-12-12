@@ -10,6 +10,7 @@ import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:smart_bank_tracker_egypt/settings_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'db_isolation.dart';
+import 'shot_helper.dart';
 
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
@@ -21,11 +22,7 @@ const List<String> _mockedChannels = <String>[
   'flutter_sms_inbox',
 ];
 
-void _drain(WidgetTester tester) {
-  for (var i = 0; i < 5; i++) {
-    if (tester.takeException() == null) return;
-  }
-}
+void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _boot(WidgetTester tester) async {
   tester.view.physicalSize = const Size(1080, 2400);
