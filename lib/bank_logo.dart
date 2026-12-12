@@ -65,6 +65,7 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
 35: BankLogoAsset(number: 35, asset: 'assets/logos/bank-35.png'),
 36: BankLogoAsset(number: 36, asset: 'assets/logos/bank-36.png', wideMark: true),
   37: BankLogoAsset(number: 37, asset: 'assets/logos/bank-37.png', needsLightPlate: true, wideMark: true),
+  101: BankLogoAsset(number: 101, asset: 'assets/logos/wallet-101.png', wideMark: true, note: 'فودافون كاش — اللوك-أب الرسمي (فودافون | ڤي إف كاش) من ملف Vodafone Egypt: internet.vodafone.com.eg/digital/vf_cash_guide.pdf — جلب ١٢ ديسمبر ٢٠٢٦'),
   102: BankLogoAsset(number: 102, asset: 'assets/logos/wallet-102.png', wideMark: true, note: 'اتصالات كاش — علامة etisalat by e& من موقع اتصالات، أبيض على شفاف'),
   103: BankLogoAsset(number: 103, asset: 'assets/logos/wallet-103.png', note: 'أورنج كاش — علامة أورنج من موقع أورنج'),
   104: BankLogoAsset(number: 104, asset: 'assets/logos/wallet-104.png', wideMark: true, note: 'WE Pay — علامة WE من موقع المصرية للاتصالات، أبيض على شفاف'),

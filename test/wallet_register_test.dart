@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart';
+import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 
 void main() {
   group('the wallet register', () {
@@ -11,6 +12,14 @@ void main() {
       expect(bankEntryFor('إنستاباي')?.number, 105);
       expect(bankEntryFor('ميزة')?.number, 106);
       expect(bankEntryFor('أهلي كاش')?.number, 107);
+    });
+
+    test('Vodafone Cash resolves to 101 and carries an asset', () {
+      expect(bankEntryFor('Vodafone Cash')?.number, 101);
+      expect(kBankLogos[101]?.asset, 'assets/logos/wallet-101.png');
+      // اللوك-أب عريض (٢.٦:١) فبياخد بلاطة ٧٢×٣٦، وحبره أبيض فمحتاج بلاطة غامقة.
+      expect(kBankLogos[101]?.wideMark, isTrue);
+      expect(kBankLogos[101]?.needsLightPlate, isFalse);
     });
 
     test('a full name wins at any length', () {
