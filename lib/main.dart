@@ -176,23 +176,25 @@ class EgyptSmsParser {
     // The trailing (?!\d) matters: without it the first four digits of a phone
     // number (01098765432) were read as a card suffix, which then blocked the
     // wallet match and left the transaction attached to no account.
-    final cardMatch = RegExp(
-      r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
-      caseSensitive: false,
-    ).firstMatch(sms) ??
-        RegExp(
-          r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
-          caseSensitive: false,
-        ).firstMatch(sms);
-    // Masked tails the prefixes above miss: XXX-7655, ***-7655, ...7655,
-    // card ...7655, Arabic "بطاقتك XXX-7655". The masked run is three or more
-    // X, asterisks, bullets or dots, then an optional separator, then the four
-    // digits the account matcher needs.
-    final maskedTailMatch = RegExp(
-      r'[Xx*•.]{3,}\s*[-–—]?\s*(\d{4})(?!\d)',
-      caseSensitive: false,
-    ).firstMatch(sms);
-    final last4 = cardMatch?.group(1) ?? maskedTailMatch?.group(1);
+    //
+    // A message that masks the account is decided by the mask alone: the digits
+    // after the LAST mask run, and only when there are exactly four of them.
+    // The prefixes below are loose on purpose (they read «من» and «على» plus up
+    // to twelve non-digits), so on «من حسابك 1234XXXXXXX3091» they returned the
+    // leading 1234 while the account's real tail is 3091 — the transaction then
+    // landed on the wrong account and moved its balance.
+    final bool masked = hasMaskedTail(sms);
+    final RegExpMatch? cardMatch = masked
+        ? null
+        : RegExp(
+              r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
+              caseSensitive: false,
+            ).firstMatch(sms) ??
+            RegExp(
+              r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
+              caseSensitive: false,
+            ).firstMatch(sms);
+    final String? last4 = masked ? maskedTailLast4(sms) : cardMatch?.group(1);
 
     final cashBalanceMatch = RegExp(
       r'(?:الرصيد المتاح|رصيدك المتاح|رصيدك الحالي|رصيدك الفعلي|الرصيد المتبقي|Available balance|Avl Bal|Current balance|Remaining balance|Account available balance)[^\d]*([\d,]+(?:\.\d{1,2})?)',
