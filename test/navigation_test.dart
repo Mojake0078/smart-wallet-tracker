@@ -1,0 +1,137 @@
+// التبويبات التلاتة: الرئيسية فيها المحفظة، التحليلات فيها الأرقام، والإعدادات
+// فيها «اتصل بينا» وسجل الأعطال. والاختبار بيمسك البابين بتوع «اتصل بينا»
+// لأن المشكلة الأصلية كانت إن الباب موجود ومش ظاهر.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/settings_page.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+const List<String> _mockedChannels = <String>[
+  'x-slayer/notifications_channel',
+  'x-slayer/notifications_event',
+  'flutter.baseflow.com/permissions/methods',
+  'dev.fluttercommunity.plus/connectivity',
+  'dev.fluttercommunity.plus/connectivity_status',
+  'dev.fluttercommunity.plus/connectivity_plus',
+  'flutter_sms_inbox',
+];
+
+void _drain(WidgetTester tester) {
+  for (var i = 0; i < 5; i++) {
+    if (tester.takeException() == null) return;
+  }
+}
+
+Future<void> _boot(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.625;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(const app.SmartBankTrackerApp());
+  for (var i = 0; i < 4; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.pump(const Duration(milliseconds: 150));
+    _drain(tester);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
+  setUpAll(() async {
+    for (final String name in _mockedChannels) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+              MethodChannel(name), (MethodCall call) async => null);
+    }
+  });
+
+  testWidgets('three destinations, wallet lives inside home',
+      (WidgetTester tester) async {
+    await _boot(tester);
+
+    final BottomNavigationBar bar = tester.widget<BottomNavigationBar>(
+        find.byType(BottomNavigationBar));
+    expect(bar.items.length, 3);
+    expect(bar.items.map((BottomNavigationBarItem i) => i.label).toList(),
+        <String>['الرئيسية', 'التحليلات', 'الإعدادات']);
+    // المحفظة مابقتش تبويب.
+    expect(find.text('المحفظة'), findsNothing);
+
+    // الرئيسية فيها زر الإضافة بتاع المحفظة.
+    expect(find.text('إضافة حساب أو بطاقة بنكية'), findsOneWidget);
+  });
+
+  testWidgets('analytics carries the numbers, settings carries the help',
+      (WidgetTester tester) async {
+    await _boot(tester);
+
+    await tester.tap(find.text('التحليلات').last);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('تحليل المصاريف الشهرية'), findsOneWidget);
+    // الرسم مابقاش في الرئيسية.
+    await tester.tap(find.text('الرئيسية').last);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('تحليل المصاريف الشهرية'), findsNothing);
+
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(SettingsPage), findsOneWidget);
+    for (final String key in <String>[
+      'settings-dark-mode',
+      'settings-language',
+      'settings-backup',
+      'settings-contact',
+      'settings-crash-log',
+      'settings-version',
+      'settings-changelog',
+    ]) {
+      expect(find.byKey(Key(key)), findsOneWidget, reason: 'مفقود: $key');
+    }
+  });
+
+  testWidgets('contact opens from settings', (WidgetTester tester) async {
+    await _boot(tester);
+    await tester.tap(find.text('الإعدادات').last);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(find.byKey(const Key('settings-contact')));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+      _drain(tester);
+    }
+    expect(find.text('عايز تكلمنا؟'), findsOneWidget);
+    expect(
+        find.textContaining('github.com/Mojake0078/smart-wallet-tracker'),
+        findsOneWidget);
+  });
+
+  testWidgets('contact is also in the top menu, and the menu is on screen',
+      (WidgetTester tester) async {
+    await _boot(tester);
+
+    await tester.tap(find.byTooltip('القائمة').last);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 120));
+      _drain(tester);
+    }
+
+    final Finder contact = find.text('اتصل بينا');
+    expect(contact, findsOneWidget);
+    // الباب اللي كان مش ظاهر: العنصر لازم يبقى جوه الشاشة وبعرض مقروء،
+    // مش شريحة 14px في الركن.
+    final Rect rect = tester.getRect(contact);
+    final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    expect(rect.left, greaterThanOrEqualTo(0));
+    expect(rect.right, lessThanOrEqualTo(screen.width));
+    expect(rect.top, greaterThanOrEqualTo(0));
+    expect(rect.bottom, lessThanOrEqualTo(screen.height));
+    expect(rect.width, greaterThan(40));
+  });
+}
