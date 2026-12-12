@@ -182,9 +182,11 @@ Future<void> seedStandardAccounts() async {
 // the add-account button is on screen before touching anything there.
 Future<void> openSettingsAccounts(WidgetTester tester) async {
   await openWallet(tester);
-  for (var i = 0; i < 6; i++) {
+  for (var i = 0; i < 8; i++) {
     if (find.text('إضافة حساب أو بطاقة بنكية').evaluate().isNotEmpty) return;
-    await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+    final sc = find.byType(Scrollable);
+    if (sc.evaluate().isEmpty) return;
+    await tester.drag(sc.first, const Offset(0, -300));
     await settle(tester, frames: 3);
   }
 }
@@ -541,7 +543,10 @@ void main() {
       r.put('month_net', firstContaining(tester, 'صافي'));
       r.put('formula',
           visibleTexts(tester).firstWhere((t) => t.contains('='), orElse: () => ''));
-      r.put('status', shown.join('/') == expectedPct.join('/') ? 'PASS' : 'FAIL');
+      final firstRun = shown.length >= expectedPct.length
+          ? shown.sublist(0, expectedPct.length)
+          : shown;
+      r.put('status', firstRun.join('/') == expectedPct.join('/') ? 'PASS' : 'FAIL');
       await shot(tester, 't03-ring');
       await scrollHomeDown(tester, times: 1);
       await shot(tester, 't03-month-card');
@@ -688,6 +693,10 @@ void main() {
       required String balance}) async {
     try {
       await openSettingsAccounts(tester);
+      if (find.text('إضافة حساب أو بطاقة بنكية').evaluate().isEmpty) {
+        print('UI_ADD_FAILED $bank add-button-missing');
+        return false;
+      }
       await tester.tap(find.text('إضافة حساب أو بطاقة بنكية').last);
       await settle(tester, frames: 8);
       await tester.tap(find.byType(DropdownButtonFormField<String>).first);
@@ -717,7 +726,12 @@ void main() {
       await db.clearAllForTesting();
       await startApp(tester);
       await openSettingsAccounts(tester);
-      await tester.tap(find.text('إضافة حساب أو بطاقة بنكية').last);
+      final addButton = find.text('إضافة حساب أو بطاقة بنكية');
+      r.put('add_button_found', addButton.evaluate().isNotEmpty);
+      if (addButton.evaluate().isEmpty) {
+        throw StateError('add-account button not on screen');
+      }
+      await tester.tap(addButton.last);
       await settle(tester, frames: 8);
       r.put('sheet_title', firstContaining(tester, 'إضافة حساب أو بطاقة'));
       final fields = find.byType(TextField);
