@@ -221,12 +221,20 @@ BankEntry? bankEntryFor(String raw) {
   final BankEntry? byArabic = _entryByArabicName(raw);
   if (byArabic != null) return byArabic;
   final String name = raw.toUpperCase();
+  // المرسل مش دايمًا بيكتب اسم البنك زي ما هو في السجل: «EmiratesNBD» من غير
+  // مسافة، والسجل فيه «EMIRATES NBD». المقارنة من غير مسافات بتخلي المرسل
+  // يلاقي بنكه، فالصف بيعرض اللوجو بدل حرفين من أول اسمه.
+  final String compact = name.replaceAll(RegExp(r'[^A-Z0-9]'), '');
   BankEntry? best;
   int bestLength = 0;
   for (final BankEntry entry in _allEntries) {
     for (final String code in entry.codes) {
       if (code.length <= bestLength) continue;
-      if (code.length <= 2 ? _wholeWord(name, code) : name.contains(code)) {
+      final String compactCode = code.replaceAll(RegExp(r'[^A-Z0-9]'), '');
+      if (code.length <= 2
+          ? _wholeWord(name, code)
+          : name.contains(code) ||
+              (compactCode.length > 2 && compact.contains(compactCode))) {
         best = entry;
         bestLength = code.length;
       }
