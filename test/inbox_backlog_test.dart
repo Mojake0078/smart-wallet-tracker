@@ -88,39 +88,141 @@ void main() {
         reason: 'العلامة بتتقدّم لوقت الفحص');
   });
 
-  test('clearing the app data leaves the app empty and the old inbox stays out',
-      () async {
-    // المسح اللي في الإعدادات بيمسح الحسابات والمعاملات وعلامة آخر استيراد.
+  test('clearing the app data leaves the app empty, and only what arrives after '
+      'the wipe comes in', () async {
+    // المسح اللي في الإعدادات بيمسح الحسابات والمعاملات وبيحرّك علامة آخر
+    // استيراد لوقت المسح (مش بيمسحها)، عشان الصندوق القديم مايرجعش.
     await db.clearAllForTesting();
-    final DateTime yesterday = DateTime.now().subtract(const Duration(days: 1));
+    final DateTime wipe = DateTime.now();
     final _FakeInbox inbox = _FakeInbox(<InboxMessage>[
       InboxMessage(
           sender: 'NBE',
           body: _debit('120.00', 'CARREFOUR'),
-          receivedAt: yesterday),
+          receivedAt: wipe.subtract(const Duration(days: 1))),
       InboxMessage(
           sender: 'CIB',
           body: _debit('240.00', 'TALABAT'),
-          receivedAt: yesterday.add(const Duration(minutes: 2))),
+          receivedAt: wipe.subtract(const Duration(minutes: 30))),
       InboxMessage(
           sender: 'BM',
           body: _debit('360.00', 'AMAZON'),
-          receivedAt: yesterday.add(const Duration(minutes: 4))),
+          receivedAt: wipe.subtract(const Duration(minutes: 1))),
     ]);
     final InboxBacklogImporter importer =
         InboxBacklogImporter(store: db, source: inbox);
 
-    final InboxImportSummary first = await importer.importNewSinceLastRun();
-    expect(first.firstRun, isTrue,
-        reason: 'بعد المسح التطبيق زي أول تثبيت: الصندوق كله أرشيف');
+    final InboxImportSummary first = await importer
+        .importNewSinceLastRun(now: wipe.add(const Duration(minutes: 1)));
+    expect(first.firstRun, isFalse,
+        reason: 'المسح مش تثبيت جديد: العلامة بتتحرك لوقت المسح');
     expect(first.saved, 0);
     expect(await db.getTransactions(), isEmpty, reason: 'التطبيق فاضي بعد المسح');
 
-    // إعادة فتح تانية: لسه فاضي.
-    final InboxImportSummary second = await importer.importNewSinceLastRun();
+    // إعادة فتح تانية بالصندوق القديم زي ما هو: لسه فاضي.
+    final InboxImportSummary second = await importer
+        .importNewSinceLastRun(now: wipe.add(const Duration(minutes: 2)));
     expect(second.saved, 0);
     expect(await db.getTransactions(), isEmpty,
         reason: 'القديم مايرجعش لوحده مع إعادة الفتح');
+
+    // لكن رسالة توصل بعد المسح بتتسجل عادي.
+    inbox.messages.add(InboxMessage(
+        sender: 'NBE',
+        body: _debit('500.00', 'UBER'),
+        receivedAt: wipe.add(const Duration(minutes: 3))));
+    final InboxImportSummary third = await importer
+        .importNewSinceLastRun(now: wipe.add(const Duration(minutes: 4)));
+    expect(third.saved, 1, reason: 'الجديد بعد المسح بيتسجل');
+    expect(await db.getTransactions(), hasLength(1));
+  });
+
+  test('a fresh install imports a message that arrived after install and leaves '
+      'the older inbox out', () async {
+    // أول فتح على تثبيت جديد: مفيش علامة. الأرضية وقت التثبيت نفسه.
+    final DateTime installedAt = DateTime(2026, 12, 12, 8, 0);
+    await (await db.database).delete('app_meta');
+    final _FakeInbox inbox = _FakeInbox(<InboxMessage>[
+      // قبل التثبيت: أرشيف.
+      InboxMessage(
+          sender: 'NBE',
+          body: _debit('120.00', 'CARREFOUR'),
+          receivedAt: installedAt.subtract(const Duration(days: 2))),
+      // بعد التثبيت وقبل أول فتح: جديدة، ومكانش لازم تضيع.
+      InboxMessage(
+          sender: 'NBE',
+          body: _debit('240.00', 'TALABAT'),
+          receivedAt: installedAt.add(const Duration(minutes: 5))),
+    ]);
+    final InboxImportSummary summary = await InboxBacklogImporter(
+      store: db,
+      source: inbox,
+      firstInstallTime: () async => installedAt,
+    ).importNewSinceLastRun(now: installedAt.add(const Duration(minutes: 30)));
+
+    expect(summary.firstRun, isTrue);
+    expect(summary.saved, 1, reason: 'الرسالة اللي بين التثبيت وأول فتح بتتسجل');
+    expect(summary.skippedOld, 1, reason: 'اللي قبل التثبيت أرشيف');
+    expect(await db.getTransactions(), hasLength(1));
+    expect(await db.lastInboxImportAt(),
+        installedAt.add(const Duration(minutes: 30)),
+        reason: 'بعد الفحص العلامة بتتحرك لدلوقتي');
+  });
+
+  test('when the install time is unavailable the first launch imports nothing '
+      'and the inbox stays archive', () async {
+    await (await db.database).delete('app_meta');
+    final _FakeInbox inbox = _FakeInbox(<InboxMessage>[
+      InboxMessage(
+          sender: 'NBE',
+          body: _debit('120.00', 'CARREFOUR'),
+          receivedAt: DateTime.now().subtract(const Duration(days: 3))),
+    ]);
+    final InboxImportSummary summary = await InboxBacklogImporter(
+      store: db,
+      source: inbox,
+      firstInstallTime: () async => null,
+    ).importNewSinceLastRun();
+
+    expect(summary.firstRun, isTrue);
+    expect(summary.saved, 0, reason: 'من غير وقت تثبيت مفيش تخمين');
+    expect(await db.getTransactions(), isEmpty);
+  });
+
+  test('a message imported before a wipe does not come back after it', () async {
+    // ده تسلسل المحاكي بالظبط: تثبيت، رسالة بتوصل، أول فتح بيستوردها، بعدين
+    // واحد بيمسح البيانات. الرسالة كانت في الصندوق قبل المسح، فمش المفروض
+    // ترجع لوحدها — ولو رجعت، يبقى ده بالظبط السلوك اللي بنشيله.
+    final DateTime installedAt = DateTime(2026, 12, 12, 8, 0);
+    await (await db.database).delete('app_meta');
+    final InboxMessage injected = InboxMessage(
+      sender: 'CIB',
+      body: 'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 لدى '
+          'CARREFOUR. الرصيد المتاح 4750.00 EGP',
+      receivedAt: installedAt.add(const Duration(minutes: 2)),
+    );
+    final _FakeInbox inbox = _FakeInbox(<InboxMessage>[injected]);
+
+    final InboxImportSummary launch = await InboxBacklogImporter(
+      store: db,
+      source: inbox,
+      firstInstallTime: () async => installedAt,
+    ).importNewSinceLastRun(now: installedAt.add(const Duration(minutes: 5)));
+    expect(launch.saved, 1, reason: 'الرسالة وصلت بعد التثبيت، فهي جديدة');
+    expect(await db.getTransactions(), hasLength(1));
+
+    // مسح البيانات من جوه التطبيق.
+    await db.clearAllForTesting();
+    expect(await db.getTransactions(), isEmpty);
+
+    // فتح جديد: الصندوق لسه فيه نفس الرسالة، لكنها أقدم من المسح.
+    final InboxImportSummary afterWipe = await InboxBacklogImporter(
+      store: db,
+      source: inbox,
+      firstInstallTime: () async => installedAt,
+    ).importNewSinceLastRun(now: installedAt.add(const Duration(minutes: 40)));
+    expect(afterWipe.saved, 0,
+        reason: 'الرسالة اللي قبل المسح مش بترجع لوحدها');
+    expect(await db.getTransactions(), isEmpty);
   });
 
   test('the old-messages button imports the backlog, reports the real count, '

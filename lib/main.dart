@@ -891,9 +891,17 @@ class DatabaseService implements InboxImportStore {
     final db = await database;
     await db.delete('transactions');
     await db.delete('accounts');
-    // علامة آخر استيراد بتتمسح معاهم: من غير كده، الفتح اللي بعد المسح
-    // بيعتبر كل اللي في الصندوق "جديد" ويرجّع المعاملات القديمة تاني.
-    await db.delete('app_meta');
+    // المسح ده من جوه التطبيق: الجهاز متثبت من زمان والمستخدم بيمسح دلوقتي.
+    // فبدل ما العلامة تتمسح (وتبقى زي تثبيت جديد يرجّع الأرشيف)، بتتحرك
+    // لوقت المسح: اللي قبله مايرجعش، واللي بعده يتسجل عادي.
+    await db.insert(
+      'app_meta',
+      <String, Object?>{
+        'key': lastInboxImportKey,
+        'value': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
   }
 
   Future<Map<String, dynamic>> runMandatory1000SmsBenchmark() async {
@@ -1484,9 +1492,11 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// those messages. The system inbox still holds them, and the dedupe key
   /// stops a message the queue already imported from being stored twice.
   ///
-  /// Only messages newer than the last import are taken. The older inbox is
-  /// the archive: it stays behind «استيراد من الرسايل القديمة» until the user
-  /// asks for it, so clearing the app data leaves the app genuinely empty.
+  /// Only messages newer than the last import are taken. On a fresh install
+  /// the floor is the install time, so a message that arrives between install
+  /// and the first open is still imported; after an in-app wipe the floor is
+  /// the wipe, so the old inbox cannot come back. Either way the older inbox is
+  /// the archive: it stays behind «استيراد من الرسايل القديمة».
   Future<void> _catchUpInboxOnStartup() async {
     try {
       final PermissionStatus status = await Permission.sms.status;
@@ -1499,8 +1509,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       final InboxImportSummary summary =
           await _inboxImporter().importNewSinceLastRun();
       if (summary.firstRun) {
-        debugPrint('Startup inbox catch-up: first launch on this install, the '
-            'old inbox stays behind the manual import');
+        debugPrint('Startup inbox catch-up: first launch on this install, '
+            'imported ${summary.saved} message(s) that arrived after install, '
+            'left ${summary.skippedOld} older one(s) behind the manual import');
         return;
       }
       debugPrint('Startup inbox catch-up scanned ${summary.scanned} inbox SMS, '
@@ -1515,7 +1526,23 @@ class _DashboardScreenState extends State<DashboardScreen>
   InboxBacklogImporter _inboxImporter() => InboxBacklogImporter(
         store: DatabaseService.instance,
         source: const _SystemInboxSource(),
+        firstInstallTime: _firstInstallTime,
       );
+
+  /// وقت أول تثبيت التطبيق على الجهاز، من PackageManager. أول فتح بيستخدمه
+  /// كأرضية للاستيراد: رسالة وصلت بعد التثبيت جديدة، واللي قبله أرشيف.
+  /// لو النظام ماعطاش الرقم، بنرجع null والفتح الأول بيسيب الصندوق أرشيف.
+  Future<DateTime?> _firstInstallTime() async {
+    try {
+      const MethodChannel channel = MethodChannel('smart_wallet/sms_inbox');
+      final int? millis = await channel.invokeMethod<int>('firstInstallTime');
+      if (millis == null || millis <= 0) return null;
+      return DateTime.fromMillisecondsSinceEpoch(millis);
+    } catch (error) {
+      debugPrint('Install time unavailable: $error');
+      return null;
+    }
+  }
 
   Future<void> _monitorConnectivity() async {
     final connectivity = Connectivity();
