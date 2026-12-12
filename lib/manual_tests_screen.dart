@@ -1,17 +1,18 @@
 // شاشة الاختبار اليدوي — أداة تطوير بس.
 //
-// الحراسة هنا جوه الكود مش على الزرار: kDebugMode ثابت وقت الترجمة، فالشاشة
-// والملف ده بيتشالوا من نسخة release بالكامل، ومستحيل تظهر للمستخدم العادي.
+// الحراسة هنا جوه الكود مش على الزرار: kShowTestMenu ثابت وقت الترجمة، فالشاشة
+// والملف ده بيتشالوا من أي بناء عادي بالكامل، ومستحيل تظهر للمستخدم العادي.
+// بتتفتح بس بـ --dart-define=SHOW_TEST_MENU=true (أو في بناء تطوير).
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'app_colors.dart';
+import 'build_flags.dart';
 import 'manual_tests_data.dart';
 
 /// حالة الاختبار الواحد.
@@ -211,8 +212,8 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // الحارس الحقيقي: في release الشاشة دي مش موجودة أصلاً.
-    if (!kDebugMode) return const SizedBox.shrink();
+    // الحارس الحقيقي: في أي بناء عادي الشاشة دي مش موجودة أصلاً.
+    if (!kShowTestMenu) return const SizedBox.shrink();
 
     if (_loading) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
