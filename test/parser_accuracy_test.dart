@@ -92,7 +92,9 @@ List<Case> _build(int perTemplate) {
       amount: amt,
       type: 'credit',
       last4: card,
-      category: 'دخل واسترداد',
+      // الراتب بقى على تصنيف «راتب» في السجل بعد ما الصف بقى يكتب «مرتب».
+      // الدخل نفسه ماتغيّرش، لأن مجاميع الشهر بتتحسب بالنوع مش بالتصنيف.
+      category: 'راتب',
     ));
 
     cases.add(Case(
