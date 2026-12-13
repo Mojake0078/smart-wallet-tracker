@@ -8,6 +8,22 @@ on:
         default: false
   push:
     branches: [fix/financial-integrity-p0, 'work/checklist-*', 'release/*']
+    # كوميت على الوثايق لوحده مش محتاج رن كامل. CHANGELOG.md مقصود إنه مش هنا:
+    # `test/app_info_test.dart` بيقارنه بـpubspec، فلو اتخطّى الرن ممكن يكسر
+    # السويت من غير ما حد يشوف.
+    paths-ignore:
+      - 'README.md'
+      - 'README.ar.md'
+      - 'README.en.md'
+      - 'docs/**'
+
+# push على نفس الفرع بيلغي الرن الأقدم: اللي بيتنشر هو آخر كوميت، واللي قبله
+# بيتحرق على الفاضي. اسم الحدث جوه المجموعة عشان dispatch (بناء قائمة
+# الاختبار اللي بنستناه) مايتلغيش من push على نفس الفرع.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
 jobs:
   emulator:
     # A test-menu dispatch builds only the private variant; the emulator suite
@@ -128,8 +144,13 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
+      # الإيميوليتور بياخد حوالي ٧ دقايق من كل رن (٥:١١ تشغيل + ٢:٠٠ لوجات)
+      # وهو أغلى حاجة على الـrunners. الـpush بيعمل كل الفحوصات اللي بتقرر
+      # إذا كان الكود سليم — analyze، البارسر المركّز، السويت الكامل،
+      # اختبارات الـSMS، وبناء الـrelease — وبيقف قبل الإيميوليتور.
+      # الإيميوليتور بيشتغل مع الـdispatch، يعني قبل بناء قائمة الاختبار.
       - name: Emulator steps
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -164,7 +185,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Capture final emulator diagnostics
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         timeout-minutes: 10
         run: |
           mkdir -p diagnostics
