@@ -53,7 +53,7 @@ flutter build apk --release
 
 ## النسخة
 
-1.7.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 10000 + minor × 100 + patch — يعني 1.7.0 = 10700 و1.7.1 = 10701 — ومش مكتوب في مكان تاني.
+1.7.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 — ومش مكتوب في مكان تاني.
 
 ---
 
@@ -112,4 +112,4 @@ The screen tests compare reference images in `test/shots` and `test/goldens`, an
 
 ## Version
 
-1.7.0. The full history is in [CHANGELOG.md](CHANGELOG.md), and the same history is inside the app under Settings → عن التطبيق → سجل التغييرات. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 10000 + minor × 100 + patch, which makes 1.7.0 = 10700 and 1.7.1 = 10701. It is never typed in a second place.
+1.7.0. The full history is in [CHANGELOG.md](CHANGELOG.md), and the same history is inside the app under Settings → عن التطبيق → سجل التغييرات. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000 and 1.7.1 = 1007001. It is never typed in a second place.
