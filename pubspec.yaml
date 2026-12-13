@@ -2,7 +2,7 @@ name: smart_bank_tracker_egypt
 description: "Smart Bank & SMS Expense Tracker for Egypt"
 publish_to: 'none'
 
-version: 1.5.0+6
+version: 1.6.0+7
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
@@ -24,6 +24,9 @@ dependencies:
   # مشاركة ملف سجل الأعطال عبر شيت المشاركة في النظام — بدون أي صلاحية.
   share_plus: ^10.1.4
   local_auth: ^2.3.0
+  # رقم الإصدار اللي التطبيق بيعرضه بيتقري من الحزمة نفسها (نفس
+  # versionName في المانيفست)، مش من ثابت في الكود بيفضل قديم.
+  package_info_plus: ^8.0.0
 
 dev_dependencies:
   flutter_test:
