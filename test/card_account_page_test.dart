@@ -45,6 +45,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(_text(tester, 'card-account-available'), contains('47,700'));
+    // علامة العملة مرة واحدة: formatMoney بتحطها، فالشاشة مش بتحطها تاني.
+    for (final String key in <String>[
+      'card-account-available',
+      'card-account-limit',
+      'card-account-used',
+      'card-account-available-figure',
+    ]) {
+      expect(RegExp('ج\\.م').allMatches(_text(tester, key)).length, 1,
+          reason: 'علامة العملة مكررة في $key');
+    }
     expect(_text(tester, 'card-account-limit'), contains('60,000'));
     expect(_text(tester, 'card-account-used'), contains('12,300'));
     // ١٢٬٣٠٠ من ٦٠٬٠٠٠ = ٢٠٫٥٪، و round() في Dart بتبعد عن الصفر عند

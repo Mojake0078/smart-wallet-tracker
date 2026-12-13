@@ -147,7 +147,10 @@ class CardAccountPage extends StatelessWidget {
           onTap: () => Navigator.of(context).maybePop(),
           child: Padding(
             padding: const EdgeInsetsDirectional.only(end: 10, top: 2, bottom: 2),
+            // في العربي «رجوع» بيشاور لليمين (ناحية بداية السطر). الأيقونة
+            // دي بتتقلب لوحدها في RTL، فبنثبتها LTR عشان تشاور يمين دايماً.
             child: Icon(Icons.arrow_forward_ios,
+                textDirection: TextDirection.ltr,
                 size: 17,
                 color: dark ? InstTokens.text : const Color(0xFF12262B)),
           ),
@@ -225,9 +228,7 @@ class CardAccountPage extends StatelessWidget {
               style: TextStyle(fontSize: 10, color: Colors.white70)),
           const SizedBox(height: 2),
           Text(
-            available == null
-                ? 'لسه مش متسجل'
-                : '${formatMoney(available)} ج.م',
+            available == null ? 'لسه مش متسجل' : formatMoney(available),
             key: const Key('card-account-available'),
             style: TextStyle(
                 fontSize: available == null ? 16 : 22,
@@ -268,17 +269,15 @@ class CardAccountPage extends StatelessWidget {
           Row(
             children: <Widget>[
               _figure('الحد الكلي',
-                  limit == null ? unknown : '${formatMoney(limit)} ج.م',
+                  limit == null ? unknown : formatMoney(limit),
                   dark ? InstTokens.text : const Color(0xFF12262B),
                   keyName: 'card-account-limit'),
               _figure('المستخدم',
-                  used == null ? unknown : '${formatMoney(used)} ج.م',
+                  used == null ? unknown : formatMoney(used),
                   const Color(0xFF3B82F6),
                   keyName: 'card-account-used'),
               _figure('المتاح',
-                  available == null
-                      ? unknown
-                      : '${formatMoney(available)} ج.م',
+                  available == null ? unknown : formatMoney(available),
                   InstTokens.green,
                   keyName: 'card-account-available-figure'),
             ],
@@ -370,11 +369,17 @@ class CardAccountPage extends StatelessWidget {
                   fontSize: 9.5,
                   color: dark ? InstTokens.muted : const Color(0xFF5B6B71))),
           const SizedBox(height: 3),
-          Text(value,
-              key: Key(keyName),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+          // الرقم بيفضل على سطر واحد: لو أطول من التلت بتاعه بيصغر شوية،
+          // مش بينزل «ج.م» على سطر تاني.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value,
+                key: Key(keyName),
+                maxLines: 1,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                    fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+          ),
         ],
       ),
     );
@@ -481,7 +486,7 @@ class CardAccountPage extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Text('${formatMoney(p.amount)} ج.م',
+          Text(formatMoney(p.amount),
               style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
