@@ -52,7 +52,7 @@ List<InstalmentPlan> _plans() => <InstalmentPlan>[
       ),
     ];
 
-const List<InstSubscription> _subs = <InstSubscription>[
+final List<InstSubscription> _subs = <InstSubscription>[
   InstSubscription(
       id: 1,
       name: 'نتفليكس',
@@ -61,7 +61,7 @@ const List<InstSubscription> _subs = <InstSubscription>[
       amount: 165,
       billingDay: 12,
       enabled: true,
-      nextCharge: null),
+      nextCharge: DateTime(2026, 12, 12)),
   InstSubscription(
       id: 2,
       name: 'سبوتيفاي',
@@ -70,7 +70,7 @@ const List<InstSubscription> _subs = <InstSubscription>[
       amount: 79,
       billingDay: 18,
       enabled: true,
-      nextCharge: null),
+      nextCharge: DateTime(2026, 12, 18)),
   InstSubscription(
       id: 3,
       name: 'النادي — جولدز جيم',
@@ -79,7 +79,7 @@ const List<InstSubscription> _subs = <InstSubscription>[
       amount: 450,
       billingDay: 1,
       enabled: true,
-      nextCharge: null),
+      nextCharge: DateTime(2027, 1, 1)),
   InstSubscription(
       id: 4,
       name: 'iCloud+ 200GB',
@@ -88,10 +88,11 @@ const List<InstSubscription> _subs = <InstSubscription>[
       amount: 100,
       billingDay: 5,
       enabled: false,
-      nextCharge: null),
+      nextCharge: DateTime(2027, 1, 5)),
 ];
 
 Widget _page(int tab) => MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(),
       home: InstalmentsPage(
         plans: _plans(),
@@ -162,6 +163,7 @@ void main() {
         },
     ];
     await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(),
       home: PlanDetailPage(
         plan: _plans().first,
@@ -175,6 +177,7 @@ void main() {
 
   testWidgets('add plan', (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(),
       home: AddPlanPage(
         providers: const <String>['CIB — بطاقة ائتمان', 'NBE — بطاقة خصم'],
@@ -188,6 +191,7 @@ void main() {
 
   testWidgets('home entry card', (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(),
       home: Directionality(
         textDirection: TextDirection.rtl,
