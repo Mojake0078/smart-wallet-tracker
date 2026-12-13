@@ -102,19 +102,35 @@ void main() {
     expect(t.forecastMonths, 0);
   });
 
-  test('the add-plan preview divides exactly when it can', () {
-    // الشاشة ٤: 22,500 على 12 = 1,875 بالظبط.
-    expect(exactMonthlyPreview(22500, 12), 1875.0);
-    // الشاشة ٦: 1,240.50 على 6 = 206.75 بالظبط.
-    expect(exactMonthlyPreview(1240.50, 6), 206.75);
+  test('the add-plan preview multiplies the instalment by the months', () {
+    // طريقة «القسط والعدد»: 1,875 × 12 = 22,500. مفيش قسمة، فمفيش تقريب.
+    expect(monthlyPlanTotal(1875, 12), 22500.0);
+    expect(monthlyPlanTotal(206.75, 6), 1240.50);
+    expect(monthlyPlanTotal(0, 12), 0);
+    expect(monthlyPlanTotal(100, 0), 0);
   });
 
-  test('an uneven division returns null instead of a rounding rule', () {
-    // ١,٢٤٠.٥٠ على ١٢ = 103.375 — المواصفة بتسيبها مفتوحة (٨.٧).
-    expect(exactMonthlyPreview(1240.50, 12), isNull);
-    expect(exactMonthlyPreview(22500, 7), isNull);
-    expect(exactMonthlyPreview(0, 12), isNull);
-    expect(exactMonthlyPreview(100, 0), isNull);
+  test('the financed preview is flat interest over the whole amount', () {
+    // ١٠,٠٠٠ على ١٢٪ لمدة ١٢ شهر: فايدة ١,٢٠٠، إجمالي ١١,٢٠٠، قسط ٩٣٣.٣٣،
+    // وآخر قسط بياخد فرق القرش (٩٣٣.٣٧) عشان المجموع يساوي الإجمالي بالظبط.
+    final FinancedPlanMath m = financedPlanMath(10000, 12, 12)!;
+    expect(m.interest, 1200.0);
+    expect(m.total, 11200.0);
+    expect(m.monthly, 933.33);
+    expect(m.lastInstalment, 933.37);
+    expect(m.monthly * 11 + m.lastInstalment, closeTo(11200.0, 0.0001));
+  });
+
+  test('the financed preview refuses nonsense instead of guessing', () {
+    expect(financedPlanMath(0, 12, 12), isNull);
+    expect(financedPlanMath(10000, 12, 0), isNull);
+    expect(financedPlanMath(10000, -1, 12), isNull);
+  });
+
+  test('a plan total is the instalment times the months', () {
+    final InstalmentPlan p = _plan();
+    expect(p.totalAmount, 22500.0);
+    expect(p.lastInstalmentAmount, 1250.0);
   });
 
   test('the relative label reads like the copy', () {

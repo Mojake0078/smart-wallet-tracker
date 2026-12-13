@@ -2,18 +2,19 @@
 //
 // المواصفة اللي الشاشات دي اتبنت عليها في docs/instalments-spec (نسخة محمد
 // المعتمدة). القواعد اللي هنا هي اللي المواصفة بتقولها صريحة:
-//   • اتدفع = عدد الأقساط المدفوعة × القسط الشهري.
-//   • المتبقي = القسط الشهري × (العدد − المدفوع).
+//   • الخطة بتتعرف بطريقتين: القسط الشهري × العدد، أو المبلغ والفائدة والعدد.
+//   • طريقة الفايدة: الفايدة = المبلغ × النسبة مرة واحدة، الإجمالي = المبلغ +
+//     الفايدة، والقسط = الإجمالي ÷ العدد مقرّب للقرش. آخر قسط بياخد فرق
+//     القرش عشان مجموع الأقساط يساوي الإجمالي بالظبط.
+//   • اتدفع = القسط × عدد المدفوع، والمتبقي = الإجمالي − المدفوع.
 //   • التقدّم = المدفوع ÷ العدد.
-//   • القسط الشهري في شاشة «خطة جديدة» = المبلغ ÷ العدد، وده اللي بيتحسب في
-//     المعاينة قبل الحفظ.
-//   • آخر قسط = تاريخ أول قسط + (العدد − ١) شهور.
+//   • آخر قسط (التاريخ) = تاريخ أول قسط + (العدد − ١) شهور.
 //   • التوقّع = إجمالي القسط الشهري بعد ما أقرب خطة بتخلص تخرج، وعدد الشهور
 //     لحد ما تخرج.
 //
-// اللي المواصفة سايباه مفتوح (قسم ٨) مش بيتقرر هنا: مفيش رسوم، ومفيش قاعدة
-// تقريب للمبلغ اللي مش بينقسم بالتساوي، ومفيش سلوك للخطة اللي خلصت. اللي
-// بيتحسب هنا هو الأرقام اللي المواصفة كتبتها، وخلاص.
+// مفيش رسوم بيحسبها التطبيق، ومفيش قسمة على عدد في أي مكان: القسط بيتكتب أو
+// بيتحسب من الإجمالي، والفلوس بتتجمع بالجمع. الخطة اللي خلصت بتختفي من
+// القايمة (قرار محمد، ١٣ ديسمبر)، وتاريخها بيفضل موجود.
 import 'package:flutter/material.dart';
 
 /// حالة الخطة. الشاشات المرسومة بتعرض النشطة بس؛ اللي بيحصل للخلّصان مفتوح
@@ -35,6 +36,8 @@ class InstalmentPlan {
     this.purchasePrice,
     this.downPayment,
     this.categoryId,
+    this.financedAmount,
+    this.ratePercent,
     this.reminderEnabled = true,
     this.reminderDaysBefore = 2,
     this.colorIndex = 0,
@@ -52,9 +55,15 @@ class InstalmentPlan {
   /// تاريخ أول قسط.
   final DateTime startDate;
   final PlanStatus status;
+  /// إجمالي الخطة: القسط × العدد، أو المبلغ + الفايدة. المخزّن هو الإجمالي،
+  /// فمجموع الأقساط بيساوي رقم واحد بالظبط.
   final double? purchasePrice;
   final double? downPayment;
   final String? categoryId;
+
+  /// المبلغ الممول والنسبة — في طريقة «المبلغ والفائدة» بس.
+  final double? financedAmount;
+  final double? ratePercent;
   final bool reminderEnabled;
   final int reminderDaysBefore;
 
@@ -63,11 +72,24 @@ class InstalmentPlan {
 
   int get remainingCount => (instalmentCount - paidCount).clamp(0, instalmentCount);
 
-  /// المدفوع لحد دلوقتي.
-  double get paidToDate => monthlyAmount * paidCount;
+  /// إجمالي الخطة. المخزّن لو موجود، وإلا القسط × العدد.
+  double get totalAmount => purchasePrice ?? monthlyAmount * instalmentCount;
+
+  /// آخر قسط: الباقي بعد باقي الأقساط. في طريقة الفايدة هو اللي بياخد فرق
+  /// القرش، فمجموع الأقساط بيساوي الإجمالي بالظبط.
+  double get lastInstalmentAmount =>
+      (totalAmount - monthlyAmount * (instalmentCount - 1))
+          .clamp(0, double.infinity);
+
+  /// المدفوع لحد دلوقتي. آخر قسط بيقفل الإجمالي، فالخطة اللي خلصت مدفوعة
+  /// بإجماليها مش بالقسط × العدد.
+  double get paidToDate => paidCount >= instalmentCount
+      ? totalAmount
+      : monthlyAmount * paidCount;
 
   /// اللي لسه عليه.
-  double get remainingAmount => monthlyAmount * remainingCount;
+  double get remainingAmount =>
+      (totalAmount - paidToDate).clamp(0, double.infinity);
 
   /// نسبة التقدّم ٠…١.
   double get progress =>
@@ -106,17 +128,56 @@ DateTime addMonths(DateTime date, int months) {
   return DateTime(year, month, day, date.hour, date.minute);
 }
 
-/// القسط الشهري في شاشة «خطة جديدة»: المبلغ ÷ العدد.
-///
-/// المواصفة بتقول المعاينة مشتقة بالقسط ده، وسايبين مفتوح (٨.٧) اللي يحصل
-/// لما القسمة ماتطلعش عدد صحيح. عشان كده الدالة بترجع null في الحالة دي بدل
-/// ما تختار قاعدة تقريب من عندها: اللي بيستدعيها هو اللي بيقرر يعرض إيه.
-double? exactMonthlyPreview(double amount, int count) {
-  if (count <= 0 || amount <= 0) return null;
-  final double monthly = amount / count;
-  // القسمة بتتحسب على قروش: لو الفرق عن أقرب قرش أصغر من نصف قرش، فهي بالظبط.
-  final double rounded = (monthly * 100).roundToDouble() / 100;
-  return (monthly - rounded).abs() < 0.0000001 ? rounded : null;
+/// قرشين: كل مبلغ بيتقرّب لأقرب قرش قبل ما يتعرض أو يتحفظ.
+double _money(double value) => (value * 100).roundToDouble() / 100;
+
+/// إجمالي طريقة «القسط والعدد»: القسط × العدد. مفيش قسمة هنا، فمفيش تقريب
+/// ومفيش سؤال عن القسمة اللي مش بالتساوي.
+double monthlyPlanTotal(double monthly, int count) =>
+    monthly <= 0 || count <= 0 ? 0 : _money(monthly * count);
+
+/// نتيجة طريقة «المبلغ والفائدة والعدد»، والفايدة على المبلغ كله مرة واحدة.
+@immutable
+class FinancedPlanMath {
+  const FinancedPlanMath({
+    required this.interest,
+    required this.total,
+    required this.monthly,
+    required this.lastInstalment,
+  });
+
+  /// الفايدة = المبلغ × النسبة.
+  final double interest;
+
+  /// الإجمالي = المبلغ + الفايدة. ده الرقم اللي بيفضل بالظبط.
+  final double total;
+
+  /// القسط الشهري مقرّب للقرش، عشان ده اللي بيتعرض ويتحفظ.
+  final double monthly;
+
+  /// آخر قسط: الإجمالي ناقص باقي الأقساط. بياخد فرق القرش، ومجموع الأقساط
+  /// بيساوي الإجمالي بالظبط.
+  final double lastInstalment;
+
+  /// فرق آخر قسط عن القسط الشهري. صفر في الحالة اللي بتتقسم بالظبط.
+  double get lastDifference => _money(lastInstalment - monthly);
+}
+
+/// الفايدة = المبلغ × النسبة، والإجمالي = المبلغ + الفايدة، والقسط = الإجمالي ÷
+/// العدد. مدخلات مش منطقية بترجع null بدل ما تختار رقم من عندها.
+FinancedPlanMath? financedPlanMath(
+    double amount, double ratePercent, int months) {
+  if (amount <= 0 || months <= 0 || ratePercent < 0) return null;
+  final double interest = _money(amount * ratePercent / 100);
+  final double total = _money(amount + interest);
+  final double monthly = _money(total / months);
+  final double last = _money(total - monthly * (months - 1));
+  return FinancedPlanMath(
+    interest: interest,
+    total: total,
+    monthly: monthly,
+    lastInstalment: last,
+  );
 }
 
 /// إجماليات الصفحة: اللي بيتحسب من الخطط النشطة بس، زي ما المرسوم.

@@ -185,7 +185,8 @@ void main() {
       ),
     ));
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.enterText(find.byKey(const Key('inst-add-amount')), '22500');
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '1875');
+    await tester.pump(const Duration(milliseconds: 100));
     await shot(tester, 'shots/inst-04-add-plan.png');
   });
 

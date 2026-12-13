@@ -460,6 +460,8 @@ class NewPlanRequest {
     this.purchasePrice,
     this.downPayment,
     this.categoryId,
+    this.financedAmount,
+    this.ratePercent,
   });
 
   final String providerName;
@@ -467,9 +469,14 @@ class NewPlanRequest {
   final double monthlyAmount;
   final int instalmentCount;
   final DateTime startDate;
+  /// إجمالي الخطة: القسط × العدد، أو المبلغ + الفايدة.
   final double? purchasePrice;
   final double? downPayment;
   final String? categoryId;
+
+  /// المبلغ الممول والنسبة — في طريقة «المبلغ والفائدة» بس.
+  final double? financedAmount;
+  final double? ratePercent;
 }
 
 /// اشتراك مثبّت، زي ما الشاشة ٢ بتقراه من الصف.
@@ -1329,8 +1336,13 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
   Widget build(BuildContext context) {
     final InstalmentPlan plan = widget.plan;
     final int remaining = (plan.instalmentCount - _paid).clamp(0, plan.instalmentCount);
-    final double paidToDate = plan.monthlyAmount * _paid;
-    final double remainingAmount = plan.monthlyAmount * remaining;
+    // آخر قسط بياخد فرق القرش، فالمدفوع والمتبقي بيتقفلوا على إجمالي الخطة
+    // بالظبط بدل القسط × العدد.
+    final double paidToDate = _paid >= plan.instalmentCount
+        ? plan.totalAmount
+        : plan.monthlyAmount * _paid;
+    final double remainingAmount =
+        (plan.totalAmount - paidToDate).clamp(0, double.infinity);
     final double progress =
         plan.instalmentCount <= 0 ? 0 : (_paid / plan.instalmentCount).clamp(0.0, 1.0);
 
@@ -1738,7 +1750,10 @@ class InstalmentsHomeCard extends StatelessWidget {
   }
 }
 
-/// شاشة ٤: خطة جديدة، طريقة «المبلغ والعدد».
+/// طريقة إدخال الخطة: القسط والعدد، أو المبلغ والفائدة والعدد.
+enum PlanEntryMode { monthly, financed }
+
+/// شاشة ٤: خطة جديدة — القسط والعدد، أو المبلغ والفائدة والعدد.
 class AddPlanPage extends StatefulWidget {
   const AddPlanPage({super.key, required this.onSave, this.providers = const <String>[]});
 
@@ -1764,6 +1779,8 @@ class _AddPlanPageState extends State<AddPlanPage> {
   ];
 
   final TextEditingController _amount = TextEditingController();
+  final TextEditingController _rate = TextEditingController();
+  PlanEntryMode _mode = PlanEntryMode.monthly;
   int _count = 12;
   DateTime _first = DateTime.now();
   String? _provider;
@@ -1772,17 +1789,34 @@ class _AddPlanPageState extends State<AddPlanPage> {
   @override
   void dispose() {
     _amount.dispose();
+    _rate.dispose();
     super.dispose();
   }
 
   double get _amountValue =>
       double.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0;
 
-  /// القسط الشهري لو القسمة بالظبط، و`null` لو المبلغ مش بينقسم بالتساوي.
-  /// المواصفة سايبة القاعدة مفتوحة (٨.٧)، فمش بنختار تقريب من عندنا.
-  double? get _monthly => exactMonthlyPreview(_amountValue, _count);
+  double get _rateValue =>
+      double.tryParse(_rate.text.replaceAll(',', '').trim()) ?? 0;
 
-  bool get _canSave => _amountValue > 0 && _count > 0 && _monthly != null;
+  /// طريقة «المبلغ والفائدة»: الفايدة والإجمالي والقسط وآخر قسط.
+  FinancedPlanMath? get _financed =>
+      financedPlanMath(_amountValue, _rateValue, _count);
+
+  /// القسط اللي بيتحفظ: اللي كتبه في طريقة القسط، أو المقرّب للقرش في طريقة
+  /// الفايدة.
+  double get _monthly => _mode == PlanEntryMode.monthly
+      ? _amountValue
+      : (_financed?.monthly ?? 0);
+
+  /// إجمالي الخطة: القسط × العدد، أو المبلغ + الفايدة.
+  double get _total => _mode == PlanEntryMode.monthly
+      ? monthlyPlanTotal(_amountValue, _count)
+      : (_financed?.total ?? 0);
+
+  bool get _canSave => _mode == PlanEntryMode.monthly
+      ? _amountValue > 0 && _count > 0
+      : (_financed?.monthly ?? 0) > 0;
 
   Future<void> _pickDate() async {
     final DateTime? picked = await showDatePicker(
@@ -1829,20 +1863,51 @@ class _AddPlanPageState extends State<AddPlanPage> {
   }
 
   Future<void> _save() async {
-    final double? monthly = _monthly;
-    if (monthly == null) return;
+    if (!_canSave) return;
     setState(() => _saving = true);
     final String provider = _provider ?? 'خطة تقسيط';
     await widget.onSave(NewPlanRequest(
       providerName: provider,
       providerMark: _markFor(provider),
-      monthlyAmount: monthly,
+      monthlyAmount: _monthly,
       instalmentCount: _count,
       startDate: _first,
-      purchasePrice: _amountValue,
+      purchasePrice: _total,
+      financedAmount: _mode == PlanEntryMode.financed ? _amountValue : null,
+      ratePercent: _mode == PlanEntryMode.financed ? _rateValue : null,
     ));
     if (!mounted) return;
     Navigator.of(context).maybePop();
+  }
+
+  Widget _modeTile(String label, PlanEntryMode mode) {
+    final bool selected = _mode == mode;
+    return Expanded(
+      child: GestureDetector(
+        key: Key('inst-mode-${mode.name}'),
+        onTap: () => setState(() => _mode = mode),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? InstTokens.green.withOpacity(0.16)
+                : InstTokens.surfaceAlt,
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(
+              color: selected
+                  ? InstTokens.green.withOpacity(0.60)
+                  : InstTokens.border,
+            ),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? InstTokens.green : InstTokens.muted)),
+        ),
+      ),
+    );
   }
 
   String _markFor(String provider) {
@@ -1854,8 +1919,8 @@ class _AddPlanPageState extends State<AddPlanPage> {
 
   @override
   Widget build(BuildContext context) {
-    final double? monthly = _monthly;
-    final double rawMonthly = _count > 0 ? _amountValue / _count : 0;
+    final double monthly = _monthly;
+    final FinancedPlanMath? financed = _financed;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -1879,6 +1944,14 @@ class _AddPlanPageState extends State<AddPlanPage> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    Row(
+                      children: <Widget>[
+                        _modeTile('القسط والعدد', PlanEntryMode.monthly),
+                        const SizedBox(width: 6),
+                        _modeTile('المبلغ والفائدة', PlanEntryMode.financed),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.fromLTRB(13, 10, 13, 10),
                       decoration: BoxDecoration(
@@ -1888,8 +1961,11 @@ class _AddPlanPageState extends State<AddPlanPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          const Text('المبلغ الإجمالي',
-                              style: TextStyle(
+                          Text(
+                              _mode == PlanEntryMode.monthly
+                                  ? 'القسط الشهري'
+                                  : 'المبلغ الممول',
+                              style: const TextStyle(
                                   fontSize: 9.5, color: InstTokens.muted)),
                           Row(
                             children: <Widget>[
@@ -1922,6 +1998,53 @@ class _AddPlanPageState extends State<AddPlanPage> {
                         ],
                       ),
                     ),
+                    if (_mode == PlanEntryMode.financed) ...<Widget>[
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(13, 10, 13, 10),
+                        decoration: BoxDecoration(
+                          color: InstTokens.surfaceAlt,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: <Widget>[
+                            const Text('نسبة الفائدة % على المبلغ كله مرة واحدة',
+                                style: TextStyle(
+                                    fontSize: 9.5, color: InstTokens.muted)),
+                            Row(
+                              children: <Widget>[
+                                Expanded(
+                                  child: TextField(
+                                    key: const Key('inst-add-rate'),
+                                    controller: _rate,
+                                    keyboardType: TextInputType.number,
+                                    textDirection: TextDirection.ltr,
+                                    onChanged: (_) => setState(() {}),
+                                    style: const TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.w700,
+                                        color: InstTokens.text),
+                                    decoration: const InputDecoration(
+                                      isDense: true,
+                                      border: InputBorder.none,
+                                      hintText: '0',
+                                      hintStyle: TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w700,
+                                          color: InstTokens.dim),
+                                    ),
+                                  ),
+                                ),
+                                const Text('%',
+                                    style: TextStyle(
+                                        fontSize: 12, color: InstTokens.dim)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Container(
                       padding: const EdgeInsets.fromLTRB(13, 10, 13, 12),
@@ -2069,11 +2192,46 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                       fontSize: 11, color: InstTokens.muted)),
                               const Spacer(),
                               InstAmount(
-                                monthly ?? rawMonthly,
+                                monthly,
                                 key: const Key('inst-add-preview'),
                                 size: 17,
                                 color: InstTokens.green,
-                                suffix: monthly == null ? ' ج.م ≈' : ' ج.م',
+                                suffix: ' ج.م',
+                              ),
+                            ],
+                          ),
+                          if (financed != null) ...<Widget>[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: <Widget>[
+                                const Text('الفائدة',
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: InstTokens.muted)),
+                                const Spacer(),
+                                InstAmount(
+                                  financed.interest,
+                                  key: const Key('inst-add-interest'),
+                                  size: 13,
+                                  color: InstTokens.text,
+                                  suffix: ' ج.م',
+                                ),
+                              ],
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          Row(
+                            children: <Widget>[
+                              const Text('الإجمالي',
+                                  style: TextStyle(
+                                      fontSize: 11, color: InstTokens.muted)),
+                              const Spacer(),
+                              InstAmount(
+                                _total,
+                                key: const Key('inst-add-total'),
+                                size: 13,
+                                color: InstTokens.text,
+                                suffix: ' ج.م',
                               ),
                             ],
                           ),
@@ -2095,22 +2253,22 @@ class _AddPlanPageState extends State<AddPlanPage> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          const Text(
-                            'الرسوم والفوايد مش محسوبة — بتتضاف لما البنك يبعتها.',
-                            style: TextStyle(fontSize: 10, color: InstTokens.dim),
-                          ),
-                          if (monthly == null && _amountValue > 0) ...<Widget>[
-                            const SizedBox(height: 6),
+                          if (financed == null)
                             const Text(
-                              'المبلغ مش بينقسم بالتساوي على العدد ده. القاعدة دي '
-                              'مفتوحة في المواصفة (٨.٧)، فالحفظ مقفول لحد ما تتقرر.',
-                              key: Key('inst-add-uneven'),
+                              'الرسوم والفوايد مش محسوبة — بتتضاف لما البنك يبعتها.',
                               style: TextStyle(
-                                  fontSize: 10,
-                                  color: InstTokens.amber,
-                                  height: 1.35),
+                                  fontSize: 10, color: InstTokens.dim),
+                            )
+                          else
+                            Text(
+                              financed.lastDifference.abs() < 0.005
+                                  ? 'آخر قسط = القسط الشهري بالظبط.'
+                                  : 'آخر قسط ${financed.lastInstalment.toStringAsFixed(2)} ج.م، '
+                                      'بياخد فرق القرش عشان مجموع الأقساط يساوي الإجمالي بالظبط.',
+                              key: const Key('inst-add-last-diff'),
+                              style: const TextStyle(
+                                  fontSize: 10, color: InstTokens.dim),
                             ),
-                          ],
                         ],
                       ),
                     ),

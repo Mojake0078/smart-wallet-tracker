@@ -543,7 +543,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 14,
+      version: 15,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -566,7 +566,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             last4 TEXT NOT NULL,
             balance REAL NOT NULL,
             closed_at TEXT,
-            wallet_number TEXT
+            wallet_number TEXT,
+            credit_limit REAL,
+            statement_day INTEGER,
+            due_day INTEGER
           )
         ''');
 
@@ -679,8 +682,46 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN reference TEXT');
         }
+        if (oldVersion < 15) {
+          // إضافة بس: تلات أعمدة على الحسابات (حد الكارت، ويوم الكشف، ويوم
+          // السداد) واتنين على الخطط (المبلغ الممول والنسبة). كلها NULL في
+          // الصفوف القديمة، وNULL معناها «لسه مش متسجل» مش صفر.
+          await addCardAndRateColumns(db);
+        }
       },
   );
+
+  /// أعمدة الكارت (الحد، يوم الكشف، يوم السداد) وأعمدة طريقة الفايدة على
+  /// الخطط (المبلغ الممول، النسبة). كلها nullable وبتتضاف بس لو الجدول موجود
+  /// والعمود ناقص — نفس حراسة الاشتراكات، عشان قاعدة قديمة ماتفشلش في الفتح.
+  static Future<void> addCardAndRateColumns(DatabaseExecutor db) async {
+    Future<void> add(String table, List<String> columns) async {
+      final List<Map<String, Object?>> found = await db.rawQuery(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+          <Object?>[table]);
+      if (found.isEmpty) return;
+      final List<Map<String, Object?>> info =
+          await db.rawQuery('PRAGMA table_info($table)');
+      final Set<String> present = <String>{
+        for (final Map<String, Object?> row in info) '${row['name']}',
+      };
+      for (final String column in columns) {
+        final String name = column.split(' ').first;
+        if (present.contains(name)) continue;
+        await db.execute('ALTER TABLE $table ADD COLUMN $column');
+      }
+    }
+
+    await add('accounts', <String>[
+      'credit_limit REAL',
+      'statement_day INTEGER',
+      'due_day INTEGER',
+    ]);
+    await add('instalment_plans', <String>[
+      'financed_amount REAL',
+      'rate_percent REAL',
+    ]);
+  }
 
   /// ميزانية شهرية لكل تصنيف، والاشتراكات اللي المستخدم ثبّتها أو رفضها.
   /// إضافة بس: تلات جداول جديدة، ومفيش حاجة قديمة بتتغيّر.
@@ -730,6 +771,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         status TEXT NOT NULL DEFAULT 'active',
         purchase_price REAL,
         down_payment REAL,
+        financed_amount REAL,
+        rate_percent REAL,
         category_id TEXT,
         reminder_enabled INTEGER NOT NULL DEFAULT 1,
         reminder_days_before INTEGER NOT NULL DEFAULT 2,
@@ -2275,6 +2318,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
               : PlanStatus.active,
           purchasePrice: (row['purchase_price'] as num?)?.toDouble(),
           downPayment: (row['down_payment'] as num?)?.toDouble(),
+          financedAmount: (row['financed_amount'] as num?)?.toDouble(),
+          ratePercent: (row['rate_percent'] as num?)?.toDouble(),
           categoryId: row['category_id']?.toString(),
           reminderEnabled: (row['reminder_enabled'] as num?)?.toInt() != 0,
           reminderDaysBefore:
@@ -2295,6 +2340,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     double? purchasePrice,
     double? downPayment,
     String? categoryId,
+    double? financedAmount,
+    double? ratePercent,
     int colorIndex = 0,
   }) async {
     final db = await database;
@@ -2308,6 +2355,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       'status': 'active',
       'purchase_price': purchasePrice,
       'down_payment': downPayment,
+      'financed_amount': financedAmount,
+      'rate_percent': ratePercent,
       'category_id': categoryId,
       'reminder_enabled': 1,
       'reminder_days_before': 2,
@@ -5607,6 +5656,8 @@ class _DashboardScreenState extends State<DashboardScreen>
             purchasePrice: request.purchasePrice,
             downPayment: request.downPayment,
             categoryId: request.categoryId,
+            financedAmount: request.financedAmount,
+            ratePercent: request.ratePercent,
           );
         },
         loadPayments: (int id) => DatabaseService.instance.instalmentPayments(id),
