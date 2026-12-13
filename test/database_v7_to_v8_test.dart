@@ -26,6 +26,19 @@ void main() {
       pragma.map((Map<String, Object?> row) => row['name'] as String).toList()
         ..sort();
 
+  /// الصف كامل الأعمدة اللي كانت موجودة في 7 بس.
+  ///
+  /// الملف بيتقرّد لسكيما 7 قبل الترقية، فأي عمود اتضاف بعد كده بيرجع NULL
+  /// بعد الترقية (البيانات بتاعته اتشالت مع العمود نفسه في الملف، وده بالظبط
+  /// اللي بيحصل في ملف 7 حقيقي). المقارنة لازم تكون على أعمدة 7.
+  List<Map<String, Object?>> project(
+          List<Map<String, dynamic>> rows, List<String> columns) =>
+      rows
+          .map((Map<String, dynamic> row) => <String, Object?>{
+                for (final String column in columns) column: row[column],
+              })
+          .toList();
+
   test('قاعدة 7 بتتفتح على الإصدار الحالي: الصفوف والأرصدة زي ما هي، والجدول الجديد فاضي', () async {
     final DatabaseService svc = DatabaseService.instance;
 
@@ -114,7 +127,7 @@ void main() {
       expect(balancesBefore[a['id'] as int], (a['balance'] as num).toDouble(),
           reason: 'رصيد الحساب ${a['last4']} اتغيّر في الترقية');
     }
-    expect(txsAfter, txsBefore,
+    expect(project(txsAfter, txColumnsBefore), project(txsBefore, txColumnsBefore),
         reason: 'صفوف المعاملات لازم تفضل بنفس القيم بعد الترقية');
     final List<String> txColumnsAfter =
         columnsOf(await upgraded.rawQuery('PRAGMA table_info(transactions)'));
