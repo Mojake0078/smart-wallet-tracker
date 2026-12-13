@@ -39,6 +39,7 @@ import 'money_format.dart';
 import 'operation_label.dart';
 import 'raw_messages_export.dart';
 import 'instalments.dart';
+import 'instalments_page.dart';
 import 'transaction_card.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -3256,6 +3257,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<CategoryBudget> _budgets = <CategoryBudget>[];
   Set<String> _dismissedSubs = <String>{};
   List<Map<String, dynamic>> _savedSubs = <Map<String, dynamic>>[];
+  List<InstalmentPlan> _plans = <InstalmentPlan>[];
   bool _analyticsLoaded = false;
   bool _analyticsLoading = false;
 
@@ -3662,6 +3664,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.pendingReviewCount(),
         DatabaseService.instance.merchantRuleCount(),
         DatabaseService.instance.reviewSimulatedTransactions(),
+        DatabaseService.instance.getInstalmentPlans(),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -3676,6 +3679,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       final int learnedRules = loaded[6]! as int;
       final int simulatedNow =
           (loaded[7]! as SimulatedCleanupReview).total;
+      final List<InstalmentPlan> plansNow =
+          loaded[8]! as List<InstalmentPlan>;
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -3696,6 +3701,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           _linkedExpense = totals['expense'] ?? 0;
           _unlinkedCount = unlinkedCountNow;
           _simulatedCount = simulatedNow;
+          _plans = plansNow;
           _txMonths = monthsNow;
           loadErrorMessage = null;
         });
@@ -5193,7 +5199,13 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           ),
         ),
-        const SizedBox(height: 22),
+        if (_plans.isNotEmpty) ...<Widget>[
+          InstalmentsHomeCard(
+            plans: _plans,
+            onTap: () => _openInstalments(),
+          ),
+          const SizedBox(height: 22),
+        ],
         _sectionTitle('بطاقاتك وحساباتك'),
         const SizedBox(height: 12),
         // المحفظة بقت جزء من الرئيسية: الكاروسيل وصفوف الحسابات وزر الإضافة
@@ -5529,6 +5541,73 @@ class _DashboardScreenState extends State<DashboardScreen>
         },
       ),
     ));
+  }
+
+  /// صفحة الاشتراكات والأقساط: تابين فوق بعض، والبيانات من نفس القاعدة.
+  Future<void> _openInstalments({int tab = 0}) async {
+    final List<InstSubscription> subs = <InstSubscription>[
+      for (int i = 0; i < _savedSubs.length; i++)
+        instSubscriptionFromRow(_savedSubs[i], i),
+    ];
+    final List<String> providers = <String>[
+      for (final Map<String, dynamic> account in accounts)
+        '${account['bank_name']} — ${_accountTypeArabic('${account['account_type']}')}',
+    ];
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => InstalmentsPage(
+        plans: _plans,
+        subscriptions: subs,
+        initialTab: tab,
+        providers: providers,
+        onReload: DatabaseService.instance.getInstalmentPlans,
+        onRecordPayment: (int id) =>
+            DatabaseService.instance.recordInstalmentPayment(id),
+        onSetPlanReminder: (int id, bool enabled) =>
+            DatabaseService.instance.setPlanReminder(id, enabled),
+        onSetSubscriptionEnabled: (int id, bool enabled) =>
+            DatabaseService.instance.setSubscriptionEnabled(id, enabled),
+        onAddPlan: (NewPlanRequest request) async {
+          await DatabaseService.instance.addInstalmentPlan(
+            providerName: request.providerName,
+            providerMark: request.providerMark,
+            monthlyAmount: request.monthlyAmount,
+            instalmentCount: request.instalmentCount,
+            startDate: request.startDate,
+            purchasePrice: request.purchasePrice,
+            downPayment: request.downPayment,
+            categoryId: request.categoryId,
+          );
+        },
+        loadPayments: (int id) => DatabaseService.instance.instalmentPayments(id),
+        onAddSubscription: () => _openSubscriptions(),
+      ),
+    ));
+    if (!mounted) return;
+    final List<InstalmentPlan> fresh =
+        await DatabaseService.instance.getInstalmentPlans();
+    final List<Map<String, dynamic>> saved =
+        await DatabaseService.instance.savedSubscriptions();
+    if (!mounted) return;
+    setState(() {
+      _plans = fresh;
+      _savedSubs = saved;
+    });
+  }
+
+  /// نوع الحساب بالعربي، للجهة اللي في شاشة «خطة جديدة».
+  String _accountTypeArabic(String type) {
+    switch (type) {
+      case 'credit':
+        return 'بطاقة ائتمان';
+      case 'debit':
+        return 'بطاقة خصم';
+      case 'wallet':
+        return 'محفظة';
+      case 'bank':
+        return 'حساب بنكي';
+      default:
+        return type;
+    }
   }
 
   Future<void> _openSubscriptions() async {
