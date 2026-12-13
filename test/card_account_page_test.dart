@@ -73,6 +73,14 @@ void main() {
     expect(_text(tester, 'card-account-limit'), 'لسه مش متسجل');
     expect(_text(tester, 'card-account-used'), 'لسه مش متسجل');
     expect(find.byKey(const Key('card-account-limit-missing')), findsOneWidget);
+    // الشاشة لازم تقول منين جت الـ47,700، وإلا الجزء اللي فوق بيبان
+    // بيناقض اللي تحت.
+    expect(
+        tester
+            .widget<Text>(find.byKey(const Key('card-account-limit-missing')))
+            .data,
+        contains('رسايل البنك'));
+    expect(_text(tester, 'card-account-available-figure'), contains('47,700'));
     expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(find.byKey(const Key('card-account-no-purchases')), findsOneWidget);
   });
