@@ -111,6 +111,8 @@ void main() {
       debugPrint('CAPTURE_SEED saved=$saved/${messages.length} db_rows=${rows.length} accounts=${accounts.length}');
     });
 
+    // التواريخ بتتثبّت قبل ما الواجهة تتفتح، عشان اللقطة متبقاش مرتبطة باليوم.
+    await tester.runAsync(() => pinRowDates(db));
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     // Let the screen's own initState DB reads finish in real time.
     for (var i = 0; i < 6; i++) {

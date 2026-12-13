@@ -119,6 +119,8 @@ void main() {
     expect(seededRows?.length, 5,
         reason: 'الرسايل الخمسة لازم تكون في القاعدة قبل ما الواجهة تتفتح');
 
+    // التواريخ بتتثبّت قبل ما الواجهة تتفتح، عشان اللقطة متبقاش مرتبطة باليوم.
+    await tester.runAsync(() => pinRowDates(db));
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 6; i++) {
       await tester

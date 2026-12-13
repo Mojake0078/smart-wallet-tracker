@@ -13,6 +13,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:smart_bank_tracker_egypt/main.dart' show DatabaseService;
+
 final Set<String> _missing = <String>{};
 final Map<String, String> _mismatched = <String, String>{};
 bool _teardownRegistered = false;
@@ -41,6 +43,19 @@ void _registerTeardown() {
     if (lines.isEmpty) return;
     fail(lines.join('\n'));
   });
+}
+
+/// بيثبّت تواريخ الصفوف قبل ما الواجهة تتفتح.
+///
+/// الصف بيعرض تاريخ التسجيل، والتسجيل بياخد DateTime.now() وقت الاستيراد،
+/// فلقطة اتاخدت الساعة ١١:٥٠ بالليل بتختلف عن اللي بعدها بساعة من غير أي
+/// تغيير في الكود (12/12 مقابل 13/12). صورة بتتحرك كل يوم مش مرجع.
+Future<void> pinRowDates(DatabaseService db) async {
+  final Database raw = await db.database;
+  await raw.rawUpdate(
+    'UPDATE transactions SET received_at = ?, created_at = ?',
+    <Object?>['2026-12-10T21:05:00.000', '2026-12-10T21:05:00.000'],
+  );
 }
 
 /// يقارن الشاشة الحالية بالصورة [path] (مثال `shots/nav-01-home.png`).

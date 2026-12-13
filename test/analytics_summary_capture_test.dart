@@ -121,6 +121,8 @@ void main() {
           'تم تحويل مبلغ 500 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 1,499 جنيه.');
     });
 
+    // التواريخ بتتثبّت قبل ما الواجهة تتفتح، عشان اللقطة متبقاش مرتبطة باليوم.
+    await tester.runAsync(() => pinRowDates(db));
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 6; i++) {
       await tester
