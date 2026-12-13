@@ -200,4 +200,22 @@ void main() {
           reason: 'العنوان "${parsed.merchant}" مش معروف كأنه نوع عملية');
     }
   });
+
+  test('شحن رصيد موبايل: العنوان نوع العملية، مش قطعة من نص الرسالة', () {
+    final ParsedSmsResult parsed = _parse('MOB-WALLET',
+        'Mobile recharge of EGP 100.00 to 010XXXX4582 successful. Service Fee: EGP 1.00. Total Deducted: EGP 101.00. Wallet Balance: EGP 899.00.');
+    expect(parsed.operation, OperationKind.mobileRecharge);
+    expect(parsed.merchant, kMobileRechargeLabel);
+    expect(isOperationTitle(parsed.merchant), isTrue);
+    // «Service Fee» في رسالة شحن مش رسالة رسوم.
+    expect(parsed.category, 'فواتير واتصالات');
+  });
+
+  test('شحن رصيد بالعربي زي ما هو', () {
+    final ParsedSmsResult parsed = _parse('VF-Cash',
+        'تم شحن رصيدك بمبلغ 100 جنيه لرقم 01012345678. مصاريف الخدمة 1 جنيه. رصيدك الحالي 899 جنيه.');
+    expect(parsed.operation, OperationKind.mobileRecharge);
+    expect(parsed.merchant, kMobileRechargeLabel);
+    expect(parsed.category, 'فواتير واتصالات');
+  });
 }

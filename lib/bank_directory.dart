@@ -263,6 +263,27 @@ BankEntry? bankEntryFor(String raw) {
   return null;
 }
 
+/// أول حرف من أول كلمتين في المرسل.
+///
+/// المرسل اللي مالوش بنك في السجل («MOB-WALLET»، «PAY-SERVICE») كان بياخد أول
+/// حرفين من الكلمة الأولى، فكان بيطلع «MO» و«PA» — بيبان زي اسم مقطوع. أول
+/// حرف من كل كلمة بيقرا كاختصار مقصود: «MW» و«PS».
+String _initials(String raw, String latinFallback) {
+  final List<String> words = raw
+      .split(RegExp(r'[^A-Za-z0-9]+'))
+      .map((String w) => _lettersOnly(w))
+      .where((String w) => w.isNotEmpty)
+      .toList();
+  if (words.length >= 2) return '${words[0][0]}${words[1][0]}';
+  if (words.length == 1) {
+    final String word = words.first;
+    return word.length <= 3 ? word : word.substring(0, 1);
+  }
+  return latinFallback.length <= 3
+      ? latinFallback
+      : latinFallback.substring(0, 1);
+}
+
 /// The Latin tail stored after the Arabic name, or '' when there is none.
 String _tailCode(String raw) {
   final String name = raw.trim();
@@ -305,7 +326,7 @@ String bankMarkLetters(String raw) {
   final String monogram = bankMonogram(raw);
   if (monogram.isNotEmpty) return monogram;
   final String latin = _lettersOnly(raw);
-  if (latin.isNotEmpty) return latin.length <= 3 ? latin : latin.substring(0, 2);
+  if (latin.isNotEmpty) return _initials(raw, latin);
   for (final int unit in raw.trim().runes) {
     final String ch = String.fromCharCode(unit);
     if (RegExp(r'[\u0600-\u06FF]').hasMatch(ch)) return ch;
