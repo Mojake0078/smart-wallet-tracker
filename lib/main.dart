@@ -18,6 +18,8 @@ import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'bank_picker.dart';
+import 'budgets.dart';
+import 'budgets_page.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
@@ -46,6 +48,8 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'month_compare.dart';
 import 'spending.dart';
+import 'subscriptions.dart';
+import 'subscriptions_page.dart';
 import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
@@ -525,7 +529,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 12,
+      version: 13,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -563,6 +567,9 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
         // قواعد التصنيف اللي التطبيق بيتعلمها من تعديلات المستخدم.
         await createMerchantRules(db);
+
+        // ميزانيات التصنيفات والاشتراكات المثبتة.
+        await createBudgetsAndSubscriptions(db);
 
         await db.execute('''
           CREATE TABLE transactions (
@@ -636,6 +643,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN account_tail TEXT');
         }
+        if (oldVersion < 13) {
+          // جداول جديدة بس: مفيش عمود بيتغيّر ومفيش صف قديم بيتلمس.
+          await createBudgetsAndSubscriptions(db);
+        }
         if (oldVersion < 12) {
           // رقم الطرف التاني في تحويل المحفظة، ورقم محفظته هو على الحساب.
           // الاتنين إضافة: الصفوف والحسابات القديمة NULL وبتكمل زي ما هي.
@@ -648,6 +659,35 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         }
       },
   );
+
+  /// ميزانية شهرية لكل تصنيف، والاشتراكات اللي المستخدم ثبّتها أو رفضها.
+  /// إضافة بس: تلات جداول جديدة، ومفيش حاجة قديمة بتتغيّر.
+  static Future<void> createBudgetsAndSubscriptions(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS category_budgets (
+        category_id TEXT PRIMARY KEY,
+        monthly_limit REAL NOT NULL,
+        updated_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS subscriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        merchant_key TEXT NOT NULL UNIQUE,
+        label TEXT NOT NULL,
+        amount REAL NOT NULL,
+        cadence_days INTEGER NOT NULL,
+        next_due_at TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS subscription_dismissals (
+        merchant_key TEXT PRIMARY KEY,
+        dismissed_at TEXT
+      )
+    ''');
+  }
 
   static Future<void> _createSimulationProvenance(DatabaseExecutor db) async {
     await db.execute('''
@@ -2096,6 +2136,90 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return out;
   }
 
+  /// ميزانيات الشهر المحفوظة.
+  Future<List<CategoryBudget>> getCategoryBudgets() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows =
+        await db.query('category_budgets', orderBy: 'category_id');
+    return <CategoryBudget>[
+      for (final Map<String, Object?> row in rows)
+        CategoryBudget(
+          categoryId: '${row['category_id']}',
+          monthlyLimit: (row['monthly_limit'] as num?)?.toDouble() ?? 0,
+        ),
+    ];
+  }
+
+  /// بيحفظ ميزانية تصنيف. حد صفر أو أقل معناه «شيل الميزانية».
+  Future<void> setCategoryBudget(String categoryId, double monthlyLimit) async {
+    final db = await database;
+    if (monthlyLimit <= 0) {
+      await db.delete('category_budgets',
+          where: 'category_id = ?', whereArgs: <Object?>[categoryId]);
+      return;
+    }
+    await db.insert(
+      'category_budgets',
+      <String, Object?>{
+        'category_id': categoryId,
+        'monthly_limit': monthlyLimit,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// مفاتيح المتاجر اللي المستخدم قال عليها «مش اشتراك».
+  Future<Set<String>> dismissedSubscriptions() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db
+        .query('subscription_dismissals', columns: <String>['merchant_key']);
+    return <String>{for (final Map<String, Object?> row in rows) '${row['merchant_key']}'};
+  }
+
+  /// الاشتراكات اللي المستخدم ثبّتها.
+  Future<List<Map<String, dynamic>>> savedSubscriptions() async {
+    final db = await database;
+    return db.query('subscriptions', orderBy: 'next_due_at');
+  }
+
+  /// تثبيت اقتراح: بيكتب الاشتراك بس، ومابيلمسش أي معاملة.
+  Future<void> saveSubscription(SubscriptionSuggestion suggestion) async {
+    final db = await database;
+    await db.insert(
+      'subscriptions',
+      <String, Object?>{
+        'merchant_key': suggestion.merchantKey,
+        'label': suggestion.label,
+        'amount': suggestion.amount,
+        'cadence_days':
+            suggestion.nextExpectedAt.difference(suggestion.lastChargedAt).inDays,
+        'next_due_at': suggestion.nextExpectedAt.toIso8601String(),
+        'created_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// «مش اشتراك»: بيتخزن المفتاح فمابيرجعش تاني، ومفيش اشتراك بيتحذف لو
+  /// كان مثبّت من قبل.
+  Future<void> dismissSubscription(String merchantKey) async {
+    final db = await database;
+    await db.insert(
+      'subscription_dismissals',
+      <String, Object?>{
+        'merchant_key': merchantKey,
+        'dismissed_at': DateTime.now().toIso8601String(),
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  Future<void> deleteSavedSubscription(int id) async {
+    final db = await database;
+    await db.delete('subscriptions', where: 'id = ?', whereArgs: <Object?>[id]);
+  }
+
   Future<String> exportBackupJson() async {
     final accs = await getAccounts();
     final txs = await getTransactions();
@@ -2952,6 +3076,10 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   // التحليلات بتحتاج كل الصفوف، فبتتحمّل لما التبويب يتفتح — مش مع الفتح.
   List<Map<String, dynamic>> _analyticsTransactions = [];
+  // الميزانيات والاشتراكات بتتحمّل مع التحليلات، مش مع فتح التطبيق.
+  List<CategoryBudget> _budgets = <CategoryBudget>[];
+  Set<String> _dismissedSubs = <String>{};
+  List<Map<String, dynamic>> _savedSubs = <Map<String, dynamic>>[];
   bool _analyticsLoaded = false;
   bool _analyticsLoading = false;
 
@@ -4505,11 +4633,18 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (_analyticsLoaded || _analyticsLoading) return;
     _analyticsLoading = true;
     try {
-      final List<Map<String, dynamic>> all =
-          await DatabaseService.instance.getTransactions();
+      final List<Object?> loaded = await Future.wait<Object?>(<Future<Object?>>[
+        DatabaseService.instance.getTransactions(),
+        DatabaseService.instance.getCategoryBudgets(),
+        DatabaseService.instance.dismissedSubscriptions(),
+        DatabaseService.instance.savedSubscriptions(),
+      ]);
       if (!mounted) return;
       setState(() {
-        _analyticsTransactions = all;
+        _analyticsTransactions = loaded[0]! as List<Map<String, dynamic>>;
+        _budgets = loaded[1]! as List<CategoryBudget>;
+        _dismissedSubs = loaded[2]! as Set<String>;
+        _savedSubs = loaded[3]! as List<Map<String, dynamic>>;
         _analyticsLoaded = true;
       });
     } catch (error) {
@@ -5060,6 +5195,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       padding: const EdgeInsets.all(16),
       children: [
         _monthSummaryCard(monthIn, monthOut, monthRefundTotal),
+        const SizedBox(height: 14),
+        _planningCard(),
         const SizedBox(height: 22),
         _sectionTitle('تحليل المصاريف الشهرية'),
         const SizedBox(height: 4),
@@ -5133,6 +5270,121 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(height: 22),
       ],
     );
+  }
+
+  /// كارت الميزانيات والاشتراكات في التحليلات: الحالة بس، والتفاصيل في صفحاتها.
+  Widget _planningCard() {
+    final List<BudgetStatus> statuses =
+        budgetStatuses(_budgets, _analyticsTransactions);
+    final int over = overBudget(statuses).length;
+    final List<SubscriptionSuggestion> suggestions = detectSubscriptions(
+      _analyticsTransactions,
+      dismissed: _dismissedSubs,
+    );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Expanded(
+                child: Text('ميزانيات واشتراكات',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+              ),
+              TextButton(
+                key: const Key('analytics-open-budgets'),
+                onPressed: _openBudgets,
+                child: Text(_budgets.isEmpty ? 'حدّد ميزانية' : 'الميزانيات'),
+              ),
+            ],
+          ),
+          Text(
+            statuses.isEmpty
+                ? 'مفيش ميزانية محددة. الميزانية لتصنيف واحد، والمصروف بيتحسب عليه هو بس.'
+                : (over == 0
+                    ? '${statuses.length} ميزانية، كلها في الحد.'
+                    : '$over من ${statuses.length} ميزانية عدّت الحد.'),
+            key: const Key('analytics-budget-summary'),
+            style: TextStyle(
+                fontSize: 12, color: AppColors.secondaryText(context)),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  suggestions.isEmpty
+                      ? (_savedSubs.isEmpty
+                          ? 'مفيش اشتراكات مثبتة.'
+                          : '${_savedSubs.length} اشتراك مثبّت.')
+                      : '${suggestions.length} اشتراك محتمل من رسايلك.',
+                  key: const Key('analytics-subs-summary'),
+                  style: TextStyle(
+                      fontSize: 12, color: AppColors.secondaryText(context)),
+                ),
+              ),
+              TextButton(
+                key: const Key('analytics-open-subscriptions'),
+                onPressed: _openSubscriptions,
+                child: const Text('الاشتراكات'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openBudgets() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => BudgetsPage(
+        budgets: _budgets,
+        transactions: _analyticsTransactions,
+        onSave: (String categoryId, double limit) async {
+          await DatabaseService.instance.setCategoryBudget(categoryId, limit);
+          final List<CategoryBudget> fresh =
+              await DatabaseService.instance.getCategoryBudgets();
+          if (mounted) setState(() => _budgets = fresh);
+        },
+      ),
+    ));
+  }
+
+  Future<void> _openSubscriptions() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => SubscriptionsPage(
+        suggestions: detectSubscriptions(_analyticsTransactions,
+            dismissed: _dismissedSubs),
+        saved: _savedSubs,
+        onConfirm: (SubscriptionSuggestion suggestion) async {
+          await DatabaseService.instance.saveSubscription(suggestion);
+        },
+        onDismiss: (String merchantKey) async {
+          await DatabaseService.instance.dismissSubscription(merchantKey);
+          if (mounted) {
+            setState(() => _dismissedSubs = <String>{..._dismissedSubs, merchantKey});
+          }
+        },
+        onRemoveSaved: (int id) async {
+          await DatabaseService.instance.deleteSavedSubscription(id);
+          if (mounted) {
+            setState(() => _savedSubs = <Map<String, dynamic>>[
+                  for (final Map<String, dynamic> row in _savedSubs)
+                    if (row['id'] != id) row,
+                ]);
+          }
+        },
+      ),
+    ));
+    if (!mounted) return;
+    final List<Map<String, dynamic>> saved =
+        await DatabaseService.instance.savedSubscriptions();
+    if (mounted) setState(() => _savedSubs = saved);
   }
 
   /// ملخص الأرقام في أول صفحة التحليلات: دخل، مصروف، والصافي.
