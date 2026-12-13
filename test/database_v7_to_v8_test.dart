@@ -29,10 +29,27 @@ void main() {
   test('قاعدة 7 بتتفتح على الإصدار الحالي: الصفوف والأرصدة زي ما هي، والجدول الجديد فاضي', () async {
     final DatabaseService svc = DatabaseService.instance;
 
-    // 1) ملف نسخة 7 حقيقي: السكيما الجديدة من غير جدول المراجعة، ورقم النسخة 7.
+    // 1) ملف نسخة 7 حقيقي: سكيما 7 بالظبط، يعني من غير كل حاجة اتضافت بعدها.
+    //
+    // الفرق مهم: لو سبت أعمدة 10 و11 و12 في الملف وسألت الترقية تشتغل من 7،
+    // هتحاول تضيف category_rule وهو موجود، والاختبار بيموت بـ duplicate column
+    // قبل ما يقيس أي حاجة. النسخة 7 الحقيقية مش فيها الأعمدة دي.
     final Database db = await svc.database;
     expect(await db.getVersion(), 12);
     await db.execute('DROP TABLE sms_review_queue');
+    await db.execute('DROP TRIGGER simulator_transaction_linked');
+    await db.execute('DROP TRIGGER simulator_transaction_deleted');
+    await db.execute('DROP TABLE simulator_transactions');
+    await db.execute('DROP TABLE merchant_rules');
+    for (final String column in <String>[
+      'category_rule',
+      'account_tail',
+      'counterparty',
+      'reference',
+    ]) {
+      await db.execute('ALTER TABLE transactions DROP COLUMN $column');
+    }
+    await db.execute('ALTER TABLE accounts DROP COLUMN wallet_number');
     await db.rawQuery('PRAGMA user_version = 7');
     expect(await db.getVersion(), 7,
         reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل');
@@ -61,9 +78,6 @@ void main() {
       isTrue,
     );
 
-    await db.execute('DROP TRIGGER simulator_transaction_linked');
-    await db.execute('DROP TRIGGER simulator_transaction_deleted');
-    await db.execute('DROP TABLE simulator_transactions');
 
     final List<Map<String, dynamic>> accountsBefore = await svc.getAccounts();
     final List<Map<String, dynamic>> txsBefore = await svc.getTransactions();
@@ -97,12 +111,24 @@ void main() {
     }
     expect(txsAfter, txsBefore,
         reason: 'صفوف المعاملات لازم تفضل بنفس القيم بعد الترقية');
-    expect(columnsOf(await upgraded.rawQuery('PRAGMA table_info(transactions)')),
-        txColumnsBefore,
-        reason: 'الترقية مش بتشيل عمود ولا بتضيفه في transactions');
-    expect(columnsOf(await upgraded.rawQuery('PRAGMA table_info(accounts)')),
-        accountColumnsBefore,
-        reason: 'الترقية مش بتشيل عمود ولا بتضيفه في accounts');
+    final List<String> txColumnsAfter =
+        columnsOf(await upgraded.rawQuery('PRAGMA table_info(transactions)'));
+    expect(txColumnsAfter, containsAll(txColumnsBefore),
+        reason: 'الترقية مش بتشيل عمود كان في 7 من transactions');
+    expect(txColumnsAfter,
+        containsAll(<String>[
+          'category_rule',
+          'account_tail',
+          'counterparty',
+          'reference'
+        ]),
+        reason: 'أعمدة 10 و11 و12 لازم تتضاف على ملف 7');
+    final List<String> accountColumnsAfter =
+        columnsOf(await upgraded.rawQuery('PRAGMA table_info(accounts)'));
+    expect(accountColumnsAfter, containsAll(accountColumnsBefore),
+        reason: 'الترقية مش بتشيل عمود كان في 7 من accounts');
+    expect(accountColumnsAfter, contains('wallet_number'),
+        reason: 'رقم المحفظة اتضاف في 12');
 
     // الجدول الجديد موجود، فاضي، وقابل للكتابة.
     final List<Map<String, Object?>> table = await upgraded.rawQuery(
