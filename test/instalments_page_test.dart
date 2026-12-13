@@ -134,6 +134,22 @@ void main() {
     expect(save.onPressed, isNotNull);
   });
 
+  testWidgets('add plan: the monthly mode never talks about a rate',
+      (WidgetTester tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(_wrap(AddPlanPage(
+      onSave: (NewPlanRequest request) async {},
+    )));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '1875');
+    await tester.pumpAndSettle();
+
+    // القسط × العدد: مفيش سطر فايدة ومفيش كلام عن نسبة.
+    expect(find.byKey(const Key('inst-add-interest')), findsNothing);
+    expect(find.byKey(const Key('inst-add-no-rate')), findsNothing);
+    expect(find.byKey(const Key('inst-add-total')), findsOneWidget);
+  });
+
   testWidgets('add plan: the financed mode shows interest, total and the last '
       'instalment difference', (WidgetTester tester) async {
     _phoneSize(tester);
