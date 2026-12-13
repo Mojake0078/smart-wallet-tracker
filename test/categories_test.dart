@@ -41,9 +41,10 @@ void main() {
     expect(categoryFor('مصاريف عامة').id, 'other');
   });
 
-  test('the registry is the 51-concept union, in order', () {
-    // اتحاد قوائم HomeSum وORA وSAY بعد حذف المكرر: 45 مصروف + 6 دخل
-    // (خمسة مسمّاة، و«دخل» العام اللي المحلّل بيرجّعه).
+  test('the registry is the 52-concept union, in order', () {
+    // اتحاد قوائم HomeSum وORA وSAY بعد حذف المكرر: 46 مصروف + 6 دخل
+    // (خمسة مسمّاة، و«دخل» العام اللي المحلّل بيرجّعه)، زائد «رسوم بنكية»
+    // اللي صاحب المشروع طلبها عشان الرسوم ماتختلطش بـ«أخرى».
     expect(kCategories.map((AppCategory c) => c.id).toList(), <String>[
       'food',
       'restaurants',
@@ -89,6 +90,7 @@ void main() {
       'zakat',
       'gam3eya',
       'family',
+      'bank_fees',
       'other',
       'salary',
       'freelance',
@@ -97,8 +99,8 @@ void main() {
       'refund',
       'income',
     ]);
-    expect(kCategories.length, 51);
-    expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.expense).length, 45);
+    expect(kCategories.length, 52);
+    expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.expense).length, 46);
     expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.income).length, 6);
   });
 
