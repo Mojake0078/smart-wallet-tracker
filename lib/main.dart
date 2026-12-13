@@ -3679,7 +3679,6 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.pendingReviewCount(),
         DatabaseService.instance.merchantRuleCount(),
         DatabaseService.instance.reviewSimulatedTransactions(),
-        DatabaseService.instance.getInstalmentPlans(),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -3694,8 +3693,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       final int learnedRules = loaded[6]! as int;
       final int simulatedNow =
           (loaded[7]! as SimulatedCleanupReview).total;
-      final List<InstalmentPlan> plansNow =
-          loaded[8]! as List<InstalmentPlan>;
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -3716,9 +3713,11 @@ class _DashboardScreenState extends State<DashboardScreen>
           _linkedExpense = totals['expense'] ?? 0;
           _unlinkedCount = unlinkedCountNow;
           _simulatedCount = simulatedNow;
-          _plans = plansNow;
           _txMonths = monthsNow;
           loadErrorMessage = null;
+          // الخطط مش جزء من أول رسمة: قراءتها بتحصل بعد ما الصفحة تبقى
+          // جاهزة، عشان قراءة الفتح تفضل بنفس الشغل بالظبط.
+          unawaited(_loadInstalmentPlans());
         });
       }
     } catch (e) {
@@ -5561,6 +5560,24 @@ class _DashboardScreenState extends State<DashboardScreen>
         },
       ),
     ));
+  }
+
+  bool _plansLoading = false;
+
+  /// خطط الأقساط للكارت اللي على الرئيسية. بتتقرأ لوحدها مش مع قراءة الفتح.
+  Future<void> _loadInstalmentPlans() async {
+    if (_plansLoading) return;
+    _plansLoading = true;
+    try {
+      final List<InstalmentPlan> fresh =
+          await DatabaseService.instance.getInstalmentPlans();
+      if (!mounted) return;
+      setState(() => _plans = fresh);
+    } catch (error) {
+      debugPrint('PLANS_LOAD_FAILED >>> $error');
+    } finally {
+      _plansLoading = false;
+    }
   }
 
   /// صفحة الاشتراكات والأقساط: تابين فوق بعض، والبيانات من نفس القاعدة.
