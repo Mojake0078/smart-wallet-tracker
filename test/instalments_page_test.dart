@@ -117,35 +117,40 @@ void main() {
     expect(find.text('1 من 18'), findsOneWidget);
   });
 
-  testWidgets('add plan: an amount that divides evenly can be saved',
+  testWidgets('add plan: the instalment and the months are all it needs',
       (WidgetTester tester) async {
     await tester.pumpWidget(_wrap(AddPlanPage(
       onSave: (NewPlanRequest request) async {},
     )));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('inst-add-amount')), '22500');
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '1875');
     await tester.pumpAndSettle();
 
-    expect(find.text('1,875'), findsOneWidget);
-    expect(find.byKey(const Key('inst-add-uneven')), findsNothing);
+    expect(find.text('1,875'), findsWidgets);
+    expect(find.byKey(const Key('inst-add-total')), findsOneWidget);
     final TextButton save =
         tester.widget<TextButton>(find.byKey(const Key('inst-add-save')));
     expect(save.onPressed, isNotNull);
   });
 
-  testWidgets('add plan: an amount that does not divide evenly cannot be saved',
-      (WidgetTester tester) async {
+  testWidgets('add plan: the financed mode shows interest, total and the last '
+      'instalment difference', (WidgetTester tester) async {
     await tester.pumpWidget(_wrap(AddPlanPage(
       onSave: (NewPlanRequest request) async {},
     )));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('inst-add-amount')), '1000');
+    await tester.tap(find.byKey(const Key('inst-mode-financed')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '10000');
+    await tester.enterText(find.byKey(const Key('inst-add-rate')), '12');
     await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('inst-add-uneven')), findsOneWidget);
+    expect(find.byKey(const Key('inst-add-interest')), findsOneWidget);
+    expect(find.byKey(const Key('inst-add-total')), findsOneWidget);
+    expect(find.byKey(const Key('inst-add-last-diff')), findsOneWidget);
     final TextButton save =
         tester.widget<TextButton>(find.byKey(const Key('inst-add-save')));
-    expect(save.onPressed, isNull);
+    expect(save.onPressed, isNotNull);
   });
 
   testWidgets('the home card is hidden while there are no plans (8.19)',
