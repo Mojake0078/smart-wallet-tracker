@@ -149,19 +149,25 @@ Future<void> shot(
   }
 }
 
-/// Opens one of the debug-only dev tools from the overflow menu.
+/// Opens one of the debug-only dev tools from Settings → «الاختبار».
 ///
-/// Both used to be tooltip buttons on the dashboard. They now live as
-/// PopupMenuItems behind kDebugMode, and two labels changed while moving: the
-/// benchmark lost the space after «لـ» and the simulator lost «(14 تجربة)».
-Future<void> openDevTools(WidgetTester tester, String item) async {
-  expect(find.byTooltip('القائمة'), findsOneWidget,
-      reason: 'the dev tools live in the overflow menu now');
-  await tester.tap(find.byTooltip('القائمة'));
+/// They used to be tooltip buttons on the dashboard, then PopupMenuItems behind
+/// the ⋮ button in the top bar. In 1.7.0 that menu was removed and the same
+/// three tools became rows in Settings under «الاختبار», so the helper walks
+/// there now: the Settings tab, then the row itself by its key.
+///
+/// The rows are built even when they are below the fold — the settings list is
+/// a plain ListView with a children list, not a builder — so ensureVisible can
+/// scroll to the row without guessing which Scrollable is the right one.
+Future<void> openDevTools(WidgetTester tester, Key rowKey) async {
+  await tester.tap(find.text('الإعدادات').last);
   await settle(tester);
-  expect(find.text(item), findsOneWidget,
-      reason: 'menu item «$item» is missing from the overflow menu');
-  await tester.tap(find.text(item));
+  final Finder row = find.byKey(rowKey);
+  expect(row, findsOneWidget,
+      reason: 'row $rowKey is missing from Settings → الاختبار');
+  await tester.ensureVisible(row);
+  await settle(tester);
+  await tester.tap(row);
   await settle(tester);
 }
 
@@ -260,7 +266,7 @@ void main() {
     await shot(binding, '01-dashboard-before', tester: tester);
 
     print('STAGE tap-1000');
-    await openDevTools(tester, 'اختبار إلزامي لـ1000 رسالة');
+    await openDevTools(tester, const Key('settings-benchmark'));
     await pumpUntil(
       tester,
       () => find.text('تقرير الاختبار الإلزامي (1000 رسالة)').evaluate().isNotEmpty,
@@ -362,7 +368,7 @@ void main() {
     print('STAGE convert-surface for simulator');
     await ensureSurfaceConverted(binding, tester);
     print('STAGE tap-simulator');
-    await openDevTools(tester, 'مُحاكي الرسائل البنكية');
+    await openDevTools(tester, const Key('settings-simulator'));
     await settle(tester);
     await shot(binding, '04-simulator-list', tester: tester);
     print('STAGE run-all-14');
