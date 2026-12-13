@@ -47,6 +47,9 @@ enum OperationKind {
   /// اللي الفلوس رايحة لها، مش رقم حسابه.
   walletTransfer,
 
+  /// شحن رصيد موبايل. الرقم ممكن ييجي مقنّع («010XXXX4582») فمش بينفع عنوان.
+  mobileRecharge,
+
   /// خصم من غير أي اسم.
   unnamedDebit,
 
@@ -74,6 +77,7 @@ const String kOwnAccountTransferLabel = 'تحويل بين حساباتك';
 const String kInstaPayOutLabel = 'تحويل إنستاباي';
 const String kInstaPayInLabel = 'تحويل وارد إنستاباي';
 const String kUnnamedDebitLabel = 'خصم من الحساب';
+const String kMobileRechargeLabel = 'شحن رصيد موبايل';
 const String kUnnamedCreditLabel = 'إيداع';
 
 String depositFromNumberLabel(String number) => 'إيداع من $number';
@@ -98,6 +102,7 @@ const Set<String> _fixedOperationTitles = <String>{
   kInstaPayInLabel,
   kUnnamedDebitLabel,
   kUnnamedCreditLabel,
+  kMobileRechargeLabel,
 };
 
 /// شبكة المدفوعات اللحظية: «through IPN»، «عبر IPN»، «InstaPay»، «إنستاباي».
@@ -125,6 +130,13 @@ bool isOperationTitle(String? title) {
       _walletTransferTitle.hasMatch(text) ||
       _utilityBillTitle.hasMatch(text);
 }
+
+// شحن رصيد موبايل: «شحن رصيد»، «Mobile recharge of EGP 100.00 to 010XXXX4582
+// successful». نوع العملية هو العنوان، والرقم المقنّع مش عنوان.
+final RegExp _mobileRecharge = RegExp(
+  r'mobile recharge|recharge of|شحن رصيد|شحن موبايل|شحن كارت|كارت شحن',
+  caseSensitive: false,
+);
 
 // سحب نقدي: «سحب نقدي من ماكينة ATM فرع الهرم» و«تم سحب مبلغ EGP 2000 من بطاقة
 // الخصم المباشر ... من CIB NASR CITY BR». الاتنين سحب، والفرع مش تاجر.
@@ -178,6 +190,13 @@ OperationLabel operationLabelFor({
   if (_withdrawal.hasMatch(text)) {
     return const OperationLabel(
         title: kAtmWithdrawalLabel, kind: OperationKind.atmWithdrawal);
+  }
+
+  // شحن رصيد: قبل أي اسم، لأن المحلّل بيطلّع من رسالة الشحن قطعة من نصها
+  // كأنها اسم تاجر («010XXXX4582 successful»)، والرقم المقنّع مش اسم.
+  if (type != 'credit' && _mobileRecharge.hasMatch(text)) {
+    return const OperationLabel(
+        title: kMobileRechargeLabel, kind: OperationKind.mobileRecharge);
   }
 
   // الرقم اللي الفلوس جاية منه أو رايحة له بيتكتب في العنوان مع النوع، مش
