@@ -1672,6 +1672,7 @@ class InstalmentsHomeCard extends StatelessWidget {
           border: Border.all(color: InstTokens.border),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Row(
