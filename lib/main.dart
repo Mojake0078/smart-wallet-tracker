@@ -6231,6 +6231,11 @@ class _DashboardScreenState extends State<DashboardScreen>
                 walletTailFromRow(current) == null &&
                 account == null,
             rawText: (current['raw_sms'] ?? '').toString(),
+            // رقم البنك من السجل، و«كارت ائتمان» من نوع الحساب نفسه: نفس
+            // الرقم على حساب جاري رصيد، وعلى كارت ائتمان حد متاح.
+            bankNumber: bankNumberFor('${current['source_sender'] ?? ''}'),
+            isCreditCard:
+                '${account?['account_type'] ?? ''}' == 'credit_card',
           );
 
           Widget typeChip(String value, String label, IconData icon) {
