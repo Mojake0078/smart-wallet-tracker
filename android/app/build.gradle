@@ -4,6 +4,33 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// ---------------------------------------------------------------------------
+// النسخة ورقم البناء بيتقروا من pubspec.yaml نفسه.
+//
+// ليه مش من flutter.versionName: الفلتر بيحطها من pubspec لما `flutter build`
+// هو اللي بيشغّل gradle، لكن لما gradlew يتشغّل لوحده — زي خطوة «Android SMS
+// inbox unit tests» — مفيش فلتر، و versionName بتبقى "1.0" الافتراضي والبناء
+// بيقع. فبنقرا الملف بنفسنا، ومصدر الحقيقة يفضل واحد.
+//
+// رقم البناء = major×1000000 + minor×1000 + patch: 1.7.0 = 1007000،
+// 1.7.15 = 1007015، 1.8.0 = 1008000. المسافة ١٠٠٠ مش ١٠٠ عشان سلسلة
+// الـpatch المفتوحة ماتتصادمش مع الـminor اللي بعده.
+def pubspecVersionName = null
+file('../../pubspec.yaml').eachLine { String line ->
+    def m = line =~ /^version:\s*(\d+\.\d+\.\d+)\s*$/
+    if (m.find()) {
+        pubspecVersionName = m.group(1)
+    }
+}
+if (pubspecVersionName == null) {
+    throw new GradleException(
+            'pubspec.yaml: مفيش سطر version بصيغة major.minor.patch')
+}
+def versionParts = pubspecVersionName.tokenize('.')
+def pubspecVersionCode = versionParts[0].toInteger() * 1000000 +
+        versionParts[1].toInteger() * 1000 +
+        versionParts[2].toInteger()
+
 android {
     namespace = "com.example.smart_bank_tracker_egypt"
 
@@ -27,24 +54,8 @@ android {
         applicationId = "com.example.smart_bank_tracker_egypt"
         minSdk = 21
         targetSdk = 34
-        // رقم البناء مش بيتكتب بإيد ولا في pubspec: بيتحسب من اسم النسخة،
-        // فمستحيل الاتنين يختلفوا. major×1000000 + minor×1000 + patch،
-        // يعني 1.7.0 = 1007000 و 1.7.1 = 1007001 و 1.7.15 = 1007015.
-        //
-        // المسافة ١٠٠٠ مش ١٠٠: بسلسلة patch مفتوحة (١.٧.١، ١.٧.٢، …
-        // ١.٧.١٥) الحساب بـ×100 كان بيدي ١.٧.١٠٠ نفس رقم ١.٨.٠ (10800)
-        // من غير ما حد ياخد باله. بالمسافة دي التصادم بيبعد لحد ١٠٠٠ patch،
-        // وسقف أندرويد (٢٫١ مليار) بيسمح بـmajor لحد ٢١٠٠.
-        def versionParts = flutter.versionName.tokenize('.')
-        if (versionParts.size() != 3) {
-            throw new GradleException(
-                    "version في pubspec.yaml لازم يكون major.minor.patch، جاي: " +
-                            flutter.versionName)
-        }
-        versionCode = versionParts[0].toInteger() * 1000000 +
-                versionParts[1].toInteger() * 1000 +
-                versionParts[2].toInteger()
-        versionName = flutter.versionName
+        versionCode = pubspecVersionCode
+        versionName = pubspecVersionName
     }
 
     // مفتاح ثابت لنسخ الاختبار بس (قائمة الاختبار اليدوي). الـCI بيولّد
