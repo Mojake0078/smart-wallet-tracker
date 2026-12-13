@@ -22,10 +22,10 @@ class AppChange {
 
 /// نفس `version:` في pubspec.yaml (اللي قبل الـ +).
 
-const String kAppVersion = '1.6.1';
+const String kAppVersion = '1.7.0';
 
 /// نفس اللي بعد الـ + في pubspec.yaml.
-const String kAppBuild = '10';
+const String kAppBuild = '11';
 
 /// النسخة اللي التطبيق بيعرضها فعلاً.
 class AppVersion {
@@ -70,7 +70,7 @@ void setAppVersionForTesting(AppVersion version) => _loadedVersion = version;
 /// أحدث تغيير فوق، زي CHANGELOG.md بالظبط.
 const List<AppChange> kAppChangelog = <AppChange>[
   AppChange(
-    version: '1.6.1',
+    version: '1.7.0',
     date: '2026-12-14',
     lines: <String>[
       'صفحة «خطة جديدة» بقى فيها طريقتين: «القسط والعدد» تكتب القسط والشهور والإجمالي بيتحسب بالضرب، أو «المبلغ والفائدة» تكتب المبلغ والنسبة والتطبيق يحسب الفايدة والإجمالي والقسط. مفيش قسمة في أي مكان.',
