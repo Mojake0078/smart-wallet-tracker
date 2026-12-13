@@ -30,6 +30,14 @@ Widget _wrap(Widget child) => MaterialApp(
       theme: ThemeData.dark(),
     );
 
+/// شاشة بحجم تليفون حقيقي: صفحة التفاصيل أطول من مقاس الاختبار الافتراضي،
+/// وقسم سجل الدفعات كان بره الشاشة فمابيتشيّدش أصلاً.
+void _phoneSize(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.625;
+  addTearDown(tester.view.reset);
+}
+
 Widget _page(List<InstalmentPlan> plans) => _wrap(InstalmentsPage(
       plans: plans,
       subscriptions: const <InstSubscription>[],
@@ -75,6 +83,7 @@ void main() {
 
   testWidgets('the detail page says the history is an open state when empty (8.6)',
       (WidgetTester tester) async {
+    _phoneSize(tester);
     await tester.pumpWidget(_wrap(PlanDetailPage(
       plan: _plan(paid: 0),
       loadPayments: (int id) async => <Map<String, dynamic>>[],
@@ -89,6 +98,7 @@ void main() {
 
   testWidgets('the detail page lists a recorded payment',
       (WidgetTester tester) async {
+    _phoneSize(tester);
     await tester.pumpWidget(_wrap(PlanDetailPage(
       plan: _plan(paid: 1),
       loadPayments: (int id) async => <Map<String, dynamic>>[

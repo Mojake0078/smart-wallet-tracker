@@ -5213,13 +5213,15 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           ),
         ),
-        if (_plans.isNotEmpty) ...<Widget>[
+        // الكارت بيتحط تحت كارت الرصيد على طول، والـ٢٢ اللي بعده هي نفس
+        // المسافة اللي كانت بين الرصيد وقسم البطاقات قبل ما الكارت يتولد.
+        // لما مفيش خطط الكارت مش بيترسم، والمسافة بتفضل زي ما هي.
+        if (_plans.isNotEmpty)
           InstalmentsHomeCard(
             plans: _plans,
             onTap: () => _openInstalments(),
           ),
-          const SizedBox(height: 22),
-        ],
+        const SizedBox(height: 22),
         _sectionTitle('بطاقاتك وحساباتك'),
         const SizedBox(height: 12),
         // المحفظة بقت جزء من الرئيسية: الكاروسيل وصفوف الحسابات وزر الإضافة
