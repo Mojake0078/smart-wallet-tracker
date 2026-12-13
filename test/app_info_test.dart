@@ -81,8 +81,12 @@ void main() {
     final String gradle = File('android/app/build.gradle').readAsStringSync();
     expect(gradle.contains('flutter.versionCode'), isFalse,
         reason: 'رقم البناء ممنوع يجي من pubspec: مفيش flutter.versionCode');
-    expect(gradle, contains('versionName.tokenize'),
-        reason: 'build.gradle لازم يحسب versionCode من اسم النسخة');
+    // flutter.versionName بتبقى "1.0" لما gradlew يتشغّل لوحده (اختبارات
+    // الـunit)، فالنسخة بتتقرا من pubspec.yaml نفسه.
+    expect(gradle.contains('flutter.versionName'), isFalse,
+        reason: 'flutter.versionName مش موثوقة بره flutter build');
+    expect(gradle, contains('pubspec.yaml'),
+        reason: 'build.gradle لازم يقرا النسخة من pubspec.yaml');
     expect(gradle, contains('* 1000000'),
         reason: 'القاعدة major×1000000 + minor×1000 + patch');
     expect(gradle.contains('* 10000 '), isFalse,
