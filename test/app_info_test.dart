@@ -6,8 +6,10 @@
 // الاختبارات دي هي المكان الوحيد اللي بيمسك إن رقم مكتوب في مكانين مختلفين.
 import 'dart:io';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_info.dart';
+import 'package:smart_bank_tracker_egypt/settings_page.dart';
 
 void main() {
   test('app_info matches pubspec.yaml', () {
@@ -53,5 +55,36 @@ void main() {
           reason: 'تاريخ غير صالح للإصدار ${change.version}');
       expect(change.lines, isNotEmpty);
     }
+  });
+
+  testWidgets('the version row shows the version the package reported',
+      (WidgetTester tester) async {
+    // الرقم اللي الشاشة بتعرضه هو اللي الحزمة قالته، مش الثابت المكتوب في
+    // الكود: لو الشاشة كانت بتقرا الثابت، الصف هيفضل يقول
+    // $kAppVersion ($kAppBuild) مهما كانت الحزمة.
+    setAppVersionForTesting(const AppVersion('9.9.9', '42'));
+    addTearDown(resetAppVersionForTesting);
+    tester.view.physicalSize = const Size(1080, 4200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      home: SettingsPage(
+        isDarkMode: true,
+        onToggleTheme: () {},
+        onBackupRestore: () {},
+        onImportOldSms: () {},
+        onSyncAccounts: () {},
+        onContact: () {},
+        onCrashLog: () {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final Finder row = find.byKey(const Key('settings-version'));
+    expect(row, findsOneWidget);
+    expect(find.descendant(of: row, matching: find.text('9.9.9 (42)')),
+        findsOneWidget,
+        reason: 'صف الإصدار لازم يعرض رقم الحزمة، مش الثابت');
   });
 }
