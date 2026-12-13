@@ -488,9 +488,15 @@ class EgyptSmsParser {
     // لكن رسالة تحويل حقيقية بتحكي مصاريفها في الآخر («تم تحويل مبلغ 500 جنيه
     // لرقم 01012345678، مصاريف الخدمة 1 جنيه») هي تحويل، فبنستثنيها بوجود
     // رقم الطرف التاني في النص.
+    // رسالة تحويل بتحكي رسومها («Transfer Fee: EGP 5.00. Total Debited:
+    // EGP 2,505.00») تحويل مش رسوم: الإجمالي اللي اتخصم أكبر من المبلغ، وده
+    // اللي بيفرّقها عن رسالة الرسوم لوحدها.
     final bool transfersToRecipient =
         RegExp(r'(لرقم|إلى رقم|الى رقم|to number|to\s+01[0125]\d{8})')
-            .hasMatch(text);
+            .hasMatch(text) ||
+        (RegExp(r'(transfer|تحويل)').hasMatch(text) &&
+            RegExp(r'total (amount )?debited|total deducted|إجمالي الخصم')
+                .hasMatch(text));
     // شحن رصيد موبايل: الرسالة بتحكي «Service Fee» بتاعها، ودي مش رسالة رسوم.
     if (RegExp(r'mobile recharge|recharge of|شحن رصيد|شحن موبايل|شحن كارت')
         .hasMatch(text)) {
