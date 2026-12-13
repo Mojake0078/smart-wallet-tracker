@@ -48,7 +48,7 @@ void main() {
     // هتحاول تضيف category_rule وهو موجود، والاختبار بيموت بـ duplicate column
     // قبل ما يقيس أي حاجة. النسخة 7 الحقيقية مش فيها الأعمدة دي.
     final Database db = await svc.database;
-    expect(await db.getVersion(), 14);
+    expect(await db.getVersion(), 15);
 
     // 2) صفوف وأرصدة معروفة قبل الترقية، مكتوبة من مسار التطبيق نفسه.
     await svc.addAccount(
@@ -127,7 +127,7 @@ void main() {
     // 5) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
     final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 14);
+    expect(await upgraded.getVersion(), 15);
 
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
