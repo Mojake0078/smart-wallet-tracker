@@ -68,7 +68,7 @@ void main() {
         '$materialFonts/MaterialIcons-Regular.otf', 'MaterialIcons');
   });
 
-  testWidgets('capture the three destinations and the menu',
+  testWidgets('capture the three destinations',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400); // 411 x 914 @2.625
     tester.view.devicePixelRatio = 2.625;
@@ -141,21 +141,9 @@ void main() {
     await _settle(tester);
     await _shot(tester, 'shots/nav-03-settings.png');
 
-    // 4. القائمة من الشريط العلوي — «اتصل بينا» جواها.
-    await tester.tap(find.byTooltip('القائمة').last);
-    // القائمة بتتحرك في أول 200ms؛ اللقطة قبل كده بتطلع مطوية.
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    _drain(tester);
-    await _shot(tester, 'shots/nav-04-menu.png');
-
-    // 5. شاشة اتصل بينا نفسها.
-    await tester.tap(find.text('اتصل بينا').last, warnIfMissed: false);
-    for (var i = 0; i < 16; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-    }
-    _drain(tester);
-    await _shot(tester, 'shots/nav-05-contact.png');
+    // 4 و5 (القائمة و«اتصل بينا») اتشالوا: قائمة ⋮ اتشالت من التطبيق في
+    // 1.7.0، وأدوات الاختبار بقت صفوف في الإعدادات. «اتصل بينا» بقى في
+    // الإعدادات ← المساعدة، وشاشته ليها اختبارها لوحدها في
+    // test/contact_screen_test.dart، فمفيش داعي نلتقطها من هنا كمان.
   });
 }
