@@ -154,26 +154,78 @@ void main() {
         findsOneWidget);
   });
 
-  testWidgets('contact is also in the top menu, and the menu is on screen',
+  testWidgets('the overflow menu is gone, and its rows live on the page',
       (WidgetTester tester) async {
     await _boot(tester);
 
-    await tester.tap(find.byTooltip('القائمة').last);
-    for (var i = 0; i < 12; i++) {
-      await tester.pump(const Duration(milliseconds: 120));
-      _drain(tester);
+    // القائمة ⋮ اتشالت خلاص: مفيش زرار قائمة في الشريط العلوي.
+    expect(find.byTooltip('القائمة'), findsNothing);
+    expect(find.byType(PopupMenuButton<String>), findsNothing);
+
+    await _openTab(tester, 'الإعدادات');
+    final Finder list = find.descendant(
+        of: find.byType(SettingsPage), matching: find.byType(ListView));
+
+    // «النسخ الاحتياطي والاسترداد» و«اتصل بينا» صفوف عادية في الصفحة.
+    for (final String key in <String>[
+      'settings-backup',
+      'settings-contact',
+      'settings-crash-log',
+    ]) {
+      for (var i = 0;
+          i < 12 && find.byKey(Key(key)).evaluate().isEmpty;
+          i++) {
+        await tester.drag(list.first, const Offset(0, -240));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byKey(Key(key)), findsOneWidget, reason: 'مفقود: $key');
+    }
+  });
+
+  testWidgets('the last row clears the bottom bar', (WidgetTester tester) async {
+    await _boot(tester);
+    await _openTab(tester, 'الإعدادات');
+
+    final Finder list = find.descendant(
+        of: find.byType(SettingsPage), matching: find.byType(ListView));
+    for (var i = 0;
+        i < 14 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
+        i++) {
+      await tester.drag(list.first, const Offset(0, -260));
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    // آخر الصفحة: بننزل لحد ما مفيش نزول.
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(list.first, const Offset(0, -400));
+      await tester.pump(const Duration(milliseconds: 200));
     }
 
-    final Finder contact = find.text('اتصل بينا');
-    expect(contact, findsOneWidget);
-    // الباب اللي كان مش ظاهر: العنصر لازم يبقى جوه الشاشة وبعرض مقروء،
-    // مش شريحة 14px في الركن.
-    final Rect rect = tester.getRect(contact);
+    final Finder lastRow = find.byKey(const Key('settings-changelog'));
+    expect(lastRow, findsOneWidget);
+    final Rect rect = tester.getRect(lastRow);
     final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
-    expect(rect.left, greaterThanOrEqualTo(0));
-    expect(rect.right, lessThanOrEqualTo(screen.width));
+    // الشريط بيقعد في آخر ~٨٠ بكسل من الشاشة.
+    expect(rect.bottom, lessThanOrEqualTo(screen.height - 56),
+        reason: 'آخر صف لسه تحت شريط التبويبات');
     expect(rect.top, greaterThanOrEqualTo(0));
-    expect(rect.bottom, lessThanOrEqualTo(screen.height));
-    expect(rect.width, greaterThan(40));
+  });
+
+  testWidgets('test tools are rows on the page, not a hidden menu',
+      (WidgetTester tester) async {
+    await _boot(tester);
+    await _openTab(tester, 'الإعدادات');
+    final Finder list = find.descendant(
+        of: find.byType(SettingsPage), matching: find.byType(ListView));
+    for (final String key in <String>[
+      'settings-test-list',
+      'settings-simulator',
+      'settings-benchmark',
+    ]) {
+      for (var i = 0; i < 16 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
+        await tester.drag(list.first, const Offset(0, -260));
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byKey(Key(key)), findsOneWidget, reason: 'مفقود: $key');
+    }
   });
 }

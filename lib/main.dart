@@ -4651,65 +4651,6 @@ class _DashboardScreenState extends State<DashboardScreen>
             icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
             onPressed: widget.onToggleTheme,
           ),
-          PopupMenuButton<String>(
-            tooltip: 'القائمة',
-            iconSize: actionIconSize,
-            padding: EdgeInsets.zero,
-            // ممنوع constraints هنا: في PopupMenuButton الـconstraints بتتحكم في
-            // مقاس القائمة نفسها مش في مقاس الزرار. لما كانت 32×32 القائمة
-            // كانت بتطلع شريحة 14px في ركن الشاشة — ده السبب إن «اتصل بينا»
-            // مكانش ظاهر خالص.
-            onSelected: (String value) {
-              switch (value) {
-                case 'settings':
-                  setState(() => _currentIndex = 2);
-                  break;
-                case 'contact':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
-                  );
-                  break;
-                case 'backup':
-                  _showBackupRestoreModal();
-                  break;
-                case 'crashlog':
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(builder: (_) => const CrashLogScreen()),
-                  );
-                  break;
-                case 'tests':
-                  _openManualTests();
-                  break;
-                case 'simulator':
-                  _showSmsSimulatorModal();
-                  break;
-                case 'bench':
-                  _runMandatory1000MessagesTest();
-                  break;
-              }
-            },
-            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-              const PopupMenuItem<String>(
-                  value: 'settings', child: Text('الإعدادات')),
-              // «اتصل بينا» موجود في مكانين: هنا وفي الإعدادات. صاحب المشروع قال إنه
-              // مش شايفه، فوجود بابين مقصود لحد ما يتأكد إنه بيوصل.
-              const PopupMenuItem<String>(
-                  value: 'contact', child: Text('اتصل بينا')),
-              const PopupMenuItem<String>(
-                  value: 'backup', child: Text('النسخ الاحتياطي والاسترداد')),
-              const PopupMenuItem<String>(
-                  value: 'crashlog', child: Text('سجل الأعطال')),
-              if (kShowTestMenu) ...<PopupMenuEntry<String>>[
-                const PopupMenuDivider(),
-                const PopupMenuItem<String>(
-                    value: 'tests', child: Text('قائمة الاختبار اليدوي')),
-                const PopupMenuItem<String>(
-                    value: 'simulator', child: Text('مُحاكي الرسائل البنكية')),
-                const PopupMenuItem<String>(
-                    value: 'bench', child: Text('اختبار إلزامي لـ1000 رسالة')),
-              ],
-            ],
-          ),
         ],
       ),
       bottomNavigationBar: BottomNavigationBar(
@@ -5971,6 +5912,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,
       onReparseAll: _showReparseAll,
+      showTestTools: kShowTestMenu,
+      onManualTests: _openManualTests,
+      onSmsSimulator: _showSmsSimulatorModal,
+      onBenchmark: _runMandatory1000MessagesTest,
       simulatedCount: _simulatedCount,
       onSimulatedTransactions: _openSimulatedTransactions,
       rulesCount: rulesCount,
