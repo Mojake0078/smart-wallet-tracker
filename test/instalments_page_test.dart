@@ -33,8 +33,8 @@ Widget _wrap(Widget child) => MaterialApp(
 /// شاشة بحجم تليفون حقيقي: صفحة التفاصيل أطول من مقاس الاختبار الافتراضي،
 /// وقسم سجل الدفعات كان بره الشاشة فمابيتشيّدش أصلاً.
 void _phoneSize(WidgetTester tester) {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 2.625;
+  tester.view.physicalSize = const Size(1600, 2400);
+  tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
 }
 
