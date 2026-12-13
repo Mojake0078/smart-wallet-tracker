@@ -646,15 +646,16 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN account_tail TEXT');
         }
-        if (oldVersion < 14) {
-          // جداول الأقساط، وأربع أعمدة على الاشتراكات المثبتة. كله إضافة:
-          // مفيش صف قديم بيتغيّر، والاشتراكات الموجودة بتكمل شغالة بمفتاح
-          // المتجر بتاعها.
-          await createInstalmentTables(db);
-        }
         if (oldVersion < 13) {
           // جداول جديدة بس: مفيش عمود بيتغيّر ومفيش صف قديم بيتلمس.
           await createBudgetsAndSubscriptions(db);
+        }
+        if (oldVersion < 14) {
+          // جداول الأقساط، وأربع أعمدة على الاشتراكات المثبتة. كله إضافة:
+          // مفيش صف قديم بيتغيّر، والاشتراكات الموجودة بتكمل شغالة بمفتاح
+          // المتجر بتاعها. بيتنفّذ بعد بلوك ١٣ عشان جدول الاشتراكات يكون
+          // موجود قبل الأعمدة الجديدة عليه.
+          await createInstalmentTables(db);
         }
         if (oldVersion < 12) {
           // رقم الطرف التاني في تحويل المحفظة، ورقم محفظته هو على الحساب.
@@ -737,12 +738,25 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       CREATE INDEX IF NOT EXISTS instalment_payments_plan
       ON instalment_payments(plan_id, instalment_index)
     ''');
+    // الأعمدة دي بتتضاف بس لو الجدول موجود والعمود ناقص. قاعدة قديمة (قبل
+    // ١٣) مابيكونش فيها جدول `subscriptions` أصلاً، والـALTER عليها كان
+    // بيفشل الفتح كله: «no such table: subscriptions».
+    final List<Map<String, Object?>> tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscriptions'");
+    if (tables.isEmpty) return;
+    final List<Map<String, Object?>> columns =
+        await db.rawQuery('PRAGMA table_info(subscriptions)');
+    final Set<String> present = <String>{
+      for (final Map<String, Object?> row in columns) '${row['name']}',
+    };
     for (final String column in <String>[
       'mark TEXT',
       'billing_day INTEGER',
       'enabled INTEGER NOT NULL DEFAULT 1',
       'color_index INTEGER NOT NULL DEFAULT 0',
     ]) {
+      final String name = column.split(' ').first;
+      if (present.contains(name)) continue;
       await db.execute('ALTER TABLE subscriptions ADD COLUMN $column');
     }
   }
