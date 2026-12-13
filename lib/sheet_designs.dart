@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'bank_card_theme.dart';
 import 'categories.dart';
+import 'message_text.dart';
 import 'money_format.dart';
 import 'transaction_card.dart';
 
@@ -231,8 +232,7 @@ class SheetDesignA extends StatelessWidget {
               color: const Color(0xFFF9FAFB),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(data.rawText,
-                textDirection: TextDirection.ltr,
+            child: MessageBodyText(data.rawText,
                 style: const TextStyle(
                     color: Color(0xFF4B5563), fontSize: 10, height: 1.4)),
           ),
@@ -366,8 +366,7 @@ class SheetDesignB extends StatelessWidget {
               color: Theme.of(context).scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Text(data.rawText,
-                textDirection: TextDirection.ltr,
+            child: MessageBodyText(data.rawText,
                 style: TextStyle(
                     fontSize: 10,
                     height: 1.4,
