@@ -190,6 +190,26 @@ void main() {
     await shot(tester, 'shots/inst-04-add-plan.png');
   });
 
+  // طريقة «المبلغ والفائدة»: ١٠,٠٠٠ على ١٢٪ لمدة ١٢ شهر — الفايدة والإجمالي
+  // والقسط وآخر قسط اللي بياخد فرق القرش، كلهم ظاهرين قبل الحفظ.
+  testWidgets('add plan, financed', (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData.dark(),
+      home: AddPlanPage(
+        providers: const <String>['CIB — بطاقة ائتمان', 'NBE — بطاقة خصم'],
+        onSave: (NewPlanRequest request) async {},
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.tap(find.byKey(const Key('inst-mode-financed')));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '10000');
+    await tester.enterText(find.byKey(const Key('inst-add-rate')), '12');
+    await tester.pump(const Duration(milliseconds: 100));
+    await shot(tester, 'shots/inst-06-add-plan-financed.png');
+  });
+
   testWidgets('home entry card', (WidgetTester tester) async {
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
