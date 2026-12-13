@@ -6,6 +6,8 @@
 // تختار قاعدة تقريب.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/instalments.dart';
+import 'package:smart_bank_tracker_egypt/main.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 InstalmentPlan _plan({
   int id = 1,
@@ -30,6 +32,10 @@ InstalmentPlan _plan({
     );
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  sqfliteFfiInit();
+  databaseFactory = databaseFactoryFfi;
+
   test('the plan detail numbers follow the spec formulas', () {
     // الشاشة ٣: 7 من 18، 1,250 شهري، متبقي 13,750 (= 11 × 1,250).
     //
@@ -122,5 +128,44 @@ void main() {
   test('dates read in the app format', () {
     expect(shortArabicDate(DateTime(2026, 12, 15)), '15 ديسمبر');
     expect(longArabicDate(DateTime(2027, 11, 10)), '10 نوفمبر 2027');
+  });
+
+  test('a plan and its payments round-trip through the database', () async {
+    final db = await DatabaseService.openForTesting();
+    addTearDown(db.closeForTesting);
+    final int id = await db.addInstalmentPlan(
+      providerName: 'فاليو',
+      providerMark: 'V',
+      monthlyAmount: 1250,
+      instalmentCount: 18,
+      startDate: DateTime(2026, 6, 10),
+      purchasePrice: 22500,
+      downPayment: 2500,
+      categoryId: 'home',
+    );
+    expect(await db.recordInstalmentPayment(id, paidAt: DateTime(2026, 6, 10)),
+        isTrue);
+    expect(await db.recordInstalmentPayment(id, paidAt: DateTime(2026, 7, 10)),
+        isTrue);
+
+    final InstalmentPlan plan = (await db.getInstalmentPlans()).single;
+    expect(plan.paidCount, 2);
+    expect(plan.paidToDate, 2500);
+    expect(plan.remainingAmount, 20000);
+    expect(plan.nextDueDate, DateTime(2026, 8, 10));
+    final List<Map<String, Object?>> payments = await db.instalmentPayments(id);
+    expect(payments, hasLength(2));
+    expect(payments.first['instalment_index'], 2);
+    expect(payments.first['amount'], 1250.0);
+
+    // آخر قسط مابيتعدّاش العدد، والخطة مابتتغيّرش من نفسها (٨.٣ مفتوح).
+    for (var i = 0; i < 16; i++) {
+      expect(await db.recordInstalmentPayment(id), isTrue);
+    }
+    expect(await db.recordInstalmentPayment(id), isFalse);
+    final InstalmentPlan full = (await db.getInstalmentPlans()).single;
+    expect(full.paidCount, 18);
+    expect(full.remainingAmount, 0);
+    expect(full.status, PlanStatus.active);
   });
 }

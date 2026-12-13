@@ -48,7 +48,7 @@ void main() {
     // هتحاول تضيف category_rule وهو موجود، والاختبار بيموت بـ duplicate column
     // قبل ما يقيس أي حاجة. النسخة 7 الحقيقية مش فيها الأعمدة دي.
     final Database db = await svc.database;
-    expect(await db.getVersion(), 12);
+    expect(await db.getVersion(), 14);
 
     // 2) صفوف وأرصدة معروفة قبل الترقية، مكتوبة من مسار التطبيق نفسه.
     await svc.addAccount(
@@ -96,6 +96,17 @@ void main() {
     await db.execute('DROP TRIGGER simulator_transaction_deleted');
     await db.execute('DROP TABLE simulator_transactions');
     await db.execute('DROP TABLE merchant_rules');
+    // جداول ١٣ و١٤ كمان: الملف المفروض يبقى نسخة ٧، مش نسخة النهاردة ناقصة
+    // شوية جداول.
+    for (final String table in <String>[
+      'category_budgets',
+      'subscription_dismissals',
+      'instalment_payments',
+      'instalment_plans',
+      'subscriptions',
+    ]) {
+      await db.execute('DROP TABLE IF EXISTS $table');
+    }
     for (final String column in <String>[
       'category_rule',
       'account_tail',
@@ -116,7 +127,7 @@ void main() {
     // 5) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
     final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 12);
+    expect(await upgraded.getVersion(), 14);
 
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();

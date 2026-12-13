@@ -38,6 +38,7 @@ import 'merchant_rules_page.dart';
 import 'money_format.dart';
 import 'operation_label.dart';
 import 'raw_messages_export.dart';
+import 'instalments.dart';
 import 'transaction_card.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -529,7 +530,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 13,
+      version: 14,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -570,6 +571,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
         // ميزانيات التصنيفات والاشتراكات المثبتة.
         await createBudgetsAndSubscriptions(db);
+        await createInstalmentTables(db);
 
         await db.execute('''
           CREATE TABLE transactions (
@@ -643,6 +645,12 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN account_tail TEXT');
         }
+        if (oldVersion < 14) {
+          // جداول الأقساط، وأربع أعمدة على الاشتراكات المثبتة. كله إضافة:
+          // مفيش صف قديم بيتغيّر، والاشتراكات الموجودة بتكمل شغالة بمفتاح
+          // المتجر بتاعها.
+          await createInstalmentTables(db);
+        }
         if (oldVersion < 13) {
           // جداول جديدة بس: مفيش عمود بيتغيّر ومفيش صف قديم بيتلمس.
           await createBudgetsAndSubscriptions(db);
@@ -687,6 +695,55 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         dismissed_at TEXT
       )
     ''');
+  }
+
+  /// جداول الأقساط، والأعمدة اللي الاشتراك محتاجها عشان يبقى ليه اسم وعلامة
+  /// ويوم خصم وتشغيل/إيقاف.
+  ///
+  /// إضافة بس: جدولين جديدين، وأربع أعمدة على `subscriptions` اللي اتولدت في
+  /// ١٣. الصفوف القديمة بتاخد الافتراضيات (مفعّل، لون ٠، مفيش يوم خصم)، وده
+  /// مش تخمين بيغيّر رقم فلوس.
+  static Future<void> createInstalmentTables(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS instalment_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        provider_name TEXT NOT NULL,
+        provider_mark TEXT NOT NULL,
+        monthly_amount REAL NOT NULL,
+        instalment_count INTEGER NOT NULL,
+        paid_count INTEGER NOT NULL DEFAULT 0,
+        start_date TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        purchase_price REAL,
+        down_payment REAL,
+        category_id TEXT,
+        reminder_enabled INTEGER NOT NULL DEFAULT 1,
+        reminder_days_before INTEGER NOT NULL DEFAULT 2,
+        color_index INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS instalment_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        plan_id INTEGER NOT NULL,
+        instalment_index INTEGER NOT NULL,
+        paid_at TEXT NOT NULL,
+        amount REAL NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS instalment_payments_plan
+      ON instalment_payments(plan_id, instalment_index)
+    ''');
+    for (final String column in <String>[
+      'mark TEXT',
+      'billing_day INTEGER',
+      'enabled INTEGER NOT NULL DEFAULT 1',
+      'color_index INTEGER NOT NULL DEFAULT 0',
+    ]) {
+      await db.execute('ALTER TABLE subscriptions ADD COLUMN $column');
+    }
   }
 
   static Future<void> _createSimulationProvenance(DatabaseExecutor db) async {
@@ -2167,6 +2224,125 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  /// كل خطط الأقساط، النشطة والخلّصان. الشاشة اللي بتعرض النشطة بس هي اللي
+  /// بتفلتر، عشان اللي بيحصل للخلّصان لسه مفتوح في المواصفة (٨.٣).
+  Future<List<InstalmentPlan>> getInstalmentPlans() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows =
+        await db.query('instalment_plans', orderBy: 'id');
+    return <InstalmentPlan>[
+      for (final Map<String, Object?> row in rows)
+        InstalmentPlan(
+          id: row['id'] as int,
+          providerName: '${row['provider_name']}',
+          providerMark: '${row['provider_mark']}',
+          monthlyAmount: (row['monthly_amount'] as num?)?.toDouble() ?? 0,
+          instalmentCount: (row['instalment_count'] as num?)?.toInt() ?? 0,
+          paidCount: (row['paid_count'] as num?)?.toInt() ?? 0,
+          startDate: DateTime.tryParse('${row['start_date']}') ??
+              DateTime.now(),
+          status: '${row['status']}' == 'finished'
+              ? PlanStatus.finished
+              : PlanStatus.active,
+          purchasePrice: (row['purchase_price'] as num?)?.toDouble(),
+          downPayment: (row['down_payment'] as num?)?.toDouble(),
+          categoryId: row['category_id']?.toString(),
+          reminderEnabled: (row['reminder_enabled'] as num?)?.toInt() != 0,
+          reminderDaysBefore:
+              (row['reminder_days_before'] as num?)?.toInt() ?? 2,
+          colorIndex: (row['color_index'] as num?)?.toInt() ?? 0,
+        ),
+    ];
+  }
+
+  /// بتضيف خطة. مفيش أي معاملة بتتكتب هنا: الخطة التزام، مش مصروف — والمصروف
+  /// بيتسجل لما الدفعة تتسجل.
+  Future<int> addInstalmentPlan({
+    required String providerName,
+    required String providerMark,
+    required double monthlyAmount,
+    required int instalmentCount,
+    required DateTime startDate,
+    double? purchasePrice,
+    double? downPayment,
+    String? categoryId,
+    int colorIndex = 0,
+  }) async {
+    final db = await database;
+    return db.insert('instalment_plans', <String, Object?>{
+      'provider_name': providerName,
+      'provider_mark': providerMark,
+      'monthly_amount': monthlyAmount,
+      'instalment_count': instalmentCount,
+      'paid_count': 0,
+      'start_date': startDate.toIso8601String(),
+      'status': 'active',
+      'purchase_price': purchasePrice,
+      'down_payment': downPayment,
+      'category_id': categoryId,
+      'reminder_enabled': 1,
+      'reminder_days_before': 2,
+      'color_index': colorIndex,
+      'created_at': DateTime.now().toIso8601String(),
+    });
+  }
+
+  /// دفعات خطة واحدة، الأحدث الأول.
+  Future<List<Map<String, Object?>>> instalmentPayments(int planId) async {
+    final db = await database;
+    return db.query('instalment_payments',
+        where: 'plan_id = ?',
+        whereArgs: <Object?>[planId],
+        orderBy: 'instalment_index DESC');
+  }
+
+  /// بتسجل الدفعة الجاية للخطة: صف في سجل الدفعات وزيادة العدّاد، في نفس
+  /// المعاملة. مفيش تعديل على أي معاملة في السجل، ومفيش رصيد بيتحرك من هنا.
+  ///
+  /// آخر قسط بيسيب الخطة زي ما هي: اللي بيحصل بعد آخر قسط مفتوح في المواصفة
+  /// (٨.٣)، فالكود مش بيغيّر الحالة من نفسه.
+  Future<bool> recordInstalmentPayment(int planId,
+      {DateTime? paidAt, double? amount}) async {
+    final db = await database;
+    bool recorded = false;
+    await db.transaction((Transaction txn) async {
+      final List<Map<String, Object?>> rows = await txn.query('instalment_plans',
+          where: 'id = ?', whereArgs: <Object?>[planId], limit: 1);
+      if (rows.isEmpty) return;
+      final Map<String, Object?> row = rows.first;
+      final int count = (row['instalment_count'] as num?)?.toInt() ?? 0;
+      final int paid = (row['paid_count'] as num?)?.toInt() ?? 0;
+      if (count <= 0 || paid >= count) return;
+      final double monthly =
+          (row['monthly_amount'] as num?)?.toDouble() ?? 0;
+      await txn.insert('instalment_payments', <String, Object?>{
+        'plan_id': planId,
+        'instalment_index': paid + 1,
+        'paid_at': (paidAt ?? DateTime.now()).toIso8601String(),
+        'amount': amount ?? monthly,
+      });
+      await txn.update('instalment_plans', <String, Object?>{'paid_count': paid + 1},
+          where: 'id = ?', whereArgs: <Object?>[planId]);
+      recorded = true;
+    });
+    return recorded;
+  }
+
+  /// تذكير الخطة: تشغيل/إيقاف. الوقت نفسه لسه مفتوح (٨.١٣)، فبيتخزن الطلب بس.
+  Future<void> setPlanReminder(int planId, bool enabled) async {
+    final db = await database;
+    await db.update('instalment_plans', <String, Object?>{'reminder_enabled': enabled ? 1 : 0},
+        where: 'id = ?', whereArgs: <Object?>[planId]);
+  }
+
+  /// تشغيل/إيقاف اشتراك مثبت. الاشتراك الموقوف بيفضل في القايمة ومابيتحسبش
+  /// في الإجمالي، زي ما الشاشة ٢ بتعرض.
+  Future<void> setSubscriptionEnabled(int id, bool enabled) async {
+    final db = await database;
+    await db.update('subscriptions', <String, Object?>{'enabled': enabled ? 1 : 0},
+        where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
   /// مفاتيح المتاجر اللي المستخدم قال عليها «مش اشتراك».
