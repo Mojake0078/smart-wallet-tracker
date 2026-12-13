@@ -93,6 +93,7 @@ void main() {
   });
 
   testWidgets('الخانة الفاضية بتتحفظ null مش صفر', (WidgetTester tester) async {
+    _phone(tester);
     double? savedLimit = -1;
     int? savedStatement = -1;
     int? savedDue = -1;
@@ -118,6 +119,7 @@ void main() {
   });
 
   testWidgets('يوم خارج ١–٣١ مابيتحفظش', (WidgetTester tester) async {
+    _phone(tester);
     bool called = false;
     await tester.pumpWidget(_wrap(_recorded(),
         ({creditLimit, statementDay, dueDay}) async {
