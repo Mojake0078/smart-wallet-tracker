@@ -119,6 +119,7 @@ void main() {
 
   testWidgets('add plan: the instalment and the months are all it needs',
       (WidgetTester tester) async {
+    _phoneSize(tester);
     await tester.pumpWidget(_wrap(AddPlanPage(
       onSave: (NewPlanRequest request) async {},
     )));
@@ -135,6 +136,7 @@ void main() {
 
   testWidgets('add plan: the financed mode shows interest, total and the last '
       'instalment difference', (WidgetTester tester) async {
+    _phoneSize(tester);
     await tester.pumpWidget(_wrap(AddPlanPage(
       onSave: (NewPlanRequest request) async {},
     )));
@@ -156,6 +158,7 @@ void main() {
   testWidgets('add plan: an empty rate is «مفيش نسبة»، مش ٠٪',
       (WidgetTester tester) async {
     NewPlanRequest? saved;
+    _phoneSize(tester);
     await tester.pumpWidget(_wrap(AddPlanPage(
       onSave: (NewPlanRequest request) async => saved = request,
     )));
@@ -180,6 +183,7 @@ void main() {
   testWidgets('add plan: a typed 0% is a rate and it is saved as 0',
       (WidgetTester tester) async {
     NewPlanRequest? saved;
+    _phoneSize(tester);
     await tester.pumpWidget(_wrap(AddPlanPage(
       onSave: (NewPlanRequest request) async => saved = request,
     )));
