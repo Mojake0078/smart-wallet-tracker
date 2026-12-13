@@ -439,6 +439,16 @@ const List<AppCategory> kCategories = <AppCategory>[
     kind: CategoryKind.expense,
   ),
   AppCategory(
+    id: 'bank_fees',
+    nameAr: 'رسوم بنكية',
+    nameEn: 'Bank fees',
+    icon: Icons.receipt_long,
+    color: Color(0xFFB45309),
+    kind: CategoryKind.expense,
+    // الرسوم والعمولات كانت بتقع في «أخرى» وتختلط بكل حاجة مش معروفة.
+    matches: <String>['رسوم بنكية', 'رسوم', 'عمولة'],
+  ),
+  AppCategory(
     id: 'other',
     nameAr: 'أخرى',
     nameEn: 'Other',

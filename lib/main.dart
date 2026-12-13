@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'account_sync.dart';
 import 'account_sync_dialog.dart';
@@ -34,6 +35,7 @@ import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
 import 'money_format.dart';
 import 'operation_label.dart';
+import 'raw_messages_export.dart';
 import 'transaction_card.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
@@ -473,6 +475,19 @@ class EgyptSmsParser {
     if (type == 'credit' &&
         RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
       return 'دخل واسترداد';
+    }
+    // رسوم بنكية: رسالة عن الرسم نفسه (رسوم، عمولة، مصاريف الخدمة). القاعدة
+    // بتشتغل قبل قاعدة التحويل، لأن «رسوم تحويل» فيها كلمة تحويل وهي مش تحويل.
+    // لكن رسالة تحويل حقيقية بتحكي مصاريفها في الآخر («تم تحويل مبلغ 500 جنيه
+    // لرقم 01012345678، مصاريف الخدمة 1 جنيه») هي تحويل، فبنستثنيها بوجود
+    // رقم الطرف التاني في النص.
+    final bool transfersToRecipient =
+        RegExp(r'(لرقم|إلى رقم|الى رقم|to number|to\s+01[0125]\d{8})')
+            .hasMatch(text);
+    if (!transfersToRecipient &&
+        RegExp(r'(رسوم|عمولة|مصاريف الخدمة|مصاريف إدارية|service fee|bank fee|transfer fee|\bfees?\b)')
+            .hasMatch(text)) {
+      return 'رسوم بنكية';
     }
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
       return 'تحويلات';
@@ -2027,6 +2042,60 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return plan.changes.length;
   }
 
+  /// كل رسالة محفوظة، جاهزة للتصدير: النص زي ما وصل، والمرسل، والوقت،
+  /// والنتيجة اللي المحلّل بيطلعها دلوقتي، وعلامة إن الصف ده من المحاكاة.
+  ///
+  /// الرسايل اللي المحلّل رفضها ولسه في قايمة المراجعة بتخرج كمان: دي غالباً
+  /// أهم اللي في الملف، لأنها اللي بتقول إيه اللي التطبيق مش فاهمه.
+  Future<List<RawMessage>> rawMessagesForExport() async {
+    final db = await database;
+    final List<Map<String, Object?>> txRows = await db.rawQuery(
+      'SELECT t.id, t.source_sender, t.raw_sms, t.received_at, t.created_at, '
+      't.title, t.type, t.amount, t.category, t.account_tail, t.counterparty, '
+      't.reference, t.category_rule, '
+      'CASE WHEN s.transaction_id IS NULL THEN 0 ELSE 1 END AS simulated '
+      'FROM transactions t '
+      'LEFT JOIN simulator_transactions s ON s.transaction_id = t.id '
+      'ORDER BY t.id',
+    );
+    final List<Map<String, Object?>> reviewRows =
+        await db.query('sms_review_queue', orderBy: 'id');
+    final List<RawMessage> out = <RawMessage>[];
+    for (final Map<String, Object?> row in txRows) {
+      out.add(RawMessage(
+        kind: 'transaction',
+        id: row['id'] as int,
+        simulated: (row['simulated'] as int? ?? 0) == 1,
+        sender: (row['source_sender'] ?? '').toString(),
+        receivedAt: row['received_at']?.toString(),
+        recordedAt: row['created_at']?.toString(),
+        raw: (row['raw_sms'] ?? '').toString(),
+        parsed: <String, Object?>{
+          'title': row['title'],
+          'type': row['type'],
+          'amount': row['amount'],
+          'category': row['category'],
+          'account_last4': row['account_tail'],
+          'counterparty': row['counterparty'],
+          'reference': row['reference'],
+          'category_rule': row['category_rule'],
+        },
+      ));
+    }
+    for (final Map<String, Object?> row in reviewRows) {
+      out.add(RawMessage(
+        kind: 'review_queue',
+        id: row['id'] as int,
+        simulated: false,
+        sender: (row['sender'] ?? '').toString(),
+        receivedAt: row['received_at']?.toString(),
+        raw: (row['body'] ?? '').toString(),
+        status: (row['status'] ?? 'pending').toString(),
+      ));
+    }
+    return out;
+  }
+
   Future<String> exportBackupJson() async {
     final accs = await getAccounts();
     final txs = await getTransactions();
@@ -3504,6 +3573,114 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
     } finally {
       _simulatorCleanupRunning = false;
+    }
+  }
+
+  /// تصدير الرسايل الخام: ملف بيخرج من التطبيق بإيد المستخدم.
+  ///
+  /// التطبيق مالوش صلاحية إنترنت، والملف بيوصل من منتقي النظام (SAF) أو شيت
+  /// المشاركة. مفيش رفع هنا ولا في أي حتة تانية، ومفيش أي حاجة من غير نص
+  /// الرسالة نفسها: مفيش جهات اتصال ولا معرّفات جهاز.
+  Future<void> _exportRawMessages() async {
+    List<RawMessage> messages;
+    try {
+      messages = await DatabaseService.instance.rawMessagesForExport();
+    } catch (e) {
+      debugPrint('RAW_EXPORT_READ_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تجهيز الرسايل. جرّب تاني.')),
+      );
+      return;
+    }
+    if (!mounted) return;
+    if (messages.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مفيش رسايل محفوظة تتصدّر.')),
+      );
+      return;
+    }
+
+    final DateTime now = DateTime.now();
+    final RawMessagesFile file = buildRawMessagesFile(
+      messages,
+      appVersion: appVersion.label,
+      exportedAt: now,
+    );
+    final int simulated =
+        messages.where((RawMessage m) => m.simulated).length;
+    final String sizeText = file.byteCount < 1024 * 1024
+        ? '${(file.byteCount / 1024).ceil()} كيلوبايت'
+        : '${(file.byteCount / (1024 * 1024)).toStringAsFixed(1)} ميجابايت';
+    final bool? go = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        key: const Key('raw-export-dialog'),
+        title: const Text('تصدير الرسايل الخام'),
+        content: Text(
+            '${file.messageCount} رسالة (منهم $simulated من المحاكاة) في '
+            '${file.parts.length == 1 ? 'ملف واحد' : '${file.parts.length} ملفات'}، '
+            'حوالي $sizeText.\n\n'
+            'الملف بيتحفظ على جهازك، والتطبيق مابيرفعوش ولا بيبعته لحاجة. '
+            'إنت اللي تبعته.'),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('raw-export-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            key: const Key('raw-export-confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(file.parts.length == 1 ? 'احفظ الملف' : 'جهّز الملفات'),
+          ),
+        ],
+      ),
+    );
+    if (go != true) return;
+
+    try {
+      if (file.parts.length == 1) {
+        final String name = rawMessagesFileName(1, 1, now);
+        final String? savedPath = await FilePicker.platform.saveFile(
+          dialogTitle: 'احفظ ملف الرسايل',
+          fileName: name,
+          type: FileType.any,
+          bytes: Uint8List.fromList(utf8.encode(file.parts.first)),
+        );
+        if (savedPath == null) return; // المستخدم قفل النافذة من غير ما يحفظ.
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content: Text(
+                  'خرجت ${file.messageCount} رسالة في «$name». التطبيق مابعتش حاجة.')),
+        );
+        return;
+      }
+
+      // الملف كبير: بيتقسّم أجزاء، وكلها بتخرج مع بعض في شيت المشاركة.
+      final Directory dir =
+          await Directory.systemTemp.createTemp('raw-messages');
+      final List<XFile> files = <XFile>[];
+      for (var i = 0; i < file.parts.length; i++) {
+        final File part = File(p.join(
+            dir.path, rawMessagesFileName(i + 1, file.parts.length, now)));
+        await part.writeAsString(file.parts[i], flush: true);
+        files.add(XFile(part.path, mimeType: 'application/x-ndjson'));
+      }
+      await Share.shareXFiles(files, subject: 'الرسايل الخام');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text(
+                'خرجت ${file.messageCount} رسالة في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
+      );
+    } catch (e) {
+      debugPrint('RAW_EXPORT_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر حفظ الملف. جرّب تاني.')),
+      );
     }
   }
 
@@ -5215,6 +5392,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onCrashLog: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const CrashLogScreen()),
       ),
+      onExportRawMessages: _exportRawMessages,
     );
   }
 

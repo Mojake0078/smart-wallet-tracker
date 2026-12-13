@@ -29,6 +29,7 @@ class SettingsPage extends StatelessWidget {
     this.lock,
     required this.onContact,
     required this.onCrashLog,
+    this.onExportRawMessages,
   });
 
   final bool isDarkMode;
@@ -61,6 +62,9 @@ class SettingsPage extends StatelessWidget {
   final AppLockController? lock;
   final VoidCallback onContact;
   final VoidCallback onCrashLog;
+
+  /// تصدير الرسايل الخام: بيكتب ملف المستخدم بيخرجه بنفسه.
+  final VoidCallback? onExportRawMessages;
 
   String _lockSubtitle() {
     final AppLockController? lock = this.lock;
@@ -366,6 +370,18 @@ class SettingsPage extends StatelessWidget {
                   '$simulatedCount صف اتزرعوا من شاشة الاختبار — اضغط تشيلهم'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onSimulatedTransactions,
+            ),
+          ],
+          if (onExportRawMessages != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-export-raw'),
+              leading: const Icon(Icons.ios_share, color: Color(0xFF10B981)),
+              title: const Text('تصدير الرسايل الخام'),
+              subtitle: const Text(
+                  'ملف فيه كل رسالة محفوظة بنصّها ومرسلها ووقتها — التطبيق مابيرفعوش، إنت اللي تبعته'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onExportRawMessages,
             ),
           ],
           if (onReparseAll != null) ...[
