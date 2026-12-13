@@ -2863,6 +2863,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// طول القايمة (بعد تصفية العرض) بعدد الصفوف الخام في القاعدة: أي صف مخفي
   /// كان بيخلي الطول أقل من العدد للأبد، والسطر يفضل موجود وهو مش صحيح.
   bool _txMorePages = true;
+  /// عدد الصفوف الخام اللي بنفس التصفية. مش بيقول للقايمة تعرض إيه؛ بيسدّ
+  /// الحالة الوحيدة اللي «آخر صفحة مليانة» فيها بتغلط: لما العدد نفسه يطلع
+  /// مضاعف لحجم الصفحة، آخر صفحة بترجع مليانة واللي بعدها فاضية.
+  int _txTotal = 0;
   // شهور القايمة، بتتقرا مع الصفحة الأولى عشان شيت التصفية يفتح فوراً من غير
   // استنّا قاعدة البيانات.
   List<DateTime> _txMonths = <DateTime>[];
@@ -2880,7 +2884,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _unlinkedCount = 0;
   int _simulatedCount = 0;
 
-  bool get _txHasMore => _txMorePages;
+  bool get _txHasMore => _txMorePages && transactions.length < _txTotal;
   // تصفية وفرز قائمة «أحدث المعاملات»: عرض فوق اللي متحمّل، مفيش جدول جديد.
   // الافتراضي: كل الشهور، كل الأنواع، الأحدث أولاً. مفيش حاجة مخفية من غير ما
   // المستخدم يطلب، عشان قائمة فاضية في أول الشهر ما تتفهمش إن الرسايل ضاعت.
@@ -3257,7 +3261,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           accountId: _txAccount == _txUnlinkedAccount ? null : _txAccount,
           unlinkedOnly: _txAccount == _txUnlinkedAccount,
           sort: _txSort,
-          limit: _txPageSize,
+          // تحديث الخلفية (الطابور كل ٥ ثواني) بيعيد قراءة اللي المستخدم
+          // وصله، مش صفحة واحدة: غير كده القايمة بتنط من ١٢٠ صف لـ٥٠ كل ما
+          // رسالة تدخل، والسطر «لسه فيه معاملات أقدم» يرجع يظهر.
+          limit: transactions.length > _txPageSize
+              ? transactions.length
+              : _txPageSize,
           offset: 0,
         ),
         DatabaseService.instance.transactionsCount(
@@ -3275,6 +3284,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
+      final int totalNow = loaded[1]! as int;
+      final int txLimit = transactions.length > _txPageSize
+          ? transactions.length
+          : _txPageSize;
       final Map<String, double> totals = loaded[2]! as Map<String, double>;
       final int unlinkedCountNow = loaded[3]! as int;
       final List<DateTime> monthsNow = loaded[4]! as List<DateTime>;
@@ -3294,7 +3307,8 @@ class _DashboardScreenState extends State<DashboardScreen>
           }
           accounts = loadedAccounts;
           transactions = loadedTxs;
-          _txMorePages = loadedTxs.length >= _txPageSize;
+          _txMorePages = loadedTxs.length >= txLimit;
+          _txTotal = totalNow;
           reviewCount = pendingReview;
           rulesCount = learnedRules;
           _linkedIncome = totals['income'] ?? 0;
@@ -4257,10 +4271,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         limit: _txPageSize,
         offset: 0,
       );
+      final int total = await DatabaseService.instance.transactionsCount(
+          type: _txType,
+          month: _txMonth,
+          accountId: accountId,
+          unlinkedOnly: unlinkedOnly);
       if (!mounted) return;
       setState(() {
         transactions = rows;
         _txMorePages = rows.length >= _txPageSize;
+        _txTotal = total;
       });
     } catch (error) {
       debugPrint('TX_PAGE_FAILED >>> $error');
