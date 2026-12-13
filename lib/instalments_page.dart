@@ -2352,21 +2352,6 @@ class _AddPlanPageState extends State<AddPlanPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 12),
-                    const Row(
-                      children: <Widget>[
-                        Icon(Icons.document_scanner_outlined,
-                            size: 15, color: InstTokens.muted),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'عندك جدول الأقساط في صورة؟ صوّره واحنا نقرأ المبلغ والعدد والتواريخ.',
-                            style: TextStyle(
-                                fontSize: 10.5, color: InstTokens.muted),
-                          ),
-                        ),
-                      ],
-                    ),
                   ],
                 ),
               ),
