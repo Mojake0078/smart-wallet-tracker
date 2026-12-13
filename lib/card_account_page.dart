@@ -107,7 +107,7 @@ class CardAccountPage extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: <Widget>[
-              _topBar(),
+              _topBar(context),
               const SizedBox(height: 14),
               _cardFace(),
               const SizedBox(height: 12),
@@ -139,9 +139,19 @@ class CardAccountPage extends StatelessWidget {
 
   // ---------------------------------------------------------------- top bar
 
-  Widget _topBar() {
+  Widget _topBar(BuildContext context) {
     return Row(
       children: <Widget>[
+        GestureDetector(
+          key: const Key('card-account-back'),
+          onTap: () => Navigator.of(context).maybePop(),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(end: 10, top: 2, bottom: 2),
+            child: Icon(Icons.arrow_forward_ios,
+                size: 17,
+                color: dark ? InstTokens.text : const Color(0xFF12262B)),
+          ),
+        ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,9 +207,13 @@ class CardAccountPage extends StatelessWidget {
                       color: Colors.white)),
               if (data.productName != null) ...<Widget>[
                 const SizedBox(width: 6),
-                Text(data.productName!,
-                    style: const TextStyle(
-                        fontSize: 10.5, color: Colors.white70)),
+                Flexible(
+                  child: Text(data.productName!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontSize: 10.5, color: Colors.white70)),
+                ),
               ],
               const Spacer(),
               const Icon(Icons.contactless,
