@@ -157,6 +157,9 @@ void main() {
 
     await _waitForBackfill(tester);
     await tester.tap(find.text('التحليلات').last);
+    await _settle(tester, frames: 4);
+    // قراءة التحليلات في زمن حقيقي، فبنمشي الساعة الحقيقية مش الوهمية.
+    await pumpRealTime(tester);
     await _settle(tester, frames: 10);
     // انزل للترتيب.
     await tester.drag(find.byType(ListView).last, const Offset(0, -260));

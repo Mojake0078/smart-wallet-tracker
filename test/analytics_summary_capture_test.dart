@@ -131,6 +131,8 @@ void main() {
     }
 
     await tester.tap(find.text('التحليلات').last);
+    await _settle(tester, frames: 4);
+    await pumpRealTime(tester);
     await _settle(tester, frames: 12);
     // الصفحة الفاضية مش تصميم: لو البيانات اختفت قبل اللقطة، الاختبار بيفشل
     // ويقول كده بدل ما يقارن صورة فاضية بالـbaseline ويسكت.

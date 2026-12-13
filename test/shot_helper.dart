@@ -45,6 +45,19 @@ void _registerTeardown() {
   });
 }
 
+/// بيقدّم الزمن الحقيقي شوية مع كل دورة، لحد ما شغل القاعدة يخلص.
+///
+/// pump لوحده بيقدّم الساعة الوهمية بس، وقراءة التحليلات بتحصل في زمن حقيقي،
+/// فالصفحة كانت بتتصوّر وهي لسه فاضية رغم إن الصفوف في القاعدة.
+Future<void> pumpRealTime(WidgetTester tester,
+    {int rounds = 12, int stepMs = 300}) async {
+  for (var i = 0; i < rounds; i++) {
+    await tester
+        .runAsync(() => Future<void>.delayed(Duration(milliseconds: stepMs)));
+    await tester.pump(const Duration(milliseconds: 150));
+  }
+}
+
 /// بيثبّت تواريخ الصفوف قبل ما الواجهة تتفتح.
 ///
 /// الصف بيعرض تاريخ التسجيل، والتسجيل بياخد DateTime.now() وقت الاستيراد،

@@ -123,6 +123,8 @@ void main() {
     await _expectGoldenIfAvailable(tester, 'shots/01-home-dark.png');
 
     await tester.tap(find.text('التحليلات').last);
+    await _settle(tester, frames: 4);
+    await pumpRealTime(tester);
     await _settle(tester);
     debugPrint('CAPTURE_TEXT_WALLET >>> ${_texts(tester).join(' || ')}');
     await _expectGoldenIfAvailable(tester, 'shots/02-analytics-dark.png');
