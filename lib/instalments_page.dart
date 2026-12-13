@@ -1020,15 +1020,11 @@ class _PlanTile extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       InstAmount(plan.monthlyAmount, size: 13.5),
-                      const Flexible(
-                        child: Text(' / شهر',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 10, color: InstTokens.muted)),
-                      ),
-                      const Spacer(),
-                      Flexible(
+                      const Text(' / شهر',
+                          style:
+                              TextStyle(fontSize: 10, color: InstTokens.muted)),
+                      const SizedBox(width: 8),
+                      Expanded(
                         child: Text(shortArabicDate(plan.nextDueDate),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -1401,16 +1397,13 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           Row(
                             children: <Widget>[
                               InstAmount(plan.monthlyAmount, size: 26),
-                              const Flexible(
-                                child: Text(' / شهر',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                        fontSize: 11,
-                                        color: InstTokens.muted)),
-                              ),
-                              const Spacer(),
-                              Flexible(
+                              const Text(' / شهر',
+                                  style: TextStyle(
+                                      fontSize: 11, color: InstTokens.muted)),
+                              const SizedBox(width: 8),
+                              // المساحة الباقية للرقم ده: بياخدها كلها وبيتظبط
+                              // على الآخر، فمفيش overflow ولافي قطع وهو مكانه.
+                              Expanded(
                                 child: Text('متبقي ${instEgp(remainingAmount)}',
                                     key: const Key('inst-detail-remaining'),
                                     maxLines: 1,
