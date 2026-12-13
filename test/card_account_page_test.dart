@@ -47,7 +47,10 @@ void main() {
     expect(_text(tester, 'card-account-available'), contains('47,700'));
     expect(_text(tester, 'card-account-limit'), contains('60,000'));
     expect(_text(tester, 'card-account-used'), contains('12,300'));
-    expect(find.text('استخدمت 20% من الحد'), findsOneWidget);
+    // ١٢٬٣٠٠ من ٦٠٬٠٠٠ = ٢٠٫٥٪، و round() في Dart بتبعد عن الصفر عند
+    // النص، فالشاشة بتكتب ٢١٪. التقريب مقصود: النسبة بتتعرض لأقرب رقم صحيح،
+    // مش بتتقطع.
+    expect(find.text('استخدمت 21% من الحد'), findsOneWidget);
     expect(find.text('يوم الكشف 25 • يوم السداد 5'), findsOneWidget);
   });
 
