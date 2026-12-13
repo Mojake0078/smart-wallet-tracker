@@ -64,7 +64,7 @@ Future<void> pumpRealTime(WidgetTester tester,
 /// فلقطة اتاخدت الساعة ١١:٥٠ بالليل بتختلف عن اللي بعدها بساعة من غير أي
 /// تغيير في الكود (12/12 مقابل 13/12). صورة بتتحرك كل يوم مش مرجع.
 Future<void> pinRowDates(DatabaseService db) async {
-  final Database raw = await db.database;
+  final raw = await db.database;
   await raw.rawUpdate(
     'UPDATE transactions SET received_at = ?, created_at = ?',
     <Object?>['2026-12-10T21:05:00.000', '2026-12-10T21:05:00.000'],
