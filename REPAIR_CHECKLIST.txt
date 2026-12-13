@@ -229,8 +229,8 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 
 عاشراً: مراجعة يوم 2026-12-13 — Run #306
 
-- آخر commit للفرع وPR #3: 8eba97deaa5efaad65913b300c9773fb1538dad5، رسالة commit: docs(checklist): classify items 1-49 and record latest branch CI failure. هذا commit تحديث توثيق فقط؛ لا يوجد commit إصلاح كود بعده حتى وقت المراجعة.
-- PR #3: open=true، draft=true، merged=false؛ head مطابق للفرع. لم يتم الدمج ولم تتغير إعدادات الدمج.
+- commit الذي اختبره Run #306 هو 8eba97deaa5efaad65913b300c9773fb1538dad5، رسالة commit: docs(checklist): classify items 1-49 and record latest branch CI failure. بعد تسجيل نتيجة Run #306، تم تحديث هذه القائمة فقط في commit 42466a6ba235ece81ed1303c5165d40b59b5f4ba؛ لذلك هذا هو head الحالي للفرع وPR #3، ولم يتضمن إصلاح كود. لا يوجد تشغيل CI على commit التوثيق الأخير حتى وقت هذا التحديث.
+- PR #3 بعد تحديث القائمة: open=true، draft=true، merged=false؛ head الحالي 42466a6ba235ece81ed1303c5165d40b59b5f4ba مطابق للفرع. لم يتم الدمج ولم تتغير إعدادات الدمج.
 - أحدث تشغيل للفرع هو Run #306 / ID 48982439343 بتاريخ 2026-12-12 13:55 UTC، على نفس head 8eba97deaa5efaad65913b300c9773fb1538dad5. Job ID 150658191234 وصل إلى runner ونفذ الخطوات؛ ليس فشل تخصيص runner.
 - الخطوة 11 «Focused parser tests» فشلت عند تحميل test/bank_formats_test.dart بسبب خطأ compile في lib/main.dart:365:65: علامة $ داخل string عادي في التعبير RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|$)') غير مهربة. هذا نفس العيب الموثق في Run #245 ولم يُصلح على head الحالي.
 - الخطوة 12 «Full Flutter test suite» skipped؛ الخطوة 13 «Android SMS inbox unit tests» skipped؛ الخطوة 14 «Build release APK» failed بسبب نفس compile error؛ الخطوة 15 «Show APK» فشلت لعدم وجود build/app/outputs/flutter-apk/app-release.apk؛ الخطوة 16 «Upload APK» نجحت كخطوة رفع فقط ولا تعني وجود APK صالح؛ الخطوة 18 «Emulator steps» فشلت لأن APK غير موجود، ثم لم يبق التطبيق عاملاً (pid=none).
