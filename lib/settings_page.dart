@@ -22,6 +22,10 @@ class SettingsPage extends StatelessWidget {
     this.reviewCount = 0,
     this.onReviewMessages,
     this.onReparseAll,
+    this.showTestTools = false,
+    this.onManualTests,
+    this.onSmsSimulator,
+    this.onBenchmark,
     this.simulatedCount = 0,
     this.onSimulatedTransactions,
     this.rulesCount = 0,
@@ -47,6 +51,13 @@ class SettingsPage extends StatelessWidget {
 
   /// «إعادة قراءة كل الرسائل»: بتعيد تحليل النص الخام المحفوظ بالبارسر الحالي.
   final VoidCallback? onReparseAll;
+
+  /// أدوات الاختبار (القائمة اليدوية والمُحاكي واختبار الـ1000 رسالة). كانت في
+  /// قائمة ⋮ اللي اتشالت، وبقت صفوف هنا في بناء الاختبار بس.
+  final bool showTestTools;
+  final VoidCallback? onManualTests;
+  final VoidCallback? onSmsSimulator;
+  final VoidCallback? onBenchmark;
 
   /// عدد صفوف المحاكاة اللي زرعها مسار الاختبار في السجل الحقيقي. الصف مش
   /// بيظهر أصلاً لو صفر، فالمستخدم العادي مايشوفهوش.
@@ -257,8 +268,12 @@ class SettingsPage extends StatelessWidget {
   Widget _buildList(BuildContext context) {
     // متغيّر محلي عشان التحليل يعرف إنه مش null جوّه القسم.
     final AppLockController? lock = this.lock;
+    // آخر صف لازم يطلع كامل فوق شريط التبويبات: مسافة سفلية بتساوي الـsafe
+    // area + ارتفاع الشريط، عشان «سجل التغييرات» مايفضلش مقصوص على أي شاشة.
+    final double bottomInset =
+        16 + MediaQuery.viewPaddingOf(context).bottom + 72;
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
       children: <Widget>[
         _sectionTitle(context, 'المظهر واللغة'),
         _card(context, <Widget>[
@@ -473,6 +488,38 @@ class SettingsPage extends StatelessWidget {
             onTap: () => _showChangelog(context),
           ),
         ]),
+        if (showTestTools) ...<Widget>[
+          _sectionTitle(context, 'الاختبار'),
+          _card(context, <Widget>[
+            ListTile(
+              key: const Key('settings-test-list'),
+              leading: const Icon(Icons.checklist, color: Color(0xFF10B981)),
+              title: const Text('قائمة الاختبار اليدوي'),
+              subtitle: const Text('السيناريوهات اللي بنجرّبها على الجهاز'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onManualTests,
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-simulator'),
+              leading:
+                  const Icon(Icons.science_outlined, color: Color(0xFF10B981)),
+              title: const Text('مُحاكي الرسائل البنكية'),
+              subtitle: const Text('رسالة تجريبية واحدة أو الـ14 سيناريو'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onSmsSimulator,
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-benchmark'),
+              leading: const Icon(Icons.speed, color: Color(0xFF10B981)),
+              title: const Text('اختبار إلزامي لـ1000 رسالة'),
+              subtitle: const Text('بيقرا 1000 رسالة مولّدة ويقول النتيجة'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onBenchmark,
+            ),
+          ]),
+        ],
       ],
     );
   }
