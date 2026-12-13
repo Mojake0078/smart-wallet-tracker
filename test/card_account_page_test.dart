@@ -29,9 +29,18 @@ Widget _wrap(CardAccountData data, Future<void> Function(
 String _text(WidgetTester tester, String key) =>
     tester.widget<Text>(find.byKey(Key(key))).data ?? '';
 
+/// شاشة بحجم تليفون حقيقي: الشاشة أطول من مقاس الاختبار الافتراضي، والصفوف
+/// اللي تحت (النسبة واليومين) مابيتشيّدوش أصلاً على ٨٠٠×٦٠٠.
+void _phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 2.0;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   testWidgets('المتاح والحد والمستخدم والنسبة بيتعرضوا من الأرقام المسجلة',
       (WidgetTester tester) async {
+    _phone(tester);
     await tester.pumpWidget(_wrap(_recorded(), ({creditLimit, statementDay, dueDay}) async {}));
     await tester.pumpAndSettle();
 
@@ -44,6 +53,7 @@ void main() {
 
   testWidgets('من غير حد مسجل: «لسه مش متسجل» ومفيش نسبة ولا مستخدم',
       (WidgetTester tester) async {
+    _phone(tester);
     await tester.pumpWidget(_wrap(_unrecorded(), ({creditLimit, statementDay, dueDay}) async {}));
     await tester.pumpAndSettle();
 
@@ -56,6 +66,7 @@ void main() {
 
   testWidgets('المحرر بيحفظ التلاتة زي ما اتكتبوا',
       (WidgetTester tester) async {
+    _phone(tester);
     double? savedLimit;
     int? savedStatement;
     int? savedDue;
