@@ -18,9 +18,9 @@ import 'package:sqflite/sqflite.dart';
 
 import 'app_info.dart' as info;
 
-/// إصدار التطبيق اللي بيتكتب في كل سطر. مصدره app_info.dart زي شاشة الإعدادات،
-/// مش رقم تاني بيتكتب هنا ويفضل قديم.
-final String kAppVersion = '${info.kAppVersion}+${info.kAppBuild}';
+/// إصدار التطبيق اللي بيتكتب في كل سطر: نفس اللي شاشة الإعدادات بتعرضه،
+/// ومصدره الحزمة نفسها زي المانيفست.
+String get kAppVersion => info.appVersion.packed;
 
 /// أقصى حجم للسجل. لما يوصل له بنحتفظ بأحدث نص ونسيب الأقدم.
 const int kMaxCrashLogBytes = 200 * 1024;
