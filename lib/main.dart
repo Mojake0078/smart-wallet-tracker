@@ -491,6 +491,11 @@ class EgyptSmsParser {
     final bool transfersToRecipient =
         RegExp(r'(لرقم|إلى رقم|الى رقم|to number|to\s+01[0125]\d{8})')
             .hasMatch(text);
+    // شحن رصيد موبايل: الرسالة بتحكي «Service Fee» بتاعها، ودي مش رسالة رسوم.
+    if (RegExp(r'mobile recharge|recharge of|شحن رصيد|شحن موبايل|شحن كارت')
+        .hasMatch(text)) {
+      return 'فواتير واتصالات';
+    }
     if (!transfersToRecipient &&
         RegExp(r'(رسوم|عمولة|مصاريف الخدمة|مصاريف إدارية|service fee|bank fee|transfer fee|\bfees?\b)')
             .hasMatch(text)) {
