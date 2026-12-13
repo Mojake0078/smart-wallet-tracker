@@ -121,6 +121,17 @@ void main() {
     expect(m.monthly * 11 + m.lastInstalment, closeTo(11200.0, 0.0001));
   });
 
+  test('a zero rate is a normal plan, not a zero total', () {
+    // ١٠,٠٠٠ على ٠٪ لمدة ١٢ شهر: مفيش فايدة، الإجمالي ١٠,٠٠٠، والقسط ٨٣٣.٣٣
+    // وآخر قسط بياخد فرق القرش.
+    final FinancedPlanMath m = financedPlanMath(10000, 0, 12)!;
+    expect(m.interest, 0.0);
+    expect(m.total, 10000.0);
+    expect(m.monthly, 833.33);
+    expect(m.lastInstalment, 833.37);
+    expect(m.monthly * 11 + m.lastInstalment, closeTo(10000.0, 0.0001));
+  });
+
   test('the financed preview refuses nonsense instead of guessing', () {
     expect(financedPlanMath(0, 12, 12), isNull);
     expect(financedPlanMath(10000, 12, 0), isNull);
