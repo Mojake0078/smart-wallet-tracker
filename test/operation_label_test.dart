@@ -52,11 +52,13 @@ void main() {
     expect(parsed.merchant, contains('01098765432'));
   });
 
-  test('a transfer to a phone number keeps the number too', () {
+  test('a transfer to a wallet number keeps the number too', () {
     final ParsedSmsResult parsed = _parse('VF-Cash',
         'تم تحويل مبلغ 500.00 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 2699.00 جنيه.');
     expect(parsed.merchant, 'تحويل إلى محفظة 01012345678');
-    expect(parsed.operation, OperationKind.transferToNumber);
+    // رسالة محفظة (فودافون كاش) بقى ليها نوعها: walletTransfer، مش التحويل
+    // العام لرقم. wallet_transfer_format_test بيقيس نفس النوع من ناحية الشكل.
+    expect(parsed.operation, OperationKind.walletTransfer);
   });
 
   test('a utility bill with no vendor reads «فاتورة كهرباء»', () {
