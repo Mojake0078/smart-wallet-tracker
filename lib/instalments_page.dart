@@ -1929,6 +1929,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
   @override
   Widget build(BuildContext context) {
     final double monthly = _monthly;
+    final bool financedMode = _mode == PlanEntryMode.financed;
     final FinancedPlanMath? financed = _financed;
 
     return Directionality(
@@ -2209,7 +2210,8 @@ class _AddPlanPageState extends State<AddPlanPage> {
                               ),
                             ],
                           ),
-                          if (financed != null && _rateGiven) ...<Widget>[
+                          if (financedMode && financed != null && _rateGiven)
+                            ...<Widget>[
                             const SizedBox(height: 6),
                             Row(
                               children: <Widget>[
@@ -2262,7 +2264,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          if (financed == null)
+                          if (!financedMode)
                             const Text(
                               'الرسوم والفوايد مش محسوبة — بتتضاف لما البنك يبعتها.',
                               style: TextStyle(
