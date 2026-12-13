@@ -134,6 +134,32 @@ void main() {
     expect(save.onPressed, isNotNull);
   });
 
+  testWidgets('add plan: the lit tile follows the tap', (WidgetTester tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(_wrap(AddPlanPage(
+      onSave: (NewPlanRequest request) async {},
+    )));
+    await tester.pumpAndSettle();
+
+    Color? iconColor(String mode) => tester
+        .widget<Icon>(find.descendant(
+            of: find.byKey(Key('inst-mode-$mode')),
+            matching: find.byType(Icon)))
+        .color;
+
+    // البداية: «القسط والعدد» هي المضاءة.
+    expect(iconColor('monthly'), InstTokens.green);
+    expect(iconColor('financed'), isNot(InstTokens.green));
+
+    await tester.tap(find.byKey(const Key('inst-mode-financed')));
+    await tester.pumpAndSettle();
+
+    // بعد اللمسة: الإضاءة اتنقلت، والنموذج بقى طريقة الفائدة.
+    expect(iconColor('financed'), InstTokens.green);
+    expect(iconColor('monthly'), isNot(InstTokens.green));
+    expect(find.byKey(const Key('inst-add-rate')), findsOneWidget);
+  });
+
   testWidgets('add plan: the monthly mode never talks about a rate',
       (WidgetTester tester) async {
     _phoneSize(tester);

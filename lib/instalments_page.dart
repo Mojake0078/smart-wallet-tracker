@@ -1889,31 +1889,41 @@ class _AddPlanPageState extends State<AddPlanPage> {
     Navigator.of(context).maybePop();
   }
 
-  Widget _modeTile(String label, PlanEntryMode mode) {
+  /// بلاطة طريقة إدخال: نفس شكل البلاطات اللي في التصميم المعتمد، ومربوطة
+  /// بالحالة فعلاً — اللمسة بتغيّر `_mode` والنموذج اللي تحتها بيتغيّر معاها.
+  Widget _modeTile(String label, IconData icon, PlanEntryMode mode) {
     final bool selected = _mode == mode;
     return Expanded(
       child: GestureDetector(
         key: Key('inst-mode-${mode.name}'),
         onTap: () => setState(() => _mode = mode),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          alignment: Alignment.center,
+          height: 62,
           decoration: BoxDecoration(
             color: selected
-                ? InstTokens.green.withOpacity(0.16)
-                : InstTokens.surfaceAlt,
-            borderRadius: BorderRadius.circular(11),
+                ? InstTokens.green.withOpacity(0.10)
+                : InstTokens.surface,
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
                   ? InstTokens.green.withOpacity(0.60)
                   : InstTokens.border,
             ),
           ),
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? InstTokens.green : InstTokens.muted)),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Icon(icon,
+                  size: 18,
+                  color: selected ? InstTokens.green : InstTokens.muted),
+              const SizedBox(height: 4),
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? InstTokens.green : InstTokens.muted)),
+            ],
+          ),
         ),
       ),
     );
@@ -1945,21 +1955,15 @@ class _AddPlanPageState extends State<AddPlanPage> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   children: <Widget>[
+                    // طريقتين بس، وكل واحدة زرار حقيقي: اللمسة بتغيّر النموذج
+                    // اللي تحت. مفيش بلاطة مزينة بتقول «مختار» وهي مش مختارة.
                     Row(
                       children: <Widget>[
-                        _methodTile('المبلغ والعدد', Icons.tune, true),
-                        const SizedBox(width: 3),
-                        _methodTile('صورة الجدول', Icons.document_scanner_outlined, false),
-                        const SizedBox(width: 3),
-                        _methodTile('شركة تقسيط', Icons.storefront_outlined, false),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: <Widget>[
-                        _modeTile('القسط والعدد', PlanEntryMode.monthly),
+                        _modeTile('القسط والعدد', Icons.tune,
+                            PlanEntryMode.monthly),
                         const SizedBox(width: 6),
-                        _modeTile('المبلغ والفائدة', PlanEntryMode.financed),
+                        _modeTile('المبلغ والفائدة', Icons.percent,
+                            PlanEntryMode.financed),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -2373,36 +2377,4 @@ class _AddPlanPageState extends State<AddPlanPage> {
     );
   }
 
-  Widget _methodTile(String label, IconData icon, bool selected) {
-    return Expanded(
-      child: Container(
-        height: 62,
-        decoration: BoxDecoration(
-          color: selected
-              ? InstTokens.green.withOpacity(0.10)
-              : InstTokens.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected
-                ? InstTokens.green.withOpacity(0.60)
-                : InstTokens.border,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            Icon(icon,
-                size: 18,
-                color: selected ? InstTokens.green : InstTokens.muted),
-            const SizedBox(height: 4),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? InstTokens.green : InstTokens.muted)),
-          ],
-        ),
-      ),
-    );
-  }
 }
