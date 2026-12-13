@@ -1,8 +1,9 @@
 // نسخة التطبيق في مكان واحد: الاختبار ده بيمسك أي انحراف بين
 // `lib/app_info.dart` و`pubspec.yaml` و`CHANGELOG.md`.
 //
-// القاعدة: التصنيفات major/minor/patch هي اللي بتحرّك الرقم، ورقم البناء بيزيد
-// واحد مع كل بناء. النسخة والبناء بيتكتبوا مع بعض دايماً: 1.2.0 (3).
+// القاعدة: التصنيفات major/minor/patch هي اللي بتحرّك الرقم، والاسم هو الرقم
+// لوحده (1.7.0) من غير رقم بناء في أقواس. رقم البناء اللي أندرويد بيحتاجه
+// بيتحسب في android/app/build.gradle من الاسم، مش مكتوب في مكان تاني.
 // الاختبارات دي هي المكان الوحيد اللي بيمسك إن رقم مكتوب في مكانين مختلفين.
 import 'dart:io';
 
@@ -12,20 +13,18 @@ import 'package:smart_bank_tracker_egypt/app_info.dart';
 void main() {
   test('app_info matches pubspec.yaml', () {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
+    // الاسم هو النسخة لوحدها: مفيش +N في pubspec، ورقم البناء بيتحسب في
+    // gradle من الاسم ده (الاختبار اللي تحت بيمسك ده).
     final RegExpMatch? match =
-        RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)\s*$',
-                multiLine: true)
+        RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\s*$', multiLine: true)
             .firstMatch(pubspec);
-    expect(match, isNotNull, reason: 'مفيش سطر version في pubspec.yaml');
+    expect(match, isNotNull,
+        reason: 'سطر version في pubspec.yaml لازم يكون major.minor.patch '
+            'من غير +N — رقم البناء بيتحسب في gradle من الاسم');
     final String pubspecVersion = match!.group(1)!;
-    final String pubspecBuild = match.group(2)!;
-    // الرسالة بتسمّي الرقمين، عشان اللي يشوف الفشل يعرف يصلّح مين.
     expect(kAppVersion, pubspecVersion,
         reason: 'pubspec.yaml بيقول $pubspecVersion و lib/app_info.dart بيقول '
             '$kAppVersion — لازم يبقوا نفس الرقم');
-    expect(kAppBuild, pubspecBuild,
-        reason: 'pubspec.yaml بيقول build $pubspecBuild و lib/app_info.dart بيقول '
-            'build $kAppBuild — لازم يبقوا نفس رقم البناء');
   });
 
   test('the newest changelog entry matches the app version', () {
@@ -63,15 +62,28 @@ void main() {
     final String page = File('lib/settings_page.dart').readAsStringSync();
     expect(page, contains('appVersion.label'),
         reason: 'صف الإصدار لازم يعرض appVersion.label');
-    expect(
-        page.contains('kAppVersion') || page.contains('kAppBuild'), isFalse,
+    expect(page.contains('kAppVersion'), isFalse,
         reason: 'صف الإصدار ممنوع يقرا الثوابت المكتوبة في الكود');
   });
 
   test('appVersion follows what was loaded', () {
     setAppVersionForTesting(const AppVersion('9.9.9', '42'));
     addTearDown(resetAppVersionForTesting);
-    expect(appVersion.label, '9.9.9 (42)');
+    // اللي بيتعرض الاسم بس؛ رقم البناء بيتبعت في سجل الأعطال لوحده.
+    expect(appVersion.label, '9.9.9');
     expect(appVersion.packed, '9.9.9+42');
+  });
+
+  test('versionCode is derived from the version name in build.gradle', () {
+    // رقم البناء مكانه واحد: gradle، محسوب من اسم النسخة. لو رجع يتكتب
+    // بإيد في مكان تاني (أو من flutter.versionCode اللي بيقرا +N من
+    // pubspec) الاختبار ده بيمسكه.
+    final String gradle = File('android/app/build.gradle').readAsStringSync();
+    expect(gradle.contains('flutter.versionCode'), isFalse,
+        reason: 'رقم البناء ممنوع يجي من pubspec: مفيش flutter.versionCode');
+    expect(gradle, contains('versionName.tokenize'),
+        reason: 'build.gradle لازم يحسب versionCode من اسم النسخة');
+    expect(gradle, contains('* 10000'),
+        reason: 'القاعدة major×10000 + minor×100 + patch');
   });
 }
