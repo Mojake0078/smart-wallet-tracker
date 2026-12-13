@@ -2609,6 +2609,52 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     );
   }
 
+  /// عدد الرسايل المحفوظة اللي «مسح كل الرسائل» هيمسحها: المعاملات
+  /// والقايمة اللي المحلّل رفضها. بيستخدمه التأكيد عشان يقول الرقم بالظبط.
+  Future<int> storedMessageCount() async {
+    final db = await database;
+    final List<Map<String, Object?>> tx =
+        await db.rawQuery('SELECT COUNT(*) AS n FROM transactions');
+    final List<Map<String, Object?>> queued =
+        await db.rawQuery('SELECT COUNT(*) AS n FROM sms_review_queue');
+    return ((tx.first['n'] as num?)?.toInt() ?? 0) +
+        ((queued.first['n'] as num?)?.toInt() ?? 0);
+  }
+
+  /// مسح كل الرسايل المحفوظة: المعاملات وصفوف قايمة المراجعة.
+  ///
+  /// مابيلمسش الحسابات ولا الأرصدة ولا الخطط ولا الاشتراكات: اللي بيتشال هو
+  /// الرسايل اللي اتقريت منها. وبيرجّع عدد الصفوف اللي اتحذفت فعلاً.
+  ///
+  /// بعد المسح علامة آخر استيراد بتتحرك لوقت المسح — نفس سلوك
+  /// `clearAllForTesting` — عشان الأرشيف القديم مايرجعش لوحده مع أول فتح.
+  ///
+  /// آمن لو اتنادى مرتين: التاني بيلاقي صفر ويرجّع صفر. ومابيشتغلش وسط
+  /// استيراد شغّال، عشان مايحصلش نص استيراد قبل المسح ونص بعده.
+  Future<int> clearAllMessages() async {
+    final db = await database;
+    return db.transaction((Transaction txn) async {
+      final List<Map<String, Object?>> tx =
+          await txn.rawQuery('SELECT COUNT(*) AS n FROM transactions');
+      final List<Map<String, Object?>> queued =
+          await txn.rawQuery('SELECT COUNT(*) AS n FROM sms_review_queue');
+      final int before = ((tx.first['n'] as num?)?.toInt() ?? 0) +
+          ((queued.first['n'] as num?)?.toInt() ?? 0);
+      if (before == 0) return 0;
+      await txn.delete('transactions');
+      await txn.delete('sms_review_queue');
+      await txn.insert(
+        'app_meta',
+        <String, Object?>{
+          'key': lastInboxImportKey,
+          'value': DateTime.now().toIso8601String(),
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      return before;
+    });
+  }
+
   Future<SimulatorCleanupPreview> previewSimulatorCleanup() async {
     if (!kShowTestMenu) throw StateError('SMS simulation is disabled');
     return (await database).transaction(_planSimulatorCleanup);
@@ -3356,6 +3402,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   static const int _txUnlinkedAccount = -1;
   bool isSyncing = false;
+  // «مسح كل الرسائل» شغّال دلوقتي: دوسة تانية أثناء التنفيذ مابتفتحش حوار تاني.
+  bool _clearingMessages = false;
   bool isOnline = false;
   bool isRunning1000Test = false;
   // أول تحميل من قاعدة البيانات: قبل ما يخلص، الشاشة كانت بتعرض أصفار
@@ -5811,6 +5859,78 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) await _refreshData();
   }
 
+  /// «مسح كل الرسائل»: بيقول العدد الأول، وبعد التأكيد بيمسح الرسايل المحفوظة
+  /// بس. الحسابات والأرصدة والخطط مابتتلمسش.
+  Future<void> _confirmClearMessages() async {
+    if (_clearingMessages) return;
+    if (isSyncing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('فيه استيراد شغّال دلوقتي. استنى يخلص وبعدين امسح.')),
+      );
+      return;
+    }
+    _clearingMessages = true;
+    final int count = await DatabaseService.instance.storedMessageCount();
+    if (!mounted) {
+      _clearingMessages = false;
+      return;
+    }
+    if (count == 0) {
+      _clearingMessages = false;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مفيش رسايل محفوظة تمسحها.')),
+      );
+      return;
+    }
+    final bool? go = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        key: const Key('clear-messages-dialog'),
+        scrollable: true,
+        title: const Text('مسح كل الرسائل'),
+        content: Text(
+          'هيتحذف $count رسالة محفوظة (المعاملات وقايمة الرسايل اللي المحلّل '
+          'مارضيهاش). الحذف نهائي ومفيش تراجع.\n\n'
+          'حساباتك وأرصدتك وخططك مش هتتلمس.',
+        ),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('clear-messages-cancel'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            key: const Key('clear-messages-confirm'),
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Theme.of(ctx).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('امسح'),
+          ),
+        ],
+      ),
+    );
+    if (go != true || !mounted) {
+      _clearingMessages = false;
+      return;
+    }
+    final int deleted = await DatabaseService.instance.clearAllMessages();
+    _clearingMessages = false;
+    if (!mounted) return;
+    await _refreshData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const Key('clear-messages-result'),
+        content: Text(deleted == 0
+            ? 'مفيش حاجة اتحذفت.'
+            : 'اتحذف $deleted رسالة. حساباتك وأرصدتك زي ما هي.'),
+      ),
+    );
+  }
+
   /// «إعادة قراءة كل الرسائل»: بتوصف الشغل الأول (كام رسالة، كام صف هيتصلح)
   /// وبعدين بتنفّذه. آمنة لو اتشغلت تاني: التاني بيلاقي صفر تغيير.
   Future<void> _showReparseAll() async {
@@ -5912,6 +6032,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       reviewCount: reviewCount,
       onReviewMessages: _showReviewQueue,
       onReparseAll: _showReparseAll,
+      onClearMessages: _confirmClearMessages,
       showTestTools: kShowTestMenu,
       onManualTests: _openManualTests,
       onSmsSimulator: _showSmsSimulatorModal,
