@@ -1,8 +1,13 @@
-// نسخة التطبيق وسجل التغييرات كمصدر واحد في الكود.
+// نسخة التطبيق: الثوابت تحت هي اللي `test/app_info_test.dart` بيقارنها
+// بـ`pubspec.yaml` وبـ`CHANGELOG.md`، فمستحيل تفضل قديمة من غير ما الاختبار
+// يمسكها.
 //
-// مفيش `package_info_plus` في المشروع ومش هنضيف مكتبة عشان رقم: الأرقام دي
-// بتتكتب هنا، و`test/app_info_test.dart` بيقارنها بـ`pubspec.yaml` وبـ
-// `CHANGELOG.md` فمستحيل تفضل قديمة من غير ما الاختبار يمسكها.
+// لكن اللي التطبيق بيعرضه مش الثابت: `loadAppVersion()` بتقرا النسخة من
+// الحزمة نفسها (`PackageInfo`)، يعني من نفس `versionName` اللي في المانيفست.
+// الثابت هو التوقّع، والحزمة هي الحقيقة، والفرق بينهم اختبار بيفشل.
+import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
 class AppChange {
   const AppChange({
     required this.version,
@@ -17,13 +22,66 @@ class AppChange {
 
 /// نفس `version:` في pubspec.yaml (اللي قبل الـ +).
 
-const String kAppVersion = '1.5.0';
+const String kAppVersion = '1.6.0';
 
 /// نفس اللي بعد الـ + في pubspec.yaml.
-const String kAppBuild = '6';
+const String kAppBuild = '7';
+
+/// النسخة اللي التطبيق بيعرضها فعلاً.
+class AppVersion {
+  const AppVersion(this.version, this.build);
+
+  final String version;
+  final String build;
+
+  /// زي ما شاشة «الإصدار» بتكتبها: `1.6.0 (7)`.
+  String get label => '$version ($build)';
+
+  /// زي ما سجل الأعطال بيكتبها: `1.6.0+7`.
+  String get packed => '$version+$build';
+}
+
+AppVersion? _loadedVersion;
+
+/// النسخة المقروءة من الحزمة، أو التوقّع لو الحزمة مش موجودة (اختبار وحدة).
+AppVersion get appVersion =>
+    _loadedVersion ?? const AppVersion(kAppVersion, kAppBuild);
+
+/// بتقرا النسخة من بيانات الحزمة: نفس الرقم اللي في المانيفست، مش ثابت في
+/// الكود. لو المنصة مش موجودة (اختبارات بدون plugin) بنسيب التوقّع.
+Future<AppVersion> loadAppVersion() async {
+  try {
+    final PackageInfo info = await PackageInfo.fromPlatform();
+    if (info.version.isNotEmpty) {
+      _loadedVersion = AppVersion(info.version, info.buildNumber);
+    }
+  } catch (_) {
+    // منصة مش موجودة: التوقّع اللي في الثوابت هو اللي بيتعرض.
+  }
+  return appVersion;
+}
+
+@visibleForTesting
+void resetAppVersionForTesting() => _loadedVersion = null;
+
+@visibleForTesting
+void setAppVersionForTesting(AppVersion version) => _loadedVersion = version;
 
 /// أحدث تغيير فوق، زي CHANGELOG.md بالظبط.
 const List<AppChange> kAppChangelog = <AppChange>[
+  AppChange(
+    version: '1.6.0',
+    date: '2026-12-13',
+    lines: <String>[
+      'قراءة الرسايل بقت أوسع: «ج.م» كعملة، ورسالة الرصيد لوحدها مش حركة، و«عكس عملية» بالعربي دخل، وشحن الموبايل الإنجليزي مصروف، و«استخدام البطاقة» بتتقري، واسم التاجر من الأقواس ومن «for your X subscription»، واسم البنك مش اسم تاجر.',
+      'تحويل المحفظة: الطرف التاني بيتخزن ويتعرض، والرسالة نوعها تحويل محفظة، وفيه خانة اختيارية لرقم المحفظة على الحساب.',
+      'معاملات المحاكاة: بقى فيه صفحة بتوريك الصفوف المولّدة قبل الحذف، والحذف بيرجّع أثرها على الرصيد، وبيشيل الحسابات الأربعة المزروعة بس لو مفيش عليها رسالة حقيقية.',
+      'إعادة قراءة الرسايل المحفوظة بالقراءة الجديدة، وبتقولك كام صف هيتغيّر قبل ما تنفّذ.',
+      'قايمة المعاملات: «لسه فيه معاملات أقدم» بيختفي لما الكل يتحمّل، وتحديث الخلفية مش بيرجّع القايمة لأول صفحة.',
+      'إصلاح بطاقة الائتمان: مابقتش تعرض حد متاح بالسالب، وبتنتظر رسالة بالحد.',
+      'رقم الإصدار اللي في الإعدادات بقى بيتقري من التطبيق نفسه، فمش ممكن يقول رقم قديم.',
+    ],
+  ),
   AppChange(
     version: '1.5.0',
     date: '2026-12-12',

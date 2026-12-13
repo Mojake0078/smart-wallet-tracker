@@ -443,7 +443,7 @@ class SettingsPage extends StatelessWidget {
             key: const Key('settings-version'),
             leading: const Icon(Icons.info_outline),
             title: const Text('الإصدار'),
-            subtitle: Text('$kAppVersion ($kAppBuild)',
+            subtitle: Text(appVersion.label,
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
                     color: AppColors.secondaryText(context), fontSize: 11)),

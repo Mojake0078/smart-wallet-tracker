@@ -13,6 +13,7 @@ import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
 import 'app_colors.dart';
 import 'app_lock.dart';
+import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'bank_picker.dart';
@@ -59,6 +60,9 @@ void main() async {
   // سجل الأعطال: كل خطأ غير متوقع بيتكتب محلياً (من غير أي بيانات شخصية)
   // عشان يبقى مع المستخدم حاجة يبعتها لو حصلت مشكلة.
   CrashLogger.instance.install();
+  // النسخة اللي الشاشة بتعرضها بتتقرا من الحزمة قبل أول رسم، عشان الرقم
+  // اللي المستخدم بيشوفه هو نفسه اللي في المانيفست.
+  await loadAppVersion();
   runApp(const SmartBankTrackerApp());
 }
 
