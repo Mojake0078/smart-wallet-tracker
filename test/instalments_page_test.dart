@@ -1,0 +1,163 @@
+// الشاشات: اللي المواصفة بتقوله صريح بس — الأرقام المشتقة، والمعاينة،
+// والحالتين اللي سايباهم مفتوحين (٨.٦ و٨.٧) بيتعرضوا زي ما هما.
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/instalments.dart';
+import 'package:smart_bank_tracker_egypt/instalments_page.dart';
+
+InstalmentPlan _plan({
+  int id = 1,
+  String name = 'فاليو — أجهزة منزلية',
+  double monthly = 1250,
+  int count = 18,
+  int paid = 7,
+}) =>
+    InstalmentPlan(
+      id: id,
+      providerName: name,
+      providerMark: 'V',
+      monthlyAmount: monthly,
+      instalmentCount: count,
+      paidCount: paid,
+      startDate: DateTime(2026, 6, 10),
+      purchasePrice: 22500,
+      downPayment: 2500,
+      colorIndex: id - 1,
+    );
+
+Widget _wrap(Widget child) => MaterialApp(
+      home: child,
+      theme: ThemeData.dark(),
+    );
+
+Widget _page(List<InstalmentPlan> plans) => _wrap(InstalmentsPage(
+      plans: plans,
+      subscriptions: const <InstSubscription>[],
+      onReload: () async => plans,
+      onRecordPayment: (int id) async => true,
+      onSetPlanReminder: (int id, bool enabled) async {},
+      onSetSubscriptionEnabled: (int id, bool enabled) async {},
+      onAddPlan: (NewPlanRequest request) async {},
+      loadPayments: (int id) async => <Map<String, dynamic>>[],
+    ));
+
+void main() {
+  testWidgets('the page shows the monthly total, the plan and its next due',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_page(<InstalmentPlan>[
+      _plan(),
+      _plan(id: 2, name: 'CIB — تقسيط مشتريات', monthly: 1600, count: 12, paid: 4),
+    ]));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('inst-total-monthly')), findsOneWidget);
+    expect(find.text('2,850'), findsWidgets); // 1,250 + 1,600
+    expect(find.text('2 أقساط نشطة'), findsOneWidget);
+    expect(find.byKey(const Key('inst-plan-1')), findsOneWidget);
+    expect(find.byKey(const Key('inst-plan-2')), findsOneWidget);
+    expect(find.text('7 من 18'), findsOneWidget);
+    expect(find.byKey(const Key('inst-next-due')), findsOneWidget);
+  });
+
+  testWidgets('a plan that has nothing left is shown as the open state (8.3)',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_page(<InstalmentPlan>[
+      _plan(),
+      _plan(id: 2, name: 'Sympl — ملابس', monthly: 500, count: 6, paid: 6),
+    ]));
+    await tester.pumpAndSettle();
+
+    // الإجمالي من الخطة اللي لسه شغالة بس.
+    expect(find.text('1,250'), findsWidgets);
+    expect(find.text('1 أقساط نشطة'), findsOneWidget);
+    expect(find.byKey(const Key('inst-finished-open')), findsOneWidget);
+  });
+
+  testWidgets('the detail page says the history is an open state when empty (8.6)',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_wrap(PlanDetailPage(
+      plan: _plan(paid: 0),
+      loadPayments: (int id) async => <Map<String, dynamic>>[],
+      onRecordPayment: (int id) async => true,
+      onSetReminder: (int id, bool enabled) async {},
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('inst-detail-no-payments')), findsOneWidget);
+    expect(find.text('سجّل دفعة (1 من 18)'), findsOneWidget);
+  });
+
+  testWidgets('the detail page lists a recorded payment',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_wrap(PlanDetailPage(
+      plan: _plan(paid: 1),
+      loadPayments: (int id) async => <Map<String, dynamic>>[
+        <String, dynamic>{
+          'instalment_index': 1,
+          'paid_at': DateTime(2026, 6, 10).toIso8601String(),
+          'amount': 1250.0,
+        },
+      ],
+      onRecordPayment: (int id) async => true,
+      onSetReminder: (int id, bool enabled) async {},
+    )));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('inst-detail-no-payments')), findsNothing);
+    expect(find.text('1 من 18'), findsOneWidget);
+  });
+
+  testWidgets('add plan: an amount that divides evenly can be saved',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_wrap(AddPlanPage(
+      onSave: (NewPlanRequest request) async {},
+    )));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '22500');
+    await tester.pumpAndSettle();
+
+    expect(find.text('1,875'), findsOneWidget);
+    expect(find.byKey(const Key('inst-add-uneven')), findsNothing);
+    final TextButton save =
+        tester.widget<TextButton>(find.byKey(const Key('inst-add-save')));
+    expect(save.onPressed, isNotNull);
+  });
+
+  testWidgets('add plan: an amount that does not divide evenly cannot be saved',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_wrap(AddPlanPage(
+      onSave: (NewPlanRequest request) async {},
+    )));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '1000');
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('inst-add-uneven')), findsOneWidget);
+    final TextButton save =
+        tester.widget<TextButton>(find.byKey(const Key('inst-add-save')));
+    expect(save.onPressed, isNull);
+  });
+
+  testWidgets('the home card is hidden while there are no plans (8.19)',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_wrap(Scaffold(
+      body: InstalmentsHomeCard(
+        plans: const <InstalmentPlan>[],
+        onTap: () {},
+      ),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inst-home-card')), findsNothing);
+  });
+
+  testWidgets('the home card carries the same totals as the page',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(_wrap(Scaffold(
+      body: InstalmentsHomeCard(plans: <InstalmentPlan>[_plan()], onTap: () {}),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inst-home-card')), findsOneWidget);
+    expect(find.byKey(const Key('inst-home-monthly')), findsOneWidget);
+    expect(find.text('متبقي 13,750 ج.م'), findsOneWidget);
+  });
+}
