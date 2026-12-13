@@ -27,7 +27,18 @@ android {
         applicationId = "com.example.smart_bank_tracker_egypt"
         minSdk = 21
         targetSdk = 34
-        versionCode = flutter.versionCode.toInteger()
+        // رقم البناء مش بيتكتب بإيد ولا في pubspec: بيتحسب من اسم النسخة،
+        // فمستحيل الاتنين يختلفوا. major×10000 + minor×100 + patch،
+        // يعني 1.7.0 = 10700 و 1.7.1 = 10701.
+        def versionParts = flutter.versionName.tokenize('.')
+        if (versionParts.size() != 3) {
+            throw new GradleException(
+                    "version في pubspec.yaml لازم يكون major.minor.patch، جاي: " +
+                            flutter.versionName)
+        }
+        versionCode = versionParts[0].toInteger() * 10000 +
+                versionParts[1].toInteger() * 100 +
+                versionParts[2].toInteger()
         versionName = flutter.versionName
     }
 

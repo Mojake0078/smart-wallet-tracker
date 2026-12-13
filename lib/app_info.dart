@@ -2,6 +2,10 @@
 // بـ`pubspec.yaml` وبـ`CHANGELOG.md`، فمستحيل تفضل قديمة من غير ما الاختبار
 // يمسكها.
 //
+// النسخة هي الاسم الوحيد: `1.7.0`، ومفيش رقم بناء في الاسم. أندرويد لسه
+// محتاج versionCode رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس
+// الاسم (major×10000 + minor×100 + patch)، ومش مكتوب في أي مكان تاني.
+//
 // لكن اللي التطبيق بيعرضه مش الثابت: `loadAppVersion()` بتقرا النسخة من
 // الحزمة نفسها (`PackageInfo`)، يعني من نفس `versionName` اللي في المانيفست.
 // الثابت هو التوقّع، والحزمة هي الحقيقة، والفرق بينهم اختبار بيفشل.
@@ -20,12 +24,9 @@ class AppChange {
   final List<String> lines;
 }
 
-/// نفس `version:` في pubspec.yaml (اللي قبل الـ +).
+/// نفس `version:` في pubspec.yaml بالحرف.
 
 const String kAppVersion = '1.7.0';
-
-/// نفس اللي بعد الـ + في pubspec.yaml.
-const String kAppBuild = '11';
 
 /// النسخة اللي التطبيق بيعرضها فعلاً.
 class AppVersion {
@@ -34,18 +35,19 @@ class AppVersion {
   final String version;
   final String build;
 
-  /// زي ما شاشة «الإصدار» بتكتبها: `1.6.0 (7)`.
-  String get label => '$version ($build)';
+  /// زي ما شاشة «الإصدار» بتكتبها: `1.7.0`. الرقم لوحده، من غير أقواس —
+  /// رقم البناء مش جزء من الاسم اللي بيتعرض.
+  String get label => version;
 
-  /// زي ما سجل الأعطال بيكتبها: `1.6.0+7`.
-  String get packed => '$version+$build';
+  /// زي ما سجل الأعطال بيكتبها: `1.7.0+10700`. السجل بيشيل رقم البناء معاه
+  /// عشان لو نسخة اتبعتت يبقى معروف أي بناء بالظبط، حتى وهو مش في الاسم.
+  String get packed => build.isEmpty ? version : '$version+$build';
 }
 
 AppVersion? _loadedVersion;
 
 /// النسخة المقروءة من الحزمة، أو التوقّع لو الحزمة مش موجودة (اختبار وحدة).
-AppVersion get appVersion =>
-    _loadedVersion ?? const AppVersion(kAppVersion, kAppBuild);
+AppVersion get appVersion => _loadedVersion ?? const AppVersion(kAppVersion, '');
 
 /// بتقرا النسخة من بيانات الحزمة: نفس الرقم اللي في المانيفست، مش ثابت في
 /// الكود. لو المنصة مش موجودة (اختبارات بدون plugin) بنسيب التوقّع.
