@@ -1796,8 +1796,17 @@ class _AddPlanPageState extends State<AddPlanPage> {
   double get _amountValue =>
       double.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0;
 
-  double get _rateValue =>
-      double.tryParse(_rate.text.replaceAll(',', '').trim()) ?? 0;
+  /// النسبة زي ما اتكتبت. الخانة الفاضية مش صفر: الفاضي معناه «مفيش نسبة
+  /// متسجلة»، والصفر نسبة اتكتبت فعلاً ومحسوبة على إنها صفر.
+  double? get _rateEntered {
+    final String raw = _rate.text.replaceAll(',', '').trim();
+    if (raw.isEmpty) return null;
+    return double.tryParse(raw);
+  }
+
+  bool get _rateGiven => _rateEntered != null;
+
+  double get _rateValue => _rateEntered ?? 0;
 
   /// طريقة «المبلغ والفائدة»: الفايدة والإجمالي والقسط وآخر قسط.
   FinancedPlanMath? get _financed =>
@@ -1874,7 +1883,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
       startDate: _first,
       purchasePrice: _total,
       financedAmount: _mode == PlanEntryMode.financed ? _amountValue : null,
-      ratePercent: _mode == PlanEntryMode.financed ? _rateValue : null,
+      ratePercent: _mode == PlanEntryMode.financed ? _rateEntered : null,
     ));
     if (!mounted) return;
     Navigator.of(context).maybePop();
@@ -2200,7 +2209,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                               ),
                             ],
                           ),
-                          if (financed != null) ...<Widget>[
+                          if (financed != null && _rateGiven) ...<Widget>[
                             const SizedBox(height: 6),
                             Row(
                               children: <Widget>[
@@ -2256,6 +2265,14 @@ class _AddPlanPageState extends State<AddPlanPage> {
                           if (financed == null)
                             const Text(
                               'الرسوم والفوايد مش محسوبة — بتتضاف لما البنك يبعتها.',
+                              style: TextStyle(
+                                  fontSize: 10, color: InstTokens.dim),
+                            )
+                          else if (!_rateGiven)
+                            const Text(
+                              'مفيش نسبة متسجلة — الخطة على المبلغ من غير فايدة. '
+                              'اكتب النسبة لو البنك قالها.',
+                              key: Key('inst-add-no-rate'),
                               style: TextStyle(
                                   fontSize: 10, color: InstTokens.dim),
                             )
