@@ -275,7 +275,28 @@ void main() {
     expect((await db.getTransactions()).single['account_id'], account['id']);
   });
 
-  test('credit card uses available credit and ignores cash balance field', () async {
+  // رصيد الكارت هو اللي عليه (مديونية)، مش المتاح. الرسالة اللي بتقول «المتاح»
+  // بتتحوّل لمديونية بس لما الحد الائتماني معروف: المديونية = الحد − المتاح.
+  test('credit card turns available credit into debt when the limit is known',
+      () async {
+    final db = DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+      bankName: 'CIB',
+      accountType: 'credit_card',
+      last4: '4456',
+      initialBalance: 0,
+      creditLimit: 15000,
+    );
+    const sms = 'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
+    expect(await db.processIncomingSms('CIB', sms), isTrue);
+    final account = (await db.getAccounts()).single;
+    // 15000 − 9750 = 5250 مديونية، مش 9750 متاح.
+    expect((account['balance'] as num).toDouble(), 5250);
+  });
+
+  test('credit card without a limit keeps its balance and asks for the limit',
+      () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -287,10 +308,14 @@ void main() {
     const sms = 'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
     expect(await db.processIncomingSms('CIB', sms), isTrue);
     final account = (await db.getAccounts()).single;
-    expect((account['balance'] as num).toDouble(), 9750);
+    // مفيش حد معروف: المتاح مايتكتبش مكان المديونية، والرصيد بيفضل زي ما هو.
+    expect((account['balance'] as num).toDouble(), 10000);
+    expect(account['credit_limit'], isNull,
+        reason: 'الكارت بيتعلّم إنه محتاج حده بالحد الفاضي');
   });
 
-  test('credit card refund increases available credit when limit is absent', () async {
+  test('credit card refund lowers the debt when no available figure arrives',
+      () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -302,7 +327,8 @@ void main() {
     const sms = 'Refund of EGP250.00 to your credit card ending with 4456';
     expect(await db.processIncomingSms('CIB', sms), isTrue);
     final account = (await db.getAccounts()).single;
-    expect((account['balance'] as num).toDouble(), 5250);
+    // الاسترداد بيقلّل اللي على الكارت: 5000 − 250.
+    expect((account['balance'] as num).toDouble(), 4750);
   });
 
   test('stale debit balance in SMS is ignored', () async {
