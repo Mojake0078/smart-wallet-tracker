@@ -28,4 +28,23 @@ void main() {
     expect(bankNumberFor('16664'), isNull);
     expect(bankNumberFor('VO'), isNull);
   });
+
+  test('مرسل مالوش بنك بياخد أول حرف من كل كلمة، مش حرفين مقطوعين', () {
+    // «MO» و«PA» كانوا بيبانوا كاسم مقطوع على صفوف المحاكاة.
+    expect(bankMarkLetters('MOB-WALLET'), 'MW');
+    expect(bankMarkLetters('PAY-SERVICE'), 'PS');
+    expect(bankMarkLetters('CARD-ALERT'), 'CA');
+    expect(bankMarkLetters('ATM-NOTIFY'), 'AN');
+  });
+
+  test('كلمة واحدة من غير بنك: أول حرف واحد', () {
+    expect(bankMarkLetters('BANK'), 'B');
+    expect(bankMarkLetters('NILEBANK'), 'N');
+  });
+
+  test('البنك المعروف بيفضل بعلامته زي ما هي', () {
+    expect(bankMarkLetters('CIB'), 'CIB');
+    expect(bankMarkLetters('EG-BANK'), 'EGB');
+    expect(bankMarkLetters('NBE'), 'NBE');
+  });
 }
