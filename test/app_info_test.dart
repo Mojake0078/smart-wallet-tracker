@@ -83,7 +83,9 @@ void main() {
         reason: 'رقم البناء ممنوع يجي من pubspec: مفيش flutter.versionCode');
     expect(gradle, contains('versionName.tokenize'),
         reason: 'build.gradle لازم يحسب versionCode من اسم النسخة');
-    expect(gradle, contains('* 10000'),
-        reason: 'القاعدة major×10000 + minor×100 + patch');
+    expect(gradle, contains('* 1000000'),
+        reason: 'القاعدة major×1000000 + minor×1000 + patch');
+    expect(gradle.contains('* 10000 '), isFalse,
+        reason: 'المسافة الضيقة (×100) بتخلي 1.7.100 نفس رقم 1.8.0');
   });
 }

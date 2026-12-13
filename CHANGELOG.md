@@ -9,9 +9,10 @@ present in that build: any major moves the first number, otherwise any minor
 moves the middle one, otherwise only the last number moves. The name is the
 version alone, `1.7.0`, with no build number in brackets. Android still needs an
 integer `versionCode`, so it is computed from that name in
-`android/app/build.gradle`: major × 10000 + minor × 100 + patch, which makes
-1.7.0 → 10700 and 1.7.1 → 10701. It is never typed in a second place, so the two
-cannot drift. Sections below that were published before this rule keep the name
+`android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes
+1.7.0 → 1007000 and 1.7.1 → 1007001. The spacing is 1000 rather than 100 so a
+long patch series (1.7.15, 1.7.99) can never collide with the next minor. It is
+never typed in a second place, so the two cannot drift. Sections below that were published before this rule keep the name
 they were published under.
 
 Bullets marked **internal** are not user-facing and do not move the number.
