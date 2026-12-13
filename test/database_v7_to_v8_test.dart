@@ -36,23 +36,6 @@ void main() {
     // قبل ما يقيس أي حاجة. النسخة 7 الحقيقية مش فيها الأعمدة دي.
     final Database db = await svc.database;
     expect(await db.getVersion(), 12);
-    await db.execute('DROP TABLE sms_review_queue');
-    await db.execute('DROP TRIGGER simulator_transaction_linked');
-    await db.execute('DROP TRIGGER simulator_transaction_deleted');
-    await db.execute('DROP TABLE simulator_transactions');
-    await db.execute('DROP TABLE merchant_rules');
-    for (final String column in <String>[
-      'category_rule',
-      'account_tail',
-      'counterparty',
-      'reference',
-    ]) {
-      await db.execute('ALTER TABLE transactions DROP COLUMN $column');
-    }
-    await db.execute('ALTER TABLE accounts DROP COLUMN wallet_number');
-    await db.rawQuery('PRAGMA user_version = 7');
-    expect(await db.getVersion(), 7,
-        reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل');
 
     // 2) صفوف وأرصدة معروفة قبل الترقية، مكتوبة من مسار التطبيق نفسه.
     await svc.addAccount(
@@ -78,13 +61,10 @@ void main() {
       isTrue,
     );
 
-
+    // 3) الصفوف والأرصدة اللي المفروض تعدّي الترقية زي ما هي، مقروءة من
+    // مسار التطبيق نفسه وهو لسه على السكيما الكاملة.
     final List<Map<String, dynamic>> accountsBefore = await svc.getAccounts();
     final List<Map<String, dynamic>> txsBefore = await svc.getTransactions();
-    final List<String> txColumnsBefore =
-        columnsOf(await db.rawQuery('PRAGMA table_info(transactions)'));
-    final List<String> accountColumnsBefore =
-        columnsOf(await db.rawQuery('PRAGMA table_info(accounts)'));
     expect(accountsBefore, hasLength(2));
     expect(txsBefore, hasLength(2));
     final Map<int, double> balancesBefore = <int, double>{
@@ -95,7 +75,32 @@ void main() {
     // 18,450.00 − 2,500.00: الخصم بينقص الرصيد (نفس اللي بيحصل على الشاشة).
     expect(balancesBefore.values, contains(15950.0));
 
-    // 3) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
+    // 4) الملف يتقرّد لسكيما 7 قبل ما يتقفل: نشيل الجداول والأعمدة اللي
+    // اتضافت بعد 7. لازم يحصل بعد ما الصفوف اتكتبت، لأن مسار الكتابة في
+    // التطبيق بيكتب wallet_number وهو لسه مش موجود في ملف 7.
+    await db.execute('DROP TABLE sms_review_queue');
+    await db.execute('DROP TRIGGER simulator_transaction_linked');
+    await db.execute('DROP TRIGGER simulator_transaction_deleted');
+    await db.execute('DROP TABLE simulator_transactions');
+    await db.execute('DROP TABLE merchant_rules');
+    for (final String column in <String>[
+      'category_rule',
+      'account_tail',
+      'counterparty',
+      'reference',
+    ]) {
+      await db.execute('ALTER TABLE transactions DROP COLUMN $column');
+    }
+    await db.execute('ALTER TABLE accounts DROP COLUMN wallet_number');
+    await db.rawQuery('PRAGMA user_version = 7');
+    expect(await db.getVersion(), 7,
+        reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل');
+    final List<String> txColumnsBefore =
+        columnsOf(await db.rawQuery('PRAGMA table_info(transactions)'));
+    final List<String> accountColumnsBefore =
+        columnsOf(await db.rawQuery('PRAGMA table_info(accounts)'));
+
+    // 5) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
     final Database upgraded = await svc.database;
     expect(await upgraded.getVersion(), 12);

@@ -2828,8 +2828,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// timer while it waits.
   Future<void> _importQueuedSms() async {
     if (!mounted) return;
-    await _drainNativeSmsInbox();
-    if (mounted) await _refreshData();
+    final int imported = await _drainNativeSmsInbox();
+    // مفيش رسالة جديدة؟ مفيش داعي نبني الشاشة من جديد. التحديث الكامل كل ٥
+    // ثواني كان بيرجّع قايمة المعاملات لأول صفحة، وبيزنق قاعدة البيانات على
+    // حساب قراءة التحليلات اللي المستخدم واقف عليها، وبيسب قراءة شغّالة
+    // وقت ما الشجرة بتتمسح.
+    if (imported > 0 && mounted) await _refreshData();
   }
 
   /// One tick every five seconds, and never a second one on top of a run that
