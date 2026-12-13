@@ -183,11 +183,12 @@ void main() {
           accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '3091');
       final Map<String, dynamic> other =
           accounts.firstWhere((Map<String, dynamic> a) => a['last4'] == '1234');
-      // الرصيد بيتحرك على صاحب 3091. المبلغ النهائي بيحكمه منطق الرصيد في
-      // التطبيق (الرسالة بتقول المتاح 4,750)، فالمهم هنا إنه اتحرك على الحساب
-      // الصح، مش الرقم بعينه.
-      expect((right['balance'] as num).toDouble(), isNot(48759.50),
-          reason: 'الرصيد بيتحرك على صاحب 3091');
+      // المهم هنا إن المعاملة اتربطت بصاحب 3091 مش بغيره. الرصيد نفسه مابيتحركش
+      // على الكارت: الرسالة بتقول «المتاح» بس، والكارت مالهوش حد مسجّل، فمفيش
+      // رقم صح يتحسب منه، والتطبيق بيسيب الرصيد زي ما هو بدل ما يكتب المتاح
+      // مكان المديونية.
+      expect((right['balance'] as num).toDouble(), 48759.50,
+          reason: 'كارت من غير حد: المتاح مايتكتبش في الرصيد');
       expect((other['balance'] as num).toDouble(), 1000.00,
           reason: 'حساب 1234 مايتلمسش');
       final Map<String, dynamic> tx = (await db.getTransactions()).single;

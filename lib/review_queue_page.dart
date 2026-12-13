@@ -23,6 +23,7 @@ class ReviewTransactionDraft {
     required this.category,
     required this.date,
     this.accountId,
+    this.accountIds = const <int>[],
   });
 
   final int reviewId;
@@ -32,6 +33,10 @@ class ReviewTransactionDraft {
   final String category;
   final DateTime date;
   final int? accountId;
+
+  /// الحسابات اللي المستخدم اختارها للرسالة دي. واحد أو أكتر: الرسالة اللي
+  /// بتطابق أكتر من حساب بيقرر هو، والمبلغ بيتطبّق على كل حساب اختاره.
+  final List<int> accountIds;
 }
 
 class ReviewQueuePage extends StatefulWidget {
@@ -40,13 +45,25 @@ class ReviewQueuePage extends StatefulWidget {
     required this.load,
     required this.dismiss,
     required this.createTransaction,
+    required this.createTransactionOnAccounts,
     required this.loadAccounts,
+    required this.matchAccounts,
   });
 
   final Future<List<ReviewMessage>> Function() load;
   final Future<void> Function(int id, String reason) dismiss;
   final Future<int> Function(ReviewTransactionDraft draft) createTransaction;
+
+  /// نفس التسجيل لكن على كل حساب اختاره المستخدم. بيرجع عدد الصفوف اللي
+  /// اتسجلت.
+  final Future<int> Function(ReviewTransactionDraft draft)
+      createTransactionOnAccounts;
   final Future<List<Map<String, dynamic>>> Function() loadAccounts;
+
+  /// الحسابات اللي الرسالة دي بتطابقها. لو أكتر من واحد، الشاشة بتعرضهم
+  /// كلهم باختيار متعدد بدل ما تختار لوحدها.
+  final Future<List<Map<String, dynamic>>> Function(
+      String sender, String body) matchAccounts;
 
   @override
   State<ReviewQueuePage> createState() => _ReviewQueuePageState();
@@ -148,6 +165,14 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
     }
     if (!mounted) return;
 
+    List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[];
+    try {
+      candidates = await widget.matchAccounts(message.sender, message.body);
+    } catch (_) {
+      candidates = <Map<String, dynamic>>[];
+    }
+    if (!mounted) return;
+
     final ReviewTransactionDraft? draft =
         await showDialog<ReviewTransactionDraft>(
       context: context,
@@ -155,16 +180,26 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
         message: message,
         prefill: prefill,
         accounts: accounts,
+        candidates: candidates,
         accountLabel: _accountLabel,
       ),
     );
     if (draft == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await widget.createTransaction(draft);
-      if (!mounted) return;
-      _refresh();
-      _notify('المعاملة اتسجلت.');
+      if (draft.accountIds.length > 1) {
+        final int rows = await widget.createTransactionOnAccounts(draft);
+        if (!mounted) return;
+        _refresh();
+        _notify(rows > 1
+            ? 'الرسالة اتسجلت على $rows حسابات.'
+            : 'المعاملة اتسجلت.');
+      } else {
+        await widget.createTransaction(draft);
+        if (!mounted) return;
+        _refresh();
+        _notify('المعاملة اتسجلت.');
+      }
     } catch (_) {
       if (mounted) _notify('التسجيل ماكملش. جرّب تاني.');
     } finally {
@@ -293,12 +328,16 @@ class _ReviewDraftDialog extends StatefulWidget {
     required this.message,
     required this.prefill,
     required this.accounts,
+    required this.candidates,
     required this.accountLabel,
   });
 
   final ReviewMessage message;
   final ReviewPrefill prefill;
   final List<Map<String, dynamic>> accounts;
+
+  /// الحسابات اللي الرسالة بتطابقها. اتنين أو أكتر معناها اختيار متعدد.
+  final List<Map<String, dynamic>> candidates;
   final String Function(Map<String, dynamic> account) accountLabel;
 
   @override
@@ -319,6 +358,9 @@ class _ReviewDraftDialogState extends State<_ReviewDraftDialog> {
   late String _type = widget.prefill.type ?? 'debit';
   late DateTime _date = widget.prefill.date ?? DateTime.now();
   late int? _accountId = _initialAccount();
+  late final Set<int> _selected = <int>{
+    if (_accountId != null) _accountId!,
+  };
   late String _category = _defaultCategory(_type);
   String? _error;
 
@@ -329,6 +371,82 @@ class _ReviewDraftDialogState extends State<_ReviewDraftDialog> {
       if ('${account['last4']}'.trim() == last4) return account['id'] as int;
     }
     return null;
+  }
+
+  double? _currentAmount() {
+    final String raw = _amount.text.replaceAll(RegExp(r'[,،\s]'), '').trim();
+    final double? value = double.tryParse(raw);
+    return value != null && value > 0 ? value : null;
+  }
+
+  /// اللي هيحصل لكل حساب اختاره، بلغته: مخصوم منه أو مضاف له.
+  String _effectText(double? amount) {
+    if (amount == null) return 'اكتب المبلغ عشان تشوف اللي هيحصل';
+    final String money = formatMoney(amount);
+    switch (_type) {
+      case 'credit':
+        return 'هيتضاف له $money';
+      case 'transfer':
+        return 'مش هيتحرك رصيده';
+      default:
+        return 'هيتخصم منه $money';
+    }
+  }
+
+  /// الحسابات اللي الرسالة بتطابقها، باختيار متعدد. المستخدم هو اللي بيقرر،
+  /// وجنب كل حساب اللي هيحصل له، وقبل ما يأكد بيشوف إن اختيار اتنين معناه إن
+  /// المبلغ هيتحسب مرتين في إجمالي الشهر.
+  Widget _multiAccountSection({double? amount}) {
+    final double? total = amount == null ? null : amount * _selected.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          'الحسابات اللي الرسالة بتطابقها',
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.secondaryText(context),
+          ),
+        ),
+        for (final Map<String, dynamic> account in widget.candidates)
+          CheckboxListTile(
+            key: Key('review-account-${account['id']}'),
+            value: _selected.contains(account['id'] as int),
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(widget.accountLabel(account),
+                overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
+            subtitle: Text(_effectText(amount),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.secondaryText(context),
+                )),
+            onChanged: (bool? checked) => setState(() {
+              final int id = account['id'] as int;
+              if (checked ?? false) {
+                _selected.add(id);
+              } else {
+                _selected.remove(id);
+              }
+              _accountId = _selected.isEmpty ? null : _selected.first;
+            }),
+          ),
+        if (_selected.length > 1 && total != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2, bottom: 8),
+            child: Text(
+              'المبلغ هيتحسب ${_selected.length} مرات في إجمالي الشهر: ${formatMoney(total)}.',
+              key: const Key('review-multi-warning'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: AppColors.debit(context),
+              ),
+            ),
+          ),
+      ],
+    );
   }
 
   String _defaultCategory(String type) {
@@ -382,6 +500,7 @@ class _ReviewDraftDialogState extends State<_ReviewDraftDialog> {
       category: _category,
       date: _date,
       accountId: _accountId,
+      accountIds: _selected.toList(),
     ));
   }
 
@@ -455,23 +574,31 @@ class _ReviewDraftDialogState extends State<_ReviewDraftDialog> {
                 trailing: const Icon(Icons.calendar_today, size: 18),
                 onTap: _pickDate,
               ),
-              DropdownButtonFormField<int?>(
-                key: const Key('review-account'),
-                isExpanded: true,
-                value: _accountId,
-                decoration: const InputDecoration(labelText: 'الحساب'),
-                items: <DropdownMenuItem<int?>>[
-                  const DropdownMenuItem<int?>(
-                      value: null, child: Text('من غير حساب')),
-                  for (final Map<String, dynamic> account in widget.accounts)
-                    DropdownMenuItem<int?>(
-                      value: account['id'] as int,
-                      child: Text(widget.accountLabel(account),
-                          overflow: TextOverflow.ellipsis),
-                    ),
-                ],
-                onChanged: (int? value) => setState(() => _accountId = value),
-              ),
+              if (widget.candidates.length >= 2)
+                _multiAccountSection(amount: _currentAmount())
+              else
+                DropdownButtonFormField<int?>(
+                  key: const Key('review-account'),
+                  isExpanded: true,
+                  value: _accountId,
+                  decoration: const InputDecoration(labelText: 'الحساب'),
+                  items: <DropdownMenuItem<int?>>[
+                    const DropdownMenuItem<int?>(
+                        value: null, child: Text('من غير حساب')),
+                    for (final Map<String, dynamic> account in widget.accounts)
+                      DropdownMenuItem<int?>(
+                        value: account['id'] as int,
+                        child: Text(widget.accountLabel(account),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (int? value) => setState(() {
+                    _accountId = value;
+                    _selected
+                      ..clear()
+                      ..addAll(value == null ? <int>[] : <int>[value]);
+                  }),
+                ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 key: const Key('review-category'),

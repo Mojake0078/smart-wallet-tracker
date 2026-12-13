@@ -22,7 +22,36 @@ class BankEntry {
   /// Two or three letters the square shows when the logo is too wide to read.
   /// Taken from the bank's own short code where it has one that fits.
   final String monogram;
+
+  /// الكود اللاتيني اللي البنك بيكتبه في اللوجو بتاعه — «ENBD» مش «ENB».
+  /// ده اللي بيتطبع جنب الاسم العربي في الخانة، لأن المستخدم بيعرف بنكه
+  /// بالكود اللي شايفه في اللوجو. المونوجرام فضل زي ما هو: ٢-٣ حروف للمربع.
+  /// المحافظ ماركات مش بنوك ومالهاش كود على سجل البنك المركزي، فمابتطبعش كود
+  /// جنب الاسم. البنوك بتطبع الكود اللي بيكتبه البنك نفسه.
+  String get code => number >= 101 ? '' : (_kBankCodes[number] ?? monogram);
 }
+
+/// الأكواد اللي المونوجرام مش بيعبّر عنها. كل واحد منهم مقروء من لوجو البنك
+/// نفسه في `assets/logos/bank-NN.png` — مش تخمين. البنوك اللي مكتوب عندها
+/// الكود في اللوجو ومطابق للمونوجرام مش محتاجة سطر هنا.
+const Map<int, String> _kBankCodes = <int, String>{
+  3: 'EALB',
+  12: 'SAIB', // EALB — EGPTIAN ARAB LAND BANK في اللوجو
+  8: 'ALEXBANK', // اللوجو في الريبو غلط (Intesa Sanpaolo) — الكود من براند البنك
+  9: 'MIDBANK', // مفيش لوجو في الريبو؛ البنك بيكتب MIDBANK
+  14: 'ENBD', // Emirates NBD
+  19: 'FABMISR', // FABMISR — علامة first الحمرا بس في اللوجو
+  23: 'ALBARAKA',
+  25: 'ADIB',
+  26: 'ADCB',
+  28: 'AAIB', // alBaraka Bank
+  29: 'HSBC',
+  31: 'EBANK', // E Bank — البنك المصري لتنمية الصادرات
+  33: 'CITI',
+  34: 'ARAB BANK',
+  35: 'MASHREQ',
+  37: 'ONEBANK',
+};
 
 const List<BankEntry> kEgyptBanks = <BankEntry>[
   BankEntry(1, <String>['BANQUE MISR', 'BANQUEMISR', 'BM'], 'بنك مصر', 'BM'),
@@ -52,7 +81,7 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
   BankEntry(11, <String>['ATTIJARIWAFA', 'ATTIJARI WAFA BANK'], 'التجاري وفا بنك إيجيبت', 'AWB'),
   BankEntry(12, <String>['SOCIETE ARABE INTERNATIONALE DE BANQUE', 'SAIB'], 'بنك الشركة المصرفية العربية الدولية', 'SAI'),
   BankEntry(13, <String>['CREDIT AGRICOLE'], 'بنك كريدي أجريكول - مصر', 'CA'),
-  BankEntry(14, <String>['EMIRATES NBD'], 'بنك الإمارات دبي الوطني', 'ENB'),
+  BankEntry(14, <String>['EMIRATES NBD', 'ENBD', 'EMIRATESNBD'], 'بنك الإمارات دبي الوطني', 'ENB'),
   BankEntry(15, <String>['SUEZ CANAL BANK'], 'بنك قناة السويس', 'SCB'),
   BankEntry(16, <String>['QATAR NATIONAL BANK', 'QNB'], 'بنك قطر الوطني', 'QNB'),
   BankEntry(17, <String>['BANK NXT', 'NXT'], 'بنك نكست التجاري', 'NXT'),

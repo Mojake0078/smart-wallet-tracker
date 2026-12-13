@@ -11,11 +11,16 @@ class AccountSyncAccount {
     required this.delta,
     required this.transactionNet,
     required this.links,
+    this.tails = const <String>[],
   });
 
   final int id;
   final String name;
   final String last4;
+
+  /// كل كتابات الحساب اللي المطابقة بتستخدمها، مش `last4` بس. بترجع في
+  /// الإيصال كمان عشان التراجع يعرف الحساب ده كان بيتطابق بأي كتابة.
+  final List<String> tails;
   final bool isCreditCard;
   final double balance;
   final double delta;
@@ -24,8 +29,17 @@ class AccountSyncAccount {
   final int links;
 
   double get proposedBalance => balance + delta;
-  List<Object> get snapshot =>
-      [id, name, last4, isCreditCard, balance, delta, transactionNet, links];
+  List<Object> get snapshot => [
+        id,
+        name,
+        last4,
+        isCreditCard,
+        balance,
+        delta,
+        transactionNet,
+        links,
+        tails,
+      ];
 }
 
 class AccountSyncPreview {

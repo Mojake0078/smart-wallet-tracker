@@ -46,11 +46,17 @@ String normalizeLast4(String raw) {
 /// هل القيمة صالحة كآخر 4 بعد التوحيد؟
 bool isValidLast4(String raw) => normalizeLast4(raw).length == 4;
 
-/// قناع رقم الحساب: X أو * أو • بتتكرر، أو ثلاث نقط أو أكتر.
+/// قناع رقم الحساب: X أو * أو • بتتكرر، أو واحدة في أول الكلمة وراها رقم،
+/// أو ثلاث نقط أو أكتر.
 ///
 /// النقط اتحدّت بثلاثة مش اتنين عن قصد: نقطتين في نص عادي («..») مش قناع،
 /// ولو حسبناها قناع كنا هنضيّع آخر أربعة حقيقي في رسالة سليمة.
-final RegExp _maskRun = RegExp(r'(?:[Xx*•]{2,}|\.{3,})');
+///
+/// والقناع الواحد («x007») مقبول لما يكون في أول الكلمة وراه رقم على طول:
+/// البنوك بتكتب الحساب كده، ومن غير الحالة دي الرسالة دي مالهاش آخر أربعة
+/// خالص. الشرط (مش جوّه كلمة ولا قبل حرف) عشان «tax» و«extra» ما يبقوش قناع.
+final RegExp _maskRun =
+    RegExp(r'(?:[Xx*•]{2,}|(?<![A-Za-z0-9])[Xx*•](?=\d)|\.{3,})');
 
 /// هل في النص قناع؟ لو فيه، الأرقام اللي بعد القناع هي اللي بتحكم، مش أي أرقام
 /// تانية في الرسالة.
@@ -65,15 +71,20 @@ bool hasMaskedTail(String text) => _maskRun.hasMatch(text);
 ///
 /// المسافة والشرطة بين القناع والأرقام مقبولين، لأن البنوك بتكتب «XXX-4456».
 String? maskedTailLast4(String text) {
-  final Iterable<RegExpMatch> runs = _maskRun.allMatches(text);
+  final List<RegExpMatch> runs = _maskRun.allMatches(text).toList();
   if (runs.isEmpty) return null;
-  final String after = text.substring(runs.last.end);
-  final RegExpMatch? tail =
-      RegExp(r'^\s*[-–—]?\s*(\d{3,4})(?!\d)').firstMatch(after);
-  if (tail == null) return null;
-  final String digits = tail.group(1)!;
-  // تلات أرقام ورا القناع معناها إن أول خانة من الأربع نفسها مقنّعة:
-  // «XXX675» آخر أربع خانات فيها هي «X675». الخانة المقنّعة بتفضل ظاهرة
-  // في العرض، والمطابقة بتستخدم الأرقام الظاهرة بس.
-  return digits.length == 4 ? digits : 'X$digits';
+  // من الآخر للأول: القناع اللي وراه أرقام هو المقصود. قناع زيادة في آخر
+  // الرسالة («... 4456 x») ما بيلغيش الرقم اللي قبله.
+  for (final RegExpMatch run in runs.reversed) {
+    final String after = text.substring(run.end);
+    final RegExpMatch? tail =
+        RegExp(r'^\s*[-–—]?\s*(\d{3,4})(?!\d)').firstMatch(after);
+    if (tail == null) continue;
+    final String digits = tail.group(1)!;
+    // تلات أرقام ورا القناع معناها إن أول خانة من الأربع نفسها مقنّعة:
+    // «XXX675» آخر أربع خانات فيها هي «X675». الخانة المقنّعة بتفضل ظاهرة
+    // في العرض، والمطابقة بتستخدم الأرقام الظاهرة بس.
+    return digits.length == 4 ? digits : 'X$digits';
+  }
+  return null;
 }
