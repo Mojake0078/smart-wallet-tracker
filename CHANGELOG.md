@@ -6,9 +6,13 @@ All notable changes to this app, newest first.
 a big change in shape or in how the app works, **minor** is a new feature or a
 behaviour change, **patch** is a fix only. The version follows the highest class
 present in that build: any major moves the first number, otherwise any minor
-moves the middle one, otherwise only the last number moves. The build number in
-brackets goes up by one on every build regardless, and never resets. So the
-version and the build are always written together, as `1.2.0 (3)`.
+moves the middle one, otherwise only the last number moves. The name is the
+version alone, `1.7.0`, with no build number in brackets. Android still needs an
+integer `versionCode`, so it is computed from that name in
+`android/app/build.gradle`: major × 10000 + minor × 100 + patch, which makes
+1.7.0 → 10700 and 1.7.1 → 10701. It is never typed in a second place, so the two
+cannot drift. Sections below that were published before this rule keep the name
+they were published under.
 
 Bullets marked **internal** are not user-facing and do not move the number.
 
@@ -16,8 +20,6 @@ The git tags were published before this rule existed and keep their old names;
 each entry names its tag on the commits line.
 
 ## [1.7.0] - 2026-12-14
-
-**1.7.0 (11)**
 
 - صفحة «خطة جديدة» بقى فيها طريقتين: «القسط والعدد» تكتب القسط والشهور والإجمالي بيتحسب بالضرب، أو «المبلغ والفائدة» تكتب المبلغ والنسبة والتطبيق يحسب الفايدة والإجمالي والقسط. مفيش قسمة في أي مكان.
 - الفايدة مرة واحدة على المبلغ كله، والقسط بيتقرّب للقرش، وآخر قسط بياخد فرق القرش عشان مجموع الأقساط يساوي الإجمالي بالظبط — والسطر ده مكتوب على الشاشة.
