@@ -9,6 +9,7 @@
 // is shown as «مش مقروء» instead of a guess.
 import 'package:flutter/material.dart';
 
+import 'bank_logo.dart';
 import 'message_text.dart';
 import 'money_format.dart';
 
@@ -31,6 +32,8 @@ class TransactionCardData {
     this.last4,
     this.noAccountNumber = false,
     this.availableLimit,
+    this.bankNumber,
+    this.isCreditCard = false,
     this.rawText = '',
   });
 
@@ -46,6 +49,14 @@ class TransactionCardData {
   /// مفيش حاجة اتقريت غلط، الرسالة ما ذكرتش رقم من الأصل.
   final bool noAccountNumber;
   final double? availableLimit;
+
+  /// رقم البنك في سجل البنك المركزي، لما نعرفه. بيجيب اللوجو الحقيقي في خانة
+  /// المرسل؛ من غيره الخانة بتفضل الحروف زي ما كانت.
+  final int? bankNumber;
+
+  /// كارت ائتمان: الرقم اللي تحت اسمه «الحد الائتماني المتاح». على حساب جاري
+  /// أو محفظة نفس الرقم رصيد فعلاً، والاسم لازم يفضل «الرصيد المتاح».
+  final bool isCreditCard;
 
   /// The message exactly as the bank sent it, kept so the user can check the
   /// card against the SMS.
@@ -90,17 +101,30 @@ class TransactionCard extends StatelessWidget {
           // sender line: the bank the SMS came from, and the time it arrived
           Row(
             children: <Widget>[
+              // اللوجو بصورته على بلاطة بلون البنك، والهامش جوه البلاطة. البنك
+              // اللي مالوش لوجو في السجل بيرجع للحروف، فالمكان مايفضلش فاضي.
               Container(
-                padding: EdgeInsets.symmetric(horizontal: _u(1.6), vertical: _u(0.6)),
+                padding: EdgeInsets.all(_u(0.8)),
                 decoration: BoxDecoration(
                   color: data.bankTheme.primary,
                   borderRadius: BorderRadius.circular(_u(1.2)),
                 ),
-                child: Text(data.bankTheme.logoLetters,
-                    style: TextStyle(
-                        color: data.bankTheme.textPrimary,
-                        fontSize: _u(2.6),
-                        fontWeight: FontWeight.w800)),
+                child: data.bankNumber == null
+                    ? Padding(
+                        padding: EdgeInsets.symmetric(
+                            horizontal: _u(0.8), vertical: _u(0.2)),
+                        child: Text(data.bankTheme.logoLetters,
+                            style: TextStyle(
+                                color: data.bankTheme.textPrimary,
+                                fontSize: _u(2.6),
+                                fontWeight: FontWeight.w800)),
+                      )
+                    : BankLogo(
+                        number: data.bankNumber!,
+                        height: _u(5.6),
+                        fallbackLetters: data.bankTheme.logoLetters,
+                        fallbackColor: data.bankTheme.primary,
+                      ),
               ),
               SizedBox(width: _u(1.6)),
               Expanded(
@@ -156,7 +180,10 @@ class TransactionCard extends StatelessWidget {
                       ? '•••• ${data.last4}'
                       : data.last4!)),
           if (data.availableLimit != null)
-            _fact('الرصيد المتاح', formatMoney(data.availableLimit!), money: true),
+            _fact(
+                data.isCreditCard ? 'الحد الائتماني المتاح' : 'الرصيد المتاح',
+                formatMoney(data.availableLimit!),
+                money: true),
           if (data.rawText.isNotEmpty) ...<Widget>[
             SizedBox(height: _u(1.6)),
             Divider(color: const Color(0xFF2C3639), height: _u(1.2)),
@@ -166,6 +193,9 @@ class TransactionCard extends StatelessWidget {
             SizedBox(height: _u(0.8)),
             MessageBodyText(data.rawText,
                 key: const Key('tx-raw'),
+                // أربع سطور وبس، والباقي بنقط.
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                     color: const Color(0xFFB9C1C6), fontSize: _u(2.35), height: 1.35)),
           ],
