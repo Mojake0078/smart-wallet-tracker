@@ -28,6 +28,7 @@ import 'contact_screen.dart';
 import 'crash_log_screen.dart';
 import 'crash_log.dart';
 import 'inbox_backlog.dart';
+import 'message_text.dart';
 import 'inbox_poll.dart';
 import 'last4.dart';
 import 'legacy_title.dart';
@@ -4296,7 +4297,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
                           title: Text(item['label']!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                          subtitle: Text(item['sms']!, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11)),
+                          subtitle: MessageBodyText(item['sms']!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11)),
                           trailing: const Icon(Icons.send, color: Color(0xFF10B981), size: 20),
                           onTap: () async {
                             bool saved = await DatabaseService.instance._simulateSms(
