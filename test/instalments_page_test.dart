@@ -153,6 +153,55 @@ void main() {
     expect(save.onPressed, isNotNull);
   });
 
+  testWidgets('add plan: an empty rate is «مفيش نسبة»، مش ٠٪',
+      (WidgetTester tester) async {
+    NewPlanRequest? saved;
+    await tester.pumpWidget(_wrap(AddPlanPage(
+      onSave: (NewPlanRequest request) async => saved = request,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inst-mode-financed')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '10000');
+    await tester.pumpAndSettle();
+
+    // الخانة فاضية: مفيش سطر فايدة، والتطبيق بيقول إن مفيش نسبة متسجلة.
+    expect(find.byKey(const Key('inst-add-interest')), findsNothing);
+    expect(find.byKey(const Key('inst-add-no-rate')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('inst-add-save')));
+    await tester.pumpAndSettle();
+    expect(saved, isNotNull);
+    expect(saved!.ratePercent, isNull);
+    expect(saved!.purchasePrice, 10000.0);
+    expect(saved!.monthlyAmount, 833.33);
+  });
+
+  testWidgets('add plan: a typed 0% is a rate and it is saved as 0',
+      (WidgetTester tester) async {
+    NewPlanRequest? saved;
+    await tester.pumpWidget(_wrap(AddPlanPage(
+      onSave: (NewPlanRequest request) async => saved = request,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inst-mode-financed')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('inst-add-amount')), '10000');
+    await tester.enterText(find.byKey(const Key('inst-add-rate')), '0');
+    await tester.pumpAndSettle();
+
+    // الصفر نسبة مكتوبة: سطر الفايدة بيظهر بصفر، والإجمالي = المبلغ.
+    expect(find.byKey(const Key('inst-add-interest')), findsOneWidget);
+    expect(find.byKey(const Key('inst-add-no-rate')), findsNothing);
+
+    await tester.tap(find.byKey(const Key('inst-add-save')));
+    await tester.pumpAndSettle();
+    expect(saved, isNotNull);
+    expect(saved!.ratePercent, 0.0);
+    expect(saved!.purchasePrice, 10000.0);
+    expect(saved!.monthlyAmount, 833.33);
+  });
+
   testWidgets('the home card is hidden while there are no plans (8.19)',
       (WidgetTester tester) async {
     await tester.pumpWidget(_wrap(Scaffold(
