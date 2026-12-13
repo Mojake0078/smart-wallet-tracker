@@ -85,10 +85,11 @@ void main() {
       _plan(id: 1, monthly: 1250, count: 18, paid: 7),
       _plan(id: 2, monthly: 2000, count: 12, paid: 3, colorIndex: 1),
       _plan(id: 3, monthly: 1200, count: 6, paid: 3, colorIndex: 2),
-      _plan(id: 4, monthly: 900, count: 5, paid: 2, colorIndex: 0),
+      _plan(id: 4, monthly: 900, count: 8, paid: 2, colorIndex: 0),
     ]);
     expect(t.monthlySum, 5350.0);
-    expect(t.forecastMonthly, 4450.0);
+    // أقرب خطة تخلص هي رقم ٣ (٣ أقساط فاضلة)، فالـ١٢٠٠ بتخرج من الإجمالي.
+    expect(t.forecastMonthly, 4150.0);
     expect(t.forecastMonths, 3);
   });
 
