@@ -79,14 +79,17 @@ void main() {
     // بإيد في مكان تاني (أو من flutter.versionCode اللي بيقرا +N من
     // pubspec) الاختبار ده بيمسكه.
     final String gradle = File('android/app/build.gradle').readAsStringSync();
-    expect(gradle.contains('flutter.versionCode'), isFalse,
-        reason: 'رقم البناء ممنوع يجي من pubspec: مفيش flutter.versionCode');
-    // flutter.versionName بتبقى "1.0" لما gradlew يتشغّل لوحده (اختبارات
-    // الـunit)، فالنسخة بتتقرا من pubspec.yaml نفسه.
-    expect(gradle.contains('flutter.versionName'), isFalse,
-        reason: 'flutter.versionName مش موثوقة بره flutter build');
-    expect(gradle, contains('pubspec.yaml'),
-        reason: 'build.gradle لازم يقرا النسخة من pubspec.yaml');
+    // بنقارن سطور الإسناد نفسها مش كلمة `flutter.versionName` في أي مكان:
+    // الاسم ده مذكور في تعليق بيشرح ليه مش مستخدم، والقارئ النصّي مش فاهم
+    // الفرق بين تعليق وكود.
+    expect(gradle.contains('versionCode = flutter.versionCode'), isFalse,
+        reason: 'رقم البناء ممنوع يجي من flutter.versionCode');
+    expect(gradle.contains('versionName = flutter.versionName'), isFalse,
+        reason: 'flutter.versionName بتبقى "1.0" لما gradlew يتشغّل لوحده');
+    expect(gradle, contains('versionName = pubspecVersionName'),
+        reason: 'الاسم لازم يجي من pubspec.yaml نفسه');
+    expect(gradle, contains('versionCode = pubspecVersionCode'),
+        reason: 'رقم البناء لازم يجي من pubspec.yaml نفسه');
     expect(gradle, contains('* 1000000'),
         reason: 'القاعدة major×1000000 + minor×1000 + patch');
     expect(gradle.contains('* 10000 '), isFalse,
