@@ -1930,7 +1930,8 @@ class _AddPlanPageState extends State<AddPlanPage> {
   Widget build(BuildContext context) {
     final double monthly = _monthly;
     final bool financedMode = _mode == PlanEntryMode.financed;
-    final FinancedPlanMath? financed = _financed;
+    // حسابات الفايدة ملهاش لازمة في طريقة «القسط والعدد»، فبتبقى null هناك.
+    final FinancedPlanMath? financed = financedMode ? _financed : null;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -2210,8 +2211,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                               ),
                             ],
                           ),
-                          if (financedMode && financed != null && _rateGiven)
-                            ...<Widget>[
+                          if (financed != null && _rateGiven) ...<Widget>[
                             const SizedBox(height: 6),
                             Row(
                               children: <Widget>[
@@ -2264,7 +2264,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                             ],
                           ),
                           const SizedBox(height: 8),
-                          if (!financedMode)
+                          if (financed == null)
                             const Text(
                               'الرسوم والفوايد مش محسوبة — بتتضاف لما البنك يبعتها.',
                               style: TextStyle(
