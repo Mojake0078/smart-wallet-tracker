@@ -1020,15 +1020,24 @@ class _PlanTile extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       InstAmount(plan.monthlyAmount, size: 13.5),
-                      const Text(' / شهر',
-                          style:
-                              TextStyle(fontSize: 10, color: InstTokens.muted)),
+                      const Flexible(
+                        child: Text(' / شهر',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontSize: 10, color: InstTokens.muted)),
+                      ),
                       const Spacer(),
-                      Text(shortArabicDate(plan.nextDueDate),
-                          style: const TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w600,
-                              color: InstTokens.muted)),
+                      Flexible(
+                        child: Text(shortArabicDate(plan.nextDueDate),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.end,
+                            style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600,
+                                color: InstTokens.muted)),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 9),
@@ -1392,16 +1401,26 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           Row(
                             children: <Widget>[
                               InstAmount(plan.monthlyAmount, size: 26),
-                              const Text(' / شهر',
-                                  style: TextStyle(
-                                      fontSize: 11, color: InstTokens.muted)),
+                              const Flexible(
+                                child: Text(' / شهر',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 11,
+                                        color: InstTokens.muted)),
+                              ),
                               const Spacer(),
-                              Text('متبقي ${instEgp(remainingAmount)}',
-                                  key: const Key('inst-detail-remaining'),
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: InstTokens.muted)),
+                              Flexible(
+                                child: Text('متبقي ${instEgp(remainingAmount)}',
+                                    key: const Key('inst-detail-remaining'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.end,
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: InstTokens.muted)),
+                              ),
                             ],
                           ),
                           const SizedBox(height: 9),
