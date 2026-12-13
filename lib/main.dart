@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'account_types.dart';
+import 'account_variants.dart';
 import 'account_sync.dart';
 import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
@@ -543,7 +545,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 15,
+      version: 16,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -572,6 +574,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             due_day INTEGER
           )
         ''');
+
+        await createAccountTails(db);
 
         await _createCustomCategories(db);
 
@@ -681,6 +685,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
               'ALTER TABLE accounts ADD COLUMN wallet_number TEXT');
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN reference TEXT');
+        }
+        if (oldVersion < 16) {
+          // كتابات الحساب في جدول لوحده. إضافة بس: مفيش عمود بيتغيّر،
+          // و`accounts.last4` بيفضل الكتابة الأولى، والتعبئة بتعمل صف واحد
+          // لكل حساب موجود من نفس العمود.
+          await createAccountTails(db);
+          await backfillAccountTails(db);
         }
         if (oldVersion < 15) {
           // إضافة بس: تلات أعمدة على الحسابات (حد الكارت، ويوم الكشف، ويوم
@@ -930,6 +941,32 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   /// الحسابات أو المعاملات. عامة عشان اختبار الترقية يشغّل نفس الخطوة على
   /// قاعدة v4 زي ما التطبيق بيعمل بالظبط.
   @visibleForTesting
+  /// كتابات الحساب: كل حساب بيوصل في رسائل البنك بأكتر من شكل («6520»،
+  /// «x6520»، «x520»)، وكل شكل صف. الإضافة بس: مفيش عمود بيتغيّر،
+  /// و`accounts.last4` بيفضل الكتابة الأولى اللي الشاشة بتعرضها.
+  static Future<void> createAccountTails(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS account_tails (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER NOT NULL,
+        tail TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE(account_id, tail)
+      )
+    ''');
+    await db.execute('CREATE INDEX IF NOT EXISTS account_tails_account '
+        'ON account_tails(account_id)');
+  }
+
+  /// تعبئة الكتابات من العمود القديم: صف واحد لكل حساب موجود، مرة واحدة في
+  /// الترقية. الحسابات المقفولة كمان، عشان تاريخها يفضل مقروء.
+  static Future<void> backfillAccountTails(DatabaseExecutor db) async {
+    await db.execute('''
+      INSERT OR IGNORE INTO account_tails (account_id, tail, created_at)
+      SELECT id, last4, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM accounts
+    ''');
+  }
+
   static Future<void> createAppMeta(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS app_meta (
@@ -1254,6 +1291,81 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     });
   }
 
+  /// بيسجّل الرسالة على أكتر من حساب: صف معاملة لكل حساب اختاره المستخدم،
+  /// وكل حساب رصيده بيتحرك زي ما هو مكتوب في الصف.
+  ///
+  /// ده قرار المستخدم وقت المراجعة، مش استنتاج التطبيق: الرسالة اللي بتطابق
+  /// حسابين بيختار هو واحد أو الاتنين، والمبلغ بيتطبّق على كل حساب اختاره.
+  /// مفتاح التكرار فيه معرّف الحساب، فصفين لنفس الرسالة مش تكرار.
+  Future<List<int>> createTransactionFromReviewMessageOnAccounts({
+    required int reviewId,
+    required List<int> accountIds,
+    required String title,
+    required String type,
+    required double amount,
+    required String category,
+    required DateTime date,
+  }) async {
+    final db = await database;
+    return db.transaction<List<int>>((Transaction txn) async {
+      final List<Map<String, Object?>> rows = await txn.query(
+        'sms_review_queue',
+        where: 'id = ?',
+        whereArgs: <Object?>[reviewId],
+        limit: 1,
+      );
+      if (rows.isEmpty) throw StateError('الرسالة مش موجودة');
+      final Map<String, Object?> row = rows.first;
+      if ((row['status'] ?? '') != 'pending') {
+        throw StateError('الرسالة اتعالجت بالفعل');
+      }
+      final String messageKey = (row['message_key'] ?? '').toString();
+      final DateTime? received =
+          DateTime.tryParse((row['received_at'] ?? '').toString());
+      final DateTime eventTime = DateTime(date.year, date.month, date.day,
+          received?.hour ?? 12, received?.minute ?? 0);
+      final List<int> created = <int>[];
+      for (final int accountId in accountIds) {
+        final String dedupeKey = 'review|$messageKey|$accountId';
+        final List<Map<String, Object?>> duplicate = await txn.query(
+          'transactions',
+          columns: <String>['id'],
+          where: 'dedupe_key = ?',
+          whereArgs: <Object?>[dedupeKey],
+          limit: 1,
+        );
+        if (duplicate.isNotEmpty) continue;
+        final int txId = await txn.insert('transactions', <String, Object?>{
+          'account_id': accountId,
+          'title': title.trim(),
+          'type': type,
+          'amount': amount,
+          'category': category,
+          'raw_sms': (row['body'] ?? '').toString(),
+          'source_sender':
+              (row['sender'] ?? '').toString().trim().toLowerCase(),
+          'received_at': eventTime.toIso8601String(),
+          'dedupe_key': dedupeKey,
+          'created_at': DateTime.now().toIso8601String(),
+          'manual_account_choice': 1,
+        }, conflictAlgorithm: ConflictAlgorithm.abort);
+        await _shiftBalance(txn, accountId, balanceEffectOf(type, amount));
+        created.add(txId);
+      }
+      if (created.isEmpty) throw StateError('الرسالة اتسجلت بالفعل');
+      await txn.update(
+        'sms_review_queue',
+        <String, Object?>{
+          'status': 'created',
+          'resolved_at': DateTime.now().toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[reviewId],
+      );
+      return created;
+    });
+  }
+
   // ---------------------------------------------------------------------
   // مفتاح/قيمة للتطبيق نفسه (إعدادات القفل). نفس جدول app_meta.
 
@@ -1425,9 +1537,16 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     required String last4,
     required double initialBalance,
     String? walletNumber,
+    double? creditLimit,
+    List<String>? tails,
   }) async {
     final db = await database;
     final normalizedLast4 = normalizeLast4(last4);
+    // أول كتابة هي اللي بتتحفظ في العمود القديم، والباقي في جدول الكتابات.
+    final List<String> writings = <String>[
+      normalizedLast4,
+      if (tails != null) ...tails,
+    ];
     final existing = await db.query(
       'accounts',
       columns: ['id'],
@@ -1436,16 +1555,37 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       limit: 1,
     );
     if (existing.isNotEmpty) {
-      await db.update('accounts', {'balance': initialBalance},
-          where: 'id = ?', whereArgs: [existing.first['id']]);
+      final int id = existing.first['id'] as int;
+      await db.update(
+          'accounts',
+          <String, Object?>{
+            'balance': initialBalance,
+            // الحد الائتماني بيتكتب بس لما يتبعت: تعديل رصيد كارت من غير
+            // حد ما بيمسحش الحد اللي اتسجل قبل كده.
+            if (creditLimit != null) 'credit_limit': creditLimit,
+          },
+          where: 'id = ?',
+          whereArgs: [id]);
+      // الكتابات بتتضاف على اللي موجود، مش بتستبدله: الحساب اللي ليه كتابة
+      // قديمة مابيخسرهاش لما يتكتب من الشاشة تاني.
+      final List<Map<String, Object?>> current = await db.query('account_tails',
+          columns: <String>['tail'],
+          where: 'account_id = ?',
+          whereArgs: <Object?>[id]);
+      await saveAccountTails(db, id, <String>[
+        for (final Map<String, Object?> row in current) '${row['tail']}',
+        ...writings,
+      ]);
     } else {
-      await db.insert('accounts', {
+      final int id = await db.insert('accounts', {
         'bank_name': bankName.trim(),
         'account_type': accountType,
         'last4': normalizedLast4,
         'balance': initialBalance,
         'wallet_number': walletNumber,
+        'credit_limit': creditLimit,
       });
+      await saveAccountTails(db, id, writings);
     }
   }
 
@@ -1475,18 +1615,34 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   }) async {
     final db = await database;
     return db.transaction<int>((txn) async {
+      final String newTail = normalizeLast4(last4);
+      final List<Map<String, Object?>> previous = await txn.query(
+          'account_tails',
+          columns: <String>['tail'],
+          where: 'account_id = ?',
+          whereArgs: <Object?>[accountId]);
+      final String oldTail = normalizeLast4(
+          '${(await txn.query('accounts', columns: <String>['last4'], where: 'id = ?', whereArgs: <Object?>[accountId], limit: 1)).first['last4']}');
       await txn.update(
         'accounts',
         {'closed_at': DateTime.now().toIso8601String()},
         where: 'id = ? AND closed_at IS NULL',
         whereArgs: [accountId],
       );
-      return txn.insert('accounts', {
+      final int newId = await txn.insert('accounts', {
         'bank_name': bankName.trim(),
         'account_type': accountType,
-        'last4': normalizeLast4(last4),
+        'last4': newTail,
         'balance': balance,
       });
+      // الكتابات بتنتقل مع الحساب: القديمة اللي كانت عليه (ماعدا الرقم اللي
+      // اتغيّر) + الرقم الجديد. غير كده شغله في الشاشة كان بيضيع في صمت.
+      await saveAccountTails(txn, newId, <String>[
+        newTail,
+        for (final Map<String, Object?> row in previous)
+          if (normalizeLast4('${row['tail']}') != oldTail) '${row['tail']}',
+      ]);
+      return newId;
     });
   }
 
@@ -1535,7 +1691,21 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   }
 
   /// Conservative identity rules shared by import and account sync.
+  /// الحساب اللي الرسالة بتروح له. لو أكتر من حساب طابق، بيرجع null:
+  /// الرسالة الغامضة مابتتربطش لوحدها، والمستخدم بيختار من قايمة المراجعة.
   static Map<String, Object?>? _resolveSmsAccount(
+    String sender,
+    ParsedSmsResult parsed,
+    Iterable<Map<String, Object?>> accounts,
+  ) {
+    final List<Map<String, Object?>> matches =
+        _matchingAccounts(sender, parsed, accounts);
+    return matches.length == 1 ? matches.single : null;
+  }
+
+  /// كل الحسابات اللي الرسالة دي بتطابقها. واحد معناها ربط، واتنين أو أكتر
+  /// معناها غموض بيتحل في قايمة المراجعة.
+  static List<Map<String, Object?>> _matchingAccounts(
     String sender,
     ParsedSmsResult parsed,
     Iterable<Map<String, Object?>> accounts,
@@ -1557,17 +1727,19 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     }
 
     if (parsed.last4Digits != null) {
-      // ذيل فيه خانة مقنّعة («X675») بيتطابق بالأرقام الظاهرة: أي حساب
-      // آخره 675. الذيل الرقمي الكامل («6520») بيفضل مطابقة أربع أرقام
-      // بالظبط، فمفيش تخفيف على الصيغ الرقمية.
-      final bool maskedTail = parsed.tailIsMasked;
-      final String visibleTail = parsed.tailDigits ?? '';
+      // المطابقة بأي كتابة من كتابات الحساب، مش بـ`last4` لوحده: رسالة مكتوب
+      // فيها «X520» بتنفع للحساب اللي فيه كتابة «520» أو «6520».
+      final String tail = normalizeAccountTail(parsed.last4Digits!);
       final matches = open.where((a) {
-        final String stored = normalizeLast4('${a['last4']}');
-        if (!maskedTail) return stored == parsed.last4Digits;
-        return visibleTail.length >= 3 && stored.endsWith(visibleTail);
+        final List<String> tails = a['tails'] is List
+            ? (a['tails']! as List).map((Object? t) => '$t').toList()
+            : <String>[normalizeLast4('${a['last4'] ?? ''}')];
+        for (final String stored in tails) {
+          if (tailMatchesVariant(stored, tail)) return true;
+        }
+        return false;
       }).where(sameBank).toList();
-      return matches.length == 1 ? matches.single : null;
+      return matches;
     }
     // محفظة: المرسل محفظة على السجل، والحساب اللي عليها محفظة من نفس المحفظة.
     if (senderBank != null && senderBank.number >= 101) {
@@ -1578,11 +1750,30 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
                 bankEntryFor('${a['bank_name'] ?? ''}');
             return accountBank != null && accountBank.number == senderBank.number;
           })
-          .take(2)
           .toList();
-      return wallets.length == 1 ? wallets.single : null;
+      return wallets;
     }
-    return null;
+    return const <Map<String, Object?>>[];
+  }
+
+  /// كل الحسابات اللي الرسالة بتطابقها، للاختبارات ولقايمة المراجعة.
+  @visibleForTesting
+  static Future<List<Map<String, Object?>>> matchingAccountsForSms(
+      String sender, String rawSms) async {
+    final ParsedSmsResult? parsed = EgyptSmsParser.parse(sender, rawSms);
+    if (parsed == null) return const <Map<String, Object?>>[];
+    final DatabaseExecutor db = await instance.database;
+    return _matchingAccounts(sender, parsed, await accountsWithTails(db));
+  }
+
+  /// المطابقة زي ما الاستيراد بيعملها بالظبط، من غير كتابة: للاختبارات.
+  @visibleForTesting
+  static Future<Map<String, Object?>?> matchAccountForSms(
+      String sender, String rawSms) async {
+    final ParsedSmsResult? parsed = EgyptSmsParser.parse(sender, rawSms);
+    if (parsed == null) return null;
+    final DatabaseExecutor db = await instance.database;
+    return _resolveSmsAccount(sender, parsed, await accountsWithTails(db));
   }
 
   /// Imports one SMS and says what happened to it.
@@ -1675,7 +1866,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       }
 
       final matchedAccount =
-          _resolveSmsAccount(sender, parsed, await txn.query('accounts'));
+          _resolveSmsAccount(sender, parsed, await accountsWithTails(txn));
 
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
@@ -1708,12 +1899,28 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
-        var updated = current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
-        if (isCreditCard && parsed.newAvailableCredit != null &&
-            parsed.newAvailableCredit! >= 0) {
-          updated = parsed.newAvailableCredit!;
-        } else if (!isCreditCard &&
-            matchedAccount['account_type'] == 'wallet' &&
+        double? updated =
+            current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
+        if (isCreditCard) {
+          // رصيد الكارت هو اللي عليه (مديونية)، مش المتاح. الرسالة اللي
+          // بتقول «المتاح» مابقتش تتكتب في الرصيد زي ما هي.
+          final double? available = parsed.newAvailableCredit;
+          final double? limit =
+              (matchedAccount['credit_limit'] as num?)?.toDouble();
+          if (available != null && available >= 0 && limit != null && limit > 0) {
+            // الحد والمتاح معلومين: المديونية = الحد − المتاح.
+            updated = limit - available;
+          } else if (available != null && available >= 0) {
+            // المتاح معلوم والحد مش معلوم: مفيش رقم صح نكتبه، فمابنكتبش رقم
+            // غلط. الرصيد بيفضل زي ما هو، والكارت بيتعلّم إنه محتاج حده
+            // (credit_limit فاضل NULL) عشان يطلب الحد منه مرة واحدة.
+            updated = null;
+          } else {
+            // من غير رقم متاح: الشراء بيزوّد المديونية، والسداد بيقلّلها.
+            updated =
+                current + (parsed.type == 'debit' ? parsed.amount : -parsed.amount);
+          }
+        } else if (matchedAccount['account_type'] == 'wallet' &&
             parsed.newBalance != null &&
             parsed.newBalance! >= 0) {
           // المحفظة بتقول رصيدها هي في نفس الرسالة («رصيدك الحالي في فودافون
@@ -1721,16 +1928,17 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           // لقطة رصيد البطاقة. شرط الاتفاق (±5) للبنوك بس، لأن رصيد البنك في
           // الرسالة ممكن يكون قديم لو الرسالة اتأخرت.
           updated = parsed.newBalance!;
-        } else if (!isCreditCard && parsed.newBalance != null &&
-            parsed.newBalance! >= 0) {
+        } else if (parsed.newBalance != null && parsed.newBalance! >= 0) {
           // Accept the SMS balance only when it closely agrees with the
           // balance derived from this transaction. A broad amount-based
           // tolerance can silently import stale balances from old messages.
           final diff = (parsed.newBalance! - updated).abs();
           if (diff <= 5.0) updated = parsed.newBalance!;
         }
-        await txn.update('accounts', {'balance': updated},
-            where: 'id = ?', whereArgs: [accountId]);
+        if (updated != null) {
+          await txn.update('accounts', {'balance': updated},
+              where: 'id = ?', whereArgs: [accountId]);
+        }
       }
       return txId > 0
           ? InboxImportOutcome.saved
@@ -1744,7 +1952,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   }
 
   Future<AccountSyncPreview> _planAccountSync(Transaction db) async {
-    final accounts = await db.query('accounts', orderBy: 'id');
+    final accounts = await accountsWithTails(db, orderBy: 'id');
     final rows = await db.query('transactions',
         columns: [
           'id',
@@ -1793,6 +2001,9 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             id: account['id'] as int,
             name: account['bank_name'] as String,
             last4: account['last4'] as String,
+            tails: account['tails'] is List
+                ? (account['tails']! as List).map((Object? t) => '$t').toList()
+                : <String>['${account['last4']}'],
             isCreditCard: account['account_type'] == 'credit_card',
             balance: (account['balance'] as num).toDouble(),
             delta: deltas[account['id']] ?? 0,
@@ -1975,6 +2186,61 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   Future<List<Map<String, dynamic>>> getAccounts() async {
     final db = await database;
     return await db.query('accounts');
+  }
+
+  /// الحسابات ومعاها كتاباتها. المطابقة بتحتاج كل الكتابات، مش `last4` بس،
+  /// والحساب اللي مالهوش صفوف في الجدول بيتعامل بكتابته الأولى.
+  static Future<List<Map<String, Object?>>> accountsWithTails(
+    DatabaseExecutor db, {
+    String? orderBy,
+  }) async {
+    final List<Map<String, Object?>> accounts =
+        await db.query('accounts', orderBy: orderBy);
+    final List<Map<String, Object?>> tails = await db.query('account_tails');
+    final Map<int, List<String>> byAccount = <int, List<String>>{};
+    for (final Map<String, Object?> row in tails) {
+      final Object? id = row['account_id'];
+      if (id is! int) continue;
+      byAccount.putIfAbsent(id, () => <String>[]).add('${row['tail']}');
+    }
+    return <Map<String, Object?>>[
+      for (final Map<String, Object?> account in accounts)
+        <String, Object?>{
+          ...account,
+          'tails': byAccount[account['id']] ??
+              <String>[normalizeLast4('${account['last4'] ?? ''}')],
+        },
+    ];
+  }
+
+  /// كتابة الحساب كلها في مكانها: القايمة القديمة بتتمسح والجديدة بتتكتب في
+  /// نفس المعاملة، فمستحيل يبقى للحساب كتابة قديمة وكتابة جديدة في نفس الوقت.
+  static Future<void> saveAccountTails(
+    DatabaseExecutor db,
+    int accountId,
+    List<String> tails,
+  ) async {
+    final List<String> normalized = <String>[];
+    for (final String raw in tails) {
+      final String value = normalizeAccountTail(raw);
+      if (value.isEmpty || normalized.contains(value)) continue;
+      normalized.add(value);
+    }
+    if (normalized.isEmpty) return;
+    await db.delete('account_tails',
+        where: 'account_id = ?', whereArgs: <Object?>[accountId]);
+    final String now = DateTime.now().toIso8601String();
+    for (final String tail in normalized) {
+      await db.insert(
+        'account_tails',
+        <String, Object?>{
+          'account_id': accountId,
+          'tail': tail,
+          'created_at': now,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+    }
   }
 
   Future<List<Map<String, dynamic>>> getTransactions() async {
@@ -4441,11 +4707,19 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _showAddCardDialog() {
-    String selectedBank = 'البنك التجاري الدولي - CIB';
+    // الاسم الافتراضي من السجل، بنفس الشكل اللي المنتقي بيرجّعه — «CIB»
+    // لوحدها كانت بتكتب اسم مش موجود في السجل بعد ما الاسم بقى «... - مصر (CIB)».
+    String selectedBank = bankEntryLabel(bankEntryFor('CIB')!);
     String selectedType = 'credit_card';
-    final last4Controller = TextEditingController();
-    final balanceController = TextEditingController();
-    final walletNumberController = TextEditingController();
+    // كتابات الحساب: كل كتابة بتتسجل شيب فوق المربع، والمربع بيفضل سطر واحد
+    // مستني اللي بعدها. الترتيب محفوظ، وأول كتابة هي اللي بتتحفظ في العمود
+    // القديم `accounts.last4`.
+    final List<String> tails = <String>[];
+    String? tailError;
+    final TextEditingController tailInputController = TextEditingController();
+    final TextEditingController balanceController = TextEditingController();
+    final TextEditingController limitController = TextEditingController();
+    final TextEditingController walletNumberController = TextEditingController();
 
     showModalBottomSheet(
       context: context,
@@ -4463,138 +4737,308 @@ class _DashboardScreenState extends State<DashboardScreen>
             left: 20,
             right: 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('إضافة حساب أو بطاقة بنكية',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              // القائمة الكاملة من سجل البنك المركزي (37 بنك) مع لوجو لكل واحد،
-              // بدل القائمة القصيرة المكتوبة بالإيد اللي كانت بتعرض 6 بس.
-              StatefulBuilder(
-                builder: (BuildContext context, StateSetter setSheetState) {
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(4),
-                    onTap: () async {
-                      final BankEntry? picked = await showBankPicker(context);
-                      if (picked == null) return;
-                      setSheetState(() => selectedBank = bankEntryLabel(picked));
-                    },
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'البنك أو المحفظة',
-                        border: OutlineInputBorder(),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              selectedBank.isEmpty ? 'اختر البنك' : selectedBank,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: selectedBank.isEmpty
-                                    ? AppColors.secondaryText(context)
-                                    : null,
+          // الشيت بقى بيطول مع كل كتابة بتتضاف، فلازم يتسحب: عمود مش متسحب
+          // بيطلع شريط أوڤرفلو على الأجهزة القصيرة.
+          child: SingleChildScrollView(
+            child: StatefulBuilder(
+              builder: (BuildContext context, StateSetter setSheetState) {
+                // إضافة كتابة: بتتفحص قبل ما تبقى شيب، فاللي بيتسجل سليم
+                // دايمًا، والخطأ بيظهر تحت المربع اللي اتكتب فيه.
+                void addTail() {
+                  final String raw = tailInputController.text.trim();
+                  final TailIssue? issue = tailIssue(raw);
+                  if (issue != null) {
+                    setSheetState(() => tailError = tailIssueMessage(issue));
+                    return;
+                  }
+                  final String normalized = normalizeAccountTail(raw);
+                  if (tails.contains(normalized)) {
+                    setSheetState(() => tailError = 'الكتابة دي مضافة فوق');
+                    return;
+                  }
+                  if (tails.length >= kMaxAccountTails) {
+                    setSheetState(
+                        () => tailError = 'الحد $kMaxAccountTails كتابات للحساب');
+                    return;
+                  }
+                  // الكتابة اللي بتشبه حساب تاني مابتترفضش: صاحب الحساب هو
+                  // اللي بيوصف حسابه، والتصادم بيتحل وقت الرسالة في قايمة
+                  // المراجعة.
+                  setSheetState(() {
+                    tails.add(normalized);
+                    tailInputController.clear();
+                    tailError = null;
+                  });
+                }
+
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('إضافة حساب أو بطاقة بنكية',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    // القائمة الكاملة من سجل البنك المركزي (37 بنك) مع لوجو
+                    // لكل واحد، بدل القائمة القصيرة اللي كانت بتعرض 6.
+                    InkWell(
+                      borderRadius: BorderRadius.circular(4),
+                      onTap: () async {
+                        final BankEntry? picked = await showBankPicker(context);
+                        if (picked == null) return;
+                        setSheetState(
+                            () => selectedBank = bankEntryLabel(picked));
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'البنك أو المحفظة',
+                          border: OutlineInputBorder(),
+                        ),
+                        child: Row(
+                          children: <Widget>[
+                            Expanded(
+                              child: Text(
+                                selectedBank.isEmpty
+                                    ? 'اختر البنك'
+                                    : selectedBank,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: selectedBank.isEmpty
+                                      ? AppColors.secondaryText(context)
+                                      : null,
+                                ),
                               ),
                             ),
-                          ),
-                          Icon(Icons.arrow_drop_down,
-                              color: AppColors.secondaryText(context)),
-                        ],
+                            Icon(Icons.arrow_drop_down,
+                                color: AppColors.secondaryText(context)),
+                          ],
+                        ),
                       ),
                     ),
-                  );
-                },
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: selectedType,
-                decoration: const InputDecoration(
-                  labelText: 'نوع البطاقة / الحساب',
-                  border: OutlineInputBorder(),
-                ),
-                items: const [
-                  DropdownMenuItem(value: 'credit_card', child: Text('بطاقة ائتمان (Credit Card)')),
-                  DropdownMenuItem(value: 'debit_card', child: Text('بطاقة خصم مباشر (Debit Card)')),
-                  DropdownMenuItem(value: 'bank_account', child: Text('حساب بنكي جاري / توفير')),
-                  DropdownMenuItem(value: 'wallet', child: Text('محفظة إلكترونية')),
-                ],
-                onChanged: (val) => selectedType = val!,
-              ),
-              const SizedBox(height: 12),
-              // آخر 4 مش لازم أرقام: ممكن حروف أو خليط (A4B2)، وأرقام عربية
-              // كمان. التوحيد بيحصل عند الحفظ في normalizeLast4.
-              TextField(
-                controller: last4Controller,
-                keyboardType: TextInputType.text,
-                textCapitalization: TextCapitalization.characters,
-                maxLength: 4,
-                decoration: const InputDecoration(
-                  labelText: 'آخر 4 (مثال: 6520 أو A4B2)',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              TextField(
-                key: const Key('account-wallet-number'),
-                controller: walletNumberController,
-                keyboardType: TextInputType.phone,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                  labelText: 'رقم المحفظة (اختياري)',
-                  helperText:
-                      'بيتعرض على الحساب بس — التطبيق مايستنتجش منه حاجة',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              TextField(
-                controller: balanceController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'الرصيد المتاح / الحد الائتماني',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () async {
-                    if (isValidLast4(last4Controller.text)) {
-                      final double? typed = parseMoneyInput(balanceController.text);
-                      if (typed == null && balanceController.text.trim().isNotEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                              content: Text(
-                                  'الرصيد لازم يكون رقم، زي 12500 أو 12,500.00.')),
-                        );
-                        return;
-                      }
-                      await DatabaseService.instance.addAccount(
-                        bankName: selectedBank,
-                        accountType: selectedType,
-                        last4: last4Controller.text,
-                        initialBalance: typed ?? 0.0,
-                        walletNumber: walletNumberController.text.trim().isEmpty
-                            ? null
-                            : walletNumberController.text.trim(),
-                      );
-                      await _refreshData();
-                      if (mounted) Navigator.pop(context);
-                    }
-                  },
-                  child: const Text('حفظ وتفعيل الربط التلقائي', style: TextStyle(fontWeight: FontWeight.bold)),
-                ),
-              ),
-            ],
+                    const SizedBox(height: 12),
+                    // النوع خمسة اختيارات منفصلة: «حساب بنكي جاري / توفير»
+                    // كان اختيار واحد بمعنيين.
+                    Text(
+                      'نوع الحساب أو البطاقة',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: <Widget>[
+                        for (final AccountTypeOption option in kAccountTypes)
+                          _AccountTypeChip(
+                            key: Key('account-type-${option.value}'),
+                            label: option.label,
+                            selected: selectedType == option.value,
+                            onTap: () => setSheetState(
+                                () => selectedType = option.value),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Text(
+                      'أرقام الحساب في رسائل البنك',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    // الكتابات المسجّلة فوق المربع، كل واحدة ليها ×.
+                    if (tails.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: <Widget>[
+                            for (int i = 0; i < tails.length; i++)
+                              _TailChip(
+                                key: Key('account-tail-chip-$i'),
+                                label: tails[i],
+                                onRemove: () => setSheetState(() {
+                                  tails.removeAt(i);
+                                  tailError = null;
+                                }),
+                              ),
+                          ],
+                        ),
+                      ),
+                    TextField(
+                      key: const Key('account-tail-input'),
+                      controller: tailInputController,
+                      keyboardType: TextInputType.text,
+                      textCapitalization: TextCapitalization.characters,
+                      maxLength: kMaxTailLength,
+                      textInputAction: TextInputAction.done,
+                      onSubmitted: (String _) => addTail(),
+                      decoration: InputDecoration(
+                        // الخانة بتاخد ٣ خانات كمان («x007») لأن البنك نفسه
+                        // بيقنّع خانة، فالعنوان مابقاش «آخر 4» بس.
+                        labelText: 'آخر أرقام الحساب (مثال: 6520 أو x007)',
+                        errorText: tailError,
+                        errorMaxLines: 2,
+                        counterText: '',
+                        // الإضافة جوّه الخانة: الكتابة بتتحول شيب فوقها
+                        // والمربع بيفضل سطر واحد.
+                        suffixIcon: IconButton(
+                          key: const Key('account-tail-add'),
+                          tooltip: 'سجّل الكتابة دي',
+                          icon: const Icon(Icons.add_circle_outline,
+                              size: 20, color: Color(0xFF10B981)),
+                          onPressed: tails.length >= kMaxAccountTails
+                              ? null
+                              : addTail,
+                        ),
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${tails.length} من $kMaxAccountTails',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: AppColors.secondaryText(context),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        // الجملة دي بتوصف اللي الكود بيعمله دلوقتي: الكتابات
+                        // بتتحفظ كلها، والمطابقة بتستخدمها كلها.
+                        Expanded(
+                          child: Text(
+                            'X معناها خانة مقنّعة. التطبيق بيسجّل كل الكتابات وبيطابق بيها كلها.',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: AppColors.secondaryText(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    if (selectedType == 'wallet') ...<Widget>[
+                      TextField(
+                        key: const Key('account-wallet-number'),
+                        controller: walletNumberController,
+                        keyboardType: TextInputType.phone,
+                        textDirection: TextDirection.ltr,
+                        decoration: const InputDecoration(
+                          labelText: 'رقم المحفظة (اختياري)',
+                          helperText:
+                              'بيتعرض على الحساب بس — التطبيق مايستنتجش منه حاجة',
+                          helperMaxLines: 2,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    // الرصيد في كل الأنواع، بما فيهم الكارت: رصيد الكارت هو
+                    // اللي عليه، مش المتاح. المتاح بيتحسب تحت ومابيتكتبش.
+                    TextField(
+                      key: const Key('account-money'),
+                      controller: balanceController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: accountBalanceLabel(selectedType),
+                        helperText: accountBalanceHelper(selectedType),
+                        helperMaxLines: 2,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                    if (isCreditCard(selectedType)) ...<Widget>[
+                      const SizedBox(height: 8),
+                      TextField(
+                        key: const Key('account-credit-limit'),
+                        controller: limitController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: 'الحد الائتماني',
+                          helperText: 'أقصى حد البنك اداهولك',
+                          helperMaxLines: 2,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      _CreditAvailableLine(
+                        balance: balanceController,
+                        limit: limitController,
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: const Color(0xFF10B981),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: () async {
+                          if (tails.isEmpty) {
+                            // مفيش كتابة: الخطأ تحت المربع اللي بيتكتب فيه.
+                            setSheetState(() =>
+                                tailError = tailIssueMessage(TailIssue.empty));
+                            return;
+                          }
+                          final double? typed =
+                              parseMoneyInput(balanceController.text);
+                          if (typed == null &&
+                              balanceController.text.trim().isNotEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'الرصيد لازم يكون رقم، زي 12500 أو 12,500.00.')),
+                            );
+                            return;
+                          }
+                          double? typedLimit;
+                          if (isCreditCard(selectedType)) {
+                            typedLimit = parseMoneyInput(limitController.text);
+                            if (typedLimit == null &&
+                                limitController.text.trim().isNotEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        'الحد الائتماني لازم يكون رقم، زي 50000 أو 50,000.00.')),
+                              );
+                              return;
+                            }
+                          }
+                          await DatabaseService.instance.addAccount(
+                            bankName: selectedBank,
+                            accountType: selectedType,
+                            last4: tails.first,
+                            initialBalance: typed ?? 0.0,
+                            walletNumber:
+                                walletNumberController.text.trim().isEmpty
+                                    ? null
+                                    : walletNumberController.text.trim(),
+                            creditLimit: typedLimit,
+                            tails: tails,
+                          );
+                          await _refreshData();
+                          if (mounted) Navigator.pop(context);
+                        },
+                        child: const Text('حفظ وتفعيل الربط التلقائي',
+                            style: TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -4619,6 +5063,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         return 'بطاقة خصم مباشر Platinum';
       case 'wallet':
         return 'محفظة إلكترونية';
+      case 'bank_current':
+        return 'حساب جاري';
+      case 'bank_savings':
+        return 'حساب توفير';
       default:
         return 'حساب بنكي';
     }
@@ -5999,7 +6447,28 @@ class _DashboardScreenState extends State<DashboardScreen>
           date: draft.date,
           accountId: draft.accountId,
         ),
+        createTransactionOnAccounts: (ReviewTransactionDraft draft) async {
+          final List<int> rows =
+              await db.createTransactionFromReviewMessageOnAccounts(
+            reviewId: draft.reviewId,
+            accountIds: draft.accountIds,
+            title: draft.title,
+            type: draft.type,
+            amount: draft.amount,
+            category: draft.category,
+            date: draft.date,
+          );
+          return rows.length;
+        },
         loadAccounts: db.getAccounts,
+        matchAccounts: (String sender, String body) async {
+          final List<Map<String, Object?>> matches =
+              await DatabaseService.matchingAccountsForSms(sender, body);
+          return <Map<String, dynamic>>[
+            for (final Map<String, Object?> account in matches)
+              <String, dynamic>{...account},
+          ];
+        },
       ),
     ));
     if (mounted) await _refreshData();
@@ -7696,4 +8165,157 @@ class _CardPatternPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_CardPatternPainter old) => old.pattern != pattern;
+}
+
+/// «المتاح» على كارت الائتمان: الحد ناقص الرصيد.
+///
+/// الرقم ده محسوب ومعروض، مابيتكتبش ومابيتخزنش: لو اتخزن كان بقى رقم تالت
+/// ممكن يخالف الاتنين اللي المستخدم كتبهم.
+class _CreditAvailableLine extends StatelessWidget {
+  const _CreditAvailableLine({required this.balance, required this.limit});
+
+  final TextEditingController balance;
+  final TextEditingController limit;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[balance, limit]),
+      builder: (BuildContext context, Widget? _) {
+        final double? owed = parseMoneyInput(balance.text);
+        final double? cap = parseMoneyInput(limit.text);
+        final bool ready = owed != null && cap != null;
+        final double available = (cap ?? 0) - (owed ?? 0);
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Row(
+            children: <Widget>[
+              Text(
+                'المتاح للاستخدام',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                ready ? formatMoney(available) : 'محتاج الرقمين',
+                key: const Key('account-available'),
+                style: TextStyle(
+                  fontSize: ready ? 13 : 11,
+                  fontWeight: ready ? FontWeight.w700 : FontWeight.w400,
+                  color: !ready
+                      ? AppColors.secondaryText(context)
+                      : (available < 0
+                          ? AppColors.debit(context)
+                          : AppColors.credit(context)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// شيب نوع الحساب. كان Dropdown فيه «حساب بنكي جاري / توفير» كاختيار واحد.
+class _AccountTypeChip extends StatelessWidget {
+  const _AccountTypeChip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final Color fill = selected
+        ? const Color(0xFF10B981).withOpacity(0.14)
+        : (dark ? Colors.white.withOpacity(0.04) : const Color(0xFFF1F5F9));
+    final Color border = selected
+        ? const Color(0xFF10B981).withOpacity(0.55)
+        : (dark ? Colors.white.withOpacity(0.12) : const Color(0xFFE2E8F0));
+    final Color text = selected
+        ? (dark ? const Color(0xFF34D399) : const Color(0xFF047857))
+        : AppColors.secondaryText(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: border),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: text,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// شيب كتابة حساب: النص و× للمسح. الكتابات بتتسجل فوق مربع الإدخال، والمربع
+/// بيفضل سطر واحد.
+class _TailChip extends StatelessWidget {
+  const _TailChip({
+    super.key,
+    required this.label,
+    required this.onRemove,
+  });
+
+  final String label;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.only(left: 6, right: 12, top: 6, bottom: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFF10B981).withOpacity(dark ? 0.14 : 0.10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF10B981).withOpacity(0.45)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            label,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+            ),
+          ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: onRemove,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Icon(
+                Icons.close,
+                size: 15,
+                color: dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

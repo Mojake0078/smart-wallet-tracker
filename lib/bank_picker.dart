@@ -27,7 +27,8 @@ List<BankEntry> filterBanks(List<BankEntry> banks, String query) {
 }
 
 /// اسم البنك اللي بيتخزن في الحساب: الاسم العربي + الكود القصير.
-String bankEntryLabel(BankEntry entry) => '${entry.nameAr} - ${entry.monogram}';
+String bankEntryLabel(BankEntry entry) =>
+    entry.code.isEmpty ? entry.nameAr : '${entry.nameAr} (${entry.code})';
 
 /// بيفتح قائمة البنوك والمحافظ ويرجّع اللي المستخدم اختاره (أو null لو قفل).
 Future<BankEntry?> showBankPicker(BuildContext context) {
