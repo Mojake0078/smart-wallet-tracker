@@ -282,17 +282,32 @@ class CardAccountPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 7),
+            // السطر ده على عرض ٣٦٠dp كان بيطفح ٦١ بكسل: النسبة واليومين
+            // والزرار على سطر واحد. الاتنين بقوا Flexible وبيقصّوا بنقط بدل
+            // ما يخرجوا بره البطاقة.
             Row(
               children: <Widget>[
-                Text('استخدمت ${(fraction * 100).round()}% من الحد',
-                    style: TextStyle(
-                        fontSize: 10,
-                        color: dark ? InstTokens.dim : const Color(0xFF6B7A80))),
-                const Spacer(),
-                Text(_daysLine(),
-                    style: TextStyle(
-                        fontSize: 10,
-                        color: dark ? InstTokens.muted : const Color(0xFF5B6B71))),
+                Flexible(
+                  child: Text('استخدمت ${(fraction * 100).round()}% من الحد',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 10,
+                          color:
+                              dark ? InstTokens.dim : const Color(0xFF6B7A80))),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(_daysLine(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                          fontSize: 10,
+                          color: dark
+                              ? InstTokens.muted
+                              : const Color(0xFF5B6B71))),
+                ),
                 const SizedBox(width: 6),
                 _editButton(context, keyName: 'card-account-edit-days'),
               ],
