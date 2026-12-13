@@ -33,6 +33,10 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     timeText: '20:34',
     last4: '4456',
     availableLimit: 23002,
+    // كارت ائتمان CIB من السجل (رقم ١٠): لوجو البنك بدل الحروف، والاسم
+    // «الحد الائتماني المتاح».
+    bankNumber: 10,
+    isCreditCard: true,
     rawText:
         'Valued customer, Your credit card XXX-4456 was charged for EGP3399 on 01/12/26 20:34:34 in kargor . Your available limit is now 23002',
   ),
