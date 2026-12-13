@@ -40,7 +40,10 @@ Future<void> _pump(
       load: () async => messages,
       dismiss: dismiss,
       createTransaction: create,
+      createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
       loadAccounts: () async => accounts,
+      matchAccounts: (String sender, String body) async =>
+          <Map<String, dynamic>>[],
     ),
   ));
   await tester.pumpAndSettle();
