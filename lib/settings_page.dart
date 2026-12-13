@@ -22,6 +22,7 @@ class SettingsPage extends StatelessWidget {
     this.reviewCount = 0,
     this.onReviewMessages,
     this.onReparseAll,
+    this.onClearMessages,
     this.showTestTools = false,
     this.onManualTests,
     this.onSmsSimulator,
@@ -51,6 +52,10 @@ class SettingsPage extends StatelessWidget {
 
   /// «إعادة قراءة كل الرسائل»: بتعيد تحليل النص الخام المحفوظ بالبارسر الحالي.
   final VoidCallback? onReparseAll;
+
+  /// «مسح كل الرسائل»: بيمسح الرسايل المحفوظة بس (المعاملات وقايمة المراجعة)،
+  /// ومابيلمسش الحسابات ولا الأرصدة.
+  final VoidCallback? onClearMessages;
 
   /// أدوات الاختبار (القائمة اليدوية والمُحاكي واختبار الـ1000 رسالة). كانت في
   /// قائمة ⋮ اللي اتشالت، وبقت صفوف هنا في بناء الاختبار بس.
@@ -412,6 +417,20 @@ class SettingsPage extends StatelessWidget {
                   'بتقرا الرسايل المحفوظة بالبارسر الحالي وتصلّح اللي بقى يتقرا أحسن'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onReparseAll,
+            ),
+          ],
+          // مسح الرسايل: نفس شكل الصفوف، واللون الخطر على الأيقونة بس.
+          if (onClearMessages != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-clear-messages'),
+              leading: Icon(Icons.delete_forever_outlined,
+                  color: Theme.of(context).colorScheme.error),
+              title: const Text('مسح كل الرسائل'),
+              subtitle: const Text(
+                  'بيمسح الرسايل المحفوظة بس — حساباتك وأرصدتك مش هتتلمس'),
+              trailing: const Icon(Icons.chevron_left),
+              onTap: onClearMessages,
             ),
           ],
         ]),
