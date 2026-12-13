@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'bank_directory.dart';
 import 'categories.dart';
+import 'message_text.dart';
 import 'money_format.dart';
 import 'review_queue.dart';
 
@@ -247,9 +248,10 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                               : const Color(0xFFF1F5F9),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: SelectableText(
+                        child: MessageBodyText(
                           message.body,
                           key: Key('review-body-${message.id}'),
+                          selectable: true,
                           style: const TextStyle(fontSize: 12, height: 1.6),
                         ),
                       ),

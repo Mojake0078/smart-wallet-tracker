@@ -9,6 +9,7 @@
 // is shown as «مش مقروء» instead of a guess.
 import 'package:flutter/material.dart';
 
+import 'message_text.dart';
 import 'money_format.dart';
 
 import 'bank_card_theme.dart';
@@ -163,10 +164,8 @@ class TransactionCard extends StatelessWidget {
             Text('الرسالة الأصلية',
                 style: TextStyle(color: const Color(0xFF9CA3AF), fontSize: _u(2.4))),
             SizedBox(height: _u(0.8)),
-            Text(data.rawText,
+            MessageBodyText(data.rawText,
                 key: const Key('tx-raw'),
-                textDirection: _isArabic(data.rawText) ? TextDirection.rtl : TextDirection.ltr,
-                textAlign: TextAlign.start,
                 style: TextStyle(
                     color: const Color(0xFFB9C1C6), fontSize: _u(2.35), height: 1.35)),
           ],
@@ -202,17 +201,5 @@ class TransactionCard extends StatelessWidget {
   }
 
   /// True when the message is mostly Arabic script, so it is laid out RTL.
-  static bool _isArabic(String text) {
-    int arabic = 0;
-    int latin = 0;
-    for (final int rune in text.runes) {
-      if (rune >= 0x0600 && rune <= 0x06FF) {
-        arabic++;
-      } else if ((rune >= 0x41 && rune <= 0x5A) || (rune >= 0x61 && rune <= 0x7A)) {
-        latin++;
-      }
-    }
-    return arabic > latin;
-  }
 
 }
