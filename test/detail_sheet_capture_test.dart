@@ -172,5 +172,12 @@ void main() {
     await _settle(tester, frames: 16);
     _expectTransactionOnScreen();
     await _shot(tester, 'shots/sheet-03-row-after.png');
+
+    // طابور الرسايل بيلف كل ٥ ثواني، وقراءة قاعدة شغّالة وقت ما الشجرة
+    // بتتمسح بتحمل مؤقّت مهلة بتاعها، وflutter_test بيعدّه تسريب. بنستنى
+    // اللي بدأ يخلص قبل ما الاختبار يقفل — زي اختبار شاشة القفل.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 800)));
+    await tester.pump();
   });
 }
