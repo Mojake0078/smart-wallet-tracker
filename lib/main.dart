@@ -6287,6 +6287,15 @@ class _DashboardScreenState extends State<DashboardScreen>
             bankNumber: bankNumberFor('${current['source_sender'] ?? ''}'),
             isCreditCard:
                 '${account?['account_type'] ?? ''}' == 'credit_card',
+            // الرسالة نفسها بتقول الحد المتاح على كارت الائتمان، والكارت
+            // بيعرضه بالاسم الصح بدل ما يسيبه مخفي.
+            availableLimit:
+                '${account?['account_type'] ?? ''}' == 'credit_card'
+                    ? EgyptSmsParser.parse(
+                            '${current['source_sender'] ?? ''}',
+                            '${current['raw_sms'] ?? ''}')
+                        ?.newAvailableCredit
+                    : null,
           );
 
           Widget typeChip(String value, String label, IconData icon) {
