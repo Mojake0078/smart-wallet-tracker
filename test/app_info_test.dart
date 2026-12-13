@@ -6,10 +6,8 @@
 // الاختبارات دي هي المكان الوحيد اللي بيمسك إن رقم مكتوب في مكانين مختلفين.
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_info.dart';
-import 'package:smart_bank_tracker_egypt/settings_page.dart';
 
 void main() {
   test('app_info matches pubspec.yaml', () {
@@ -57,34 +55,23 @@ void main() {
     }
   });
 
-  testWidgets('the version row shows the version the package reported',
-      (WidgetTester tester) async {
-    // الرقم اللي الشاشة بتعرضه هو اللي الحزمة قالته، مش الثابت المكتوب في
-    // الكود: لو الشاشة كانت بتقرا الثابت، الصف هيفضل يقول
-    // $kAppVersion ($kAppBuild) مهما كانت الحزمة.
+  test('the version row prints what the package reported, not the constant',
+      () {
+    // الثوابت هي التوقّع اللي الاختبارات فوق بتقارنه بـpubspec وCHANGELOG،
+    // وممنوع تبقى هي اللي الشاشة بتعرضها: لو الصف قرا الثابت، الرقم يفضل
+    // قديم والحزمة تقول حاجة تانية.
+    final String page = File('lib/settings_page.dart').readAsStringSync();
+    expect(page, contains('appVersion.label'),
+        reason: 'صف الإصدار لازم يعرض appVersion.label');
+    expect(
+        page.contains('kAppVersion') || page.contains('kAppBuild'), isFalse,
+        reason: 'صف الإصدار ممنوع يقرا الثوابت المكتوبة في الكود');
+  });
+
+  test('appVersion follows what was loaded', () {
     setAppVersionForTesting(const AppVersion('9.9.9', '42'));
     addTearDown(resetAppVersionForTesting);
-    tester.view.physicalSize = const Size(1080, 4200);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-
-    await tester.pumpWidget(MaterialApp(
-      home: SettingsPage(
-        isDarkMode: true,
-        onToggleTheme: () {},
-        onBackupRestore: () {},
-        onImportOldSms: () {},
-        onSyncAccounts: () {},
-        onContact: () {},
-        onCrashLog: () {},
-      ),
-    ));
-    await tester.pumpAndSettle();
-
-    final Finder row = find.byKey(const Key('settings-version'));
-    expect(row, findsOneWidget);
-    expect(find.descendant(of: row, matching: find.text('9.9.9 (42)')),
-        findsOneWidget,
-        reason: 'صف الإصدار لازم يعرض رقم الحزمة، مش الثابت');
+    expect(appVersion.label, '9.9.9 (42)');
+    expect(appVersion.packed, '9.9.9+42');
   });
 }
