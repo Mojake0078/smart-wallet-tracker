@@ -2,7 +2,7 @@
 المستودع: Mojake0078/smart-wallet-tracker
 الفرع: fix/financial-integrity-p0
 Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
-آخر تحديث: 2026-12-12 — مراجعة الفرع حتى Run #245 / ID 48900388173 على commit b295b571f38dd17511440d20dfea1486071cd09d. فشل الاختبار المركز والبناء بسبب صياغة Dart في lib/main.dart:365؛ Full Flutter وAndroid unit tests تم تخطيهما. لا يُستخدم Run #240 على release/morning كدليل نجاح لهذا الفرع.
+آخر تحديث: 2026-12-13 — مراجعة الفرع حتى Run #306 / ID 48982439343 على head 8eba97deaa5efaad65913b300c9773fb1538dad5. تكرر خطأ Dart نفسه في lib/main.dart:365؛ فشل Focused parser tests وبناء APK، وتم تخطي Full Flutter وAndroid SMS unit tests، وفشل المحاكي لعدم وجود APK. لا يوجد دليل اختبار ناجح على هذا الـhead.
 نظام التوثيق: سجل مركزي تراكمي؛ يُحدّث بعد كل أمر/دفعة تنفيذ، مع فصل التنفيذ عن التحقق.
 نطاق الأدلة: كل بند منفذ أو متحقق مربوط برقم تشغيل وخطوة بالاسم؛ لا يُذكر commit للقائمة نفسها لأن الملف لا يستطيع تسمية الكوميت الذي يحمله.
 
@@ -225,3 +225,18 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 - أرتيفاكتات Run #245 المتاحة: logs (ID 16584481485، 1,890 bytes)، screenshots (ID 16583207257، 543,288 bytes)، emulator-diagnostics (ID 16582937390، 459 bytes). لا يوجد artifact باسم apk لهذا التشغيل، فلا يوجد APK موثق لهذا الـhead.
 - Run #240 / ID 48895551206 كان ناجحاً في analyze وFlutter 188/188 وAndroid SMS inbox unit tests وبناء/رفع APK، لكنه من release/morning وليس الفرع الحالي؛ اختبار المحاكي فشل 7/8 بسبب inbox sync. لا يُحسب نجاحاً للـhead الحالي.
 - العقبة الحالية المباشرة: خطأ syntax في lib/main.dart يمنع حتى الاختبارات المركزة ويمنع بناء APK. بعد إصلاحه، يجب تشغيل focused + full Flutter + Android unit tests + release build + emulator، ثم إعادة تقييم البنود 1–49 وفق نتائج head مطابق.
+
+
+عاشراً: مراجعة يوم 2026-12-13 — Run #306
+
+- آخر commit للفرع وPR #3: 8eba97deaa5efaad65913b300c9773fb1538dad5، رسالة commit: docs(checklist): classify items 1-49 and record latest branch CI failure. هذا commit تحديث توثيق فقط؛ لا يوجد commit إصلاح كود بعده حتى وقت المراجعة.
+- PR #3: open=true، draft=true، merged=false؛ head مطابق للفرع. لم يتم الدمج ولم تتغير إعدادات الدمج.
+- أحدث تشغيل للفرع هو Run #306 / ID 48982439343 بتاريخ 2026-12-12 13:55 UTC، على نفس head 8eba97deaa5efaad65913b300c9773fb1538dad5. Job ID 150658191234 وصل إلى runner ونفذ الخطوات؛ ليس فشل تخصيص runner.
+- الخطوة 11 «Focused parser tests» فشلت عند تحميل test/bank_formats_test.dart بسبب خطأ compile في lib/main.dart:365:65: علامة $ داخل string عادي في التعبير RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|$)') غير مهربة. هذا نفس العيب الموثق في Run #245 ولم يُصلح على head الحالي.
+- الخطوة 12 «Full Flutter test suite» skipped؛ الخطوة 13 «Android SMS inbox unit tests» skipped؛ الخطوة 14 «Build release APK» failed بسبب نفس compile error؛ الخطوة 15 «Show APK» فشلت لعدم وجود build/app/outputs/flutter-apk/app-release.apk؛ الخطوة 16 «Upload APK» نجحت كخطوة رفع فقط ولا تعني وجود APK صالح؛ الخطوة 18 «Emulator steps» فشلت لأن APK غير موجود، ثم لم يبق التطبيق عاملاً (pid=none).
+- خطوات جمع diagnostics والـscreenshots والـlogs نجحت، لكن هذا لا يعني نجاح اختبارات المحاكي.
+- Artifacts الفعلية من Run #306 (كلها غير منتهية وقت الفحص): logs ID 16620073268 (2,075 bytes، ينتهي 2026-12-15)، screenshots ID 16619923469 (1,372,615 bytes، ينتهي 2026-12-15)، emulator-diagnostics ID 16619749512 (458 bytes، ينتهي 2026-12-19). لا يوجد artifact باسم apk.
+- روابط الأدلة: https://github.com/Mojake0078/smart-wallet-tracker/actions/runs/48982439343 ، https://github.com/Mojake0078/smart-wallet-tracker/actions/runs/48982439343/artifacts/16620073268 ، https://github.com/Mojake0078/smart-wallet-tracker/actions/runs/48982439343/artifacts/16619923469 ، https://github.com/Mojake0078/smart-wallet-tracker/actions/runs/48982439343/artifacts/16619749512 .
+- أثر هذا التشغيل على تصنيف البنود 1–49: لا نرفع أي بند جديد إلى «متحقق على head الحالي». البنود C (1–30) التي تشير إلى Run #197/240 تحتفظ بوصفها «متحقق بدليل سابق على commit/فرع آخر» فقط؛ لا تُعمم على head الحالي. البنود 29 و30 تظلان معلقتين. البنود E (31–43): 34 و38 و41 لها دليل سابق من Run #240 على release/morning فقط، بينما 39 و40 و42 و43 معلقة، وباقي عناصر SMS تظل جزئية/معلقة حسب سطورها الفردية. البنود D (44–49): 46 و47 لها دليل سابق من Run #240 وليس head الحالي؛ 44 و45 و48 معلقة و49 جزئي. لم يتغير تصنيف أي بند نتيجة Run #306 لأن الاختبارات لم تصل إلى تنفيذ السويتات.
+- التغيير منذ التقرير السابق: أصبح لدينا تشغيل CI أحدث #306 على head جديد (تحديث checklist) وأثبت أن الخطأ النحوي ما زال موجوداً؛ كما أصبحت artifacts التشخيص والصور والسجلات متاحة لهذا التشغيل. لم يظهر إصلاح للكود.
+- الخطوة التالية: إصلاح صياغة regex في lib/main.dart:365 (تهريب $ كـ \\$ داخل Dart string أو استخدام raw string مع الحفاظ على interpolation المقصودة)، ثم تشغيل focused tests أولاً. بعد نجاحها يُعاد تشغيل Full Flutter وAndroid unit tests وRelease APK ثم Emulator. لا يُغلق أي بند قبل دليل نجاح على head مطابق.
