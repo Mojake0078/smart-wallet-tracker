@@ -15,6 +15,7 @@ InstalmentPlan _plan({
   double monthly = 1250,
   int count = 18,
   int paid = 6,
+  DateTime? start,
 }) =>
     InstalmentPlan(
       id: id,
@@ -23,7 +24,7 @@ InstalmentPlan _plan({
       monthlyAmount: monthly,
       instalmentCount: count,
       paidCount: paid,
-      startDate: DateTime(2026, 6, 10),
+      startDate: start ?? DateTime(2026, 6, 10),
       purchasePrice: monthly * count,
     );
 
@@ -203,6 +204,10 @@ void main() {
 
     expect(find.byKey(const Key('calendar-month-label')), findsOneWidget);
     expect(find.text('ديسمبر 2026'), findsOneWidget);
+    // مفتاح الألوان مكتوب، والمتأخر مذكور بسطر أحمر.
+    expect(find.byKey(const Key('calendar-legend')), findsOneWidget);
+    expect(find.textContaining('الأحمر: متأخر'), findsOneWidget);
+    expect(find.byKey(const Key('calendar-late-note')), findsOneWidget);
     // 10/12 قسط و20/12 اشتراك.
     expect(find.byKey(const Key('calendar-day-2026-12-10')), findsOneWidget);
     expect(find.byKey(const Key('calendar-day-2026-12-20')), findsOneWidget);
@@ -221,6 +226,32 @@ void main() {
     expect(find.textContaining('استحقاقين'), findsOneWidget);
   });
 
+  testWidgets('التقويم: المتأخر من شهر فات بيبان على خلية النهاردة',
+      (WidgetTester tester) async {
+    _phone(tester);
+    // خطة بدأت 5/11 ومدفعتش حاجة: قسط 5/11 متأخر وفي شهر فات، وقسط 5/12 جاي.
+    await tester.pumpWidget(_wrap(CommitmentsCalendarPage(
+      plans: <InstalmentPlan>[
+        _plan(start: DateTime(2026, 11, 5), paid: 0, count: 12, monthly: 900)
+      ],
+      subscriptions: const <Map<String, dynamic>>[],
+      now: _now,
+    )));
+
+    // الشهر المعروض ديسمبر: القسط الجاي 5/12 بس، والمتأخر مذكور في سطر أحمر.
+    expect(find.textContaining('استحقاق واحد'), findsOneWidget);
+    expect(find.byKey(const Key('calendar-late-note')), findsOneWidget);
+    expect(find.textContaining('900'), findsWidgets);
+
+    // وخلية النهاردة (14) شايلة علامته، والضغط عليها بيعرضه بتأخيره.
+    await tester.tap(find.byKey(const Key('calendar-day-2026-12-14')));
+    await tester.pump();
+    expect(find.text('استحقاقات 14/12/2026'), findsOneWidget);
+    expect(find.textContaining('متأخر'), findsWidgets);
+    // قسط 5/11 وقسط 5/12 الاتنين فاتوا قبل النهاردة، فالاتنين على خلية النهاردة.
+    expect(find.textContaining('فاليو'), findsNWidgets(2));
+  });
+
   testWidgets('التقويم: شهر مفيهوش استحقاق بيقول صفر، مش بيحمّل',
       (WidgetTester tester) async {
     _phone(tester);
@@ -231,5 +262,8 @@ void main() {
     )));
     expect(find.byKey(const Key('calendar-empty')), findsOneWidget);
     expect(find.textContaining('مفيش استحقاق في الشهر ده'), findsOneWidget);
+    // مفيش متأخر، فالسطر الأحمر مش موجود ومفتاح الألوان بيشرح اللونين بس.
+    expect(find.byKey(const Key('calendar-late-note')), findsNothing);
+    expect(find.textContaining('الأحمر'), findsNothing);
   });
 }
