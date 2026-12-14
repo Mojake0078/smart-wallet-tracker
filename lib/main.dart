@@ -3286,6 +3286,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     final backupMap = {
       'app': 'SmartBankTrackerEgypt',
       'version': '1.1.0',
+      // معنى `accounts.balance` للكارت: من 1.7.2 هو اللي عليه (مديونية).
+      // الاستعادة بتقرا العلامة دي، والملف اللي مالوش العلامة بيتعامل
+      // على إنه نسخة قديمة والكارت بيتحوّل زي الترقية بالظبط.
+      'card_balance_model': 'debt',
       'exported_at': DateTime.now().toIso8601String(),
       'accounts': accs,
       'transactions': txs,
@@ -3308,6 +3312,12 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       throw const FormatException('Not a SmartWallet backup file');
     }
     final db = await database;
+    // ملف نسخة قديمة كان بيكتب رصيد الكارت بمعنى «الحد المتاح» (1.7.1)،
+    // والنسخة الجديدة بتقراه مديونية. الملف الجديد بيقول معنى الرصيد بنفسه
+    // في `card_balance_model`، والملف اللي مالوش العلامة دي بيتحوّل هنا بنفس
+    // تحويل الترقية — وإلا الاستعادة بعد التحديث كانت بترجّع الأرقام مقلوبة
+    // من غير ما حد ياخد باله.
+    final bool debtBalances = decoded['card_balance_model'] == 'debt';
     return db.transaction((txn) async {
       int restoredCount = 0;
       final restoredAccountIds = <int, int>{};
@@ -3318,14 +3328,35 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           final bankName = acc['bank_name'].toString();
           final accountType = (acc['account_type'] ?? 'bank_account').toString();
           final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
+          double balance = (acc['balance'] as num).toDouble();
+          final double? limit = (acc['credit_limit'] as num?)?.toDouble();
+          int legacy = (acc['legacy_available'] as num?)?.toInt() ?? 0;
+          if (!debtBalances && accountType == 'credit_card') {
+            if (limit != null && limit > 0) {
+              balance = limit - balance;
+              legacy = 0;
+            } else {
+              legacy = 1;
+            }
+          }
+          final Map<String, Object?> values = <String, Object?>{
+            'balance': balance,
+            'legacy_available': legacy,
+            if (acc.containsKey('credit_limit')) 'credit_limit': limit,
+          };
           final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
-            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+            await txn.update('accounts', values, where: 'id = ?', whereArgs: [existing.first['id']]);
           } else {
-            final newAccountId = await txn.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            final newAccountId = await txn.insert('accounts', <String, Object?>{
+              'bank_name': bankName,
+              'account_type': accountType,
+              'last4': last4,
+              ...values,
+            });
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
             }
@@ -8676,7 +8707,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       labelText: accountBalanceLabel(
                           '${account['account_type'] ?? ''}'),
                       helperText: legacyAvailable
-                          ? 'الرقم ده الحد المتاح اللي الرسالة كتبته — بيتحول لمديونية أول ما تسجل الحد.'
+                          ? 'الحد مش مسجل، والرقم ده الحد المتاح اللي الرسالة كتبته — أول ما تسجل الحد بيتحول لمديونية.'
                           : accountBalanceHelper(
                               '${account['account_type'] ?? ''}'),
                       border: const OutlineInputBorder(),
@@ -9118,6 +9149,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     // الرسالة كتبته، مش المديونية. ما ينفعش يتعرض تحت اسم «المستحق».
     final bool legacyAvailable =
         ((card['legacy_available'] as num?)?.toInt() ?? 0) == 1;
+    final double cardBalance = (card['balance'] as num).toDouble();
     final List<Color> gradientColors = <Color>[theme.primary, theme.secondary];
     return Container(
       decoration: BoxDecoration(
@@ -9210,11 +9242,15 @@ class _DashboardScreenState extends State<DashboardScreen>
               // الرصيد (المديونية)، فبيتسمّى باسمه، والحد بيتكتب في سطر
               // لوحده لما يكون مسجّل فعلاً.
               Text(
+                // رصيد سالب على الكارت مش خطأ: المتاح بقى أكتر من الحد، يعني
+                // عليه فلوس له هو. بيتسمّى باسمه بدل «المستحق» بالسالب.
                 !isCredit
                     ? 'رصيد الحساب'
                     : (legacyAvailable
                         ? 'الحد الائتماني المتاح'
-                        : 'المستحق على الكارت'),
+                        : (cardBalance < 0
+                            ? 'رصيد دائن على الكارت'
+                            : 'المستحق على الكارت')),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 // أبيض صريح مش 70%: على خطوط النقشة الأبيض70 بينزل لـ3.86:1،
