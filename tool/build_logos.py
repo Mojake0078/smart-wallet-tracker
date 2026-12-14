@@ -165,6 +165,53 @@ def brighten(im: Image.Image, factor: float = 1.0) -> Image.Image:
     return out
 
 
+def adapt(im: Image.Image, tile: tuple[int, int, int], target: float = 3.0) -> Image.Image:
+    """يعدّل إضاءة العلامة الملونة لو تضادها مع البلاطة أقل من [target]، بنفس الصبغة."""
+    if worst_contrast(im, tile) >= target:
+        return im
+    tile_lum = (0.2126 * tile[0] + 0.7152 * tile[1] + 0.0722 * tile[2]) / 255
+    out = im.copy()
+    px = out.load()
+    w, h = out.size
+    light_tile = tile_lum > 0.5
+    for x in range(w):
+        for y in range(h):
+            r, g, b, a = px[x, y]
+            if a == 0:
+                continue
+            lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+            if light_tile and lum > 0.30:
+                k = 0.30 / max(lum, 1e-3)
+                px[x, y] = (round(r * k), round(g * k), round(b * k), a)
+            elif (not light_tile) and lum < 0.68:
+                k = (0.68 - lum) / max(1 - lum, 1e-3)
+                px[x, y] = (round(r + (255 - r) * k), round(g + (255 - g) * k),
+                            round(b + (255 - b) * k), a)
+    return out
+
+
+def pixel_lums(im: Image.Image) -> list[float]:
+    px = im.load()
+    w, h = im.size
+    out = []
+    for x in range(w):
+        for y in range(h):
+            r, g, b, a = px[x, y]
+            if a >= 128:
+                out.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255)
+    out.sort()
+    return out
+
+
+def worst_contrast(im: Image.Image, tile: tuple[int, int, int]) -> float:
+    """تضاد أضعف ٥٪ من بكسلات العلامة — الجزء اللي بيحدد لو العلامة مقروءة فعلاً."""
+    lums = pixel_lums(im)
+    if not lums:
+        return 1.0
+    idx = max(0, int(len(lums) * 0.05) - 1)
+    return contrast(lums[idx], tile)
+
+
 def contrast(lum: float, tile: tuple[int, int, int]) -> float:
     tl = (0.2126 * tile[0] + 0.7152 * tile[1] + 0.0722 * tile[2]) / 255
     hi, lo = max(lum, tl), min(lum, tl)
@@ -180,6 +227,8 @@ class Built:
     stats_light: dict
     stats_dark: dict
     adjusted: bool
+    light_img: Image.Image
+    dark_img: Image.Image
 
 
 def build(entry: dict) -> Built:
@@ -189,7 +238,7 @@ def build(entry: dict) -> Built:
     os.makedirs(out_dir, exist_ok=True)
 
     light_src = entry['source']
-    im = normalize(strip_plate(load(os.path.join(SOURCES, light_src))))
+    im = normalize(strip_plate(load(light_src if os.path.isabs(light_src) else os.path.normpath(os.path.join(SOURCES, light_src)))))
     stats = ink_stats(im)
 
     if stats['mono']:
@@ -197,19 +246,22 @@ def build(entry: dict) -> Built:
         dark_art = recolor(im, LIGHT_INK)
         adjusted = False
     else:
-        light_art = im
-        # علامة ملونة غامقة بتغرق في الخلفية الغامقة: تفتيح خفيف مع نفس الصبغة
-        if stats['mean_lum'] < 0.45:
-            dark_art = brighten(im, factor=1.0)
-            adjusted = True
-        else:
-            dark_art = im
+        # علامة ملونة: بنحافظ على ألوانها، وبنعدّل الإضاءة بس لو التضاد مش كفاية
+        # على البلاطة اللي هتقعد عليها. الصبغة (hue) بتفضل زي ما هي.
+        if entry.get('keep_colors'):
+            # علامة البراند نفسها صندوق ملون (Fawry): الصندوق جزء من العلامة،
+            # فتفتيحه أو تغميقه بيكسر شكلها. بنسيبها زي ما هي.
+            light_art, dark_art = im, im
             adjusted = False
+        else:
+            light_art = adapt(im, LIGHT_TILE)
+            dark_art = adapt(im, DARK_TILE)
+            adjusted = (light_art is not im) or (dark_art is not im)
 
     # لو العلامة عندها مصدر خاص بالوضع الغامق (نسخة بيضا رسمية) بنستخدمه
     white_src = entry.get('source_dark')
     if white_src:
-        dark_art = normalize(strip_plate(load(os.path.join(SOURCES, white_src))))
+        dark_art = normalize(strip_plate(load(white_src if os.path.isabs(white_src) else os.path.normpath(os.path.join(SOURCES, white_src)))))
         adjusted = False
 
     light_path = os.path.join(out_dir, f'{slug}-on-light.png')
@@ -218,7 +270,7 @@ def build(entry: dict) -> Built:
     dark_art.save(dark_path, optimize=True)
 
     return Built(slug, kind, os.path.relpath(light_path, ROOT), os.path.relpath(dark_path, ROOT),
-                 ink_stats(light_art), ink_stats(dark_art), adjusted)
+                 ink_stats(light_art), ink_stats(dark_art), adjusted, light_art, dark_art)
 
 
 def main() -> int:
@@ -239,8 +291,8 @@ def main() -> int:
             'dark': b.dark,
             'ink_light': b.stats_light,
             'ink_dark': b.stats_dark,
-            'contrast_light_tile': contrast(b.stats_light['mean_lum'], LIGHT_TILE),
-            'contrast_dark_tile': contrast(b.stats_dark['mean_lum'], DARK_TILE),
+            'contrast_light_tile': worst_contrast(b.light_img, LIGHT_TILE),
+            'contrast_dark_tile': worst_contrast(b.dark_img, DARK_TILE),
             'brightened_for_dark': b.adjusted,
         })
     out = os.path.join(ROOT, 'assets', 'logos', 'logo_manifest.json')
