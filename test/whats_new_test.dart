@@ -141,7 +141,7 @@ void main() {
         () async {
       final _FakeStore store = _FakeStore();
       final WhatsNewDecision decision = await WhatsNewStore(store)
-          .decide(currentVersion: '1.8.0', hadPreviousInstall: true);
+          .decide(currentVersion: '99.0.0', hadPreviousInstall: true);
       expect(decision.outcome, WhatsNewOutcome.noNotes);
       expect(decision.shouldShow, isFalse);
     });
@@ -192,11 +192,11 @@ void main() {
       store.values[WhatsNewStore.seenVersionKey] = '1.7.0';
 
       final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '1.8.0');
+          await WhatsNewStore(store).decide(currentVersion: '99.0.0');
       expect(decision.outcome, WhatsNewOutcome.noNotes,
           reason: 'نسخة اتغيّرت بس مفيش بنود مكتوبة: مفيش شاشة فاضية');
       expect(decision.shouldShow, isFalse);
-      expect(store.values[WhatsNewStore.seenVersionKey], '1.8.0');
+      expect(store.values[WhatsNewStore.seenVersionKey], '99.0.0');
     });
 
     test('an unknown version string shows nothing', () async {
