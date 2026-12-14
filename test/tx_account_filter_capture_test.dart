@@ -142,7 +142,7 @@ void main() {
     await _settle(tester, frames: 3);
     await captureShot(tester, 'shots/tx-list-account-dark.png');
 
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await _settle(tester, frames: 8);
     await _scrollToTransactions(tester);
     await captureShot(tester, 'shots/tx-list-account-light.png');

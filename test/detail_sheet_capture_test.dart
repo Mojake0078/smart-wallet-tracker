@@ -158,7 +158,7 @@ void main() {
     // الثيم الفاتح: نفس الورقة بنفس الجودة.
     await tester.tapAt(const Offset(200, 60));
     await _settle(tester, frames: 12);
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await _settle(tester, frames: 12);
     await tester.tap(find.text('CARREFOUR EGYPT').first);
     await _settle(tester, frames: 16);

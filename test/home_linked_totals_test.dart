@@ -112,7 +112,7 @@ void main() {
 
     assertHeader();
     await capture('dark');
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await tester.pumpAndSettle();
     assertHeader();
     await capture('light');
