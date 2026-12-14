@@ -1755,10 +1755,19 @@ enum PlanEntryMode { monthly, financed }
 
 /// شاشة ٤: خطة جديدة — القسط والعدد، أو المبلغ والفائدة والعدد.
 class AddPlanPage extends StatefulWidget {
-  const AddPlanPage({super.key, required this.onSave, this.providers = const <String>[]});
+  const AddPlanPage({
+    super.key,
+    required this.onSave,
+    this.providers = const <String>[],
+    this.today,
+  });
 
   final Future<void> Function(NewPlanRequest request) onSave;
   final List<String> providers;
+
+  /// «النهاردة» اللي الشاشة بتبدأ منه. null يعني التاريخ الحقيقي. الاختبارات
+  /// بتحط تاريخ ثابت، وإلا اللقطة المرجعية بتتغيّر كل نص الليل.
+  final DateTime? today;
 
   @override
   State<AddPlanPage> createState() => _AddPlanPageState();
@@ -1782,7 +1791,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
   final TextEditingController _rate = TextEditingController();
   PlanEntryMode _mode = PlanEntryMode.monthly;
   int _count = 12;
-  DateTime _first = DateTime.now();
+  late DateTime _first = widget.today ?? DateTime.now();
   String? _provider;
   bool _saving = false;
 
