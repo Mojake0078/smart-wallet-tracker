@@ -10,12 +10,12 @@
    "mono": false
   },
   "ink_dark": {
-   "mean_lum": 0.623,
-   "max_chroma": 106,
+   "mean_lum": 0.68,
+   "max_chroma": 94,
    "mono": false
   },
-  "contrast_light_tile": 4.91,
-  "contrast_dark_tile": 3.96,
+  "contrast_light_tile": 5.42,
+  "contrast_dark_tile": 4.29,
   "brightened_for_dark": true
  },
  {
@@ -33,8 +33,8 @@
    "max_chroma": 0,
    "mono": true
   },
-  "contrast_light_tile": 5.0,
-  "contrast_dark_tile": 6.15,
+  "contrast_light_tile": 5.05,
+  "contrast_dark_tile": 6.11,
   "brightened_for_dark": false
  },
  {
@@ -48,12 +48,12 @@
    "mono": false
   },
   "ink_dark": {
-   "mean_lum": 0.649,
-   "max_chroma": 91,
+   "mean_lum": 0.679,
+   "max_chroma": 202,
    "mono": false
   },
-  "contrast_light_tile": 3.87,
-  "contrast_dark_tile": 4.11,
+  "contrast_light_tile": 5.85,
+  "contrast_dark_tile": 4.29,
   "brightened_for_dark": true
  },
  {
@@ -62,17 +62,17 @@
   "light": "assets/instalments/sympl.ai-on-light.png",
   "dark": "assets/instalments/sympl.ai-on-dark.png",
   "ink_light": {
-   "mean_lum": 0.39,
-   "max_chroma": 186,
+   "mean_lum": 0.3,
+   "max_chroma": 131,
    "mono": false
   },
   "ink_dark": {
-   "mean_lum": 0.726,
-   "max_chroma": 84,
+   "mean_lum": 0.68,
+   "max_chroma": 106,
    "mono": false
   },
-  "contrast_light_tile": 2.39,
-  "contrast_dark_tile": 4.57,
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
   "brightened_for_dark": true
  },
  {
@@ -86,12 +86,12 @@
    "mono": false
   },
   "ink_dark": {
-   "mean_lum": 0.684,
-   "max_chroma": 115,
+   "mean_lum": 0.683,
+   "max_chroma": 255,
    "mono": false
   },
-  "contrast_light_tile": 3.01,
-  "contrast_dark_tile": 4.32,
+  "contrast_light_tile": 4.15,
+  "contrast_dark_tile": 4.29,
   "brightened_for_dark": true
  },
  {
@@ -105,12 +105,12 @@
    "mono": false
   },
   "ink_dark": {
-   "mean_lum": 0.648,
-   "max_chroma": 54,
+   "mean_lum": 0.68,
+   "max_chroma": 52,
    "mono": false
   },
-  "contrast_light_tile": 3.89,
-  "contrast_dark_tile": 4.11,
+  "contrast_light_tile": 4.72,
+  "contrast_dark_tile": 4.29,
   "brightened_for_dark": true
  },
  {
@@ -129,7 +129,7 @@
    "mono": true
   },
   "contrast_light_tile": 6.18,
-  "contrast_dark_tile": 5.94,
+  "contrast_dark_tile": 5.93,
   "brightened_for_dark": false
  },
  {
@@ -147,8 +147,673 @@
    "max_chroma": 255,
    "mono": false
   },
-  "contrast_light_tile": 1.3,
-  "contrast_dark_tile": 4.75,
+  "contrast_light_tile": 2.67,
+  "contrast_dark_tile": 2.31,
+  "brightened_for_dark": false
+ },
+ {
+  "slug": "banquemisr.com",
+  "kind": "bank",
+  "light": "assets/logos/banquemisr.com-on-light.png",
+  "dark": "assets/logos/banquemisr.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.341,
+   "max_chroma": 239,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.681,
+   "max_chroma": 239,
+   "mono": false
+  },
+  "contrast_light_tile": 7.15,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "nbe.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/nbe.com.eg-on-light.png",
+  "dark": "assets/logos/nbe.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.42,
+   "max_chroma": 221,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.693,
+   "max_chroma": 221,
+   "mono": false
+  },
+  "contrast_light_tile": 3.39,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "ealb.com",
+  "kind": "bank",
+  "light": "assets/logos/ealb.com-on-light.png",
+  "dark": "assets/logos/ealb.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.296,
+   "max_chroma": 87,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.835,
+   "max_chroma": 161,
+   "mono": false
+  },
+  "contrast_light_tile": 3.02,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "abe.gov.eg",
+  "kind": "bank",
+  "light": "assets/logos/abe.gov.eg-on-light.png",
+  "dark": "assets/logos/abe.gov.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.375,
+   "max_chroma": 129,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 98,
+   "mono": false
+  },
+  "contrast_light_tile": 4.7,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "idb.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/idb.com.eg-on-light.png",
+  "dark": "assets/logos/idb.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.428,
+   "max_chroma": 255,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.724,
+   "max_chroma": 214,
+   "mono": false
+  },
+  "contrast_light_tile": 4.64,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "bdc.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/bdc.com.eg-on-light.png",
+  "dark": "assets/logos/bdc.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.462,
+   "max_chroma": 214,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.722,
+   "max_chroma": 159,
+   "mono": false
+  },
+  "contrast_light_tile": 4.02,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "theubeg.com",
+  "kind": "bank",
+  "light": "assets/logos/theubeg.com-on-light.png",
+  "dark": "assets/logos/theubeg.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.259,
+   "max_chroma": 213,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.689,
+   "max_chroma": 213,
+   "mono": false
+  },
+  "contrast_light_tile": 7.84,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "cibeg.com",
+  "kind": "bank",
+  "light": "assets/logos/cibeg.com-on-light.png",
+  "dark": "assets/logos/cibeg.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 141,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 184,
+   "mono": false
+  },
+  "contrast_light_tile": 3.0,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "attijariwafabank.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/attijariwafabank.com.eg-on-light.png",
+  "dark": "assets/logos/attijariwafabank.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.538,
+   "max_chroma": 209,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.712,
+   "max_chroma": 209,
+   "mono": false
+  },
+  "contrast_light_tile": 17.07,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "saib.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/saib.com.eg-on-light.png",
+  "dark": "assets/logos/saib.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.263,
+   "max_chroma": 211,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 92,
+   "mono": false
+  },
+  "contrast_light_tile": 5.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "credit-agricole.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/credit-agricole.com.eg-on-light.png",
+  "dark": "assets/logos/credit-agricole.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.414,
+   "max_chroma": 224,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.684,
+   "max_chroma": 132,
+   "mono": false
+  },
+  "contrast_light_tile": 3.12,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "emiratesnbd.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/emiratesnbd.com.eg-on-light.png",
+  "dark": "assets/logos/emiratesnbd.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.12,
+   "max_chroma": 20,
+   "mono": true
+  },
+  "ink_dark": {
+   "mean_lum": 0.959,
+   "max_chroma": 5,
+   "mono": true
+  },
+  "contrast_light_tile": 6.18,
+  "contrast_dark_tile": 5.93,
+  "brightened_for_dark": false
+ },
+ {
+  "slug": "scbank.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/scbank.com.eg-on-light.png",
+  "dark": "assets/logos/scbank.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.276,
+   "max_chroma": 180,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 82,
+   "mono": false
+  },
+  "contrast_light_tile": 3.6,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "qnb.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/qnb.com.eg-on-light.png",
+  "dark": "assets/logos/qnb.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.228,
+   "max_chroma": 209,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.69,
+   "max_chroma": 114,
+   "mono": false
+  },
+  "contrast_light_tile": 7.25,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "banknxt.com",
+  "kind": "bank",
+  "light": "assets/logos/banknxt.com-on-light.png",
+  "dark": "assets/logos/banknxt.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.226,
+   "max_chroma": 192,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 144,
+   "mono": false
+  },
+  "contrast_light_tile": 5.14,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "abkegypt.com",
+  "kind": "bank",
+  "light": "assets/logos/abkegypt.com-on-light.png",
+  "dark": "assets/logos/abkegypt.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 153,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.696,
+   "max_chroma": 215,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "fabmisr.com",
+  "kind": "bank",
+  "light": "assets/logos/fabmisr.com-on-light.png",
+  "dark": "assets/logos/fabmisr.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 184,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.704,
+   "max_chroma": 102,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "kfh.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/kfh.com.eg-on-light.png",
+  "dark": "assets/logos/kfh.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 74,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 101,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "faisalbank.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/faisalbank.com.eg-on-light.png",
+  "dark": "assets/logos/faisalbank.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.606,
+   "max_chroma": 184,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.752,
+   "max_chroma": 141,
+   "mono": false
+  },
+  "contrast_light_tile": 5.41,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "hdb-egy.com",
+  "kind": "bank",
+  "light": "assets/logos/hdb-egy.com-on-light.png",
+  "dark": "assets/logos/hdb-egy.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 53,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.821,
+   "max_chroma": 69,
+   "mono": false
+  },
+  "contrast_light_tile": 3.02,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "albaraka.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/albaraka.com.eg-on-light.png",
+  "dark": "assets/logos/albaraka.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.368,
+   "max_chroma": 210,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.679,
+   "max_chroma": 139,
+   "mono": false
+  },
+  "contrast_light_tile": 3.5,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "nbk.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/nbk.com.eg-on-light.png",
+  "dark": "assets/logos/nbk.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.38,
+   "max_chroma": 217,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.709,
+   "max_chroma": 105,
+   "mono": false
+  },
+  "contrast_light_tile": 4.25,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "adib.eg",
+  "kind": "bank",
+  "light": "assets/logos/adib.eg-on-light.png",
+  "dark": "assets/logos/adib.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.459,
+   "max_chroma": 252,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.695,
+   "max_chroma": 212,
+   "mono": false
+  },
+  "contrast_light_tile": 3.34,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "egbank.com",
+  "kind": "bank",
+  "light": "assets/logos/egbank.com-on-light.png",
+  "dark": "assets/logos/egbank.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.328,
+   "max_chroma": 213,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.681,
+   "max_chroma": 196,
+   "mono": false
+  },
+  "contrast_light_tile": 3.81,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "aaib.com",
+  "kind": "bank",
+  "light": "assets/logos/aaib.com-on-light.png",
+  "dark": "assets/logos/aaib.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.347,
+   "max_chroma": 144,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 116,
+   "mono": false
+  },
+  "contrast_light_tile": 4.18,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "hsbc.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/hsbc.com.eg-on-light.png",
+  "dark": "assets/logos/hsbc.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.446,
+   "max_chroma": 219,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.757,
+   "max_chroma": 88,
+   "mono": false
+  },
+  "contrast_light_tile": 18.15,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "bank-abc.com",
+  "kind": "bank",
+  "light": "assets/logos/bank-abc.com-on-light.png",
+  "dark": "assets/logos/bank-abc.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.365,
+   "max_chroma": 148,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.679,
+   "max_chroma": 90,
+   "mono": false
+  },
+  "contrast_light_tile": 3.36,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "edbe.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/edbe.com.eg-on-light.png",
+  "dark": "assets/logos/edbe.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.737,
+   "max_chroma": 234,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.878,
+   "max_chroma": 95,
+   "mono": false
+  },
+  "contrast_light_tile": 4.37,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "aibegypt.com",
+  "kind": "bank",
+  "light": "assets/logos/aibegypt.com-on-light.png",
+  "dark": "assets/logos/aibegypt.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 55,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.815,
+   "max_chroma": 111,
+   "mono": false
+  },
+  "contrast_light_tile": 3.02,
+  "contrast_dark_tile": 3.37,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "citi.com",
+  "kind": "bank",
+  "light": "assets/logos/citi.com-on-light.png",
+  "dark": "assets/logos/citi.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 167,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.68,
+   "max_chroma": 114,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "arabbank.com",
+  "kind": "bank",
+  "light": "assets/logos/arabbank.com-on-light.png",
+  "dark": "assets/logos/arabbank.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.545,
+   "max_chroma": 255,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.764,
+   "max_chroma": 206,
+   "mono": false
+  },
+  "contrast_light_tile": 8.84,
+  "contrast_dark_tile": 4.28,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "mashreq.com",
+  "kind": "bank",
+  "light": "assets/logos/mashreq.com-on-light.png",
+  "dark": "assets/logos/mashreq.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 189,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.727,
+   "max_chroma": 252,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "sc.com",
+  "kind": "bank",
+  "light": "assets/logos/sc.com-on-light.png",
+  "dark": "assets/logos/sc.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 187,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.736,
+   "max_chroma": 187,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "onebank.eg",
+  "kind": "bank",
+  "light": "assets/logos/onebank.eg-on-light.png",
+  "dark": "assets/logos/onebank.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.018,
+   "max_chroma": 175,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.018,
+   "max_chroma": 175,
+   "mono": false
+  },
+  "contrast_light_tile": 21.0,
+  "contrast_dark_tile": 3.4,
+  "brightened_for_dark": false
+ },
+ {
+  "slug": "alexbank.com",
+  "kind": "bank",
+  "light": "assets/logos/alexbank.com-on-light.png",
+  "dark": "assets/logos/alexbank.com-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.12,
+   "max_chroma": 20,
+   "mono": true
+  },
+  "ink_dark": {
+   "mean_lum": 0.959,
+   "max_chroma": 5,
+   "mono": true
+  },
+  "contrast_light_tile": 6.18,
+  "contrast_dark_tile": 5.93,
   "brightened_for_dark": false
  }
 ]
