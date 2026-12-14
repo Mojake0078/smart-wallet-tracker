@@ -273,6 +273,9 @@ class SettingsPage extends StatelessWidget {
     final double bottomInset =
         16 + MediaQuery.viewPaddingOf(context).bottom + 72;
     return ListView(
+      // مفتاح للقايمة نفسها: اختبار الجهاز بيلفّ لحد صفوف «الاختبار» اللي
+      // تحت الشاشة، ومحتاج Scrollable معيّن يلفّه بدل ما يخمّن.
+      key: const Key('settings-list'),
       padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
       children: <Widget>[
         _sectionTitle(context, 'المظهر واللغة'),
