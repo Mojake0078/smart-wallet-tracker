@@ -30,13 +30,12 @@ void main() {
       expect(hasLogo || hasFallback, isTrue,
           reason: '${b.number} ${b.nameAr} مالوش لوجو ولا بديل');
     }
-    // كل مدخل في الريجستر لازم يشاور على ملف في الأصول: البنوك باسم
-    // bank-NN والمحافظ باسم wallet-NNN، زي ما bank_directory بيقول.
+    // كل مدخل في الريجستر لازم يشاور على ملفين بالأسماء بالدومين: نسخة
+    // للبلاطة الفاتحة وأخرى للغامقة، مش على رقم زي bank-10.
     for (final BankLogoAsset asset in kBankLogos.values) {
-      expect(
-        asset.asset,
-        anyOf(startsWith('assets/logos/bank-'), startsWith('assets/logos/wallet-')),
-      );
+      expect(asset.domain.trim(), isNotEmpty);
+      expect(asset.assetLight, 'assets/logos/${asset.domain}-on-light.png');
+      expect(asset.assetDark, 'assets/logos/${asset.domain}-on-dark.png');
     }
   });
 
