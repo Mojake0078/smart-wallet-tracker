@@ -40,6 +40,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    # سجل التغييرات نفسه، مش نسخة منه: شاشة «الجديد» وسجل التغييرات
+    # بيقروا الملف ده وقت الفتح.
+    - CHANGELOG.md
     - assets/logos/
     - assets/fonts/
     - assets/fonts/alexandria/OFL.txt
