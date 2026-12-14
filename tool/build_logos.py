@@ -169,7 +169,7 @@ def adapt(im: Image.Image, tile: tuple[int, int, int], target: float = 3.0) -> I
     """يعدّل إضاءة العلامة الملونة لو تضادها مع البلاطة أقل من [target]، بنفس الصبغة."""
     if worst_contrast(im, tile) >= target:
         return im
-    tile_lum = (0.2126 * tile[0] + 0.7152 * tile[1] + 0.0722 * tile[2]) / 255
+    tile_lum = 0.2126 * _lin(tile[0]) + 0.7152 * _lin(tile[1]) + 0.0722 * _lin(tile[2])
     out = im.copy()
     px = out.load()
     w, h = out.size
@@ -190,6 +190,13 @@ def adapt(im: Image.Image, tile: tuple[int, int, int], target: float = 3.0) -> I
     return out
 
 
+def _lin(v: int) -> float:
+    """تحويل قناة sRGB لضوء خطّي — التباين في WCAG بيتحسب على الضوء الخطي،
+    مش على المتوسط المباشر، وده اللي كان بيخلّي الأزرق المتوسط يبان «ضعيف»."""
+    c = v / 255
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
 def pixel_lums(im: Image.Image) -> list[float]:
     px = im.load()
     w, h = im.size
@@ -197,10 +204,23 @@ def pixel_lums(im: Image.Image) -> list[float]:
     for x in range(w):
         for y in range(h):
             r, g, b, a = px[x, y]
-            if a >= 128:
-                out.append((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255)
+            if a >= 240:
+                out.append(0.2126 * _lin(r) + 0.7152 * _lin(g) + 0.0722 * _lin(b))
     out.sort()
     return out
+
+
+def fail_share(im: Image.Image, tile: tuple[int, int, int], target: float = 3.0) -> float:
+    """نسبة بكسلات الحبر اللي تضادها مع البلاطة أقل من [target].
+
+    المتوسط بيخدع: علامة أغلبها لون فاتح وكلمة سودا صغيرة بتعدّي في المتوسط
+    والكلمة نفسها مش مقروءة. الرقم ده بيقيس الكلمة نفسها.
+    """
+    lums = pixel_lums(im)
+    if not lums:
+        return 1.0
+    bad = sum(1 for l in lums if contrast(l, tile) < target)
+    return round(bad / len(lums), 3)
 
 
 def worst_contrast(im: Image.Image, tile: tuple[int, int, int]) -> float:
@@ -213,7 +233,7 @@ def worst_contrast(im: Image.Image, tile: tuple[int, int, int]) -> float:
 
 
 def contrast(lum: float, tile: tuple[int, int, int]) -> float:
-    tl = (0.2126 * tile[0] + 0.7152 * tile[1] + 0.0722 * tile[2]) / 255
+    tl = 0.2126 * _lin(tile[0]) + 0.7152 * _lin(tile[1]) + 0.0722 * _lin(tile[2])
     hi, lo = max(lum, tl), min(lum, tl)
     return round((hi + 0.05) / (lo + 0.05), 2)
 
@@ -248,29 +268,31 @@ def build(entry: dict) -> Built:
     else:
         # علامة ملونة: بنحافظ على ألوانها، وبنعدّل الإضاءة بس لو التضاد مش كفاية
         # على البلاطة اللي هتقعد عليها. الصبغة (hue) بتفضل زي ما هي.
-        if entry.get('keep_colors'):
-            # علامة البراند نفسها صندوق ملون (Fawry): الصندوق جزء من العلامة،
-            # فتفتيحه أو تغميقه بيكسر شكلها. بنسيبها زي ما هي.
-            light_art, dark_art = im, im
-            adjusted = False
-        else:
-            light_art = adapt(im, LIGHT_TILE)
-            dark_art = adapt(im, DARK_TILE)
-            adjusted = (light_art is not im) or (dark_art is not im)
+        # مفيش تلوين مخترع: ألوان البراند تفضل زي ما هي. الترتيب:
+        # (١) نسخة بيضا رسمية من البراند، (٢) بلاطة فاتحة للعلامة دي في الثيمين.
+        light_art = im
+        dark_art = None
+        adjusted = False
 
     # لو العلامة عندها مصدر خاص بالوضع الغامق (نسخة بيضا رسمية) بنستخدمه
     white_src = entry.get('source_dark')
     if white_src:
         dark_art = normalize(strip_plate(load(white_src if os.path.isabs(white_src) else os.path.normpath(os.path.join(SOURCES, white_src)))))
-        adjusted = False
 
     light_path = os.path.join(out_dir, f'{slug}-on-light.png')
-    dark_path = os.path.join(out_dir, f'{slug}-on-dark.png')
     light_art.save(light_path, optimize=True)
-    dark_art.save(dark_path, optimize=True)
+    dark_path = os.path.join(out_dir, f'{slug}-on-dark.png')
+    if dark_art is not None:
+        dark_art.save(dark_path, optimize=True)
+        dark_rel = os.path.relpath(dark_path, ROOT)
+    else:
+        if os.path.exists(dark_path):
+            os.remove(dark_path)
+        dark_rel = ''
 
-    return Built(slug, kind, os.path.relpath(light_path, ROOT), os.path.relpath(dark_path, ROOT),
-                 ink_stats(light_art), ink_stats(dark_art), adjusted, light_art, dark_art)
+    return Built(slug, kind, os.path.relpath(light_path, ROOT), dark_rel,
+                 ink_stats(light_art), ink_stats(dark_art or light_art), adjusted,
+                 light_art, dark_art)
 
 
 def main() -> int:
@@ -284,24 +306,33 @@ def main() -> int:
 
     manifest = []
     for b in built:
+        light_fail = fail_share(b.light_img, LIGHT_TILE)
+        if b.dark_img is not None:
+            dark_fail = fail_share(b.dark_img, DARK_TILE)
+            plate = 'theme'
+        else:
+            dark_fail = light_fail
+            plate = 'light'
         manifest.append({
             'slug': b.slug,
             'kind': b.kind,
             'light': b.light,
             'dark': b.dark,
+            'plate': plate,
             'ink_light': b.stats_light,
             'ink_dark': b.stats_dark,
-            'contrast_light_tile': worst_contrast(b.light_img, LIGHT_TILE),
-            'contrast_dark_tile': worst_contrast(b.dark_img, DARK_TILE),
-            'brightened_for_dark': b.adjusted,
+            'fail_light': light_fail,
+            'fail_dark': dark_fail,
         })
     out = os.path.join(ROOT, 'assets', 'logos', 'logo_manifest.json')
     json.dump(manifest, open(out, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 
-    bad = [m for m in manifest if m['contrast_light_tile'] < 3.0 or m['contrast_dark_tile'] < 3.0]
+    names = {e['slug']: e.get('name_ar') or e.get('name_en') or e['slug'] for e in registry}
+    bad_light = [m for m in manifest if m['fail_light'] > 0.02]
+    bad_dark = [m for m in manifest if m['fail_dark'] > 0.02]
     print(f'built {len(manifest)} marks -> {out}')
-    for m in bad:
-        print(f"  LOW CONTRAST {m['slug']}: light={m['contrast_light_tile']} dark={m['contrast_dark_tile']}")
+    print(f"light-plate fails ({len(bad_light)}): " + ', '.join(f"{m['slug']} ({m['fail_light']:.0%})" for m in bad_light))
+    print(f"dark-plate fails ({len(bad_dark)}): " + ', '.join(f"{m['slug']} ({m['fail_dark']:.0%})" for m in bad_dark))
     return 0
 
 
