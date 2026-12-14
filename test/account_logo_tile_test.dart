@@ -45,11 +45,12 @@ void main() {
     expect(symbol.height, 34);
   });
 
-  test('the plate colour follows the ink, not the theme', () {
-    // 101 حبر أبيض: بلاطة غامقة في الثيمين.
+  test('the plate follows the theme, and a mark with no white version keeps a light plate',
+      () {
+    // 101 (فودافون كاش) حبره أبيض: بلاطة غامقة في الثيمين.
     expect(bankLogoPlateColor(101, dark: true), const Color(0xFF16202A));
     expect(bankLogoPlateColor(101, dark: false), const Color(0xFF16202A));
-    // 105 حبر غامق: بلاطة فاتحة في الثيمين.
+    // 105 (إنستاباي) ملهوش نسخة بيضا: بلاطة فاتحة في الثيمين، والعلامة بلونها.
     expect(bankLogoPlateColor(105, dark: true), const Color(0xFFF7F7F7));
     expect(bankLogoPlateColor(105, dark: false), const Color(0xFFF7F7F7));
   });

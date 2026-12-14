@@ -1,0 +1,495 @@
+[
+ {
+  "slug": "adcb.com.eg",
+  "kind": "bank",
+  "number": 26,
+  "name_ar": "بنك أبوظبي التجاري - مصر",
+  "source": "adcb.com.eg.png",
+  "source_url": "https://www.adcb.com.eg/wp-content/uploads/2020/08/cropped-logo-270x270.png",
+  "fetched": "2026-12-14",
+  "note": "رمز البنك فقط (نجمة ADCB) من موقعه الرسمي — الموقع بيحط الاسم كنص جنبها"
+ },
+ {
+  "slug": "souhoola.com",
+  "kind": "provider",
+  "name_ar": "سهولة",
+  "name_en": "Souhoola",
+  "source": "souhoola.com.svg",
+  "source_dark": "souhoola.com-white.svg",
+  "source_url": "https://www.souhoola.com/assets/img/Souhoola/logo.svg (ونسخة logo_white.svg)",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "halan.com",
+  "kind": "provider",
+  "name_ar": "حالًا",
+  "name_en": "Halan",
+  "source": "halan.com.svg",
+  "source_url": "https://halan.com/wp-content/themes/halan/app/images/Full-logo-black-version.svg",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "sympl.ai",
+  "kind": "provider",
+  "name_ar": "سيمبل",
+  "name_en": "Sympl",
+  "source": "sympl.ai.png",
+  "source_url": "https://sympl.ai/tute51gncouk/basic/uploads/2021/10/logo2.png",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "contact.eg",
+  "kind": "provider",
+  "name_ar": "كونتكت",
+  "name_en": "Contact",
+  "source": "contact.eg.png",
+  "source_url": "https://contact-app-prod.s3.us-east-2.amazonaws.com/contact.eg/logo-ar.png",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "khazna.app",
+  "kind": "provider",
+  "name_ar": "خزنة",
+  "name_en": "Khazna",
+  "source": "khazna.app.png",
+  "source_url": "https://khazna.app/logo.png",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "tabby.ai",
+  "kind": "provider",
+  "name_ar": "تابي",
+  "name_en": "Tabby",
+  "source": "tabby.ai.svg",
+  "source_url": "https://tabby.ai/ (SVG العلامة المضمّن في الصفحة)",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "fawry.com",
+  "kind": "wallet",
+  "number": 108,
+  "name_ar": "فوري",
+  "source": "fawry.com.png",
+  "source_url": "https://www.fawry.com/wp-content/uploads/2023/05/fawry-Logo.png",
+  "fetched": "2026-12-14",
+  "keep_colors": true
+ },
+ {
+  "slug": "banquemisr.com",
+  "kind": "bank",
+  "number": 1,
+  "name_ar": "بنك مصر",
+  "source": "../../assets/logos/bank-01.png",
+  "source_url": "01-banque-misr-1b555ad4.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "nbe.com.eg",
+  "kind": "bank",
+  "number": 2,
+  "name_ar": "البنك الأهلي المصري",
+  "source": "../../assets/logos/bank-02.png",
+  "source_url": "02_nbe-55b0de3e.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "ealb.com",
+  "kind": "bank",
+  "number": 3,
+  "name_ar": "البنك العقاري المصري العربي",
+  "source": "../../assets/logos/bank-03.png",
+  "source_url": "03-egyptian-arab-land-bank-c5913a1e.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": "حبر العلامة فاتح (ختم دهبي + نص رمادي) فبيقرا على بلاطة غامقة؛ موقع البنك نفسه واقف على صفحة parking فمفيش نسخة أحسن موثقة",
+  "plate": "dark"
+ },
+ {
+  "slug": "abe.gov.eg",
+  "kind": "bank",
+  "number": 4,
+  "name_ar": "البنك الزراعي المصري",
+  "source": "../../assets/logos/bank-04.png",
+  "source_url": "04_abe-d3bc707a.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "idb.com.eg",
+  "kind": "bank",
+  "number": 5,
+  "name_ar": "بنك التنمية الصناعية",
+  "source": "../../assets/logos/bank-05.png",
+  "source_url": "05-industrial-development-bank-fbac0282.webp (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "bdc.com.eg",
+  "kind": "bank",
+  "number": 6,
+  "name_ar": "بنك القاهرة",
+  "source": "../../assets/logos/bank-06.png",
+  "source_url": "06_bdc-37fd76c6.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "theubeg.com",
+  "kind": "bank",
+  "number": 7,
+  "name_ar": "المصرف المتحد",
+  "source": "../../assets/logos/bank-07.png",
+  "source_url": "07-united-bank-13c9f2f3.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": "نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة"
+ },
+ {
+  "slug": "cibeg.com",
+  "kind": "bank",
+  "number": 10,
+  "name_ar": "البنك التجاري الدولي",
+  "source": "../../assets/logos/bank-10.png",
+  "source_url": "10_cib-c33a0502.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "attijariwafabank.com.eg",
+  "kind": "bank",
+  "number": 11,
+  "name_ar": "التجاري وفا بنك إيجيبت",
+  "source": "../../assets/logos/bank-11.png",
+  "source_url": "11-attijariwafa-bank-egypt-aab01805.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "saib.com.eg",
+  "kind": "bank",
+  "number": 12,
+  "name_ar": "بنك الشركة المصرفية العربية الدولية",
+  "source": "../../assets/logos/bank-12.png",
+  "source_url": "12_saib-1cbfa889.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "credit-agricole.com.eg",
+  "kind": "bank",
+  "number": 13,
+  "name_ar": "بنك كريدي أجريكول",
+  "source": "../../assets/logos/bank-13.png",
+  "source_url": "13-credit-agricole-egypt-9eaf0c84.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "emiratesnbd.com.eg",
+  "kind": "bank",
+  "number": 14,
+  "name_ar": "بنك الإمارات دبي الوطني",
+  "source": "../../assets/logos/bank-14.png",
+  "source_url": "14-emirates-nbd-egypt-9e8b2f1a.gif (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "scbank.com.eg",
+  "kind": "bank",
+  "number": 15,
+  "name_ar": "بنك قناة السويس",
+  "source": "../../assets/logos/bank-15.png",
+  "source_url": "15_scb-8aaa8cd4.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "qnb.com.eg",
+  "kind": "bank",
+  "number": 16,
+  "name_ar": "بنك قطر الوطني",
+  "source": "../../assets/logos/bank-16.png",
+  "source_url": "16_qnb-06d19813.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "banknxt.com",
+  "kind": "bank",
+  "number": 17,
+  "name_ar": "بنك نكست",
+  "source": "../../assets/logos/bank-17.png",
+  "source_url": "17_nxte-2501b4de.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "abkegypt.com",
+  "kind": "bank",
+  "number": 18,
+  "name_ar": "البنك الأهلي الكويتي",
+  "source": "../../assets/logos/bank-18.png",
+  "source_url": "18_abk-055915ac.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": "أزرق على أبيض هو الشكل الرسمي؛ مفيش نسخة بيضا على موقع البنك (جرّبت المسارات الرسمية كلها ورجعت 404)",
+  "plate": "light"
+ },
+ {
+  "slug": "fabmisr.com",
+  "kind": "bank",
+  "number": 19,
+  "name_ar": "بنك أبوظبي الأول",
+  "source": "../../assets/logos/bank-19.png",
+  "source_url": "19-fab-misr-6739f404.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "kfh.com.eg",
+  "kind": "bank",
+  "number": 20,
+  "name_ar": "بيت التمويل الكويتي",
+  "source": "../../assets/logos/bank-20.png",
+  "source_url": "20-kfh-egypt-ea7a6aae.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "faisalbank.com.eg",
+  "kind": "bank",
+  "number": 21,
+  "name_ar": "بنك فيصل الإسلامي",
+  "source": "../../assets/logos/bank-21.png",
+  "source_url": "21-faisal-islamic-bank-dc0a9e2f.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "hdb-egy.com",
+  "kind": "bank",
+  "number": 22,
+  "name_ar": "بنك التعمير والإسكان",
+  "source": "../../assets/logos/bank-22.png",
+  "source_url": "22-housing-development-bank-0d40a1ae.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "albaraka.com.eg",
+  "kind": "bank",
+  "number": 23,
+  "name_ar": "بنك البركة",
+  "source": "../../assets/logos/bank-23.png",
+  "source_url": "23-al-baraka-egypt-d85b3050.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "nbk.com.eg",
+  "kind": "bank",
+  "number": 24,
+  "name_ar": "بنك الكويت الوطني",
+  "source": "../../assets/logos/bank-24.png",
+  "source_url": "24-nbk-egypt-ba34f771.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "adib.eg",
+  "kind": "bank",
+  "number": 25,
+  "name_ar": "مصرف أبوظبي الإسلامي",
+  "source": "../../assets/logos/bank-25.png",
+  "source_url": "25-adib-egypt-8c619064.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "egbank.com",
+  "kind": "bank",
+  "number": 27,
+  "name_ar": "البنك المصري الخليجي",
+  "source": "../../assets/logos/bank-27.png",
+  "source_url": "27_egb-344c9474.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "aaib.com",
+  "kind": "bank",
+  "number": 28,
+  "name_ar": "البنك العربي الإفريقي الدولي",
+  "source": "../../assets/logos/bank-28.png",
+  "source_url": "28_aaib-4c36bc07.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "hsbc.com.eg",
+  "kind": "bank",
+  "number": 29,
+  "name_ar": "بنك إتش إس بي سي",
+  "source": "../../assets/logos/bank-29.png",
+  "source_url": "29-hsbc-egypt-6514827c.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "bank-abc.com",
+  "kind": "bank",
+  "number": 30,
+  "name_ar": "بنك المؤسسة العربية المصرفية",
+  "source": "../../assets/logos/bank-30.png",
+  "source_url": "30-bank-abc-egypt-ea0cce5a.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "edbe.com.eg",
+  "kind": "bank",
+  "number": 31,
+  "name_ar": "البنك المصري لتنمية الصادرات",
+  "source": "../../assets/logos/bank-31.png",
+  "source_url": "31-edbe-ba623eb0.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "aibegypt.com",
+  "kind": "bank",
+  "number": 32,
+  "name_ar": "المصرف العربي الدولي",
+  "source": "../../assets/logos/bank-32.png",
+  "source_url": "32-arab-international-bank-6f5cad64.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "citi.com",
+  "kind": "bank",
+  "number": 33,
+  "name_ar": "سيتي بنك",
+  "source": "../../assets/logos/bank-33.png",
+  "source_url": "33_citi-04cb339f.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "arabbank.com",
+  "kind": "bank",
+  "number": 34,
+  "name_ar": "البنك العربي",
+  "source": "../../assets/logos/bank-34.png",
+  "source_url": "34-arab-bank-33efca3c.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "mashreq.com",
+  "kind": "bank",
+  "number": 35,
+  "name_ar": "بنك المشرق",
+  "source": "../../assets/logos/bank-35.png",
+  "source_url": "35-mashreq-a771b881.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "sc.com",
+  "kind": "bank",
+  "number": 36,
+  "name_ar": "بنك ستاندرد تشارترد",
+  "source": "../../assets/logos/bank-36.png",
+  "source_url": "36-standard-chartered-563ac36e.svg (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "onebank.eg",
+  "kind": "bank",
+  "number": 37,
+  "name_ar": "ون بنك",
+  "source": "../../assets/logos/bank-37.png",
+  "source_url": "37_one-c13d675d.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
+  "fetched": "2026-12-11",
+  "note": ""
+ },
+ {
+  "slug": "alexbank.com",
+  "kind": "bank",
+  "number": 8,
+  "name_ar": "بنك الإسكندرية",
+  "source": "alexbank.com-wordmark.png",
+  "source_url": "https://www.alexbank.com/ (ALEXBANK_Short_White.svg من res.cloudinary.com/alex-bank، مقصوصة عند سطر المجموعة)",
+  "fetched": "2026-12-14",
+  "note": "كلمة ALEXBANK بس — سطر «Intesa Sanpaolo Group» مقصوص لأنه مش مقروء في حجم الصف، والعلامة القديمة كانت علامة Intesa نفسها"
+ },
+ {
+  "slug": "vodafone.com.eg",
+  "kind": "wallet",
+  "number": 101,
+  "name_ar": "فودافون كاش",
+  "source": "../../assets/logos/wallet-101.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "etisalat.eg",
+  "kind": "wallet",
+  "number": 102,
+  "name_ar": "اتصالات كاش",
+  "source": "../../assets/logos/wallet-102.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "orange.eg",
+  "kind": "wallet",
+  "number": 103,
+  "name_ar": "أورنج كاش",
+  "source": "../../assets/logos/wallet-103.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "te.eg",
+  "kind": "wallet",
+  "number": 104,
+  "name_ar": "WE Pay",
+  "source": "../../assets/logos/wallet-104.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "instapay.eg",
+  "kind": "wallet",
+  "number": 105,
+  "name_ar": "إنستاباي",
+  "source": "../../assets/logos/wallet-105.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "valu.com.eg",
+  "kind": "provider",
+  "name_ar": "فاليو",
+  "name_en": "valU",
+  "source": "valu.com.eg.png",
+  "source_dark": "valu.com.eg-white.png",
+  "source_url": "https://valugroup.com/ (علامة valU المضمّنة في الصفحة الرسمية، والنسخة البيضا valu-svg5)",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "midbank.com.eg",
+  "kind": "bank",
+  "number": 9,
+  "name_ar": "ميد بنك",
+  "source": "midbank.com.eg.png",
+  "source_dark": "midbank.com.eg-white.png",
+  "source_url": "https://www.midbank.com.eg/media/xfkpp1gu/midbank-logo.png (والنسخة البيضا .../media/jekbcztx/midbank-logo-white.png)",
+  "fetched": "2026-12-14",
+  "note": "النسختين الرسميتين من هيدر موقع البنك"
+ }
+]
