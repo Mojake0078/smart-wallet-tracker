@@ -158,13 +158,19 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
         padding: const EdgeInsets.symmetric(vertical: 10),
         child: Row(
           children: <Widget>[
-            BankLogoBadge(
-              number: bank.number,
-              monogram: bank.monogram,
-              arabicName: bank.nameAr,
-              size: 36,
-              dark: Theme.of(context).brightness == Brightness.dark,
-            ),
+            // البنك اللي لسه مالوش علامة موثقة بياخد صف بالاسم بس: مفيش مربع
+            // فاضي (بيبان كصورة بايظة) ومفيش مونوجرام (بيبان كعلامة مخترعة).
+            // المكان محجوز بعرض المربع نفسه عشان الصف ما يتحركش ولا يتزحلق.
+            if (kBankLogos.containsKey(bank.number))
+              BankLogoBadge(
+                number: bank.number,
+                monogram: bank.monogram,
+                arabicName: bank.nameAr,
+                size: 36,
+                dark: Theme.of(context).brightness == Brightness.dark,
+              )
+            else
+              const SizedBox(width: 36, height: 36),
             const SizedBox(width: 12),
             Expanded(
               child: Text(bank.nameAr,
