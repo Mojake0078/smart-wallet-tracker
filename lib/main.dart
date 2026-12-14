@@ -5402,10 +5402,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     // نفس تقريب الصفوف اللي تحت: (المبلغ / الإجمالي * 100).round()، عشان
     // الرقم اللي في اللجند يطابق الرقم اللي في القائمة بالحرف.
-    final List<int> percents = <int>[
-      for (final double a in amounts)
-        totalCat <= 0 ? 0 : (a / totalCat * 100).round()
-    ];
+    // النسب بتتوزّع بنفس طريقة تقريب الصفوف، فبتجمع 100 بالظبط زي ما كانت.
+    final List<int> percents = roundedPercents(amounts);
 
     return ListView(
       padding: const EdgeInsets.all(16),

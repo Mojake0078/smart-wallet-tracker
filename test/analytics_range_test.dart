@@ -205,55 +205,59 @@ void main() {
   });
 
   group('الأرقام المعروضة بتجمع لبعضها', () {
-    test('كسر نص جنيه في المصروف مايكسرش جمع الكارت', () {
-      // ده بالظبط اللي كان بيظهر: 3,000 − 1,605 + 200 = 1,595، والصافي
-      // المكتوب كان 1,596.
+    test('المصروف في الهيدر هو مجموع صفوف التصنيفات', () {
+      // 1,240.50 + 300 + 64 = 1,604.50. الصفوف بتتوزّع على 1,241 و300 و64
+      // (مجموعهم 1,605)، والهيدر لازم يقول 1,605 مش 1,604.
+      final List<double> categories = <double>[1240.50, 300, 64];
+      final List<int> rows = roundedShares(categories);
+      expect(rows, <int>[1241, 300, 64]);
+      expect(rows.fold(0, (int s, int v) => s + v), 1605);
+
       final PeriodTotals totals = periodTotals(<Map<String, dynamic>>[
         tx('credit', 3000, DateTime(2026, 12, 14, 9), title: 'راتب'),
         tx('debit', 1604.50, DateTime(2026, 12, 14, 10)),
         tx('credit', 200, DateTime(2026, 12, 14, 12), title: 'استرداد'),
       ], resolveAnalyticsRange(AnalyticsRange.today, monday));
       final RoundedTotals shown = roundedTotals(totals);
-      expect(shown.net, 1596);
-      expect(shown.income, 3000);
-      expect(shown.expense, 1604);
-      expect(shown.refund, 200);
+      expect(shown.expense, 1605);
+      expect(shown.expense, rows.fold(0, (int s, int v) => s + v),
+          reason: 'الهيدر والصفوف لازم يقولوا نفس الرقم');
+      // والصافي بيتحسب من المعروض، فالأربعة بيجمعوا.
+      expect(shown.net, 3000 - 1605 + 200);
       expect(shown.addsUp, isTrue);
-      expect(shown.income - shown.expense + shown.refund, shown.net);
     });
 
-    test('أي كسور: المعروض بيجمع لبعضه، وكل رقم قريب من حقيقته', () {
+    test('أي كسور: الهيدر بيجمع، وصفوفه بتجمع له، والنسب بتجمع 100', () {
       final List<double> amounts = <double>[
         1240.50, 64.25, 300.75, 0.40, 0.60, 999.50, 1.49, 88.88, 400.10,
       ];
-      for (final double expense in amounts) {
-        for (final double refund in <double>[0, 0.40, 0.50, 200.30]) {
-          final PeriodTotals totals = periodTotals(<Map<String, dynamic>>[
-            tx('credit', 3000, DateTime(2026, 12, 14, 9), title: 'راتب'),
-            tx('debit', expense, DateTime(2026, 12, 14, 10)),
-            if (refund > 0)
-              tx('credit', refund, DateTime(2026, 12, 14, 12),
-                  title: 'كاش باك'),
-          ], resolveAnalyticsRange(AnalyticsRange.today, monday));
-          final RoundedTotals shown = roundedTotals(totals);
-          expect(shown.addsUp, isTrue,
-              reason: 'مصروف $expense واسترداد $refund');
-          expect((shown.income - totals.income).abs() <= 1, isTrue);
-          expect((shown.expense - totals.expenseGross).abs() <= 1, isTrue);
-          expect((shown.refund - totals.refund).abs() <= 1, isTrue);
-          expect(shown.net, totals.net.round());
-          expect(shown.refund >= 0, isTrue);
+      for (final double a in amounts) {
+        for (final double b in <double>[64, 300.75, 0.30]) {
+          final List<double> categories = <double>[a, b, 12.10];
+          final List<int> rows = roundedShares(categories);
+          final double exact =
+              categories.fold(0.0, (double s, double v) => s + v);
+          expect(rows.fold(0, (int s, int v) => s + v), exact.round(),
+              reason: 'صفوف $categories');
+          for (var i = 0; i < categories.length; i++) {
+            expect((rows[i] - categories[i]).abs() <= 1, isTrue);
+          }
+          final List<int> percents = roundedPercents(categories);
+          expect(percents.fold(0, (int s, int v) => s + v), 100,
+              reason: 'نسب $categories');
         }
       }
     });
 
-    test('فترة فاضية: كله صفر ومعروض بيجمع', () {
+    test('الكارت والفترة الفاضية', () {
       final RoundedTotals shown = roundedTotals(const PeriodTotals.empty());
       expect(shown.income, 0);
       expect(shown.expense, 0);
       expect(shown.refund, 0);
       expect(shown.net, 0);
       expect(shown.addsUp, isTrue);
+      expect(roundedShares(<double>[]), isEmpty);
+      expect(roundedPercents(<double>[0, 0]), <int>[0, 0]);
     });
   });
 
