@@ -1,5 +1,5 @@
 // قواعد صرف واحدة للتحليلات: مين بيتحسب مصروف، ومين دخل، والاسترداد بيروح فين.
-// كل رقم في صفحة التحليلات — كارت الشهر والحلقة والترتيب وكارت مقارنة الشهور —
+// كل رقم في صفحة التحليلات — هيدر الفترة والحلقة والترتيب وكارت مقارنة الشهور —
 // بيقرا من الدوال اللي تحت دي، عشان ما يبقاش في الشاشة الواحدة رقمين لنفس الحاجة.
 //
 // التحويل مش مصروف ولا دخل لما يكون بين حساباتك إنت، والمحلّل هو اللي بيقرر ده
@@ -12,7 +12,13 @@
 // إجمالي الخصومات قبل الاسترداد، زي ما الجملة فوق الحلقة بتقول بنفسها «توزيع
 // إجمالي الخصومات قبل خصم الاستردادات والكاش باك»، والاسترداد بيتخصم بعده،
 // والصافي = الدخل − المصروف + الاسترداد.
+//
+// نفس الدوال بتخدم فترتين: الشهر (اللي كان موجود من الأول، ومقارنة الشهور
+// والتحليل الشهري بيعتمدوا عليه)، والفترة اللي المستخدم بيختارها في التحليلات
+// (lib/analytics_range.dart). مفيش نسخة تانية من القواعد للفترات: الشهر عنده
+// ببساطة فترة، وكل الدوال بتعدي على نفس التصنيف.
 
+import 'analytics_range.dart';
 import 'categories.dart';
 import 'transfer_rules.dart';
 
@@ -35,12 +41,38 @@ bool isRefundCredit(Map<String, dynamic> tx) {
   ).hasMatch(text);
 }
 
-/// هل الحركة دي واقعة في الشهر اللي فيه [month]؟
-bool _inMonth(Map<String, dynamic> tx, DateTime month) {
+// تصنيف الصف مرة واحدة، من غير ما نبص على التاريخ. كل حاجة تحت بتتفرّع من
+// التلاتة دول، فمستحيل يبقى صف مصروف في دالة ودخل في دالة تانية.
+bool _isSpendingRow(Map<String, dynamic> tx) =>
+    tx['type'] == 'debit' && !isNeutralMovement(tx);
+
+bool _isIncomeRow(Map<String, dynamic> tx) =>
+    tx['type'] == 'credit' &&
+    !isNeutralMovement(tx) &&
+    !isRefundCredit(tx);
+
+bool _isRefundRow(Map<String, dynamic> tx) =>
+    !isNeutralMovement(tx) && isRefundCredit(tx);
+
+/// وقت الحركة. `received_at` وقت الرسالة نفسها، و`created_at` وقت التسجيل؛
+/// بنقدّم وقت الرسالة عشان رسالة اتستوردت متأخر (مزامنة الصندوق) تفضل في
+/// يومها هي، مش في يوم الاستيراد.
+DateTime? _whenOf(Map<String, dynamic> tx) {
   final Object? raw = tx['received_at'] ?? tx['created_at'];
-  final DateTime? when = DateTime.tryParse(raw?.toString() ?? '');
+  if (raw == null) return null;
+  return DateTime.tryParse(raw.toString());
+}
+
+bool _inMonth(Map<String, dynamic> tx, DateTime month) {
+  final DateTime? when = _whenOf(tx);
   if (when == null) return false;
   return when.year == month.year && when.month == month.month;
+}
+
+bool _inRange(Map<String, dynamic> tx, DateRange range) {
+  final DateTime? when = _whenOf(tx);
+  if (when == null) return false;
+  return range.contains(when);
 }
 
 /// هل المعاملة دي مصروف في الشهر اللي فيه [now]؟
@@ -48,67 +80,134 @@ bool _inMonth(Map<String, dynamic> tx, DateTime month) {
 /// خصم، في الشهر الحالي، ومش حركة محايدة. التصنيف مش شرط: التحويل لشخص تاني
 /// مصروف حقيقي وبيتصنّف «تحويلات» زي الحركة المحايدة.
 bool countsAsSpending(Map<String, dynamic> tx, {DateTime? now}) =>
-    tx['type'] == 'debit' &&
-    !isNeutralMovement(tx) &&
-    _inMonth(tx, now ?? DateTime.now());
+    _isSpendingRow(tx) && _inMonth(tx, now ?? DateTime.now());
 
 /// المعاملات اللي بتحسب مصروف الشهر، بنفس الترتيب اللي جاي بيها.
 List<Map<String, dynamic>> spendingTransactions(
   List<Map<String, dynamic>> transactions, {
   DateTime? now,
 }) =>
-    transactions
-        .where((Map<String, dynamic> tx) => countsAsSpending(tx, now: now))
-        .toList();
+    spendingTransactionsIn(
+        transactions, monthDateRange(now ?? DateTime.now()));
 
 /// إجمالي المصروف على كل تصنيف في الشهر، بالمعرّف الأساسي للتصنيف.
 Map<String, double> spendingByCategory(
   List<Map<String, dynamic>> transactions, {
   DateTime? now,
-}) {
-  final Map<String, double> totals = <String, double>{};
-  for (final Map<String, dynamic> tx in spendingTransactions(transactions, now: now)) {
-    final String id = categoryFor(tx['category']?.toString()).id;
-    totals[id] = (totals[id] ?? 0) + (tx['amount'] as num).toDouble();
-  }
-  return totals;
-}
+}) =>
+    spendingByCategoryIn(transactions, monthDateRange(now ?? DateTime.now()));
 
 /// دخل الشهر: الإيداعات اللي مش استرداد ومش حركة محايدة.
 ///
 /// الاسترداد مش دخل، والتحويل الوارد من حساب تاني بتاعك مش دخل كمان: الاتنين
 /// مش فلوس جديدة دخلت من برّه.
-double monthIncome(List<Map<String, dynamic>> transactions, {DateTime? now}) {
-  final DateTime month = now ?? DateTime.now();
-  return transactions.where((Map<String, dynamic> tx) {
-    if (tx['type'] != 'credit') return false;
-    if (!_inMonth(tx, month)) return false;
-    if (isNeutralMovement(tx)) return false;
-    return !isRefundCredit(tx);
-  }).fold(0.0, (double sum, Map<String, dynamic> tx) =>
-      sum + (tx['amount'] as num).toDouble());
-}
+double monthIncome(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
+    periodTotals(transactions, monthDateRange(now ?? DateTime.now())).income;
 
 /// مصروف الشهر: إجمالي خصومات الشهر، من غير الحركات المحايدة، وقبل خصم
-/// الاسترداد. ده نفس الرقم اللي في الحلقة والترتيب تحتها.
+/// الاسترداد. ده نفس الرقم اللي في الحلقة والترتيب تحته.
 double monthSpending(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
-    spendingTransactions(transactions, now: now).fold(0.0,
-        (double sum, Map<String, dynamic> tx) =>
-            sum + (tx['amount'] as num).toDouble());
+    periodTotals(transactions, monthDateRange(now ?? DateTime.now()))
+        .expenseGross;
 
 /// الاسترداد والكاش باك اللي رجع في الشهر. بيتخصم من المصروف في الصافي.
-double monthRefund(List<Map<String, dynamic>> transactions, {DateTime? now}) {
-  final DateTime month = now ?? DateTime.now();
-  return transactions.where((Map<String, dynamic> tx) {
-    if (!_inMonth(tx, month)) return false;
-    if (isNeutralMovement(tx)) return false;
-    return isRefundCredit(tx);
-  }).fold(0.0, (double sum, Map<String, dynamic> tx) =>
-      sum + (tx['amount'] as num).toDouble());
-}
+double monthRefund(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
+    periodTotals(transactions, monthDateRange(now ?? DateTime.now())).refund;
 
 /// الصافي = الدخل − المصروف + الاسترداد.
 double monthNet(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
-    monthIncome(transactions, now: now) -
-    monthSpending(transactions, now: now) +
-    monthRefund(transactions, now: now);
+    periodTotals(transactions, monthDateRange(now ?? DateTime.now())).net;
+
+/// الشهر الكامل اللي فيه [month]: من أول يوم لآخر لحظة قبل الشهر اللي بعده.
+DateRange monthDateRange(DateTime month) => DateRange(
+      DateTime(month.year, month.month, 1),
+      DateTime(month.year, month.month + 1, 1),
+    );
+
+/// إجمالي فترة واحدة: الدخل، والمصروف قبل الاسترداد، والاسترداد.
+class PeriodTotals {
+  const PeriodTotals({
+    required this.income,
+    required this.expenseGross,
+    required this.refund,
+  });
+
+  const PeriodTotals.empty()
+      : income = 0,
+        expenseGross = 0,
+        refund = 0;
+
+  /// الوارد اللي مش استرداد ومش حركة محايدة.
+  final double income;
+
+  /// إجمالي الخصومات قبل خصم الاسترداد، من غير الحركات المحايدة.
+  final double expenseGross;
+
+  /// الاسترداد والكاش باك اللي رجع.
+  final double refund;
+
+  /// الصافي = الدخل − المصروف + الاسترداد. الاسترداد مش دخل، هو مصروف رجع.
+  double get net => income - expenseGross + refund;
+
+  /// فترة مفيهاش أي رقم. دي مش زي «صافي صفر»: صفر هنا معناه مفيش دخل ولا
+  /// مصروف ولا استرداد، والشاشة بتقول كده بدل ما تسيب أصفار من غير تفسير.
+  bool get hasNoData => income == 0 && expenseGross == 0 && refund == 0;
+}
+
+/// إجمالي الفترة في لفة واحدة على المعاملات.
+///
+/// لفة واحدة مش تلات: قايمة الفترات بتعرض رقم كل فترة، وست فترات × تلات دوال
+/// × آلاف المعاملات كان هيمشي على نفس القايمة 18 مرة كل ما القايمة تتفتح.
+PeriodTotals periodTotals(
+  List<Map<String, dynamic>> transactions,
+  DateRange range,
+) {
+  double income = 0;
+  double expense = 0;
+  double refund = 0;
+  for (final Map<String, dynamic> tx in transactions) {
+    if (!_inRange(tx, range)) continue;
+    final double amount = (tx['amount'] as num?)?.toDouble() ?? 0;
+    if (_isSpendingRow(tx)) {
+      expense += amount;
+    } else if (_isIncomeRow(tx)) {
+      income += amount;
+    } else if (_isRefundRow(tx)) {
+      refund += amount;
+    }
+  }
+  return PeriodTotals(income: income, expenseGross: expense, refund: refund);
+}
+
+/// عدد الحركات اللي في الفترة، بأي نوع.
+///
+/// بيفرّق بين حاجتين الشاشة بتخلطهم لو سابتهم للصفر: فترة مفيهاش ولا حركة،
+/// وفترة فيها حركات بس كلها تحويلات بين حساباتك فملهاش أثر على الأرقام.
+int countInRange(
+  List<Map<String, dynamic>> transactions,
+  DateRange range,
+) =>
+    transactions.where((Map<String, dynamic> tx) => _inRange(tx, range)).length;
+
+/// حركات المصروف في الفترة، بنفس ترتيب القايمة.
+List<Map<String, dynamic>> spendingTransactionsIn(
+  List<Map<String, dynamic>> transactions,
+  DateRange range,
+) =>
+    transactions
+        .where((Map<String, dynamic> tx) =>
+            _isSpendingRow(tx) && _inRange(tx, range))
+        .toList();
+
+/// إجمالي المصروف على كل تصنيف في الفترة، بمعرّف التصنيف الأساسي.
+Map<String, double> spendingByCategoryIn(
+  List<Map<String, dynamic>> transactions,
+  DateRange range,
+) {
+  final Map<String, double> totals = <String, double>{};
+  for (final Map<String, dynamic> tx in spendingTransactionsIn(transactions, range)) {
+    final String id = categoryFor(tx['category']?.toString()).id;
+    totals[id] = (totals[id] ?? 0) + (tx['amount'] as num).toDouble();
+  }
+  return totals;
+}

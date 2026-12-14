@@ -49,7 +49,9 @@ import 'package:flutter_sms_inbox/flutter_sms_inbox.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
+import 'analytics_range.dart';
 import 'month_compare.dart';
+import 'period_selector.dart';
 import 'spending.dart';
 import 'subscriptions.dart';
 import 'subscriptions_page.dart';
@@ -3328,6 +3330,11 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   // التحليلات بتحتاج كل الصفوف، فبتتحمّل لما التبويب يتفتح — مش مع الفتح.
   List<Map<String, dynamic>> _analyticsTransactions = [];
+  // الفترة اللي التحليلات بتتكلم عنها. «هذا الشهر» هي الافتراضي لأنها نفس
+  // اللي الشاشة كانت بتعرضه قبل ما يبقى في اختيار، فمفيش حد بيفتح التطبيق
+  // ويلاقي أرقامه اتغيّرت. الاختيار بيعيش مع الصفحة مش في القاعدة: الرجوع
+  // للتطبيق بعد إغلاقه بيفتح على الشهر، وده أوضح من إعداد مخفي محدش شافه.
+  AnalyticsRange _analyticsRange = AnalyticsRange.thisMonth;
   // الميزانيات والاشتراكات بتتحمّل مع التحليلات، مش مع فتح التطبيق.
   List<CategoryBudget> _budgets = <CategoryBudget>[];
   Set<String> _dismissedSubs = <String>{};
@@ -5365,23 +5372,23 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// التحليلات: الأرقام والاتجاهات مش حركة اليوم. الحلقة ومقارنة الشهور
   /// اتنقلوا هنا من الرئيسية عشان كل صفحة تبقى عن حاجة واحدة.
   Widget _buildAnalyticsTab() {
-    // قسم التحليلات كله بيتكلم عن شهر واحد: مصاريف الشهر الحالي بس، بنفس
-    // التصنيفات اللي في categories.dart. الحلقة والترتيب تحت منها بيتحسبوا من
-    // نفس القائمة ونفس الإجمالي، فالرقم اللي في الحلقة هو نفسه اللي في الصف.
-    // قبل كده الحلقة كانت بتلمّ كل تصنيف بعد التالت في «أخرى»، فكانت بتقول
-    // 55% والصف تحتها يقول 51% لنفس التصنيف.
-    // قواعد الصرف في spending.dart: خصومات الشهر الحالي، والتحويل بين
-    // حساباتك مش منها. نفس الدالة بتغذّي الحلقة والترتيب.
-    final List<Map<String, dynamic>> monthDebits =
-        spendingTransactions(_analyticsTransactions);
-    final Map<String, double> spend = spendingByCategory(_analyticsTransactions);
-    // كارت الشهر هنا بيجاوب نفس سؤال القسم اللي تحته: الشهر الحالي، وإجمالي
-    // الخصومات اللي في الحلقة والترتيب. الاسترداد مش دخل: بيتخصم من المصروف،
-    // فبيظهر سطر لوحده والصافي = دخل − مصروف + استرداد. الأرقام دي للتحليلات
-    // بس؛ الرئيسية ليها مجاميعها.
-    final double monthIn = monthIncome(_analyticsTransactions);
-    final double monthOut = monthSpending(_analyticsTransactions);
-    final double monthRefundTotal = monthRefund(_analyticsTransactions);
+    // قسم التحليلات كله بيتكلم عن الفترة اللي المستخدم اختارها من الشريط
+    // فوق، بنفس التصنيفات اللي في categories.dart. الهيدر والحلقة والترتيب
+    // بيتحسبوا من نفس الفترة ونفس الإجمالي، فالرقم اللي في الهيدر هو نفسه
+    // اللي في الحلقة. قبل كده الحلقة كانت بتلمّ كل تصنيف بعد التالت في
+    // «أخرى»، فكانت بتقول 55% والصف تحتها يقول 51% لنفس التصنيف.
+    // قواعد الصرف في spending.dart: خصومات الفترة، والتحويل بين حساباتك مش
+    // منها. نفس الدالة بتغذّي الهيدر والحلقة والترتيب.
+    final DateTime now = analyticsNow();
+    final DateRange range = resolveAnalyticsRange(_analyticsRange, now);
+    final PeriodTotals totals = periodTotals(_analyticsTransactions, range);
+    // عدد الحركات بيفرّق بين فترة فاضية وفترة كلها تحويلات بين حساباتك،
+    // والاتنين أرقامهم صفر. الشاشة بتقول أي واحدة فيهم.
+    final int movements = countInRange(_analyticsTransactions, range);
+    final List<Map<String, dynamic>> rangeDebits =
+        spendingTransactionsIn(_analyticsTransactions, range);
+    final Map<String, double> spend =
+        spendingByCategoryIn(_analyticsTransactions, range);
     final List<AppCategory> slices = kCategories
         .where((AppCategory c) => (spend[c.id] ?? 0) > 0)
         .toList()
@@ -5403,14 +5410,23 @@ class _DashboardScreenState extends State<DashboardScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        _monthSummaryCard(monthIn, monthOut, monthRefundTotal),
+        PeriodSelector(
+          range: _analyticsRange,
+          transactions: _analyticsTransactions,
+          now: now,
+          onChanged: (AnalyticsRange picked) =>
+              setState(() => _analyticsRange = picked),
+        ),
+        const SizedBox(height: 10),
+        _periodSummaryCard(totals, movements),
         const SizedBox(height: 14),
         _planningCard(),
         const SizedBox(height: 22),
-        _sectionTitle('تحليل المصاريف الشهرية'),
+        _sectionTitle('تحليل المصاريف'),
         const SizedBox(height: 4),
         Text(
-          'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
+          '${_analyticsRange.labelAr} — توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
+          key: const Key('analytics-spend-subtitle'),
           style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
         ),
         const SizedBox(height: 12),
@@ -5444,7 +5460,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       icon: slices[i].icon,
                     ),
                   if (slices.isEmpty)
-                    Text('مفيش مصاريف متسجلة بعد، فمفيش توزيع يتعرض.',
+                    Text('مفيش مصاريف متسجلة في الفترة دي، فمفيش توزيع يتعرض.',
                         style: TextStyle(
                             fontSize: 11,
                             color: AppColors.secondaryText(context))),
@@ -5473,9 +5489,22 @@ class _DashboardScreenState extends State<DashboardScreen>
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
         _sectionTitle('المصاريف بالترتيب'),
         const SizedBox(height: 10),
-        AnalyticsBreakdown(transactions: monthDebits),
+        AnalyticsBreakdown(transactions: rangeDebits),
         const SizedBox(height: 22),
-        MonthCompareCard(transactions: _analyticsTransactions),
+        // مقارنة الشهور بتفضل شهرية بطبيعتها: بتقارن شهور كاملة ببعض، وفيها
+        // اختيار ٣ أو ٤ أو ٦ شهور. تحويلها لأسبوع محتاج قواعد جديدة (يعني
+        // إيه «٣ شهور» لما الفترة أسبوع؟)، فبتفضل زي ما هي، بس بعنوان وسطر
+        // بيقولوا ده بصراحة. السكوت هنا هو اللي كان بيخلي الهيدر يقول «أمس»
+        // والكارت تحته يقول «صافي ديسمبر» من غير ما حد يفهم ليه.
+        _sectionTitle('مقارنة الشهور'),
+        const SizedBox(height: 4),
+        Text(
+          'مقارنة شهرية كاملة، مش بتتأثر بالفترة المختارة فوق.',
+          key: const Key('analytics-month-compare-note'),
+          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
+        ),
+        const SizedBox(height: 10),
+        MonthCompareCard(transactions: _analyticsTransactions, now: now),
         const SizedBox(height: 22),
       ],
     );
@@ -5665,51 +5694,91 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) setState(() => _savedSubs = saved);
   }
 
-  /// ملخص الأرقام في أول صفحة التحليلات: دخل، مصروف، والصافي.
-  Widget _monthSummaryCard(double income, double expense, double refund) {
+  /// ملخص أرقام الفترة المختارة في أول صفحة التحليلات: دخل، مصروف، والصافي.
+  ///
+  /// [movements] عدد الحركات في الفترة. الصفر هنا رقم حقيقي مش حالة تحميل،
+  /// فالكارت بيقول تحت الأرقام إيه اللي جاب الصفر ده: مفيش حركات خالص، ولا
+  /// حركات كلها تحويلات بين حساباتك. من غير السطر ده الشاشة اللي ملهاش
+  /// بيانات شكلها شبه الشاشة اللي لسه بتحمّل.
+  Widget _periodSummaryCard(PeriodTotals totals, int movements) {
     // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
     // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
     // الرقم.
-    final double net = income - expense + refund;
+    final double net = totals.net;
+    // الصفر لونه رمادي محايد، ومكتوب «0» من غير إشارة: «+0» شكله رقم اتحسب،
+    // والأخضر والأحمر بيقولوا خبر حلو أو وحش، والصفر مش أي واحد فيهم.
+    final Color muted = AppColors.secondaryText(context);
+    String signed(double value, String sign) => value == 0
+        ? formatMoney(0, decimals: false)
+        : '$sign${formatMoney(value, decimals: false)}';
+    // الفاصل حوالين كل خانة مش زينة: بأربع خانات («استرداد» بيفتح رابعة)
+    // الأرقام بتلزق في بعض، و«-1,305 ج.م» و«+3,000 ج.م» بيبانوا رقم واحد.
     Widget cell(String label, String value, Color color) => Expanded(
-          child: Column(
-            children: [
-              Text(label,
-                  style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 11)),
-              const SizedBox(height: 4),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.center,
-                child: MoneyText(value,
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 15)),
-              ),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Column(
+              children: [
+                Text(label,
+                    style:
+                        TextStyle(color: muted, fontSize: 11)),
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.center,
+                  child: MoneyText(value,
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                          color: color,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 15)),
+                ),
+              ],
+            ),
           ),
         );
+    final String? emptyNote = movements == 0
+        ? 'مفيش حركات مسجّلة في الفترة دي، فالأرقام دي صفر حقيقي.'
+        : (totals.hasNoData
+            ? 'الحركات اللي في الفترة دي كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.'
+            : null);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Theme.of(context).cardColor,
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          cell('دخل', '+${formatMoney(income, decimals: false)}',
-              AppColors.credit(context)),
-          cell('مصروف', '-${formatMoney(expense, decimals: false)}',
-              AppColors.debit(context)),
-          if (refund > 0)
-            cell('استرداد', '+${formatMoney(refund, decimals: false)}',
-                AppColors.credit(context)),
-          cell(
-              'الصافي',
-              '${net < 0 ? '-' : '+'}${formatMoney(net.abs(), decimals: false)}',
-              net < 0 ? AppColors.debit(context) : AppColors.credit(context)),
+          Row(
+            children: [
+              cell('دخل', signed(totals.income, '+'),
+                  totals.income == 0 ? muted : AppColors.credit(context)),
+              cell('مصروف', signed(totals.expenseGross, '-'),
+                  totals.expenseGross == 0 ? muted : AppColors.debit(context)),
+              if (totals.refund > 0)
+                cell('استرداد', signed(totals.refund, '+'),
+                    AppColors.credit(context)),
+              cell(
+                  'الصافي',
+                  net == 0
+                      ? formatMoney(0, decimals: false)
+                      : '${net < 0 ? '-' : '+'}${formatMoney(net.abs(), decimals: false)}',
+                  net == 0
+                      ? muted
+                      : (net < 0
+                          ? AppColors.debit(context)
+                          : AppColors.credit(context))),
+            ],
+          ),
+          if (emptyNote != null) ...[
+            const SizedBox(height: 10),
+            Text(
+              emptyNote,
+              key: const Key('analytics-period-empty'),
+              style: TextStyle(fontSize: 11, color: muted),
+            ),
+          ],
         ],
       ),
     );
