@@ -14,6 +14,7 @@ import 'account_variants.dart';
 import 'account_sync.dart';
 import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
+import 'analytics_tools.dart';
 import 'app_colors.dart';
 import 'app_lock.dart';
 import 'app_info.dart';
@@ -6426,6 +6427,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         _monthSummaryCard(monthIn, monthOut, monthRefundTotal),
         const SizedBox(height: 14),
         _planningCard(),
+        const SizedBox(height: 14),
+        CommitmentsSection(
+          plans: _plans,
+          subscriptions: _savedSubs,
+          accounts: accounts,
+          transactions: _analyticsTransactions,
+          onOpenBills: _openBills,
+          onOpenForecast: _openForecast,
+          onOpenCalendar: _openCommitmentsCalendar,
+        ),
         const SizedBox(height: 22),
         _sectionTitle('تحليل المصاريف الشهرية'),
         const SizedBox(height: 4),
@@ -6567,6 +6578,43 @@ class _DashboardScreenState extends State<DashboardScreen>
         ],
       ),
     );
+  }
+
+  /// صفحة الفواتير والاشتراكات: الأقساط والاشتراكات المؤكدة في قايمة واحدة
+  /// بالتاريخ. مش بتعمل اشتراك ومابتأكّدش اقتراح — دي صفحة «الاشتراكات».
+  Future<void> _openBills() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => BillsPage(
+        plans: _plans,
+        subscriptions: _savedSubs,
+        onOpenSubscriptions: () {
+          Navigator.of(ctx).pop();
+          _openSubscriptions();
+        },
+      ),
+    ));
+  }
+
+  /// صفحة توقع الرصيد: رصيد الحسابات ناقص الالتزامات ناقص الصرف المعتاد.
+  Future<void> _openForecast() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => BalanceForecastPage(
+        accounts: accounts,
+        transactions: _analyticsTransactions,
+        plans: _plans,
+        subscriptions: _savedSubs,
+      ),
+    ));
+  }
+
+  /// تقويم الالتزامات: شهر بشهر، والأقساط والاشتراكات على أيامها.
+  Future<void> _openCommitmentsCalendar() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => CommitmentsCalendarPage(
+        plans: _plans,
+        subscriptions: _savedSubs,
+      ),
+    ));
   }
 
   Future<void> _openBudgets() async {
