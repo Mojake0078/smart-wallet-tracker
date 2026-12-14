@@ -48,7 +48,7 @@ void main() {
     // هتحاول تضيف category_rule وهو موجود، والاختبار بيموت بـ duplicate column
     // قبل ما يقيس أي حاجة. النسخة 7 الحقيقية مش فيها الأعمدة دي.
     final Database db = await svc.database;
-    expect(await db.getVersion(), 15);
+    expect(await db.getVersion(), 16);
 
     // 2) صفوف وأرصدة معروفة قبل الترقية، مكتوبة من مسار التطبيق نفسه.
     await svc.addAccount(
@@ -127,7 +127,16 @@ void main() {
     // 5) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
     final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 15);
+    expect(await upgraded.getVersion(), 16);
+
+    // جدول خصومات الاشتراكات وعمودين التذكير بيتولدوا في الترقية كمان، مش
+    // في التثبيت الجديد بس.
+    final List<Map<String, Object?>> chargeTable = await upgraded.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscription_charges'");
+    expect(chargeTable, hasLength(1));
+    final List<String> subscriptionColumns = columnsOf(
+        await upgraded.rawQuery('PRAGMA table_info(subscriptions)'));
+    expect(subscriptionColumns, containsAll(<String>['reminder_enabled', 'reminder_days_before']));
 
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
