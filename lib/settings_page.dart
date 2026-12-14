@@ -34,6 +34,7 @@ class SettingsPage extends StatelessWidget {
     required this.onContact,
     required this.onCrashLog,
     this.onExportRawMessages,
+    this.onWhatsNew,
   });
 
   final bool isDarkMode;
@@ -76,6 +77,9 @@ class SettingsPage extends StatelessWidget {
 
   /// تصدير الرسايل الخام: بيكتب ملف المستخدم بيخرجه بنفسه.
   final VoidCallback? onExportRawMessages;
+
+  /// «الجديد في هذا الإصدار»: نفس شاشة ما بعد التحديث، بتفتح في أي وقت.
+  final VoidCallback? onWhatsNew;
 
   String _lockSubtitle() {
     final AppLockController? lock = this.lock;
@@ -210,7 +214,7 @@ class SettingsPage extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                for (final AppChange change in kAppChangelog) ...<Widget>[
+                for (final AppChange change in appChangelog) ...<Widget>[
                   Text('${change.version} — ${change.date}',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
@@ -481,6 +485,17 @@ class SettingsPage extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 style: TextStyle(
                     color: AppColors.secondaryText(context), fontSize: 11)),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            key: const Key('settings-whats-new'),
+            leading: const Icon(Icons.auto_awesome, color: Color(0xFF10B981)),
+            title: const Text('الجديد في هذا الإصدار'),
+            subtitle: Text('آخر اللي اتغيّر في ${appVersion.label}',
+                style: TextStyle(
+                    color: AppColors.secondaryText(context), fontSize: 11)),
+            trailing: const Icon(Icons.chevron_left),
+            onTap: onWhatsNew,
           ),
           const Divider(height: 1),
           ListTile(

@@ -11,6 +11,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_info.dart';
 
 void main() {
+  // سجل التغييرات بيتقرا من CHANGELOG.md نفسه (نفس اللي التطبيق بيعمله وقت
+  // الفتح)، مش من نسخة مكتوبة بإيد في الكود.
+  setUpAll(() {
+    setAppChangelogForTesting(
+        parseChangelog(File('CHANGELOG.md').readAsStringSync()));
+  });
+
   test('app_info matches pubspec.yaml', () {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     // الاسم هو النسخة لوحدها: مفيش +N في pubspec، ورقم البناء بيتحسب في
@@ -28,8 +35,8 @@ void main() {
   });
 
   test('the newest changelog entry matches the app version', () {
-    expect(kAppChangelog, isNotEmpty);
-    expect(kAppChangelog.first.version, kAppVersion,
+    expect(appChangelog, isNotEmpty);
+    expect(appChangelog.first.version, kAppVersion,
         reason: 'CHANGELOG.md لازم يقول نفس نسخة pubspec');
 
     final String changelog = File('CHANGELOG.md').readAsStringSync();
@@ -41,13 +48,13 @@ void main() {
     expect(changelogVersion, kAppVersion,
         reason: 'CHANGELOG.md بيفتح بـ $changelogVersion والتطبيق بيقول '
             '$kAppVersion — لازم يبقوا نفس الرقم');
-    expect(kAppChangelog.first.version, changelogVersion,
-        reason: 'أحدث سطر في kAppChangelog بيقول ${kAppChangelog.first.version} '
+    expect(appChangelog.first.version, changelogVersion,
+        reason: 'أحدث سطر في appChangelog بيقول ${appChangelog.first.version} '
             'و CHANGELOG.md بيقول $changelogVersion');
   });
 
   test('every changelog entry has a date and at least one line', () {
-    for (final AppChange change in kAppChangelog) {
+    for (final AppChange change in appChangelog) {
       expect(change.date, matches(r'^\d{4}-\d{2}-\d{2}$'),
           reason: 'تاريخ غير صالح للإصدار ${change.version}');
       expect(change.lines, isNotEmpty);
