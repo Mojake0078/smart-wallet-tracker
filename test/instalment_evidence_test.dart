@@ -120,8 +120,17 @@ void main() {
 
       final String out =
           '${_evidenceDir().absolute.path}/inst-ora-${dark ? 'dark' : 'light'}.png';
-      await expectLater(find.byType(MaterialApp),
-          matchesGoldenFile(Uri.file(out)));
+      // لقطة إثبات مش golden: مفيش مرجع في الريبو (المجلد في .gitignore)، فلو
+      // سيبتها على الحالة العادية كل رن على الـCI بيفشل بـ«الصورة مش موجودة».
+      // بنكتبها كل مرة زي logo_evidence_test، والمراجعة بالعين من الأرتيفاكت.
+      final bool previousAutoUpdate = autoUpdateGoldenFiles;
+      autoUpdateGoldenFiles = true;
+      try {
+        await expectLater(find.byType(MaterialApp),
+            matchesGoldenFile(Uri.file(out)));
+      } finally {
+        autoUpdateGoldenFiles = previousAutoUpdate;
+      }
       // ignore: avoid_print
       print('wrote $out');
     });
