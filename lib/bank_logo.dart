@@ -1,96 +1,135 @@
-// Bank logos as assets, one per Central Bank of Egypt bank number.
+// لوجوهات البنوك والمحافظ كأصول، واحدة لكل رقم على سجل البنك المركزي.
 //
-// The images come from the banks' own sites and are used here as placeholders
-// for identification only. `needsLightPlate` says the mark is dark ink and
-// disappears on a dark card, so it is drawn on a white plate; everything else
-// is drawn on a dark plate. `note` records what the file actually is, including
-// the ones that are not a full logo.
+// كل علامة متسمّاة بدومين البنك (`cibeg.com`)، مش برقم (`bank-10`)، زي ما
+// أورا بتعمل: الرقم بيتغيّر مع أي ترتيب للسجل، والدومين ثابت. ولكل علامة
+// **نسختين** من نفس العلامة الرسمية:
+//   `<الدومين>-on-light.png`  للبلاطة الفاتحة
+//   `<الدومين>-on-dark.png`   للبلاطة الغامقة — موجودة بس لو البراند نفسه
+//                             عنده نسخة بيضا رسمية أو العلامة أحادية اللون.
+//
+// مفيش تلوين مخترع: لون البراند ما بيتغيّرش عشان يبان. العلامة اللي ملهاش
+// نسخة بيضا بتقعد على بلاطة فاتحة في الثيمين (`lightPlate`)، وده أرحم من
+// علامة بلون غلط. الصور كلها شفافة من غير بلاطة مطبوخة جواها.
+//
+// الصور من مواقع البنوك نفسها؛ المصدر والتاريخ والقياسات في
+// `assets/logos/logo_manifest.json` و`tool/logo_sources.json`.
 import 'package:flutter/material.dart';
 
 class BankLogoAsset {
   const BankLogoAsset({
     required this.number,
-    required this.asset,
-    this.needsLightPlate = false,
+    required this.domain,
     this.wideMark = false,
+    this.lightPlate = false,
+    this.darkPlate = false,
     this.note = '',
   });
 
-  /// The bank's number in the Central Bank of Egypt list.
+  /// رقم البنك في سجل البنك المركزي.
   final int number;
-  final String asset;
-  final bool needsLightPlate;
 
-  /// True when the mark is a wide wordmark: in a 36x36 square it would render
-  /// under 12px tall and stop being readable, so it gets a plate twice as wide
-  /// (72x36). Measured from the file's own pixel size (see manifest.json).
+  /// دومين البنك — ده اللي بيسّمّي الملفين.
+  final String domain;
+
+  /// العلامة عريضة: في مربع 36×36 هتترسم أقل من 12px طول، فبتاخد بلاطة
+  /// بعرض الضعف (72×36). مقاسة من نسبة عرض الملف لطوله.
   final bool wideMark;
 
+  /// مفيش نسخة بيضا رسمية للعلامة، فبتقعد على بلاطة فاتحة في الثيمين.
+  final bool lightPlate;
+
+  /// العلامة حبر أبيض على شفاف (فودافون كاش، اتصالات): بتقرا على الغامق
+  /// وبتهرب على الفاتح، فبتقعد على بلاطة غامقة في الثيمين.
+  final bool darkPlate;
+
   final String note;
+
+  String get assetLight => 'assets/logos/$domain-on-light.png';
+  String get assetDark => 'assets/logos/$domain-on-dark.png';
+
+  /// الملف اللي بيتعرض فعلاً على البلاطة دي.
+  String assetFor({required bool dark}) {
+    if (darkPlate) return assetDark;
+    if (lightPlate) return assetLight;
+    return dark ? assetDark : assetLight;
+  }
 }
 
 const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
-1: BankLogoAsset(number: 1, asset: 'assets/logos/bank-01.png', wideMark: true, needsLightPlate: true, note: 'نص أسود + شعار ذهبي — بيختفي على البلاطة الغامقة'),
-  2: BankLogoAsset(number: 2, asset: 'assets/logos/bank-02.png', needsLightPlate: true, wideMark: true),
-3: BankLogoAsset(number: 3, asset: 'assets/logos/bank-03.png', wideMark: true),
-  4: BankLogoAsset(number: 4, asset: 'assets/logos/bank-04.png', needsLightPlate: true, wideMark: true),
-5: BankLogoAsset(number: 5, asset: 'assets/logos/bank-05.png', wideMark: true),
-  6: BankLogoAsset(number: 6, asset: 'assets/logos/bank-06.png', needsLightPlate: true, wideMark: true),
-7: BankLogoAsset(number: 7, asset: 'assets/logos/bank-07.png', wideMark: true, needsLightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
-8: BankLogoAsset(number: 8, asset: 'assets/logos/bank-08.png', wideMark: true, note: 'SVG أبيض بالكامل (fill=#FFFFFF) — لازم خلفية داكنة وراه'),
-  10: BankLogoAsset(number: 10, asset: 'assets/logos/bank-10.png', needsLightPlate: true, wideMark: true),
-11: BankLogoAsset(number: 11, asset: 'assets/logos/bank-11.png', wideMark: true),
-  12: BankLogoAsset(number: 12, asset: 'assets/logos/bank-12.png', needsLightPlate: true, wideMark: true),
-13: BankLogoAsset(number: 13, asset: 'assets/logos/bank-13.png'),
-14: BankLogoAsset(number: 14, asset: 'assets/logos/bank-14.png', wideMark: true),
-  15: BankLogoAsset(number: 15, asset: 'assets/logos/bank-15.png', needsLightPlate: true, wideMark: true),
-  16: BankLogoAsset(number: 16, asset: 'assets/logos/bank-16.png', needsLightPlate: true, wideMark: true),
-  17: BankLogoAsset(number: 17, asset: 'assets/logos/bank-17.png', needsLightPlate: true, wideMark: true),
-  18: BankLogoAsset(number: 18, asset: 'assets/logos/bank-18.png', needsLightPlate: true, wideMark: true),
-19: BankLogoAsset(number: 19, asset: 'assets/logos/bank-19.png'),
-20: BankLogoAsset(number: 20, asset: 'assets/logos/bank-20.png', wideMark: true),
-21: BankLogoAsset(number: 21, asset: 'assets/logos/bank-21.png'),
-22: BankLogoAsset(number: 22, asset: 'assets/logos/bank-22.png', wideMark: true),
-23: BankLogoAsset(number: 23, asset: 'assets/logos/bank-23.png', needsLightPlate: true),
-24: BankLogoAsset(number: 24, asset: 'assets/logos/bank-24.png'),
-25: BankLogoAsset(number: 25, asset: 'assets/logos/bank-25.png', wideMark: true, needsLightPlate: true),
-  27: BankLogoAsset(number: 27, asset: 'assets/logos/bank-27.png', needsLightPlate: true, wideMark: true),
-  28: BankLogoAsset(number: 28, asset: 'assets/logos/bank-28.png', needsLightPlate: true, wideMark: true),
-29: BankLogoAsset(number: 29, asset: 'assets/logos/bank-29.png', wideMark: true),
-30: BankLogoAsset(number: 30, asset: 'assets/logos/bank-30.png', wideMark: true, needsLightPlate: true),
-31: BankLogoAsset(number: 31, asset: 'assets/logos/bank-31.png', wideMark: true),
-32: BankLogoAsset(number: 32, asset: 'assets/logos/bank-32.png', wideMark: true),
-  33: BankLogoAsset(number: 33, asset: 'assets/logos/bank-33.png', needsLightPlate: true, wideMark: true),
-34: BankLogoAsset(number: 34, asset: 'assets/logos/bank-34.png', wideMark: true),
-35: BankLogoAsset(number: 35, asset: 'assets/logos/bank-35.png'),
-36: BankLogoAsset(number: 36, asset: 'assets/logos/bank-36.png', wideMark: true),
-  37: BankLogoAsset(number: 37, asset: 'assets/logos/bank-37.png', needsLightPlate: true, wideMark: true),
-  101: BankLogoAsset(number: 101, asset: 'assets/logos/wallet-101.png', wideMark: true, note: 'فودافون كاش — اللوك-أب الرسمي (فودافون | ڤي إف كاش) من ملف Vodafone Egypt: internet.vodafone.com.eg/digital/vf_cash_guide.pdf — جلب ١٢ ديسمبر ٢٠٢٦'),
-  102: BankLogoAsset(number: 102, asset: 'assets/logos/wallet-102.png', wideMark: true, note: 'اتصالات كاش — علامة etisalat by e& من موقع اتصالات، أبيض على شفاف'),
-  103: BankLogoAsset(number: 103, asset: 'assets/logos/wallet-103.png', note: 'أورنج كاش — علامة أورنج من موقع أورنج'),
-  104: BankLogoAsset(number: 104, asset: 'assets/logos/wallet-104.png', wideMark: true, note: 'WE Pay — علامة WE من موقع المصرية للاتصالات، أبيض على شفاف'),
-  105: BankLogoAsset(number: 105, asset: 'assets/logos/wallet-105.png', needsLightPlate: true, wideMark: true, note: 'إنستاباي — الأصل من موقع إنستاباي بخلفية بيضاء مش شفافة، والكانفس ٥١٢×٥١٢ اتقص على الكلمة نفسها (٣٢٥×٤٢) فالكلمة بتكبر بدل ما تضيع في فراغ'),
+  1: BankLogoAsset(number: 1, domain: 'banquemisr.com', wideMark: true, lightPlate: true),
+  2: BankLogoAsset(number: 2, domain: 'nbe.com.eg', wideMark: true, lightPlate: true),
+  3: BankLogoAsset(number: 3, domain: 'ealb.com', wideMark: true, lightPlate: true),
+  4: BankLogoAsset(number: 4, domain: 'abe.gov.eg', wideMark: true, lightPlate: true),
+  5: BankLogoAsset(number: 5, domain: 'idb.com.eg', wideMark: true, lightPlate: true),
+  6: BankLogoAsset(number: 6, domain: 'bdc.com.eg', wideMark: true, lightPlate: true),
+  7: BankLogoAsset(number: 7, domain: 'theubeg.com', wideMark: true, lightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
+  8: BankLogoAsset(number: 8, domain: 'alexbank.com', wideMark: true, note: 'كلمة ALEXBANK بس — سطر «Intesa Sanpaolo Group» مقصوص لأنه مش مقروء في حجم الصف، والعلامة القديمة كانت علامة Intesa نفسها'),
+  10: BankLogoAsset(number: 10, domain: 'cibeg.com', wideMark: true, lightPlate: true),
+  11: BankLogoAsset(number: 11, domain: 'attijariwafabank.com.eg', wideMark: true, lightPlate: true),
+  12: BankLogoAsset(number: 12, domain: 'saib.com.eg', wideMark: true, lightPlate: true),
+  13: BankLogoAsset(number: 13, domain: 'credit-agricole.com.eg', lightPlate: true),
+  14: BankLogoAsset(number: 14, domain: 'emiratesnbd.com.eg', wideMark: true),
+  15: BankLogoAsset(number: 15, domain: 'scbank.com.eg', wideMark: true, lightPlate: true),
+  16: BankLogoAsset(number: 16, domain: 'qnb.com.eg', wideMark: true, lightPlate: true),
+  17: BankLogoAsset(number: 17, domain: 'banknxt.com', wideMark: true, lightPlate: true),
+  18: BankLogoAsset(number: 18, domain: 'abkegypt.com', wideMark: true, darkPlate: true),
+  19: BankLogoAsset(number: 19, domain: 'fabmisr.com', darkPlate: true),
+  20: BankLogoAsset(number: 20, domain: 'kfh.com.eg', wideMark: true, darkPlate: true),
+  21: BankLogoAsset(number: 21, domain: 'faisalbank.com.eg', lightPlate: true),
+  22: BankLogoAsset(number: 22, domain: 'hdb-egy.com', wideMark: true, darkPlate: true),
+  23: BankLogoAsset(number: 23, domain: 'albaraka.com.eg', darkPlate: true),
+  24: BankLogoAsset(number: 24, domain: 'nbk.com.eg', lightPlate: true),
+  25: BankLogoAsset(number: 25, domain: 'adib.eg', wideMark: true, lightPlate: true),
+  26: BankLogoAsset(number: 26, domain: 'adcb.com.eg', lightPlate: true, note: 'رمز البنك فقط (نجمة ADCB) من موقعه الرسمي — الموقع بيحط الاسم كنص جنبها'),
+  27: BankLogoAsset(number: 27, domain: 'egbank.com', wideMark: true, lightPlate: true),
+  28: BankLogoAsset(number: 28, domain: 'aaib.com', wideMark: true, lightPlate: true),
+  29: BankLogoAsset(number: 29, domain: 'hsbc.com.eg', wideMark: true, lightPlate: true),
+  30: BankLogoAsset(number: 30, domain: 'bank-abc.com', wideMark: true, lightPlate: true),
+  31: BankLogoAsset(number: 31, domain: 'edbe.com.eg', wideMark: true, darkPlate: true),
+  32: BankLogoAsset(number: 32, domain: 'aibegypt.com', wideMark: true, darkPlate: true),
+  33: BankLogoAsset(number: 33, domain: 'citi.com', lightPlate: true),
+  34: BankLogoAsset(number: 34, domain: 'arabbank.com', wideMark: true, lightPlate: true),
+  35: BankLogoAsset(number: 35, domain: 'mashreq.com', darkPlate: true),
+  36: BankLogoAsset(number: 36, domain: 'sc.com', wideMark: true, lightPlate: true),
+  37: BankLogoAsset(number: 37, domain: 'onebank.eg', wideMark: true, lightPlate: true),
+  101: BankLogoAsset(number: 101, domain: 'vodafone.com.eg', wideMark: true, darkPlate: true),
+  102: BankLogoAsset(number: 102, domain: 'etisalat.eg', wideMark: true, darkPlate: true),
+  103: BankLogoAsset(number: 103, domain: 'orange.eg', wideMark: true, darkPlate: true),
+  104: BankLogoAsset(number: 104, domain: 'te.eg', wideMark: true),
+  105: BankLogoAsset(number: 105, domain: 'instapay.eg', wideMark: true, lightPlate: true),
+  108: BankLogoAsset(number: 108, domain: 'fawry.com', wideMark: true, lightPlate: true),
 };
 
-/// هل العلامة دي عريضة (wideMark)؟ البلاطة بتتوسّع ليها بدل ما تتقص.
+/// هل العلامة دي عريضة؟ البلاطة بتتوسّع ليها بدل ما تتقص.
 bool bankLogoIsWide(int? number) {
   final BankLogoAsset? logo = number == null ? null : kBankLogos[number];
-  return logo != null && logo.asset.trim().isNotEmpty && logo.wideMark;
+  return logo != null && logo.wideMark;
 }
 
-/// لون البلاطة اللي العلامة بتقعد عليها: أبيض للحبر الغامق، غامق للحبر الأبيض،
-/// ورمادي للبنك اللي لسه مالوش ملف. البلاطة اللي برّه (صف الحساب) بتستخدم نفس
-/// اللون ده، فمينفعش يبقى فيه بلاطتين بلونين ورا بعض.
+/// لون البلاطة اللي العلامة بتقعد عليها.
+///
+/// البلاطة بقت من الثيم (فاتحة على الفاتح، غامقة على الغامق)، ما عدا العلامة
+/// اللي ملهاش نسخة بيضا: دي بتقعد على بلاطة فاتحة في الثيمين عشان تفضل
+/// بلونها الصح. البنك اللي لسه مالوش ملف بياخد رمادي خفيف.
 Color bankLogoPlateColor(int? number, {required bool dark}) {
   final BankLogoAsset? logo = number == null ? null : kBankLogos[number];
-  if (logo == null || logo.asset.trim().isEmpty) {
+  if (logo == null) {
     return dark ? const Color(0xFF263338) : const Color(0xFFF2F4F5);
   }
-  return logo.needsLightPlate ? const Color(0xFFF7F7F7) : const Color(0xFF16202A);
+  if (logo.lightPlate) return const Color(0xFFF7F7F7);
+  if (logo.darkPlate) return const Color(0xFF16202A);
+  return dark ? const Color(0xFF16202A) : const Color(0xFFFFFFFF);
 }
 
-/// Draws a bank's logo on the plate its colours need, or the fallback letters
-/// when we have no logo for that bank yet.
+/// البلاطة اللي الصورة بتقعد عليها في `BankLogo`.
+Color _plateFor(BankLogoAsset logo, bool dark) =>
+    bankLogoPlateColor(logo.number, dark: dark);
+
+bool _isDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+/// يرسم علامة البنك على البلاطة اللي ألوانها محتاجاها، أو الحروف البديلة
+/// لما البنك لسه مالوش لوجو.
 class BankLogo extends StatelessWidget {
   const BankLogo({
     super.key,
@@ -114,7 +153,8 @@ class BankLogo extends StatelessWidget {
         width: height * 1.45,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-            color: fallbackColor, borderRadius: BorderRadius.circular(height * 0.22)),
+            color: fallbackColor,
+            borderRadius: BorderRadius.circular(height * 0.22)),
         child: Text(fallbackLetters,
             style: TextStyle(
                 color: Colors.white,
@@ -122,21 +162,20 @@ class BankLogo extends StatelessWidget {
                 fontWeight: FontWeight.bold)),
       );
     }
+    final bool dark = _isDark(context);
     return Container(
       key: Key('logo-plate-$number'),
       width: height * 1.75,
       height: height,
-      // نفس مشكلة بلاطة الكارت: نصف القطر (0.24×height) كان أكبر من البادّة
-      // (0.16/0.14×height)، فقوس الزاوية كان بياكل الهامش. 0.30 فوق 0.22
-      // بيسيب هامش ظاهر على الأربع جهات.
-      padding: EdgeInsets.symmetric(horizontal: height * 0.30, vertical: height * 0.30),
+      padding: EdgeInsets.symmetric(
+          horizontal: height * 0.30, vertical: height * 0.30),
       decoration: BoxDecoration(
-        color: logo.needsLightPlate ? const Color(0xFFF7F7F7) : const Color(0xFF16202A),
+        color: _plateFor(logo, dark),
         borderRadius: BorderRadius.circular(height * 0.22),
         border: Border.all(color: Colors.white24, width: height * 0.012),
       ),
       child: Image.asset(
-        logo.asset,
+        logo.assetFor(dark: dark),
         key: Key('logo-$number'),
         fit: BoxFit.contain,
         filterQuality: FilterQuality.high,
@@ -145,16 +184,8 @@ class BankLogo extends StatelessWidget {
   }
 }
 
-
-/// The 36x36 square a wallet account row shows. Exactly three states and no
-/// fourth: the bank's own logo, a 2-3 letter monogram, or the first Arabic
-/// letter of the name. Never an empty square and never a generic bank icon —
-/// that is what made every bank look the same.
-///
-/// A wordmark too wide to read in a square (`BankLogoAsset.wideMark`) gets a
-/// plate twice as wide (72x36 at the default size) so the real logo still
-/// reads; everything else stays a 36x36 square. The square is never empty and
-/// never shows a generic bank icon.
+/// المربع اللي صف الحساب بيعرضه. تلات حالات ومالهمش رابعة: علامة البنك،
+/// مونوجرام ٢–٣ حروف، أو أول حرف عربي من الاسم. مفيش مربع فاضي أبداً.
 class BankLogoBadge extends StatelessWidget {
   const BankLogoBadge({
     super.key,
@@ -162,30 +193,30 @@ class BankLogoBadge extends StatelessWidget {
     required this.monogram,
     required this.arabicName,
     this.size = 36,
-    this.dark = false,
+    this.dark,
   });
 
-  /// The bank's number in the Central Bank of Egypt register, when we know it.
+  /// رقم البنك في سجل البنك المركزي، لما نعرفه.
   final int? number;
 
-  /// Two or three Latin letters for the monogram state, or '' when the name
-  /// carries no Latin at all.
+  /// حروف المونوجرام، أو '' لما الاسم ملهوش لاتيني خالص.
   final String monogram;
 
-  /// The Arabic name the row prints, used for the first-letter state.
+  /// الاسم العربي اللي الصف بيطبعه، بيستخدم لأول حرف.
   final String arabicName;
 
   final double size;
-  final bool dark;
+
+  /// الثيم اللي البلاطة بتتلوّن بيه. null = من الـcontext.
+  final bool? dark;
 
   @override
   Widget build(BuildContext context) {
+    final bool isDark = dark ?? _isDark(context);
     final BankLogoAsset? logo = number == null ? null : kBankLogos[number];
-    // الحالة الأولى: مفيش لوجو أصلاً في السجل، أو المسار فاضي — منلمسش صورة
-    // خالص ونرسم المونوجرام على طول. ده يمنع البلاكة الفاضية والفراغ.
-    final bool hasAsset = logo != null && logo.asset.trim().isNotEmpty;
+    final bool hasAsset = logo != null;
     final bool wide = hasAsset && logo.wideMark;
-    final Color plate = bankLogoPlateColor(number, dark: dark);
+    final Color plate = bankLogoPlateColor(number, dark: isDark);
     return Container(
       key: const Key('account-logo-square'),
       width: wide ? size * 2 : size,
@@ -196,16 +227,13 @@ class BankLogoBadge extends StatelessWidget {
         color: plate,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: hasAsset ? _logo(logo, plate) : _letters(plate),
+      child: hasAsset ? _logo(logo, plate, isDark) : _letters(plate),
     );
   }
 
-  Widget _logo(BankLogoAsset asset, Color plate) {
-    // الحالة التانية: الصورة موجودة وبتتحمّل — بنعرض المونوجرام لحد ما أول
-    // فريم يجهز، فمفيش لحظة بلاكة بيضا ولا فراغ.
-    // الحالة التالتة: الصورة موجودة بس تالفة أو مش بتتحمّل — نفس المونوجرام.
+  Widget _logo(BankLogoAsset asset, Color plate, bool dark) {
     return Image.asset(
-      asset.asset,
+      asset.assetFor(dark: dark),
       key: Key('logo-$number'),
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,

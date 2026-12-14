@@ -16,10 +16,13 @@ void main() {
 
     test('Vodafone Cash resolves to 101 and carries an asset', () {
       expect(bankEntryFor('Vodafone Cash')?.number, 101);
-      expect(kBankLogos[101]?.asset, 'assets/logos/wallet-101.png');
-      // اللوك-أب عريض (٢.٦:١) فبياخد بلاطة ٧٢×٣٦، وحبره أبيض فمحتاج بلاطة غامقة.
+      expect(kBankLogos[101]?.assetLight, 'assets/logos/vodafone.com.eg-on-light.png');
+      expect(kBankLogos[101]?.assetDark, 'assets/logos/vodafone.com.eg-on-dark.png');
+      // اللوك-أب عريض (٢.٦:١) فبياخد بلاطة ٧٢×٣٦.
       expect(kBankLogos[101]?.wideMark, isTrue);
-      expect(kBankLogos[101]?.needsLightPlate, isFalse);
+      // حبره أبيض على شفاف، فبلاطته غامقة ثابتة مش فاتحة.
+      expect(kBankLogos[101]?.lightPlate, isFalse);
+      expect(kBankLogos[101]?.darkPlate, isTrue);
     });
 
     test('a full name wins at any length', () {

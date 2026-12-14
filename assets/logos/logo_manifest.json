@@ -440,8 +440,8 @@
   "slug": "abkegypt.com",
   "kind": "bank",
   "light": "assets/logos/abkegypt.com-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/abkegypt.com-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.442,
    "max_chroma": 224,
@@ -453,14 +453,14 @@
    "mono": false
   },
   "fail_light": 0.167,
-  "fail_dark": 0.167
+  "fail_dark": 0.0
  },
  {
   "slug": "fabmisr.com",
   "kind": "bank",
   "light": "assets/logos/fabmisr.com-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/fabmisr.com-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.471,
    "max_chroma": 199,
@@ -472,14 +472,14 @@
    "mono": false
   },
   "fail_light": 0.253,
-  "fail_dark": 0.253
+  "fail_dark": 0.0
  },
  {
   "slug": "kfh.com.eg",
   "kind": "bank",
   "light": "assets/logos/kfh.com.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/kfh.com.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.537,
    "max_chroma": 138,
@@ -491,7 +491,7 @@
    "mono": false
   },
   "fail_light": 0.997,
-  "fail_dark": 0.997
+  "fail_dark": 0.0
  },
  {
   "slug": "faisalbank.com.eg",
@@ -516,8 +516,8 @@
   "slug": "hdb-egy.com",
   "kind": "bank",
   "light": "assets/logos/hdb-egy.com-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/hdb-egy.com-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.739,
    "max_chroma": 96,
@@ -529,14 +529,14 @@
    "mono": false
   },
   "fail_light": 0.579,
-  "fail_dark": 0.579
+  "fail_dark": 0.0
  },
  {
   "slug": "albaraka.com.eg",
   "kind": "bank",
   "light": "assets/logos/albaraka.com.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/albaraka.com.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.368,
    "max_chroma": 210,
@@ -548,7 +548,7 @@
    "mono": false
   },
   "fail_light": 0.188,
-  "fail_dark": 0.188
+  "fail_dark": 0.015
  },
  {
   "slug": "nbk.com.eg",
@@ -668,8 +668,8 @@
   "slug": "edbe.com.eg",
   "kind": "bank",
   "light": "assets/logos/edbe.com.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/edbe.com.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.737,
    "max_chroma": 234,
@@ -681,14 +681,14 @@
    "mono": false
   },
   "fail_light": 0.705,
-  "fail_dark": 0.705
+  "fail_dark": 0.0
  },
  {
   "slug": "aibegypt.com",
   "kind": "bank",
   "light": "assets/logos/aibegypt.com-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/aibegypt.com-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.815,
    "max_chroma": 111,
@@ -700,7 +700,7 @@
    "mono": false
   },
   "fail_light": 1.0,
-  "fail_dark": 1.0
+  "fail_dark": 0.0
  },
  {
   "slug": "citi.com",
@@ -744,8 +744,8 @@
   "slug": "mashreq.com",
   "kind": "bank",
   "light": "assets/logos/mashreq.com-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/mashreq.com-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.63,
    "max_chroma": 252,
@@ -757,7 +757,7 @@
    "mono": false
   },
   "fail_light": 0.65,
-  "fail_dark": 0.65
+  "fail_dark": 0.0
  },
  {
   "slug": "sc.com",
@@ -820,8 +820,8 @@
   "slug": "vodafone.com.eg",
   "kind": "wallet",
   "light": "assets/logos/vodafone.com.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/vodafone.com.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.856,
    "max_chroma": 227,
@@ -833,14 +833,14 @@
    "mono": false
   },
   "fail_light": 0.805,
-  "fail_dark": 0.805
+  "fail_dark": 0.0
  },
  {
   "slug": "etisalat.eg",
   "kind": "wallet",
   "light": "assets/logos/etisalat.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/etisalat.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.785,
    "max_chroma": 227,
@@ -852,14 +852,14 @@
    "mono": false
   },
   "fail_light": 0.745,
-  "fail_dark": 0.745
+  "fail_dark": 0.0
  },
  {
   "slug": "orange.eg",
   "kind": "wallet",
   "light": "assets/logos/orange.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/orange.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.91,
    "max_chroma": 255,
@@ -871,7 +871,7 @@
    "mono": false
   },
   "fail_light": 0.971,
-  "fail_dark": 0.971
+  "fail_dark": 0.0
  },
  {
   "slug": "te.eg",
@@ -916,7 +916,7 @@
   "kind": "provider",
   "light": "assets/instalments/valu.com.eg-on-light.png",
   "dark": "assets/instalments/valu.com.eg-on-dark.png",
-  "plate": "theme",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.581,
    "max_chroma": 255,
