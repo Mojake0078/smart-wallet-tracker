@@ -1607,8 +1607,32 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
                 bankEntryFor('${a['bank_name'] ?? ''}');
             return accountBank != null && accountBank.number == senderBank.number;
           })
-          .take(2)
           .toList();
+      if (wallets.isEmpty) return null;
+      // رقم المحفظة اللي في الرسالة هو اللي بيفرّق بين محفظتين لنفس المحفظة.
+      // المقارنة برقم موحّد (كود الدولة والصفر اللي قدامه بيتشالوا)، وشرط
+      // التطابق بيتنفّذ بس لما الرسالة فيها رقم والحساب متسجل عليه رقم: الحساب
+      // اللي مالوش رقم بيكمل بقاعدة «محفظة واحدة لنفس المحفظة» زي ما كانت،
+      // فمفيش ربط شغال النهارده بيتكسر.
+      final String messageNumber =
+          normalizeWalletNumber('${parsed.counterparty ?? ''}');
+      if (messageNumber.isNotEmpty) {
+        final matches = wallets.where((a) {
+          final String stored =
+              normalizeWalletNumber('${a['wallet_number'] ?? ''}');
+          return stored.isNotEmpty && stored == messageNumber;
+        }).toList();
+        if (matches.length == 1) return matches.single;
+        if (matches.length > 1) return null;
+        final withoutNumber = wallets
+            .where((a) =>
+                normalizeWalletNumber('${a['wallet_number'] ?? ''}').isEmpty)
+            .toList();
+        if (wallets.length == 1 && withoutNumber.length == 1) {
+          return withoutNumber.single;
+        }
+        return null;
+      }
       return wallets.length == 1 ? wallets.single : null;
     }
     return null;
@@ -4435,7 +4459,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) => Directionality(
+      builder: (context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setSheetState) =>
+            Directionality(
         textDirection: TextDirection.rtl,
         child: Padding(
           padding: EdgeInsets.only(
@@ -4503,7 +4529,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   DropdownMenuItem(value: 'bank_account', child: Text('حساب بنكي جاري / توفير')),
                   DropdownMenuItem(value: 'wallet', child: Text('محفظة إلكترونية')),
                 ],
-                onChanged: (val) => selectedType = val!,
+                onChanged: (val) => setSheetState(() => selectedType = val!),
               ),
               const SizedBox(height: 12),
               // آخر 4 مش لازم أرقام: ممكن حروف أو خليط (A4B2)، وأرقام عربية
@@ -4512,31 +4538,39 @@ class _DashboardScreenState extends State<DashboardScreen>
               // خانات منه (trailingLast4). قبل كده كان `maxLength: 4` بيقص
               // الرقم الكامل من قدامه، فـ«01012345678» كان بيتحفظ «0101» —
               // رقم مش بتاع الحساب، فالربط ما بيلاقيه أبدًا.
-              TextField(
-                controller: last4Controller,
-                keyboardType: TextInputType.text,
-                textCapitalization: TextCapitalization.characters,
-                onChanged: (_) => setSheetState(() {}),
-                decoration: InputDecoration(
-                  labelText: 'آخر أرقام الحساب (مثال: 6520 أو A4B2)',
-                  helperText: trailingLast4(last4Controller.text).isEmpty
-                      ? 'لو كتبت الرقم كامل، هنحفظ آخر أربع خانات منه.'
-                      : 'هيتحفظ: ${trailingLast4(last4Controller.text)}',
-                  border: const OutlineInputBorder(),
+              // المحفظة بتتعرف برقمها هي: الخانة بتاخد الرقم كامل (مش أربع
+              // خانات)، والذيل بيتحسب من آخر أربع أرقام فيه. الكارت والحساب
+              // البنكي بيفضلوا على خانة آخر الأرقام زي ما هي.
+              if (selectedType == 'wallet')
+                TextField(
+                  key: const Key('account-wallet-number'),
+                  controller: walletNumberController,
+                  keyboardType: TextInputType.phone,
+                  textDirection: TextDirection.ltr,
+                  onChanged: (_) => setSheetState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'رقم المحفظة (مثال: 01012345678)',
+                    helperText:
+                        normalizeWalletNumber(walletNumberController.text).isEmpty
+                            ? 'الرقم ده هو اللي بيربط رسايل المحفظة بالحساب.'
+                            : 'هيتحفظ: ${trailingLast4(walletNumberController.text)}',
+                    border: const OutlineInputBorder(),
+                  ),
+                )
+              else
+                TextField(
+                  controller: last4Controller,
+                  keyboardType: TextInputType.text,
+                  textCapitalization: TextCapitalization.characters,
+                  onChanged: (_) => setSheetState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'آخر أرقام الحساب (مثال: 6520 أو A4B2)',
+                    helperText: trailingLast4(last4Controller.text).isEmpty
+                        ? 'لو كتبت الرقم كامل، هنحفظ آخر أربع خانات منه.'
+                        : 'هيتحفظ: ${trailingLast4(last4Controller.text)}',
+                    border: const OutlineInputBorder(),
+                  ),
                 ),
-              ),
-              TextField(
-                key: const Key('account-wallet-number'),
-                controller: walletNumberController,
-                keyboardType: TextInputType.phone,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                  labelText: 'رقم المحفظة (اختياري)',
-                  helperText:
-                      'بيتعرض على الحساب بس — التطبيق مايستنتجش منه حاجة',
-                  border: OutlineInputBorder(),
-                ),
-              ),
               TextField(
                 controller: balanceController,
                 keyboardType: TextInputType.number,
@@ -4556,7 +4590,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
-                    if (normalizeLast4(last4Controller.text).length >= 4) {
+                    final bool isWallet = selectedType == 'wallet';
+                    final String typedNumber = isWallet
+                        ? walletNumberController.text
+                        : last4Controller.text;
+                    final bool numberOk = isWallet
+                        ? normalizeWalletNumber(typedNumber).length >= 9
+                        : normalizeLast4(typedNumber).length >= 4;
+                    if (!numberOk) {
+                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                          content: Text(
+                              'رقم المحفظة لازم يكون رقم كامل، زي 01012345678.')));
+                      return;
+                    }
+                    {
                       final double? typed = parseMoneyInput(balanceController.text);
                       if (typed == null && balanceController.text.trim().isNotEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -4569,11 +4616,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                       await DatabaseService.instance.addAccount(
                         bankName: selectedBank,
                         accountType: selectedType,
-                        last4: last4Controller.text,
+                        last4: typedNumber,
                         initialBalance: typed ?? 0.0,
-                        walletNumber: walletNumberController.text.trim().isEmpty
-                            ? null
-                            : walletNumberController.text.trim(),
+                        walletNumber:
+                            isWallet ? typedNumber.trim() : null,
                       );
                       await _refreshData();
                       if (mounted) Navigator.pop(context);
@@ -4585,6 +4631,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           ),
         ),
+      ),
       ),
     );
   }
