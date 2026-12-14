@@ -545,7 +545,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 16,
+      version: 17,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -693,6 +693,11 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await createAccountTails(db);
           await backfillAccountTails(db);
         }
+        if (oldVersion < 17) {
+          // إصلاح الذيل اللي اتخزن من قدام الرقم. بيشتغل مرة واحدة هنا،
+          // وبيصلّح بس اللي الدليل عليه موجود في القاعدة نفسها.
+          await repairWalletTailPrefixes(db);
+        }
         if (oldVersion < 15) {
           // إضافة بس: تلات أعمدة على الحسابات (حد الكارت، ويوم الكشف، ويوم
           // السداد) واتنين على الخطط (المبلغ الممول والنسبة). كلها NULL في
@@ -705,6 +710,30 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   /// أعمدة الكارت (الحد، يوم الكشف، يوم السداد) وأعمدة طريقة الفايدة على
   /// الخطط (المبلغ الممول، النسبة). كلها nullable وبتتضاف بس لو الجدول موجود
   /// والعمود ناقص — نفس حراسة الاشتراكات، عشان قاعدة قديمة ماتفشلش في الفتح.
+  /// إصلاح الذيل اللي اتخزن من قدام الرقم.
+  ///
+  /// قبل الإصلاح كانت خانة الرقم بتقص أول أربع خانات، فحساب اتكتب برقم تليفون
+  /// كامل اتحفظ بذيل زي «0101» ومستحيل يطابق أي رسالة. الإصلاح بيمشي على
+  /// الحسابات اللي عندها رقم محفظة متسجل، وبيصلّح الذيل بس لما الذيل المخزَّن
+  /// يبقى بادئة للرقم ده — يعني الدليل موجود في القاعدة نفسها. أي حساب مالوش
+  /// رقم، أو ذيله مش بادئة لأي رقم، بيتساب زي ما هو ويتصلح من شاشة التعديل.
+  /// ترحيل بيخمّن أسوأ من حساب بيتصلح مرة بإيد صاحبه.
+  @visibleForTesting
+  static Future<void> repairWalletTailPrefixes(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> rows = await db.query('accounts',
+        columns: <String>['id', 'last4', 'wallet_number']);
+    for (final Map<String, Object?> row in rows) {
+      final String number = digitsOnly('${row['wallet_number'] ?? ''}');
+      if (number.length < 5) continue;
+      final String stored = normalizeLast4('${row['last4'] ?? ''}');
+      final String tail = number.substring(number.length - 4);
+      if (stored.isEmpty || stored == tail) continue;
+      if (!number.startsWith(stored)) continue;
+      await db.update('accounts', <String, Object?>{'last4': tail},
+          where: 'id = ?', whereArgs: <Object?>[row['id']]);
+    }
+  }
+
   static Future<void> addCardAndRateColumns(DatabaseExecutor db) async {
     Future<void> add(String table, List<String> columns) async {
       final List<Map<String, Object?>> found = await db.rawQuery(
@@ -1541,7 +1570,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     List<String>? tails,
   }) async {
     final db = await database;
-    final normalizedLast4 = normalizeLast4(last4);
+    final normalizedLast4 = trailingLast4(last4);
     // أول كتابة هي اللي بتتحفظ في العمود القديم، والباقي في جدول الكتابات.
     final List<String> writings = <String>[
       normalizedLast4,
@@ -1701,7 +1730,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   }) async {
     final db = await database;
     return db.transaction<int>((txn) async {
-      final String newTail = normalizeLast4(last4);
+      final String newTail = trailingLast4(last4);
       final List<Map<String, Object?>> previous = await txn.query(
           'account_tails',
           columns: <String>['tail'],
@@ -1839,6 +1868,20 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             return accountBank != null && accountBank.number == senderBank.number;
           })
           .toList();
+      if (wallets.isEmpty) return const <Map<String, Object?>>[];
+      // رقم المحفظة المسجل على الحساب هو رقمه هو. لو الرسالة ذكرته، دي أقوى
+      // إشارة وبترجّح حساب واحد حتى لو فيه أكتر من محفظة لنفس المحفظة.
+      // و`counterparty` في تحويل المحفظة هو رقم **الطرف التاني** مش رقمه،
+      // فمقارنته برقم الحساب كانت هتخلّي التحويل الصحيح ما يتربطش. عشان كده
+      // بنقارن الرقم بنص الرسالة كلها.
+      final String digits = digitsOnly(
+          '${parsed.counterparty ?? ''} ${parsed.normalizedRawSms}');
+      final matches = wallets.where((a) {
+        final String stored =
+            normalizeWalletNumber('${a['wallet_number'] ?? ''}');
+        return stored.length >= 9 && digits.contains(stored);
+      }).toList();
+      if (matches.length == 1) return matches;
       return wallets;
     }
     return const <Map<String, Object?>>[];
@@ -4816,7 +4859,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (context) => Directionality(
+      builder: (context) => StatefulBuilder(
+        builder: (BuildContext context, StateSetter setSheetState) =>
+            Directionality(
         textDirection: TextDirection.rtl,
         child: Padding(
           padding: EdgeInsets.only(
@@ -4833,7 +4878,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                 // إضافة كتابة: بتتفحص قبل ما تبقى شيب، فاللي بيتسجل سليم
                 // دايمًا، والخطأ بيظهر تحت المربع اللي اتكتب فيه.
                 void addTail() {
-                  final String raw = tailInputController.text.trim();
+                  // اللي بيتكتب ممكن يكون الرقم كامل (لصق)، والمقصود آخر
+                  // أربع خانات منه. القص هنا، مش في الخانة.
+                  final String raw =
+                      trailingLast4(tailInputController.text.trim());
                   final TailIssue? issue = tailIssue(raw);
                   if (issue != null) {
                     setSheetState(() => tailError = tailIssueMessage(issue));
@@ -4964,7 +5012,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                       controller: tailInputController,
                       keyboardType: TextInputType.text,
                       textCapitalization: TextCapitalization.characters,
-                      maxLength: kMaxTailLength,
                       textInputAction: TextInputAction.done,
                       onSubmitted: (String _) => addTail(),
                       decoration: InputDecoration(
@@ -5020,12 +5067,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                         controller: walletNumberController,
                         keyboardType: TextInputType.phone,
                         textDirection: TextDirection.ltr,
-                        decoration: const InputDecoration(
-                          labelText: 'رقم المحفظة (اختياري)',
-                          helperText:
-                              'بيتعرض على الحساب بس — التطبيق مايستنتجش منه حاجة',
+                        onChanged: (_) => setSheetState(() {}),
+                        decoration: InputDecoration(
+                          labelText: 'رقم المحفظة (مثال: 01012345678)',
+                          helperText: normalizeWalletNumber(
+                                      walletNumberController.text)
+                                  .isEmpty
+                              ? 'الرقم ده هو اللي بيربط رسايل المحفظة بالحساب، والذيل بيتحسب منه.'
+                              : 'هيتحفظ: ${trailingLast4(walletNumberController.text)}',
                           helperMaxLines: 2,
-                          border: OutlineInputBorder(),
+                          border: const OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -5074,6 +5125,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                               borderRadius: BorderRadius.circular(14)),
                         ),
                         onPressed: () async {
+                          final bool isWallet = selectedType == 'wallet';
+                          final String typedWallet =
+                              walletNumberController.text.trim();
+                          if (isWallet &&
+                              normalizeWalletNumber(typedWallet).length < 9) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text(
+                                      'رقم المحفظة لازم يكون رقم كامل، زي 01012345678.')),
+                            );
+                            return;
+                          }
+                          // المحفظة بتتعرف برقمها: الذيل بيتحسب من آخر أربع
+                          // أرقام فيه. لو المستخدم سجّل كتابة بنفسه، بنسيبها.
+                          if (isWallet && tails.isEmpty) {
+                            setSheetState(() =>
+                                tails.add(trailingLast4(typedWallet)));
+                          }
                           if (tails.isEmpty) {
                             // مفيش كتابة: الخطأ تحت المربع اللي بيتكتب فيه.
                             setSheetState(() =>
@@ -5129,6 +5198,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             ),
           ),
         ),
+      ),
       ),
     );
   }
@@ -7696,7 +7766,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (proceed != true) return;
 
     final String oldLast4 = normalizeLast4(account['last4'].toString());
-    final String newLast4 = normalizeLast4(last4Controller.text);
+    final String newLast4 = trailingLast4(last4Controller.text);
     final double balance = parseMoneyInput(balanceController.text)!;
     if (!isValidLast4(newLast4)) {
       if (mounted) {
