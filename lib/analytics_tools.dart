@@ -680,9 +680,21 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
     };
     final double monthTotal =
         inMonth.fold<double>(0, (double s, Commitment c) => s + c.amount);
+    // المتأخر اللي لسه ما اتدفعش بيفضل ظاهر في أي شهر: علامة على خلية
+    // النهاردة، وسطر أحمر تحت التقويم. المتأخر اللي بيختفي من التقويم أسوأ من
+    // مفيش تقويم.
+    final List<Commitment> lateUnpaid = <Commitment>[
+      for (final Commitment c in all)
+        if (c.isLate(_today)) c,
+    ];
+    final double lateTotal =
+        lateUnpaid.fold<double>(0, (double s, Commitment c) => s + c.amount);
     final List<Commitment> shown = _selected == null
         ? inMonth
-        : (byDay[_selected] ?? const <Commitment>[]);
+        : <Commitment>[
+            ...?byDay[_selected],
+            if (_selected == _today) ...lateUnpaid,
+          ];
     final List<DateTime?> cells = calendarCells(_month);
     final List<Commitment> next30 = upcomingCommitments(
       plans: widget.plans,
@@ -761,6 +773,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                                 child: _dayCell(
                                   cells[row * 7 + col],
                                   byDay,
+                                  lateUnpaid,
                                   secondary,
                                 ),
                               ),
@@ -768,6 +781,27 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  // مفتاح الألوان: نقطة من غير معنى هي زينة.
+                  Text(
+                    lateUnpaid.isEmpty
+                        ? 'الكهرماني: مستحق خلال أسبوع · الأخضر: بعد كده'
+                        : 'الكهرماني: مستحق خلال أسبوع · الأخضر: بعد كده · الأحمر: متأخر',
+                    key: const Key('calendar-legend'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10, color: secondary),
+                  ),
+                  if (lateUnpaid.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 4),
+                    Text(
+                      'متأخر لسه ما اتدفعش: ${formatMoney(lateTotal, decimals: false)} — '
+                      'معلّم على النهاردة',
+                      key: const Key('calendar-late-note'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          fontSize: 10.5, color: AppColors.debit(context)),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -831,9 +865,12 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
   }
 
   Widget _dayCell(DateTime? day, Map<DateTime, List<Commitment>> byDay,
-      Color secondary) {
+      List<Commitment> lateUnpaid, Color secondary) {
     if (day == null) return const SizedBox(height: 44);
-    final List<Commitment> items = byDay[day] ?? const <Commitment>[];
+    final List<Commitment> items = <Commitment>[
+      ...?byDay[day],
+      if (day == _today) ...lateUnpaid,
+    ];
     final bool isToday = day == _today;
     final bool isSelected = _selected == day;
     // أخضر التطبيق، مش colorScheme.primary: الثيم بيحدد primaryColor بس،
