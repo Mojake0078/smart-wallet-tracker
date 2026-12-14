@@ -211,3 +211,71 @@ Map<String, double> spendingByCategoryIn(
   }
   return totals;
 }
+
+/// الأرقام اللي بتتعرض في هيدر الفترة: أعداد صحيحة، والأربعة بتجمع لبعضها.
+///
+/// التقريب لوحده بيكسر الجمع: دخل 3,000 ومصروف 1,604.50 واسترداد 200 بيطلعوا
+/// 1,596 صافي، بس اللي بيقرا الشاشة بيجمع 3,000 − 1,605 + 200 = 1,595. رقمين
+/// على كارت واحد بيقولوا حاجتين. فالصافي بيتقرب من قيمته الحقيقية، والتلاتة
+/// التانية بتتظبط بواحد جوه أو بره عشان المعروض يجمع للمعروض.
+class RoundedTotals {
+  const RoundedTotals(this.income, this.expense, this.refund, this.net);
+
+  final int income;
+  final int expense;
+  final int refund;
+  final int net;
+
+  /// المعروض بيجمع لبعضه بالظبط.
+  bool get addsUp => income - expense + refund == net;
+}
+
+/// تقريب الفترة بطريقة بتخلي المعروض يجمع لبعضه.
+///
+/// الخطوات بتعدّل مكوّن واحد بواحد، وكل مرة بتختار التعديل اللي بيسيب الرقم
+/// المعروض أقرب لقيمته الحقيقية. يعني اللي بيتحرك هو الرقم اللي أصلاً كان
+/// عنده كسر، مش رقم صحيح زي الدخل.
+RoundedTotals roundedTotals(PeriodTotals totals) {
+  final double exactIncome = totals.income;
+  final double exactExpense = totals.expenseGross;
+  final double exactRefund = totals.refund;
+  int income = exactIncome.round();
+  int expense = exactExpense.round();
+  // الاسترداد اللي بيقرب لصفر بيتخبّى، فمش بياخد فرق تقريب على حساب خانات
+  // ظاهرة.
+  int refund = exactRefund.round();
+  final int net = totals.net.round();
+
+  double error(int i, int e, int r) =>
+      (i - exactIncome).abs() +
+      (e - exactExpense).abs() +
+      (r - exactRefund).abs();
+
+  int delta = net - (income - expense + refund);
+  var guard = 0;
+  while (delta != 0 && guard < 8) {
+    guard++;
+    final int step = delta > 0 ? 1 : -1;
+    final List<List<int>> candidates = <List<int>>[
+      <int>[income + step, expense, refund],
+      <int>[income, expense - step, refund],
+      <int>[income, expense, refund + step],
+    ];
+    List<int>? best;
+    double bestError = double.infinity;
+    for (final List<int> c in candidates) {
+      if (c[0] < 0 || c[1] < 0 || c[2] < 0) continue;
+      final double k = error(c[0], c[1], c[2]);
+      if (k < bestError - 1e-9) {
+        bestError = k;
+        best = c;
+      }
+    }
+    if (best == null) break;
+    income = best[0];
+    expense = best[1];
+    refund = best[2];
+    delta = net - (income - expense + refund);
+  }
+  return RoundedTotals(income, expense, refund, net);
+}

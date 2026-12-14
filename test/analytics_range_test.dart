@@ -204,6 +204,59 @@ void main() {
     });
   });
 
+  group('الأرقام المعروضة بتجمع لبعضها', () {
+    test('كسر نص جنيه في المصروف مايكسرش جمع الكارت', () {
+      // ده بالظبط اللي كان بيظهر: 3,000 − 1,605 + 200 = 1,595، والصافي
+      // المكتوب كان 1,596.
+      final PeriodTotals totals = periodTotals(<Map<String, dynamic>>[
+        tx('credit', 3000, DateTime(2026, 12, 14, 9), title: 'راتب'),
+        tx('debit', 1604.50, DateTime(2026, 12, 14, 10)),
+        tx('credit', 200, DateTime(2026, 12, 14, 12), title: 'استرداد'),
+      ], resolveAnalyticsRange(AnalyticsRange.today, monday));
+      final RoundedTotals shown = roundedTotals(totals);
+      expect(shown.net, 1596);
+      expect(shown.income, 3000);
+      expect(shown.expense, 1604);
+      expect(shown.refund, 200);
+      expect(shown.addsUp, isTrue);
+      expect(shown.income - shown.expense + shown.refund, shown.net);
+    });
+
+    test('أي كسور: المعروض بيجمع لبعضه، وكل رقم قريب من حقيقته', () {
+      final List<double> amounts = <double>[
+        1240.50, 64.25, 300.75, 0.40, 0.60, 999.50, 1.49, 88.88, 400.10,
+      ];
+      for (final double expense in amounts) {
+        for (final double refund in <double>[0, 0.40, 0.50, 200.30]) {
+          final PeriodTotals totals = periodTotals(<Map<String, dynamic>>[
+            tx('credit', 3000, DateTime(2026, 12, 14, 9), title: 'راتب'),
+            tx('debit', expense, DateTime(2026, 12, 14, 10)),
+            if (refund > 0)
+              tx('credit', refund, DateTime(2026, 12, 14, 12),
+                  title: 'كاش باك'),
+          ], resolveAnalyticsRange(AnalyticsRange.today, monday));
+          final RoundedTotals shown = roundedTotals(totals);
+          expect(shown.addsUp, isTrue,
+              reason: 'مصروف $expense واسترداد $refund');
+          expect((shown.income - totals.income).abs() <= 1, isTrue);
+          expect((shown.expense - totals.expenseGross).abs() <= 1, isTrue);
+          expect((shown.refund - totals.refund).abs() <= 1, isTrue);
+          expect(shown.net, totals.net.round());
+          expect(shown.refund >= 0, isTrue);
+        }
+      }
+    });
+
+    test('فترة فاضية: كله صفر ومعروض بيجمع', () {
+      final RoundedTotals shown = roundedTotals(const PeriodTotals.empty());
+      expect(shown.income, 0);
+      expect(shown.expense, 0);
+      expect(shown.refund, 0);
+      expect(shown.net, 0);
+      expect(shown.addsUp, isTrue);
+    });
+  });
+
   group('الأسماء والاختيار', () {
     test('أسماء الفترات زي ما بتظهر للمستخدم', () {
       expect(AnalyticsRange.today.labelAr, 'اليوم');

@@ -5541,6 +5541,15 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ],
           ),
+          // الميزانية في التطبيق متعرّفة على الشهر، والاشتراك بيتجدد شهري،
+          // فالكارت ده مابيتحركش مع الفترة اللي فوق. السطر ده بيقولها بدل ما
+          // حد يفكر إن الرقم غلط.
+          Text(
+            'شهري، مش بيتأثر بالفترة المختارة فوق.',
+            key: const Key('analytics-planning-note'),
+            style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+          ),
+          const SizedBox(height: 4),
           Text(
             statuses.isEmpty
                 ? 'مفيش ميزانية محددة. الميزانية لتصنيف واحد، والمصروف بيتحسب عليه هو بس.'
@@ -5704,13 +5713,18 @@ class _DashboardScreenState extends State<DashboardScreen>
     // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
     // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
     // الرقم.
-    final double net = totals.net;
+    // الأربعة اللي بيتعرضوا لازم يجمعوا لبعضهم: الصافي بيتقرب من قيمته
+    // الحقيقية، والتلاتة التانية بتتظبط بواحد جوه أو بره لو التقريب بوّظ
+    // الجمع (spending.dart، roundedTotals). من غير كده الكارت بيقول 1,596
+    // والصافي اللي بيتجمع من اللي جنبه 1,595.
+    final RoundedTotals shown = roundedTotals(totals);
+    final int net = shown.net;
     // الصفر لونه رمادي محايد، ومكتوب «0» من غير إشارة: «+0» شكله رقم اتحسب،
     // والأخضر والأحمر بيقولوا خبر حلو أو وحش، والصفر مش أي واحد فيهم.
     final Color muted = AppColors.secondaryText(context);
-    String signed(double value, String sign) => value == 0
+    String signed(int value, String sign) => value == 0
         ? formatMoney(0, decimals: false)
-        : '$sign${formatMoney(value, decimals: false)}';
+        : '$sign${formatMoney(value.abs(), decimals: false)}';
     // الفاصل حوالين كل خانة مش زينة: بأربع خانات («استرداد» بيفتح رابعة)
     // الأرقام بتلزق في بعض، و«-1,305 ج.م» و«+3,000 ج.م» بيبانوا رقم واحد.
     Widget cell(String label, String value, Color color) => Expanded(
@@ -5752,18 +5766,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         children: [
           Row(
             children: [
-              cell('دخل', signed(totals.income, '+'),
-                  totals.income == 0 ? muted : AppColors.credit(context)),
-              cell('مصروف', signed(totals.expenseGross, '-'),
-                  totals.expenseGross == 0 ? muted : AppColors.debit(context)),
-              if (totals.refund > 0)
-                cell('استرداد', signed(totals.refund, '+'),
+              cell('دخل', signed(shown.income, '+'),
+                  shown.income == 0 ? muted : AppColors.credit(context)),
+              cell('مصروف', signed(shown.expense, '-'),
+                  shown.expense == 0 ? muted : AppColors.debit(context)),
+              if (shown.refund > 0)
+                cell('استرداد', signed(shown.refund, '+'),
                     AppColors.credit(context)),
               cell(
                   'الصافي',
-                  net == 0
-                      ? formatMoney(0, decimals: false)
-                      : '${net < 0 ? '-' : '+'}${formatMoney(net.abs(), decimals: false)}',
+                  signed(net, net < 0 ? '-' : '+'),
                   net == 0
                       ? muted
                       : (net < 0

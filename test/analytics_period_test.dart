@@ -163,6 +163,9 @@ void main() {
     expect(find.text(_money('+', '3,900')), findsOneWidget);
     // التحميل خلص: مفيش مؤشر لودنج في التحليلات.
     expect(find.byType(CircularProgressIndicator), findsNothing);
+    // كارت الميزانيات شهري، والسطر اللي بيقول كده ظاهر جنبه.
+    expect(find.byKey(const Key('analytics-planning-note')), findsOneWidget);
+    expect(find.text('شهري، مش بيتأثر بالفترة المختارة فوق.'), findsOneWidget);
 
     // القايمة: ست فترات، وكل واحدة جنبها رقمها.
     await _openSheet(tester);
@@ -229,5 +232,51 @@ void main() {
     }
     expect(find.byKey(const Key('analytics-month-compare-note')), findsOneWidget);
     expect(find.textContaining('مقارنة شهرية كاملة'), findsOneWidget);
+  });
+
+  testWidgets('الكارت بيجمع لبعضه لما المبالغ فيها كسور',
+      (WidgetTester tester) async {
+    // 1,240.50 + 64 = 1,304.50 مصروف. التقريب لوحده كان بيطلع المصروف 1,305
+    // والصافي 1,896، واللي بيجمع الأربعة كان يوصل 1,895.
+    final db = app.DatabaseService.instance;
+    await tester
+        .runAsync(() => app.DatabaseService.useInMemoryDatabaseForTesting());
+    await tester.runAsync(() async {
+      await db.clearAllForTesting();
+      await db.addAccount(
+          bankName: 'البنك التجاري الدولي - CIB',
+          accountType: 'credit_card',
+          last4: '6520',
+          initialBalance: 50000);
+    });
+    await _importAt(
+        tester, db, _debit(1240.50, 'CARREFOUR', '14-DEC-2026', '10:00'),
+        DateTime(2026, 12, 14, 10));
+    await _importAt(tester, db, _debit(64, 'UBER TRIP', '14-DEC-2026', '08:10'),
+        DateTime(2026, 12, 14, 8, 10));
+    await _importAt(
+        tester,
+        db,
+        'Your account was credited with EGP 3,000.00 salary on 14-DEC-2026 09:00. '
+            'Available credit limit is EGP 54,000.00.',
+        DateTime(2026, 12, 14, 9));
+    await _importAt(
+        tester,
+        db,
+        'Your Credit Card ending with 6520 was refunded EGP 200.00 from CARREFOUR '
+            'on 14-DEC-2026 12:00. Available credit limit is EGP 54,200.00.',
+        DateTime(2026, 12, 14, 12));
+    await _boot(tester);
+    await _openAnalytics(tester);
+    await _pick(tester, AnalyticsRange.today);
+
+    expect(find.text(_money('+', '3,000')), findsOneWidget);
+    expect(find.text(_money('-', '1,304')), findsOneWidget);
+    expect(find.text(_money('+', '200')), findsOneWidget);
+    expect(find.text(_money('+', '1,896')), findsOneWidget);
+    // الرقم اللي كان بيكسر الجمع مش موجود.
+    expect(find.text(_money('-', '1,305')), findsNothing);
+    // والجمع نفسه: 3,000 − 1,304 + 200 = 1,896.
+    expect(3000 - 1304 + 200, 1896);
   });
 }
