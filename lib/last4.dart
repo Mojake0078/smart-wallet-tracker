@@ -88,3 +88,36 @@ String? maskedTailLast4(String text) {
   }
   return null;
 }
+
+/// آخر أربع خانات من اللي المستخدم كتبه.
+///
+/// الخانة بتسأل عن آخر أرقام الحساب، فالجواب آخر أربعة من اللي اتكتب، مش أول
+/// أربعة. «01012345678» → «5678». ولو المكتوب أربع خانات أو أقل بيرجع زي ما
+/// هو بعد التوحيد، فـ«A4B2» و«X675» و«6520» ما بيتغيروش.
+String trailingLast4(String raw) {
+  final String value = normalizeLast4(raw);
+  return value.length <= 4 ? value : value.substring(value.length - 4);
+}
+
+/// أرقام لاتينية بس. بتستخدمها إصلاحات الأرقام اللي بتتقارن كأرقام تليفون،
+/// مش كذيل حساب.
+String digitsOnly(String raw) =>
+    toLatinDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
+
+/// رقم محفظة موحّد للمقارنة.
+///
+/// أرقام لاتينية بس، من غير مسافات ولا شرط ولا أقواس، ومن غير كود الدولة
+/// («+20» أو «0020» أو «20») ومن غير الصفر اللي قدام الرقم. يعني
+/// «01012345678» و«+20 101 234 5678» و«00201012345678» و«٠١٠١٢٣٤٥٦٧٨»
+/// كلهم «1012345678».
+String normalizeWalletNumber(String raw) {
+  String digits = digitsOnly(raw);
+  if (digits.startsWith('00')) digits = digits.substring(2);
+  if (digits.startsWith('20') && digits.length > 10) {
+    digits = digits.substring(2);
+  }
+  if (digits.startsWith('0') && digits.length > 10) {
+    digits = digits.substring(1);
+  }
+  return digits;
+}
