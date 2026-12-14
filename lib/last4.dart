@@ -77,3 +77,18 @@ String? maskedTailLast4(String text) {
   // في العرض، والمطابقة بتستخدم الأرقام الظاهرة بس.
   return digits.length == 4 ? digits : 'X$digits';
 }
+
+/// آخر أربع خانات من اللي المستخدم كتبه.
+///
+/// الخانة بتسأل عن آخر أرقام الحساب، فالجواب آخر أربعة من اللي اتكتب، مش أول
+/// أربعة. «01012345678» → «5678». ولو المكتوب أربع خانات أو أقل بيرجع زي ما
+/// هو بعد التوحيد، فـ«A4B2» و«X675» و«6520» ما بيتغيروش.
+String trailingLast4(String raw) {
+  final String value = normalizeLast4(raw);
+  return value.length <= 4 ? value : value.substring(value.length - 4);
+}
+
+/// أرقام لاتينية بس. بتستخدمها إصلاحات الأرقام اللي بتتقارن كأرقام تليفون،
+/// مش كذيل حساب.
+String digitsOnly(String raw) =>
+    toLatinDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
