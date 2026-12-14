@@ -3332,9 +3332,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   Future<bool> hasCashToZero() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        'SELECT COUNT(*) AS n FROM accounts WHERE closed_at IS NULL '
-        'AND account_type != ? AND balance != 0',
-        <Object?>['credit_card']);
+        'SELECT COUNT(*) AS n FROM accounts '
+        'WHERE closed_at IS NULL AND balance != 0');
     return ((rows.first['n'] as num?)?.toInt() ?? 0) > 0;
   }
 
@@ -3349,8 +3348,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           ((queued.first['n'] as num?)?.toInt() ?? 0);
       final List<Map<String, Object?>> cash =
           await txn.rawQuery('SELECT COUNT(*) AS n FROM accounts '
-              'WHERE closed_at IS NULL AND account_type != ? AND balance != 0',
-              <Object?>['credit_card']);
+              'WHERE closed_at IS NULL AND balance != 0');
       final int cashWithMoney = ((cash.first['n'] as num?)?.toInt() ?? 0);
       if (before == 0 && cashWithMoney == 0) return 0;
       if (before > 0) {
@@ -3361,18 +3359,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       // من رسالة (استيراد حقيقي أو تاريخي أو محاكي) — مفيش معاملة بيكتبها
       // المستخدم بإيده من الشاشة — فمفيش صف بتاعه بيتمسح مع رسايل مش بتاعته.
       //
-      // الكارت مابيتصفّرش: في الكود اللي بيتشحن دلوقتي `balance` بتاع الكارت
-      // هو **الحد الائتماني المتاح** (`_storeSms` بيكتب فيه رقم «المتاح» من
-      // الرسالة، والكارت بيعرضه تحت العنوان ده). تصفيره معناه «مفيش حد
-      // متاح»، وده كلام غلط عن فلوسه. لما نموذج «الرصيد = المديونية» ينزل
-      // (design/add-account-sheet)، ساعتها الكارت بيتصفّر هو كمان لأن صفر
-      // معناه «مفيش مديونية»، والتصفير هنا بيتعدل في نفس الكوميت اللي بينزل
-      // النموذج ده.
+      // الكارت بيتصفّر هو كمان: من 1.7.2 `balance` بتاع الكارت هو **اللي
+      // عليه** (مديونية)، والمتاح بيتحسب على الشاشة ومابيتخزنش. فصفر معناها
+      // «مفيش مديونية» — اللي المستخدم يقصده — مش «مفيش حد متاح».
       //
       // والحساب المقفول تاريخ مابيتصفّرش: رصيده جزء من سجله القديم ومش داخل
       // في رصيده الحالي أصلاً.
-      await txn.rawUpdate('UPDATE accounts SET balance = 0 '
-          'WHERE closed_at IS NULL AND account_type != ?', <Object?>['credit_card']);
+      await txn.rawUpdate(
+          'UPDATE accounts SET balance = 0 WHERE closed_at IS NULL');
       await txn.insert(
         'app_meta',
         <String, Object?>{
