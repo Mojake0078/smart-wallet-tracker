@@ -2,14 +2,15 @@
 
 تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بوضع ليلي ونهاري، وكل بياناتك على تليفونك.
 
-النسخة الحالية: **1.7.1**.
+النسخة الحالية: **1.7.2**.
 
 ## التطبيق بيعمل إيه
 
 - يقرا رسالة البنك أو المحفظة ويستخرج منها المبلغ والتاجر وآخر أربعة أرقام والرصيد اللي بعد العملية، ويسيب اللي مش حركة (زي رسالة كود التحقق).
 - يعرف نوع العملية: خصم، إيداع، استرداد، أو تحويل بين حساباتك.
-- يعرض كل معاملة على كارت شكله زي رسالة البنك: لوجو البنك نفسه، والمبلغ، والتاجر والتاريخ وآخر أربعة أرقام، والرسالة الأصلية زي ما البنك بعتها (بأربع سطور). لو الحساب كارت ائتمان بيظهر «الحد الائتماني المتاح» بدل الرصيد.
+- يعرض كل معاملة على كارت شكله زي رسالة البنك: لوجو البنك نفسه، والمبلغ، والتاجر والتاريخ وآخر أربعة أرقام، والرسالة الأصلية زي ما البنك بعتها (بأربع سطور). ولو الحساب كارت ائتمان بيظهر «المستحق على الكارت» (المديونية) والحد الائتماني المسجّل في سطر تحته.
 - يحسب رصيد كل حساب من الحركات اللي بتتسجل عليه، ويجمع المصروف بالشهر وبالتصنيف، ويقارن الشهور جنب بعض.
+- شاشة إضافة الحساب: بتختار النوع (خمسة أنواع)، وتكتب الرصيد، أو اللي على الكارت مع الحد الائتماني، وأكتر من كتابة للحساب (آخر أربعة أرقام) كلها بتتطابق.
 - يخليك تعدّل اسم التاجر أو نوع العملية أو الحساب أو التصنيف، والتصنيف اللي تختاره بيتحفظ كقاعدة للرسايل الجاية من نفس المتجر.
 - يحتفظ بميزانية شهرية لكل تصنيف، وبيقولك كام واحدة عدّت الحد.
 - يقرا رسايلك ويقترح اشتراكات متكررة، وتثبّتها أو تتجاهلها.
@@ -53,7 +54,7 @@ flutter build apk --release
 
 ## النسخة
 
-1.7.1. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 — ومش مكتوب في مكان تاني.
+1.7.2. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.7.2 = 1007002 — ومش مكتوب في مكان تاني.
 
 ---
 
@@ -61,14 +62,15 @@ flutter build apk --release
 
 An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with a dark and a light theme, and all your data stays on your phone.
 
-Current version: **1.7.1**.
+Current version: **1.7.2**.
 
 ## What the app does
 
 - Reads a bank or wallet message and extracts the amount, the merchant, the last four digits, and the balance after the operation, and ignores messages that are not a movement (a verification code, for example).
 - Works out the kind of movement: debit, credit, refund, or a transfer between your own accounts.
-- Draws each transaction as a card that reads like the bank's own message: the bank's real logo, the amount, the merchant, the date and the last four digits, and the original message in up to four lines. On a credit card the limit row reads «الحد الائتماني المتاح» rather than a balance.
+- Draws each transaction as a card that reads like the bank's own message: the bank's real logo, the amount, the merchant, the date and the last four digits, and the original message in up to four lines. On a credit card the figure reads «المستحق على الكارت», the debt, with the recorded credit limit on a line beneath it.
 - Keeps each account's balance from the movements recorded on it, groups spending by month and by category, and compares months side by side.
+- The add-account sheet: pick the type (five of them), enter a balance, or what is owed on a card with its credit limit, and record more than one writing (last four digits) for the account, all of which match.
 - Lets you edit a transaction's merchant, type, account or category, and remembers the category you chose as a rule for later messages from the same merchant.
 - Keeps a monthly budget per category and tells you how many have gone over.
 - Reads your messages and suggests recurring subscriptions for you to pin or dismiss.
@@ -112,4 +114,4 @@ The screen tests compare reference images in `test/shots` and `test/goldens`, an
 
 ## Version
 
-1.7.1. The full history is in [CHANGELOG.md](CHANGELOG.md), and the same history is inside the app under Settings → عن التطبيق → سجل التغييرات. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000 and 1.7.1 = 1007001. It is never typed in a second place.
+1.7.2. The full history is in [CHANGELOG.md](CHANGELOG.md), and the same history is inside the app under Settings → عن التطبيق → سجل التغييرات. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000, 1.7.1 = 1007001 and 1.7.2 = 1007002. It is never typed in a second place.
