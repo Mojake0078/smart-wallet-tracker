@@ -910,5 +910,24 @@
   "contrast_light_tile": 8.01,
   "contrast_dark_tile": 4.29,
   "brightened_for_dark": true
+ },
+ {
+  "slug": "valu.com.eg",
+  "kind": "provider",
+  "light": "assets/instalments/valu.com.eg-on-light.png",
+  "dark": "assets/instalments/valu.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.3,
+   "max_chroma": 177,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.994,
+   "max_chroma": 0,
+   "mono": true
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 6.06,
+  "brightened_for_dark": false
  }
 ]

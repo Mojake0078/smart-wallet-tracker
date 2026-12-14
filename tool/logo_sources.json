@@ -468,5 +468,15 @@
   "source": "../../assets/logos/wallet-105.png",
   "source_url": "أرشيف الحزمة assets/logos/manifest.json",
   "fetched": "2026-12-11"
+ },
+ {
+  "slug": "valu.com.eg",
+  "kind": "provider",
+  "name_ar": "فاليو",
+  "name_en": "valU",
+  "source": "valu.com.eg.png",
+  "source_dark": "valu.com.eg-white.png",
+  "source_url": "https://valugroup.com/ (علامة valU المضمّنة في الصفحة الرسمية، والنسخة البيضا valu-svg5)",
+  "fetched": "2026-12-14"
  }
 ]
