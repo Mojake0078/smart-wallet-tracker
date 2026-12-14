@@ -93,6 +93,9 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   35: BankLogoAsset(number: 35, domain: 'mashreq.com', darkPlate: true),
   36: BankLogoAsset(number: 36, domain: 'sc.com', wideMark: true, lightPlate: true),
   37: BankLogoAsset(number: 37, domain: 'onebank.eg', wideMark: true, lightPlate: true),
+  // 101: الملف الجديد مربع ١٦٠×١٦٠ بخلفية بيضا من جواه (مش حبر أبيض على شفاف
+  // زي القديم)، فـwideMark متسجّلة وبلاطة الغامق اتشالت. لو الملف اتغيّر،
+  // راجع الاتنين: عرض البلاطة وحبر العلامة.
   101: BankLogoAsset(number: 101, domain: 'vodafone.com.eg', wideMark: true, note: 'علامة فودافون الحمرا (الدائرة بالكومة البيضا) — النسخة البيضا القديمة كانت بتختفي على الفاتح'),
   102: BankLogoAsset(number: 102, domain: 'etisalat.eg', wideMark: true, darkPlate: true),
   103: BankLogoAsset(number: 103, domain: 'orange.eg', wideMark: true, darkPlate: true),
