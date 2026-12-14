@@ -1,6 +1,7 @@
 // لقطة إثبات: صفوف الحساب بعلاماتها في الثيمين، بتتكتب في /downloads عشان
-// تتراجع بالعين. مش صورة مرجعية (baseline) — مالهاش علاقة بـgoldens، فمش
-// بتفشل مع اختلاف إصدار Flutter في رندر الخطوط.
+// تتراجع بالعين (ولو المجلد مش موجود، زي على الـCI، بتتكتب في
+// test/failures/logos وبتطلع في أرتيفاكت اللقطات). مش صورة مرجعية (baseline) —
+// مالهاش علاقة بـgoldens، فمش بتفشل مع اختلاف إصدار Flutter في رندر الخطوط.
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,6 +10,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart';
 import 'package:smart_bank_tracker_egypt/bank_logo.dart';
+
+/// مجلد الإثبات: /downloads/logos لو ينفع يتكتب فيه (على جهازه)، وإلا
+/// test/failures/logos — المجلد اللي الـCI بيرفع محتواه كأرتيفاكت.
+Directory _evidenceDir() {
+  final Directory local = Directory('/downloads/logos');
+  try {
+    local.createSync(recursive: true);
+    return local;
+  } on FileSystemException {
+    return Directory('test/failures/logos')..createSync(recursive: true);
+  }
+}
 
 Future<void> _loadFont(String path, String family) async {
   final Uint8List bytes = File(path).readAsBytesSync();
@@ -89,8 +102,10 @@ void main() {
       final bool prev = autoUpdateGoldenFiles;
       autoUpdateGoldenFiles = true;
       try {
-        await expectLater(find.byType(MaterialApp),
-            matchesGoldenFile('/downloads/logos/rows-${dark ? 'dark' : 'light'}.png'));
+        await expectLater(
+            find.byType(MaterialApp),
+            matchesGoldenFile(
+                '${_evidenceDir().absolute.path}/rows-${dark ? 'dark' : 'light'}.png'));
       } finally {
         autoUpdateGoldenFiles = prev;
       }

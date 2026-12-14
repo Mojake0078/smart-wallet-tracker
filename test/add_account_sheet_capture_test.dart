@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/app_icons.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'db_isolation.dart';
@@ -102,7 +103,7 @@ void main() {
     await captureShot(tester, 'shots/sheet-03-dark-wallet.png');
     await closeSheet();
 
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byIcon(AppIcons.sun).first);
     await _settle(tester, frames: 6);
 
     await openSheet();
@@ -183,7 +184,7 @@ void main() {
     await captureShot(tester, 'shots/sheet-10-dark-too-short.png');
     await closeSheet();
 
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byIcon(AppIcons.sun).first);
     await _settle(tester, frames: 6);
 
     await openSheet();
@@ -244,7 +245,7 @@ void main() {
 
     await tester.tapAt(const Offset(12, 12));
     await _settle(tester, frames: 8);
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byIcon(AppIcons.sun).first);
     await _settle(tester, frames: 6);
     await openSheet();
     await fillMoney();

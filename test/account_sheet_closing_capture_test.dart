@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/app_icons.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'db_isolation.dart';
@@ -62,7 +63,7 @@ Future<void> _run(WidgetTester tester, String suffix, {required bool light}) asy
   await tester.pumpWidget(const app.SmartBankTrackerApp());
   await _settle(tester, frames: 10);
   if (light) {
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byIcon(AppIcons.sun).first);
     await _settle(tester, frames: 8);
   }
   await captureShot(tester, 'shots/card-needs-limit-$suffix.png');
