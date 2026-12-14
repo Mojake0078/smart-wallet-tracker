@@ -290,6 +290,13 @@ def build(entry: dict) -> Built:
             os.remove(dark_path)
         dark_rel = ''
 
+    # علامة حبر أبيض على شفاف (زي فودافون كاش): بتقرا على البلاطة الغامقة
+    # وبتهرب على الفاتحة. دي بتاخد بلاطة غامقة ثابتة في الثيمين.
+    if dark_rel == '' and fail_share(light_art, DARK_TILE) <= 0.02 and fail_share(light_art, LIGHT_TILE) > 0.02:
+        light_art.save(dark_path, optimize=True)
+        dark_rel = os.path.relpath(dark_path, ROOT)
+        dark_art = light_art
+
     return Built(slug, kind, os.path.relpath(light_path, ROOT), dark_rel,
                  ink_stats(light_art), ink_stats(dark_art or light_art), adjusted,
                  light_art, dark_art)
@@ -310,6 +317,8 @@ def main() -> int:
         if b.dark_img is not None:
             dark_fail = fail_share(b.dark_img, DARK_TILE)
             plate = 'theme'
+            if light_fail > 0.02 and dark_fail <= 0.02:
+                plate = 'dark'
         else:
             dark_fail = light_fail
             plate = 'light'
