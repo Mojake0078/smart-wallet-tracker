@@ -543,7 +543,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 15,
+      version: 16,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -682,6 +682,11 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await db.execute(
               'ALTER TABLE transactions ADD COLUMN reference TEXT');
         }
+        if (oldVersion < 16) {
+          // إصلاح الذيل اللي اتخزن من قدام الرقم. بيشتغل مرة واحدة هنا،
+          // وبيصلّح بس اللي الدليل عليه موجود في القاعدة نفسها.
+          await repairWalletTailPrefixes(db);
+        }
         if (oldVersion < 15) {
           // إضافة بس: تلات أعمدة على الحسابات (حد الكارت، ويوم الكشف، ويوم
           // السداد) واتنين على الخطط (المبلغ الممول والنسبة). كلها NULL في
@@ -694,6 +699,30 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   /// أعمدة الكارت (الحد، يوم الكشف، يوم السداد) وأعمدة طريقة الفايدة على
   /// الخطط (المبلغ الممول، النسبة). كلها nullable وبتتضاف بس لو الجدول موجود
   /// والعمود ناقص — نفس حراسة الاشتراكات، عشان قاعدة قديمة ماتفشلش في الفتح.
+  /// إصلاح الذيل اللي اتخزن من قدام الرقم.
+  ///
+  /// قبل الإصلاح كانت خانة الرقم بتقص أول أربع خانات، فحساب اتكتب برقم تليفون
+  /// كامل اتحفظ بذيل زي «0101» ومستحيل يطابق أي رسالة. الإصلاح بيمشي على
+  /// الحسابات اللي عندها رقم محفظة متسجل، وبيصلّح الذيل بس لما الذيل المخزَّن
+  /// يبقى بادئة للرقم ده — يعني الدليل موجود في القاعدة نفسها. أي حساب مالوش
+  /// رقم، أو ذيله مش بادئة لأي رقم، بيتساب زي ما هو ويتصلح من شاشة التعديل.
+  /// ترحيل بيخمّن أسوأ من حساب بيتصلح مرة بإيد صاحبه.
+  @visibleForTesting
+  static Future<void> repairWalletTailPrefixes(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> rows = await db.query('accounts',
+        columns: <String>['id', 'last4', 'wallet_number']);
+    for (final Map<String, Object?> row in rows) {
+      final String number = digitsOnly('${row['wallet_number'] ?? ''}');
+      if (number.length < 5) continue;
+      final String stored = normalizeLast4('${row['last4'] ?? ''}');
+      final String tail = number.substring(number.length - 4);
+      if (stored.isEmpty || stored == tail) continue;
+      if (!number.startsWith(stored)) continue;
+      await db.update('accounts', <String, Object?>{'last4': tail},
+          where: 'id = ?', whereArgs: <Object?>[row['id']]);
+    }
+  }
+
   static Future<void> addCardAndRateColumns(DatabaseExecutor db) async {
     Future<void> add(String table, List<String> columns) async {
       final List<Map<String, Object?>> found = await db.rawQuery(
@@ -1427,7 +1456,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     String? walletNumber,
   }) async {
     final db = await database;
-    final normalizedLast4 = normalizeLast4(last4);
+    final normalizedLast4 = trailingLast4(last4);
     final existing = await db.query(
       'accounts',
       columns: ['id'],
@@ -1484,7 +1513,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       return txn.insert('accounts', {
         'bank_name': bankName.trim(),
         'account_type': accountType,
-        'last4': normalizeLast4(last4),
+        'last4': trailingLast4(last4),
         'balance': balance,
       });
     });
@@ -4479,14 +4508,21 @@ class _DashboardScreenState extends State<DashboardScreen>
               const SizedBox(height: 12),
               // آخر 4 مش لازم أرقام: ممكن حروف أو خليط (A4B2)، وأرقام عربية
               // كمان. التوحيد بيحصل عند الحفظ في normalizeLast4.
+              // الخانة بتاخد اللي المستخدم كتبه زي ما هو، والمحفوظ آخر أربع
+              // خانات منه (trailingLast4). قبل كده كان `maxLength: 4` بيقص
+              // الرقم الكامل من قدامه، فـ«01012345678» كان بيتحفظ «0101» —
+              // رقم مش بتاع الحساب، فالربط ما بيلاقيه أبدًا.
               TextField(
                 controller: last4Controller,
                 keyboardType: TextInputType.text,
                 textCapitalization: TextCapitalization.characters,
-                maxLength: 4,
-                decoration: const InputDecoration(
-                  labelText: 'آخر 4 (مثال: 6520 أو A4B2)',
-                  border: OutlineInputBorder(),
+                onChanged: (_) => setSheetState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'آخر أرقام الحساب (مثال: 6520 أو A4B2)',
+                  helperText: trailingLast4(last4Controller.text).isEmpty
+                      ? 'لو كتبت الرقم كامل، هنحفظ آخر أربع خانات منه.'
+                      : 'هيتحفظ: ${trailingLast4(last4Controller.text)}',
+                  border: const OutlineInputBorder(),
                 ),
               ),
               TextField(
@@ -4520,7 +4556,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                   onPressed: () async {
-                    if (isValidLast4(last4Controller.text)) {
+                    if (normalizeLast4(last4Controller.text).length >= 4) {
                       final double? typed = parseMoneyInput(balanceController.text);
                       if (typed == null && balanceController.text.trim().isNotEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
@@ -6830,9 +6866,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 controller: last4Controller,
                 keyboardType: TextInputType.text,
                 textCapitalization: TextCapitalization.characters,
-                maxLength: 4,
                 decoration: const InputDecoration(
-                  labelText: 'آخر 4 (أرقام أو حروف)',
+                  labelText: 'آخر أرقام الحساب (أرقام أو حروف)',
+                  helperText: 'لو كتبت الرقم كامل، هنحفظ آخر أربع خانات منه.',
                   border: OutlineInputBorder(),
                 ),
               ),
@@ -6875,7 +6911,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     final int accountId = account['id'] as int;
     final String oldLast4 = normalizeLast4(account['last4'].toString());
-    final String newLast4 = normalizeLast4(last4Controller.text);
+    final String newLast4 = trailingLast4(last4Controller.text);
     final double balance = parseMoneyInput(balanceController.text)!;
     if (!isValidLast4(newLast4)) {
       if (mounted) {
