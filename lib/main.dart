@@ -5831,9 +5831,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                       textInputAction: TextInputAction.done,
                       onSubmitted: (String _) => addTail(),
                       decoration: InputDecoration(
-                        // الخانة بتاخد ٣ خانات كمان («x007») لأن البنك نفسه
-                        // بيقنّع خانة، فالعنوان مابقاش «آخر 4» بس.
-                        labelText: 'آخر أرقام الحساب (مثال: 6520 أو x007)',
+                        // العنوان من غير مثال: المثال مكانه الـhint جوّه
+                        // الخانة، وواحد بس. قبل كده كان «(مثال: 6520 أو
+                        // x007)» في العنوان، والاتنين بيتقروا كقيمة مكتوبة.
+                        labelText: 'آخر أرقام الحساب',
+                        // الـhint ديكور: مابيدخلش الـcontroller ومابيتحفظش.
+                        hintText: kAccountTailExample,
+                        // الباهت هو اللي بيفرّق الديكور عن اللي المستخدم كتبه.
+                        hintStyle: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.normal,
+                          color: AppColors.secondaryText(context)
+                              .withOpacity(0.55),
+                        ),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
                         errorText: tailError,
                         errorMaxLines: 2,
                         counterText: '',
@@ -5929,7 +5940,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                         limit: limitController,
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    // سطر «المتاح للاستخدام» مش ملزوق في الزرار: ٢٤ مسافة
+                    // تحته، فالزرار مايبقاش على حرف الشيت.
+                    const SizedBox(height: 24),
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -9634,7 +9647,9 @@ class _CreditAvailableLine extends StatelessWidget {
                 ready ? formatMoney(available) : 'محتاج الرقمين',
                 key: const Key('account-available'),
                 style: TextStyle(
-                  fontSize: ready ? 13 : 11,
+                  // «محتاج الرقمين» بنفس حجم عنوانه، مش خط صغير بيتقري
+                  // كسطر مقطوع تحت الزرار.
+                  fontSize: ready ? 13 : 12,
                   fontWeight: ready ? FontWeight.w700 : FontWeight.w400,
                   color: !ready
                       ? AppColors.secondaryText(context)
