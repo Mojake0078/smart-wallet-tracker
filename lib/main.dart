@@ -557,7 +557,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 17,
+      version: 18,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -583,7 +583,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             wallet_number TEXT,
             credit_limit REAL,
             statement_day INTEGER,
-            due_day INTEGER
+            due_day INTEGER,
+            legacy_available INTEGER NOT NULL DEFAULT 0
           )
         ''');
 
@@ -725,6 +726,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await createSubscriptionCharges(db);
           await addSubscriptionReminderColumns(db);
         }
+        if (oldVersion < 18) {
+          // رصيد الكارت كان «الحد المتاح» قبل 1.7.2 وبقى «اللي عليه». الرقم
+          // نفسه بمعنى مقلوب، فبيتحوّل مرة واحدة هنا (شوف
+          // convertCardBalancesToDebt). بيشتغل بعد بلوك ١٥ عشان عمود الحد
+          // يكون موجود قبل ما نقراه.
+          await addLegacyAvailableColumn(db);
+          await convertCardBalancesToDebt(db);
+        }
       },
   );
 
@@ -752,6 +761,67 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       if (!number.startsWith(stored)) continue;
       await db.update('accounts', <String, Object?>{'last4': tail},
           where: 'id = ?', whereArgs: <Object?>[row['id']]);
+    }
+  }
+
+  /// عمود علامة «الرصيد لسه حد متاح»: القيمة 1 معناها إن `accounts.balance`
+  /// للكارت ده لسه رقم «الحد الائتماني المتاح» اللي 1.7.1 كتبه، مش المديونية.
+  ///
+  /// إضافة عمود بس، زي إصلاح الذيل: مفيش صف قديم بيتغيّر هنا، والصفوف
+  /// الجديدة بتاخده صفر من نفسه.
+  @visibleForTesting
+  static Future<void> addLegacyAvailableColumn(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> info =
+        await db.rawQuery('PRAGMA table_info(accounts)');
+    final Set<String> present = <String>{
+      for (final Map<String, Object?> row in info) '${row['name']}',
+    };
+    if (present.contains('legacy_available')) return;
+    await db.execute('ALTER TABLE accounts ADD COLUMN '
+        'legacy_available INTEGER NOT NULL DEFAULT 0');
+  }
+
+  /// من 1.7.2 رصيد الكارت بقى اللي عليه (مديونية)، وقبل كده كان «الحد
+  /// الائتماني المتاح» اللي الرسالة بتقوله (1.7.1: `updated =
+  /// parsed.newAvailableCredit`). نفس الرقم بمعنى مقلوب، والقاعدة مش بتعرف
+  /// تفرّق، فالتحويل بيحصل مرة واحدة هنا.
+  ///
+  /// الحد معروف: المديونية = الحد − المتاح، وده حساب من رقمين الاتنين
+  /// موجودين في القاعدة نفسها.
+  ///
+  /// الحد مجهول: مفيش تحويل ممكن، فمفيش رقم بيتألف. الرصيد بيتساب زي ما هو
+  /// والكارت بياخد علامة `legacy_available`، و`needsCreditLimit` بيطلبه الحد
+  /// زي أي كارت جديد من غير حد. والشاشة بتسمّي الرقم باسمه القديم لحد ما
+  /// الحد يتسجل، وأول ما يتسجل بيتحوّل بنفس الحساب اللي فوق
+  /// (شوف [saveAccountCreditLimit]).
+  ///
+  /// الكاش والحسابات المقفولة مابتتلمسش: المقفول رصيده جزء من سجله القديم
+  /// ومش داخل في أي إجمالي.
+  @visibleForTesting
+  static Future<void> convertCardBalancesToDebt(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> cards = await db.query(
+      'accounts',
+      columns: <String>['id', 'balance', 'credit_limit'],
+      where: "account_type = 'credit_card' AND closed_at IS NULL",
+    );
+    for (final Map<String, Object?> card in cards) {
+      final double? limit = (card['credit_limit'] as num?)?.toDouble();
+      final double stored = (card['balance'] as num?)?.toDouble() ?? 0;
+      if (limit != null && limit > 0) {
+        await db.update(
+          'accounts',
+          <String, Object?>{'balance': limit - stored, 'legacy_available': 0},
+          where: 'id = ?',
+          whereArgs: <Object?>[card['id']],
+        );
+      } else {
+        await db.update(
+          'accounts',
+          <String, Object?>{'legacy_available': 1},
+          where: 'id = ?',
+          whereArgs: <Object?>[card['id']],
+        );
+      }
     }
   }
 
@@ -1779,9 +1849,28 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   /// من المستخدم يحدده.
   Future<void> saveAccountCreditLimit(int accountId, double? limit) async {
     final db = await database;
+    // كارت جاي من 1.7.1 ورصيده لسه «حد متاح»: أول ما الحد يتسجل، المديونية =
+    // الحد − المتاح، والعلامة بتتشال. من غير كده الرقم كان هيتقرا بالمعنى
+    // الجديد وهو مكتوب بالقديم.
+    final List<Map<String, Object?>> rows = await db.query(
+      'accounts',
+      columns: <String>['balance', 'legacy_available'],
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+      limit: 1,
+    );
+    final Map<String, Object?>? row = rows.isEmpty ? null : rows.first;
+    final bool legacy =
+        ((row?['legacy_available'] as num?)?.toInt() ?? 0) == 1;
+    final Map<String, Object?> values = <String, Object?>{'credit_limit': limit};
+    if (limit != null && limit > 0 && legacy) {
+      final double stored = (row?['balance'] as num?)?.toDouble() ?? 0;
+      values['balance'] = limit - stored;
+      values['legacy_available'] = 0;
+    }
     await db.update(
       'accounts',
-      <String, Object?>{'credit_limit': limit},
+      values,
       where: 'id = ?',
       whereArgs: <Object?>[accountId],
     );
@@ -1820,8 +1909,20 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           columns: <String>['tail'],
           where: 'account_id = ?',
           whereArgs: <Object?>[accountId]);
-      final String oldTail = normalizeLast4(
-          '${(await txn.query('accounts', columns: <String>['last4'], where: 'id = ?', whereArgs: <Object?>[accountId], limit: 1)).first['last4']}');
+      final Map<String, Object?> oldRow = (await txn.query('accounts',
+          columns: <String>['last4', 'legacy_available'],
+          where: 'id = ?',
+          whereArgs: <Object?>[accountId],
+          limit: 1))
+          .first;
+      final String oldTail = normalizeLast4('${oldRow['last4']}');
+      // كارت جاي من 1.7.1 لسه رصيده «حد متاح»: الهوية الجديدة بتاخد نفس
+      // المعنى. لو الحد بقى معروف في نفس الشاشة، بيتحول لمديونية هنا زي
+      // ما `saveAccountCreditLimit` بيعمل.
+      final bool legacy =
+          ((oldRow['legacy_available'] as num?)?.toInt() ?? 0) == 1;
+      final bool converts = legacy && creditLimit != null && creditLimit > 0;
+      final double newBalance = converts ? creditLimit - balance : balance;
       await txn.update(
         'accounts',
         {'closed_at': DateTime.now().toIso8601String()},
@@ -1832,9 +1933,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'bank_name': bankName.trim(),
         'account_type': accountType,
         'last4': newTail,
-        'balance': balance,
+        'balance': newBalance,
         // الحد الائتماني بيمشي مع الهوية الجديدة، وإلا كان ضاع مع تغيير رقم.
         'credit_limit': creditLimit,
+        'legacy_available': (legacy && !converts) ? 1 : 0,
       });
       // الكتابات بتنتقل مع الحساب: القديمة اللي كانت عليه (ماعدا الرقم اللي
       // اتغيّر) + الرقم الجديد. غير كده شغله في الشاشة كان بيضيع في صمت.
@@ -2140,7 +2242,17 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           final double? available = parsed.newAvailableCredit;
           final double? limit =
               (matchedAccount['credit_limit'] as num?)?.toDouble();
-          if (available != null && available >= 0 && limit != null && limit > 0) {
+          // كارت لسه بمعنى 1.7.1: رصيده «حد متاح» ومافيش حد مسجّل، فالرسالة
+          // بنفس المعنى القديم — المتاح بيتكتب زي ما هو، والشراء بيقلله
+          // والسداد بيزيده. أول ما الحد يتسجل بيتحول لمديونية.
+          final bool legacy =
+              ((matchedAccount['legacy_available'] as num?)?.toInt() ?? 0) == 1;
+          if (legacy) {
+            updated = available != null && available >= 0
+                ? available
+                : current +
+                    (parsed.type == 'debit' ? -parsed.amount : parsed.amount);
+          } else if (available != null && available >= 0 && limit != null && limit > 0) {
             // الحد والمتاح معلومين: المديونية = الحد − المتاح.
             updated = limit - available;
           } else if (available != null && available >= 0) {
@@ -3365,8 +3477,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       //
       // والحساب المقفول تاريخ مابيتصفّرش: رصيده جزء من سجله القديم ومش داخل
       // في رصيده الحالي أصلاً.
+      //
+      // وعلامة `legacy_available` بتتشال مع التصفير: الرقم اللي كان «حد
+      // متاح» بقى صفر، وصف صفر معناها «مفيش مديونية» — نفس اللي المستخدم
+      // قصده لما يمسح. لو العلامة فضلت، الكارت كان هيعرض «حد متاح ٠».
       await txn.rawUpdate(
-          'UPDATE accounts SET balance = 0 WHERE closed_at IS NULL');
+          'UPDATE accounts SET balance = 0, legacy_available = 0 '
+          'WHERE closed_at IS NULL');
       await txn.insert(
         'app_meta',
         <String, Object?>{
@@ -8477,6 +8594,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   }) async {
     final int accountId = account['id'] as int;
     final bool isCredit = isCreditCard('${account['account_type'] ?? ''}');
+    final bool legacyAvailable =
+        ((account['legacy_available'] as num?)?.toInt() ?? 0) == 1;
     final TextEditingController last4Controller =
         TextEditingController(text: account['last4'].toString());
     final TextEditingController balanceController = TextEditingController(
@@ -8556,8 +8675,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                     decoration: InputDecoration(
                       labelText: accountBalanceLabel(
                           '${account['account_type'] ?? ''}'),
-                      helperText: accountBalanceHelper(
-                          '${account['account_type'] ?? ''}'),
+                      helperText: legacyAvailable
+                          ? 'الرقم ده الحد المتاح اللي الرسالة كتبته — بيتحول لمديونية أول ما تسجل الحد.'
+                          : accountBalanceHelper(
+                              '${account['account_type'] ?? ''}'),
                       border: const OutlineInputBorder(),
                     ),
                   ),
@@ -8993,6 +9114,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   }) {
     final String bankName = card['bank_name'].toString();
     final bool isCredit = card['account_type'] == 'credit_card';
+    // كارت جاي من 1.7.1 لسه مالوش حد: الرقم المخزّن هو «الحد المتاح» اللي
+    // الرسالة كتبته، مش المديونية. ما ينفعش يتعرض تحت اسم «المستحق».
+    final bool legacyAvailable =
+        ((card['legacy_available'] as num?)?.toInt() ?? 0) == 1;
     final List<Color> gradientColors = <Color>[theme.primary, theme.secondary];
     return Container(
       decoration: BoxDecoration(
@@ -9085,7 +9210,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               // الرصيد (المديونية)، فبيتسمّى باسمه، والحد بيتكتب في سطر
               // لوحده لما يكون مسجّل فعلاً.
               Text(
-                isCredit ? 'المستحق على الكارت' : 'رصيد الحساب',
+                !isCredit
+                    ? 'رصيد الحساب'
+                    : (legacyAvailable
+                        ? 'الحد الائتماني المتاح'
+                        : 'المستحق على الكارت'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 // أبيض صريح مش 70%: على خطوط النقشة الأبيض70 بينزل لـ3.86:1،
