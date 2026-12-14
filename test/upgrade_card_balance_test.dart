@@ -1,16 +1,20 @@
 // الترقية على قاعدة موجودة، مش على جهاز نضيف: في 1.7.1 رصيد الكارت كان
-// «الحد الائتماني المتاح» اللي الرسالة بتقوله (main.dart في 1.7.1:
-// `updated = parsed.newAvailableCredit`)، ومن 1.7.2 بقى «اللي عليه».
-// نفس الرقم بمعنى مقلوب.
+// «الحد الائتماني المتاح» اللي الرسالة بتقوله (main.dart عند الوسم
+// test-menu-1.7.1-1007001: `updated = parsed.newAvailableCredit`)، ومن 1.7.2
+// بقى «اللي عليه». نفس الرقم بمعنى مقلوب.
 //
-// الاختبار ده بيبني ملف نسخة 15 (اللي 1.7.1 سابته بالظبط) فيه كارت بحد
-// معروف وكارت من غير حد وحساب كاش وحساب مقفول، بيفتحه بالكود الجديد،
-// وبيتحقق من الرقم اللي بيتعرض على الشاشة — مش من العمود بس.
+// الملف اللي بيتفتح هنا بيتبني من الـDDL الحقيقي بتاع الوسم، مش من سكيما
+// مكتوبة بإيد: 1.7.1 كان schema 15، و١٦ ضافت جدولين، و١٨ ضاف عمود. السكيما
+// بتاعة النهاردة ناقصة حاجات ومش نسخة 15، فاختبار مبني عليها كان هيثبت إن
+// الترقية من نسخة مش موجودة شغالة. الاستعلامات في test/fixtures/schema_v15.json
+// مأخوذة حرفيًا من onCreate عند الوسم.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:smart_bank_tracker_egypt/account_types.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -29,31 +33,30 @@ const List<String> _mockedChannels = <String>[
   'smart_wallet/sms_inbox_events',
 ];
 
+/// جمل إنشاء الجداول والفهارس والـtriggers زي ما هي في onCreate عند الوسم.
+final List<String> _v15Statements = (jsonDecode(
+            File('test/fixtures/schema_v15.json').readAsStringSync())
+        as List<dynamic>)
+    .map((dynamic e) => '$e')
+    .toList();
+
 Map<String, dynamic> _byLast4(List<Map<String, dynamic>> rows, String last4) =>
     rows.singleWhere((Map<String, dynamic> a) => a['last4'] == last4);
 
 double _balance(Map<String, dynamic> account) =>
     (account['balance'] as num).toDouble();
 
-/// بيسيب الملف نسخة 15 بالظبط: نشيل كل حاجة اتضافت بعد كده.
-///
-/// ١٦ ضافت جدول كتابات الحساب وجدول خصومات الاشتراكات وعمودين تذكير، و١٨
-/// ضاف عمود علامة الكارت. ملف 1.7.1 مش فيهم حاجة من دول.
-Future<void> _downgradeToV15(Database db) async {
-  await db.execute('DROP TABLE IF EXISTS account_tails');
-  await db.execute('DROP TABLE IF EXISTS subscription_charges');
-  Future<void> dropColumn(String table, String column) async {
-    final List<Map<String, Object?>> info =
-        await db.rawQuery('PRAGMA table_info($table)');
-    final bool present = info.any((Map<String, Object?> r) => r['name'] == column);
-    if (present) await db.execute('ALTER TABLE $table DROP COLUMN $column');
-  }
-
-  await dropColumn('subscriptions', 'reminder_enabled');
-  await dropColumn('subscriptions', 'reminder_days_before');
-  await dropColumn('accounts', 'legacy_available');
-  await db.rawQuery('PRAGMA user_version = 15');
-}
+/// ملف نسخة 15 حقيقي: نفس الـDDL بتاع 1.7.1 و`user_version` = 15.
+Future<Database> _openV15File(String path) =>
+    databaseFactory.openDatabase(path,
+        options: OpenDatabaseOptions(version: 15, onCreate: (
+          Database db,
+          int version,
+        ) async {
+          for (final String statement in _v15Statements) {
+            await db.execute(statement);
+          }
+        }));
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,12 +64,13 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
+  late String dbPath;
+
   setUp(() async {
     await app.DatabaseService.closeSingletonForTesting();
-    // كل اختبار بيبدأ من ملف نضيف، وإلا التاني بيلاقي قاعدة الأول.
-    final String dir = await getDatabasesPath();
+    dbPath = p.join(await getDatabasesPath(), 'smart_wallet_egypt_approved.db');
     for (final String suffix in <String>['', '-wal', '-shm']) {
-      final File file = File('$dir/smart_wallet_egypt_approved.db$suffix');
+      final File file = File('$dbPath$suffix');
       if (file.existsSync()) file.deleteSync();
     }
   });
@@ -97,30 +101,34 @@ void main() {
 
   testWidgets('كارت بحد معروف: المتاح بيتحول لمديونية، والمعروض هو اللي عليه',
       (WidgetTester tester) async {
-    final app.DatabaseService svc = app.DatabaseService.instance;
-    final Database db = await svc.database;
+    final Database v15 = await _openV15File(dbPath);
+    expect(await v15.getVersion(), 15);
     // الحد والمتاح زي ما رسالة البنك بتقولهم: متاح 47,519 من حد 50,000.
-    await svc.addAccount(
-        bankName: 'CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 47519,
-        creditLimit: 50000);
-    await svc.addAccount(
-        bankName: 'NBE',
-        accountType: 'bank_current',
-        last4: '4512',
-        initialBalance: 5000);
-    await svc.addAccount(
-        bankName: 'بنك قديم',
-        accountType: 'bank_current',
-        last4: '9999',
-        initialBalance: 9000);
-    await db.rawUpdate("UPDATE accounts SET closed_at = '2026-01-01T00:00:00.000' "
-        "WHERE last4 = '9999'");
+    // كتابة مباشرة بأعمدة 15 — مسار الكتابة في التطبيق النهاردة بيكتب عمود
+    // مش موجود في الملف ده.
+    await v15.insert('accounts', <String, Object?>{
+      'bank_name': 'CIB',
+      'account_type': 'credit_card',
+      'last4': '6520',
+      'balance': 47519,
+      'credit_limit': 50000,
+    });
+    await v15.insert('accounts', <String, Object?>{
+      'bank_name': 'NBE',
+      'account_type': 'bank_current',
+      'last4': '4512',
+      'balance': 5000,
+    });
+    await v15.insert('accounts', <String, Object?>{
+      'bank_name': 'بنك قديم',
+      'account_type': 'bank_current',
+      'last4': '9999',
+      'balance': 9000,
+      'closed_at': '2026-01-01T00:00:00.000',
+    });
+    await v15.close();
 
-    await _downgradeToV15(db);
-    await svc.closeForTesting();
+    final app.DatabaseService svc = app.DatabaseService.instance;
     final Database upgraded = await svc.database;
     expect(await upgraded.getVersion(), 18);
 
@@ -158,8 +166,7 @@ void main() {
 
     // التصفير: الأرصدة المفتوحة بترجع صفر، والمقفول مابيتلمسش، والمرة
     // التانية مابتطبّقش حاجة تاني.
-    final int? cleared =
-        await tester.runAsync(() => svc.clearAllMessages());
+    final int? cleared = await tester.runAsync(() => svc.clearAllMessages());
     expect(cleared, greaterThan(0));
     final List<Map<String, dynamic>> afterClear = await svc.getAccounts();
     expect(_balance(_byLast4(afterClear, '6520')), 0.0);
@@ -175,22 +182,23 @@ void main() {
 
   testWidgets('كارت من غير حد: بيتساب زي ما هو، وبيتعرض بمعناه القديم لحد ما الحد يتسجل',
       (WidgetTester tester) async {
-    final app.DatabaseService svc = app.DatabaseService.instance;
-    final Database db = await svc.database;
+    final Database v15 = await _openV15File(dbPath);
     // ده شكل كل كارت على 1.7.1: الحد عمود موجود في السكيما ومحدش بيكتبه.
-    await svc.addAccount(
-        bankName: 'CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 12000);
-    await svc.addAccount(
-        bankName: 'NBE',
-        accountType: 'bank_current',
-        last4: '4512',
-        initialBalance: 5000);
+    await v15.insert('accounts', <String, Object?>{
+      'bank_name': 'CIB',
+      'account_type': 'credit_card',
+      'last4': '6520',
+      'balance': 12000,
+    });
+    await v15.insert('accounts', <String, Object?>{
+      'bank_name': 'NBE',
+      'account_type': 'bank_current',
+      'last4': '4512',
+      'balance': 5000,
+    });
+    await v15.close();
 
-    await _downgradeToV15(db);
-    await svc.closeForTesting();
+    final app.DatabaseService svc = app.DatabaseService.instance;
     final Database upgraded = await svc.database;
     expect(await upgraded.getVersion(), 18);
 

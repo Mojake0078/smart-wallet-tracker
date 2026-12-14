@@ -82,4 +82,40 @@ void main() {
     expect((await db.getAccounts()).length, 1,
         reason: 'الملف الغلط ميسيبش أثر');
   });
+
+  test('نسخة قديمة من غير علامة معنى الرصيد: الكارت بيتحوّل زي الترقية', () async {
+    // ملف 1.7.1: مفيش card_balance_model، والرصيد هو «الحد المتاح».
+    const String oldBackup = '{"app":"SmartBankTrackerEgypt","version":"1.1.0",'
+        '"accounts":['
+        '{"id":1,"bank_name":"CIB","account_type":"credit_card","last4":"6520","balance":47519,"credit_limit":50000},'
+        '{"id":2,"bank_name":"CIB","account_type":"credit_card","last4":"1111","balance":12000},'
+        '{"id":3,"bank_name":"NBE","account_type":"bank_current","last4":"4512","balance":5000}'
+        '],"transactions":[]}';
+    await db.restoreBackupJson(oldBackup);
+    final accounts = await db.getAccounts();
+    final card = accounts.firstWhere((a) => a['last4'] == '6520');
+    expect((card['balance'] as num).toDouble(), 2481.0,
+        reason: 'الحد معروف: 50,000 − 47,519');
+    expect(card['legacy_available'], 0);
+    final noLimit = accounts.firstWhere((a) => a['last4'] == '1111');
+    expect((noLimit['balance'] as num).toDouble(), 12000.0,
+        reason: 'من غير حد مفيش تحويل، ومفيش رقم بيتألف');
+    expect(noLimit['legacy_available'], 1);
+    expect((accounts.firstWhere((a) => a['last4'] == '4512')['balance'] as num)
+        .toDouble(), 5000.0);
+
+    // ملف التطبيق الجديد بيقول معنى الرصيد بنفسه، فالاستعادة التانية
+    // مابتحوّلش تاني — وإلا كل استعادة كانت هتقلب الرقم.
+    final String roundTrip = await db.exportBackupJson();
+    expect(roundTrip, contains('card_balance_model'));
+    await db.clearAllForTesting();
+    await db.restoreBackupJson(roundTrip);
+    final again = (await db.getAccounts()).firstWhere((a) => a['last4'] == '6520');
+    expect((again['balance'] as num).toDouble(), 2481.0,
+        reason: 'مفيش تحويل مرتين');
+    final againNoLimit =
+        (await db.getAccounts()).firstWhere((a) => a['last4'] == '1111');
+    expect(againNoLimit['legacy_available'], 1,
+        reason: 'العلامة بتفضل مع النسخة');
+  });
 }
