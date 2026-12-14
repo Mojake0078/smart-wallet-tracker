@@ -3328,6 +3328,16 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   ///
   /// آمن لو اتنادى مرتين: التاني بيلاقي صفر ويرجّع صفر. ومابيشتغلش وسط
   /// استيراد شغّال، عشان مايحصلش نص استيراد قبل المسح ونص بعده.
+  /// هل فيه رصيد نقدي مش صفر يتصفّر؟ الصف بيعرض نفسه حتى لو مفيش رسايل.
+  Future<bool> hasCashToZero() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        'SELECT COUNT(*) AS n FROM accounts WHERE closed_at IS NULL '
+        'AND account_type != ? AND balance != 0',
+        <Object?>['credit_card']);
+    return ((rows.first['n'] as num?)?.toInt() ?? 0) > 0;
+  }
+
   Future<int> clearAllMessages() async {
     final db = await database;
     return db.transaction((Transaction txn) async {
@@ -3337,16 +3347,32 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await txn.rawQuery('SELECT COUNT(*) AS n FROM sms_review_queue');
       final int before = ((tx.first['n'] as num?)?.toInt() ?? 0) +
           ((queued.first['n'] as num?)?.toInt() ?? 0);
-      if (before == 0) return 0;
-      await txn.delete('transactions');
-      await txn.delete('sms_review_queue');
-      // الأرصدة بترجع صفر مع الرسايل. المعاملات كلها في التطبيق جاية من
-      // رسالة (استيراد حقيقي أو تاريخي أو محاكي) — مفيش معاملة بيكتبها
+      final List<Map<String, Object?>> cash =
+          await txn.rawQuery('SELECT COUNT(*) AS n FROM accounts '
+              'WHERE closed_at IS NULL AND account_type != ? AND balance != 0',
+              <Object?>['credit_card']);
+      final int cashWithMoney = ((cash.first['n'] as num?)?.toInt() ?? 0);
+      if (before == 0 && cashWithMoney == 0) return 0;
+      if (before > 0) {
+        await txn.delete('transactions');
+        await txn.delete('sms_review_queue');
+      }
+      // الأرصدة النقدية بترجع صفر مع الرسايل. المعاملات كلها في التطبيق جاية
+      // من رسالة (استيراد حقيقي أو تاريخي أو محاكي) — مفيش معاملة بيكتبها
       // المستخدم بإيده من الشاشة — فمفيش صف بتاعه بيتمسح مع رسايل مش بتاعته.
-      // الحساب المقفول تاريخ مابيتصفّرش: رصيده جزء من سجله القديم ومش داخل
-      // في رصيدك الحالي أصلاً.
-      await txn.rawUpdate(
-          'UPDATE accounts SET balance = 0 WHERE closed_at IS NULL');
+      //
+      // الكارت مابيتصفّرش: في الكود اللي بيتشحن دلوقتي `balance` بتاع الكارت
+      // هو **الحد الائتماني المتاح** (`_storeSms` بيكتب فيه رقم «المتاح» من
+      // الرسالة، والكارت بيعرضه تحت العنوان ده). تصفيره معناه «مفيش حد
+      // متاح»، وده كلام غلط عن فلوسه. لما نموذج «الرصيد = المديونية» ينزل
+      // (design/add-account-sheet)، ساعتها الكارت بيتصفّر هو كمان لأن صفر
+      // معناه «مفيش مديونية»، والتصفير هنا بيتعدل في نفس الكوميت اللي بينزل
+      // النموذج ده.
+      //
+      // والحساب المقفول تاريخ مابيتصفّرش: رصيده جزء من سجله القديم ومش داخل
+      // في رصيده الحالي أصلاً.
+      await txn.rawUpdate('UPDATE accounts SET balance = 0 '
+          'WHERE closed_at IS NULL AND account_type != ?', <Object?>['credit_card']);
       await txn.insert(
         'app_meta',
         <String, Object?>{
@@ -7361,10 +7387,17 @@ class _DashboardScreenState extends State<DashboardScreen>
       _clearingMessages = false;
       return;
     }
-    if (count == 0) {
+    // الصف بقى بيمسح الرسايل **وبيصفّر الأرصدة**، فحتى بصندوق فاضي بيبقى
+    // ليه شغل لو فيه رصيد مش صفر. الحوار هو اللي بيقول الشغل ده إيه.
+    final bool hasCash = await DatabaseService.instance.hasCashToZero();
+    if (!mounted) {
+      _clearingMessages = false;
+      return;
+    }
+    if (count == 0 && !hasCash) {
       _clearingMessages = false;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('مفيش رسايل محفوظة تمسحها.')),
+        const SnackBar(content: Text('مفيش رسايل محفوظة ولا أرصدة تتصفّر.')),
       );
       return;
     }
@@ -7375,11 +7408,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         scrollable: true,
         title: const Text('مسح كل الرسائل'),
         content: Text(
-          'هيتحذف $count رسالة محفوظة (المعاملات وقايمة الرسايل اللي المحلّل '
-          'مارضيهاش).\n\n'
-          'وأرصدة حساباتك هترجع صفر معاهم — مش هتفضل زي ما هي.\n\n'
-          'الحذف وتصفير الأرصدة نهائيين، ومفيش تراجع. حساباتك نفسها وخططك '
-          'واشتراكاتك وميزانياتك مش هتتلمس.',
+          '${count > 0 ? 'هيتحذف $count رسالة محفوظة (المعاملات وقايمة الرسايل '
+              'اللي المحلّل مارضيهاش).\n\n' : ''}'
+          'وأرصدة حساباتك هترجع صفر${count > 0 ? ' معاهم' : ''} — مش هتفضل '
+          'زي ما هي.\n\n'
+          '${count > 0 ? 'الحذف وتصفير الأرصدة نهائيين، ومفيش تراجع. ' : 'تصفير الأرصدة نهائي، ومفيش تراجع. '}'
+          'حساباتك نفسها وخططك واشتراكاتك وميزانياتك مش هتتلمس.',
         ),
         actions: <Widget>[
           TextButton(
@@ -7412,7 +7446,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       SnackBar(
         key: const Key('clear-messages-result'),
         content: Text(deleted == 0
-            ? 'مفيش حاجة اتحذفت.'
+            ? 'الأرصدة رجعت صفر.'
             : 'اتحذف $deleted رسالة، والأرصدة رجعت صفر.'),
       ),
     );

@@ -68,8 +68,7 @@ void main() {
     expect(await db.clearAllMessages(), 0);
   });
 
-  test('الحساب المقفول مابيتصفّرش، والمسح من غير رسايل مابيلمسش الأرصدة',
-      () async {
+  test('بيصفّر الرصيد حتى من غير رسايل، ومابيلمسش الكارت ولا المقفول', () async {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -86,24 +85,31 @@ void main() {
     final int closing = (await db.getAccounts())
         .singleWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
     await (await db.database).update(
-        'accounts', <String, Object?>{'closed_at': DateTime(2026, 12, 1).toIso8601String()},
-        where: 'id = ?', whereArgs: <Object?>[closing]);
-    // مفيش رسايل خالص: الصف بيعتذر ومابيصفّرش حاجة.
-    expect(await db.clearAllMessages(), 0);
-    final Map<int, double> before = <int, double>{
-      for (final Map<String, dynamic> a in await db.getAccounts())
-        a['id'] as int: (a['balance'] as num).toDouble(),
-    };
-    expect(before[open], 1000);
-    // وبعد ما تدخل رسالة، المسح بيصفّر المفتوح بس.
-    await db.importSms('NBE', _sms, receivedAt: DateTime(2026, 12, 11, 9, 0));
-    expect(await db.clearAllMessages(), greaterThan(0));
+        'accounts',
+        <String, Object?>{'closed_at': DateTime(2026, 12, 1).toIso8601String()},
+        where: 'id = ?',
+        whereArgs: <Object?>[closing]);
+    await db.addAccount(
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '9999',
+        initialBalance: 40000);
+    final int card = (await db.getAccounts())
+        .singleWhere((Map<String, dynamic> a) => a['last4'] == '9999')['id'] as int;
+
+    // الصف بيعرض نفسه لو فيه رصيد نقدي مش صفر، حتى من غير رسايل.
+    expect(await db.hasCashToZero(), isTrue);
+    expect(await db.clearAllMessages(), 0, reason: 'مفيش رسايل');
+
     final Map<int, double> after = <int, double>{
       for (final Map<String, dynamic> a in await db.getAccounts())
         a['id'] as int: (a['balance'] as num).toDouble(),
     };
     expect(after[open], 0);
-    expect(after[closing], before[closing], reason: 'المقفول تاريخ، مابيتلمسش');
+    expect(after[closing], 500, reason: 'المقفول تاريخ، مابيتلمسش');
+    expect(after[card], 40000,
+        reason: 'الكارت بيخزّن الحد المتاح، وتصفيره معناه «مفيش حد متاح»');
+    expect(await db.hasCashToZero(), isFalse);
   });
 
   test('علامة آخر استيراد بتتحرك لوقت المسح', () async {
