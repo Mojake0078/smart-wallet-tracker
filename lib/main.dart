@@ -1589,6 +1589,91 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     }
   }
 
+  /// كتابات الحساب المحفوظة، والأساسية (اللي في `accounts.last4`) أول واحدة.
+  Future<List<String>> accountWritings(int accountId) async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query('account_tails',
+        columns: <String>['tail'],
+        where: 'account_id = ?',
+        whereArgs: <Object?>[accountId],
+        orderBy: 'id');
+    final List<Map<String, Object?>> account = await db.query('accounts',
+        columns: <String>['last4'],
+        where: 'id = ?',
+        whereArgs: <Object?>[accountId],
+        limit: 1);
+    final String primary =
+        account.isEmpty ? '' : normalizeAccountTail('${account.first['last4']}');
+    final List<String> out = <String>[
+      if (primary.isNotEmpty) primary,
+      for (final Map<String, Object?> row in rows)
+        if (normalizeAccountTail('${row['tail']}') != primary)
+          normalizeAccountTail('${row['tail']}'),
+    ];
+    return out;
+  }
+
+  /// عدد الرسايل المحفوظة اللي الكتابة دي كانت مطابقة ليها على الحساب.
+  ///
+  /// بيتقال للمستخدم قبل ما يشيل كتابة: الرسايل دي مابتتشالش، بس هو لازم
+  /// يعرف إن الكتابة كانت شغّالة.
+  Future<int> messagesMatchedByWriting(int accountId, String writing) async {
+    final String value = normalizeAccountTail(writing);
+    if (value.isEmpty) return 0;
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM transactions '
+      'WHERE account_id = ? AND account_tail IS NOT NULL',
+      <Object?>[accountId],
+    );
+    final int linked = (rows.first['n'] as num?)?.toInt() ?? 0;
+    if (linked == 0) return 0;
+    final List<Map<String, Object?>> matched = await db.rawQuery(
+      'SELECT account_tail FROM transactions '
+      'WHERE account_id = ? AND account_tail IS NOT NULL',
+      <Object?>[accountId],
+    );
+    var count = 0;
+    for (final Map<String, Object?> row in matched) {
+      if (normalizeAccountTail('${row['account_tail']}') == value) count++;
+    }
+    return count;
+  }
+
+  /// بيحفظ كتابات الحساب من شاشة التعديل.
+  ///
+  /// أول كتابة بتفضل `accounts.last4` زي ما هي — الشاشات القديمة والمطابقة
+  /// بتقرا منها. مفيش صف معاملة بيتغيّر: الكتابة اللي اتشالت بتسيب رسايلها
+  /// مربوطة بالحساب زي ما هي.
+  Future<void> saveAccountWritings(int accountId, List<String> writings) async {
+    final db = await database;
+    final List<Map<String, Object?>> account = await db.query('accounts',
+        columns: <String>['last4'],
+        where: 'id = ?',
+        whereArgs: <Object?>[accountId],
+        limit: 1);
+    if (account.isEmpty) return;
+    final String primary = normalizeAccountTail('${account.first['last4']}');
+    final List<String> ordered = <String>[
+      if (primary.isNotEmpty) primary,
+      for (final String raw in writings)
+        if (normalizeAccountTail(raw) != primary) raw,
+    ];
+    await saveAccountTails(db, accountId, ordered);
+  }
+
+  /// الحد الائتماني لكارت. null = مفيش حد مسجّل، وده اللي بيخلّي الصف يطلب
+  /// من المستخدم يحدده.
+  Future<void> saveAccountCreditLimit(int accountId, double? limit) async {
+    final db = await database;
+    await db.update(
+      'accounts',
+      <String, Object?>{'credit_limit': limit},
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+    );
+  }
+
   /// تعديل رصيد/اسم حساب من غير ما نلمس أرقامه.
   Future<void> updateAccountDetails({
     required int accountId,
@@ -1612,6 +1697,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     required String accountType,
     required String last4,
     required double balance,
+    double? creditLimit,
   }) async {
     final db = await database;
     return db.transaction<int>((txn) async {
@@ -1634,6 +1720,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'account_type': accountType,
         'last4': newTail,
         'balance': balance,
+        // الحد الائتماني بيمشي مع الهوية الجديدة، وإلا كان ضاع مع تغيير رقم.
+        'credit_limit': creditLimit,
       });
       // الكتابات بتنتقل مع الحساب: القديمة اللي كانت عليه (ماعدا الرقم اللي
       // اتغيّر) + الرقم الجديد. غير كده شغله في الشاشة كان بيضيع في صمت.
@@ -7401,69 +7489,212 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// تعديل حساب: لو الأرقام زي ما هي بنعدّل في مكانه، ولو اتغيرت بنقفل القديم
   /// ونفتح واحد جديد — بعد ما نقول للمستخدم بالحرف إيه اللي هيحصل.
-  Future<void> _showEditAccountDialog(Map<String, dynamic> account) async {
+  /// تعديل حساب موجود: الرصيد، الحد الائتماني للكارت، وكتابات الحساب.
+  ///
+  /// الكتابات نفس قواعد شاشة الإضافة: بتتوحّد قبل الحفظ، أول كتابة بتفضل في
+  /// `accounts.last4`، وأي كتابة تتشال بتسيب رسايلها مربوطة بالحساب — بس
+  /// المستخدم بيشوف عددها قبل ما يشيلها.
+  Future<void> _showEditAccountDialog(
+    Map<String, dynamic> account, {
+    bool focusCreditLimit = false,
+  }) async {
+    final int accountId = account['id'] as int;
+    final bool isCredit = isCreditCard('${account['account_type'] ?? ''}');
     final TextEditingController last4Controller =
         TextEditingController(text: account['last4'].toString());
     final TextEditingController balanceController = TextEditingController(
         text: (account['balance'] as num).toDouble().toStringAsFixed(2));
+    final TextEditingController limitController = TextEditingController(
+        text: account['credit_limit'] == null
+            ? ''
+            : (account['credit_limit'] as num).toDouble().toStringAsFixed(2));
+    final TextEditingController tailController = TextEditingController();
+    final List<String> writings = <String>[
+      ...await DatabaseService.instance.accountWritings(accountId),
+    ];
+    final String primary = writings.isEmpty ? '' : writings.first;
+    final List<String> removedWritings = <String>[];
+    String? tailError;
+    String? limitError;
 
+    if (!mounted) return;
     final bool? proceed = await showDialog<bool>(
       context: context,
-      builder: (context) => Directionality(
+      builder: (BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('تعديل الحساب'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: last4Controller,
-                keyboardType: TextInputType.text,
-                textCapitalization: TextCapitalization.characters,
-                maxLength: 4,
-                decoration: const InputDecoration(
-                  labelText: 'آخر 4 (أرقام أو حروف)',
-                  border: OutlineInputBorder(),
-                ),
+        child: StatefulBuilder(
+          builder: (BuildContext context, StateSetter setDialogState) {
+            void addWriting() {
+              final String raw = tailController.text.trim();
+              final TailIssue? issue = tailIssue(raw);
+              if (issue != null) {
+                setDialogState(() => tailError = tailIssueMessage(issue));
+                return;
+              }
+              final String normalized = normalizeAccountTail(raw);
+              if (writings.contains(normalized)) {
+                setDialogState(() => tailError = 'الكتابة دي مضافة فوق');
+                return;
+              }
+              if (writings.length >= kMaxAccountTails) {
+                setDialogState(
+                    () => tailError = 'الحد $kMaxAccountTails كتابات للحساب');
+                return;
+              }
+              setDialogState(() {
+                writings.add(normalized);
+                removedWritings.remove(normalized);
+                tailController.clear();
+                tailError = null;
+              });
+            }
+
+            return AlertDialog(
+              key: const Key('edit-account-dialog'),
+              scrollable: true,
+              title: const Text('تعديل الحساب'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  TextField(
+                    key: const Key('edit-account-last4'),
+                    controller: last4Controller,
+                    keyboardType: TextInputType.text,
+                    textCapitalization: TextCapitalization.characters,
+                    maxLength: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'آخر 4 (أرقام أو حروف)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  // الخانة دي بتخزن `accounts.balance` وبس: للكارت هي
+                  // المديونية، ولغيره الرصيد. «الحد المتاح» حاجة تانية وله
+                  // خانته تحت، فمينفعش يتكتبوا في نفس العنوان.
+                  TextField(
+                    key: const Key('edit-account-balance'),
+                    controller: balanceController,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: accountBalanceLabel(
+                          '${account['account_type'] ?? ''}'),
+                      helperText: accountBalanceHelper(
+                          '${account['account_type'] ?? ''}'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  if (isCredit) ...<Widget>[
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const Key('edit-account-credit-limit'),
+                      controller: limitController,
+                      autofocus: focusCreditLimit,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'الحد الائتماني',
+                        helperText: 'الحد اللي البنك حدده للكارت',
+                        errorText: limitError,
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Text('كتابات الحساب',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondaryText(context))),
+                  const SizedBox(height: 4),
+                  Text(
+                    'كل شكل الحساب بييجي بيه في رسايل البنك. الأساسي بيفضل زي '
+                    'ما هو، والباقي بيتضاف أو يتشال.',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.secondaryText(context)),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (final String writing in writings)
+                        InputChip(
+                          key: Key('edit-account-writing-$writing'),
+                          label: Text(
+                              writing == primary ? '$writing (الأساسي)' : writing),
+                          onDeleted: writing == primary
+                              ? null
+                              : () => setDialogState(() {
+                                    writings.remove(writing);
+                                    removedWritings.add(writing);
+                                  }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: TextField(
+                          key: const Key('edit-account-writing-input'),
+                          controller: tailController,
+                          textCapitalization: TextCapitalization.characters,
+                          maxLength: kMaxTailLength,
+                          decoration: InputDecoration(
+                            labelText: 'كتابة جديدة',
+                            errorText: tailError,
+                            counterText: '',
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton(
+                        key: const Key('edit-account-writing-add'),
+                        onPressed: addWriting,
+                        child: const Text('ضيف'),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: balanceController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'الرصيد / الحد المتاح',
-                  border: OutlineInputBorder(),
+              actions: <Widget>[
+                TextButton(
+                  key: const Key('edit-account-cancel'),
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('إلغاء'),
                 ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('إلغاء'),
-            ),
-            TextButton(
-              onPressed: () {
-                // الرصيد بيتفحص هنا مش بعد ما الورقة تتقفل: لو النص مش رقم،
-                // الورقة تفضل مفتوحة واللي كتبه ما يضيعش.
-                if (parseMoneyInput(balanceController.text) == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('الرصيد لازم يكون رقم، زي 12500 أو 12,500.00.')),
-                  );
-                  return;
-                }
-                Navigator.pop(context, true);
-              },
-              child: const Text('حفظ'),
-            ),
-          ],
+                TextButton(
+                  key: const Key('edit-account-save'),
+                  onPressed: () {
+                    // الرصيد بيتفحص هنا مش بعد ما الورقة تتقفل: لو النص مش
+                    // رقم، الورقة تفضل مفتوحة واللي كتبه ما يضيعش.
+                    if (parseMoneyInput(balanceController.text) == null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text(
+                                'الرصيد لازم يكون رقم، زي 12500 أو 12,500.00.')),
+                      );
+                      return;
+                    }
+                    if (isCredit &&
+                        limitController.text.trim().isNotEmpty &&
+                        parseMoneyInput(limitController.text) == null) {
+                      setDialogState(
+                          () => limitError = 'الحد لازم يكون رقم، زي 30000');
+                      return;
+                    }
+                    Navigator.pop(context, true);
+                  },
+                  child: const Text('حفظ'),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
     if (proceed != true) return;
 
-    final int accountId = account['id'] as int;
     final String oldLast4 = normalizeLast4(account['last4'].toString());
     final String newLast4 = normalizeLast4(last4Controller.text);
     final double balance = parseMoneyInput(balanceController.text)!;
@@ -7477,21 +7708,43 @@ class _DashboardScreenState extends State<DashboardScreen>
       return;
     }
 
+    // الحد الائتماني بيتحفظ في الحالتين: تغيير الأرقام بيفتح حساب جديد،
+    // والحد لازم يروح معاه.
+    final double? limit = !isCredit
+        ? null
+        : (limitController.text.trim().isEmpty
+            ? null
+            : parseMoneyInput(limitController.text));
+
     if (newLast4 == oldLast4) {
       await DatabaseService.instance.updateAccountDetails(
         accountId: accountId,
         bankName: account['bank_name'].toString(),
         balance: balance,
       );
+      if (isCredit) {
+        await DatabaseService.instance.saveAccountCreditLimit(accountId, limit);
+      }
+      await DatabaseService.instance.saveAccountWritings(accountId, writings);
+      // عدد الرسايل اللي كانت الكتابات المشالة بتطابقها — بيتقال، مابيتشالش.
+      var affected = 0;
+      for (final String removed in removedWritings) {
+        affected += await DatabaseService.instance
+            .messagesMatchedByWriting(accountId, removed);
+      }
       await _refreshData();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('اتحدث الحساب.')),
+          SnackBar(
+            key: const Key('edit-account-result'),
+            content: Text(removedWritings.isEmpty
+                ? 'اتحدث الحساب.'
+                : 'اتحدث الحساب. شلت ${removedWritings.length} كتابة، و$affected رسالة كانت بتطابقها وفضلت على الحساب زي ما هي.'),
+          ),
         );
       }
       return;
     }
-
     if (!mounted) return;
     final bool? confirmed = await showDialog<bool>(
       context: context,
@@ -7525,6 +7778,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       accountType: account['account_type'].toString(),
       last4: newLast4,
       balance: balance,
+      creditLimit: limit,
     );
     await _refreshData();
     if (mounted) {
@@ -7848,8 +8102,13 @@ class _DashboardScreenState extends State<DashboardScreen>
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // الكارت كان بيكتب الرصيد «الحد الائتماني المتاح»، وده كان
+              // بيناقض تنبيه «حدد الحد الائتماني» فوقه: سطر بيقول الحد مش
+              // مسجّل، وسطر تاني بيسمّي رقم الحد. الرقم اللي على الكارت هو
+              // الرصيد (المديونية)، فبيتسمّى باسمه، والحد بيتكتب في سطر
+              // لوحده لما يكون مسجّل فعلاً.
               Text(
-                isCredit ? 'الحد الائتماني المتاح' : 'رصيد الحساب',
+                isCredit ? 'المستحق على الكارت' : 'رصيد الحساب',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 // أبيض صريح مش 70%: على خطوط النقشة الأبيض70 بينزل لـ3.86:1،
@@ -7872,6 +8131,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                       height: 1.1),
                 ),
               ),
+              // الحد الائتماني المسجّل بيظهر في سطر لوحده تحت الرصيد، عشان
+              // يبان الفرق بين «المستحق» و«الحد».
+              if (isCredit && card['credit_limit'] != null) ...<Widget>[
+                const SizedBox(height: 2),
+                Text(
+                  'الحد الائتماني ${formatMoney(card['credit_limit'] as num)}',
+                  key: const Key('card-credit-limit-line'),
+                  textDirection: TextDirection.rtl,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: Colors.white70, fontSize: 10, height: 1.2),
+                ),
+              ],
             ],
           ),
           Row(
@@ -7991,6 +8264,23 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     return Column(
       children: <Widget>[
+        // الكارت اللي لسه مالهوش حد ائتماني بيقول كده هنا، والضغط بيفتح
+        // التعديل على الخانة دي بالظبط. السطر بيختفي أول ما الحد يتسجل.
+        if (needsCreditLimit(card))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: TextButton.icon(
+              key: const Key('card-needs-limit'),
+              onPressed: () =>
+                  _showEditAccountDialog(card, focusCreditLimit: true),
+              icon: const Icon(Icons.error_outline, size: 16),
+              label: const Text('حدد الحد الائتماني'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.debit(context),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
         SizedBox(
           height: 218,
           child: GestureDetector(
