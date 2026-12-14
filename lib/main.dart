@@ -1878,6 +1878,19 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   }
 
   /// تعديل رصيد/اسم حساب من غير ما نلمس أرقامه.
+  /// رقم المحفظة الكامل. فاضي معناه «مفيش رقم» (NULL)، مش صفر ولا نص فاضي
+  /// بيتخزن: المطابقة بتقرا العمود ده مباشرة.
+  Future<void> saveAccountWalletNumber(int accountId, String? walletNumber) async {
+    final db = await database;
+    final String trimmed = (walletNumber ?? '').trim();
+    await db.update(
+      'accounts',
+      <String, Object?>{'wallet_number': trimmed.isEmpty ? null : trimmed},
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+    );
+  }
+
   Future<void> updateAccountDetails({
     required int accountId,
     required String bankName,
@@ -1901,6 +1914,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     required String last4,
     required double balance,
     double? creditLimit,
+    String? walletNumber,
   }) async {
     final db = await database;
     return db.transaction<int>((txn) async {
@@ -1938,6 +1952,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         // الحد الائتماني بيمشي مع الهوية الجديدة، وإلا كان ضاع مع تغيير رقم.
         'credit_limit': creditLimit,
         'legacy_available': (legacy && !converts) ? 1 : 0,
+        // ورقم المحفظة كمان: هو هوية المطابقة بتاعتها.
+        'wallet_number': walletNumber,
       });
       // الكتابات بتنتقل مع الحساب: القديمة اللي كانت عليه (ماعدا الرقم اللي
       // اتغيّر) + الرقم الجديد. غير كده شغله في الشاشة كان بيضيع في صمت.
@@ -2046,6 +2062,25 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       final String bank = (account['bank_name'] ?? '').toString().trim().toLowerCase();
       final String senderKey = sender.trim().toLowerCase();
       return bank.isNotEmpty && bank == senderKey;
+    }
+
+    // محفظة ليها رقم مسجّل: الرقم الكامل هو الهوية، ومابيتطابقش بآخر أربع.
+    // آخر أربع أرقام مش هوية — محفظتين مختلفتين ممكن يتقفلوا على نفس الأربع.
+    final Set<String> messageNumbers = walletNumberKeysIn(
+            '${parsed.normalizedRawSms}')
+        .where(isEgyptianMobileKey)
+        .toSet();
+    if (messageNumbers.isNotEmpty) {
+      final List<Map<String, Object?>> byNumber = open.where((a) {
+        if (a['account_type'] != 'wallet') return false;
+        final String key = walletNumberKey('${a['wallet_number'] ?? ''}');
+        return key.length >= 8 && messageNumbers.contains(key);
+      }).where(sameBank).toList();
+      // الرقم الكامل بيغلب أي ذيل، حتى لو حسابين بنفس آخر أربع.
+      if (byNumber.isNotEmpty) return byNumber;
+      // الرقم اللي في الرسالة مش بتاع أي حساب: مابنقفلش الرسالة عليه،
+      // وبنكمّل بالذيل والبنك زي الأول. رسايل المحافظ بتحمل رقم الطرف التاني
+      // (اللي حوّل أو اللي اتحوّل له) بشكل عادي، والرقم ده مش هوية حسابنا.
     }
 
     if (parsed.last4Digits != null) {
@@ -8729,6 +8764,11 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? ''
             : (account['credit_limit'] as num).toDouble().toStringAsFixed(2));
     final TextEditingController tailController = TextEditingController();
+    // رقم المحفظة الكامل: بيتعرض زي ما هو، وبيتعدّل من هنا. شيت الإضافة كان
+    // بيسأل عنه وبعد كده مفيش مكان تصلّحه فيه.
+    final TextEditingController walletNumberController =
+        TextEditingController(text: '${account['wallet_number'] ?? ''}');
+    final bool isWallet = '${account['account_type'] ?? ''}' == 'wallet';
     final List<String> writings = <String>[
       ...await DatabaseService.instance.accountWritings(accountId),
     ];
@@ -8788,6 +8828,24 @@ class _DashboardScreenState extends State<DashboardScreen>
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  if (isWallet) ...<Widget>[
+                    const SizedBox(height: 8),
+                    // العنوان بيقول الرقم كامل، والسطر اللي تحته بيفرّق بينه
+                    // وبين خانة آخر الأربع فوقه.
+                    TextField(
+                      key: const Key('edit-account-wallet-number'),
+                      controller: walletNumberController,
+                      keyboardType: TextInputType.phone,
+                      textDirection: TextDirection.ltr,
+                      decoration: const InputDecoration(
+                        labelText: 'رقم المحفظة (الرقم كامل)',
+                        helperText:
+                            'الرقم كامل زي ما بييجي في الرسايل — بيتطابق بيه كامل، وآخر أربع أرقام فوق مش بديل عنه.',
+                        helperMaxLines: 3,
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   // الخانة دي بتخزن `accounts.balance` وبس: للكارت هي
                   // المديونية، ولغيره الرصيد. «الحد المتاح» حاجة تانية وله
@@ -8948,6 +9006,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         await DatabaseService.instance.saveAccountCreditLimit(accountId, limit);
       }
       await DatabaseService.instance.saveAccountWritings(accountId, writings);
+      if (isWallet) {
+        await DatabaseService.instance
+            .saveAccountWalletNumber(accountId, walletNumberController.text);
+      }
       // عدد الرسايل اللي كانت الكتابات المشالة بتطابقها — بيتقال، مابيتشالش.
       var affected = 0;
       for (final String removed in removedWritings) {
@@ -9001,6 +9063,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       last4: newLast4,
       balance: balance,
       creditLimit: limit,
+      walletNumber:
+          isWallet ? walletNumberController.text.trim() : null,
     );
     await _refreshData();
     if (mounted) {
