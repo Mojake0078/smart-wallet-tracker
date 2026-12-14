@@ -4260,7 +4260,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     _startInboxPolling();
     _initServices();
     // شاشة «الجديد» بعد أول رسم، وبعد ما القفل يتفتح لو كان مقفول — مش فوقه.
-    widget.lock.addListener(_onLockChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) => _startWhatsNewCheck());
   }
 
@@ -4294,8 +4293,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   void _onLockChanged() {
-    if (_pendingWhatsNew.isEmpty) return;
-    _showWhatsNewWhenUnlocked();
+    // نفس اللحظة اللي القفل بيتفك فيها محتاجة حاجتين: شاشة «الجديد» اللي
+    // كانت مستنية، وسؤال إذن الرسايل اللي مابيصحّش يطلع فوق قفل.
+    if (_pendingWhatsNew.isNotEmpty) _showWhatsNewWhenUnlocked();
+    if (!widget.lock.initializing && !widget.lock.locked) {
+      unawaited(_maybeAskForSmsAccess());
+    }
   }
 
   void _showWhatsNewWhenUnlocked() {
@@ -4801,12 +4804,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     await _refreshData();
   }
 
-  /// القفل اتفتح: دي أول لحظة ينفع فيها حوار يظهر.
-  void _onLockChanged() {
-    if (widget.lock.initializing || widget.lock.locked) return;
-    unawaited(_maybeAskForSmsAccess());
-  }
-
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
@@ -4815,7 +4812,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     _homeScroll.dispose();
     _inboxEventsSubscription = null;
     _inboxPoller.close();
-    widget.lock.removeListener(_onLockChanged);
     unawaited(_connectivitySubscription?.cancel());
     _connectivitySubscription = null;
     super.dispose();
@@ -7129,14 +7125,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) setState(() => _savedSubs = saved);
   }
 
-  /// ملخص أرقام الفترة المختارة في أول صفحة التحليلات: دخل، مصروف، والصافي.
-  ///
-  /// [movements] عدد الحركات في الفترة. الصفر هنا رقم حقيقي مش حالة تحميل،
-  /// فالكارت بيقول تحت الأرقام إيه اللي جاب الصفر ده: مفيش حركات خالص، ولا
-  /// حركات كلها تحويلات بين حساباتك. من غير السطر ده الشاشة اللي ملهاش
-  /// بيانات شكلها شبه الشاشة اللي لسه بتحمّل.
-  Widget _periodSummaryCard(PeriodTotals totals, int movements) {
-
   /// تشغيل/إيقاف تذكير التجديد لاشتراك.
   ///
   /// إذن الإشعارات بيتطلب هنا — أول ما المستخدم يشغّل التذكير — مش عند فتح
@@ -7182,6 +7170,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     }
     return null;
   }
+
+  /// ملخص أرقام الفترة المختارة في أول صفحة التحليلات: دخل، مصروف، والصافي.
+  ///
+  /// [movements] عدد الحركات في الفترة. الصفر هنا رقم حقيقي مش حالة تحميل،
+  /// فالكارت بيقول تحت الأرقام إيه اللي جاب الصفر ده: مفيش حركات خالص، ولا
+  /// حركات كلها تحويلات بين حساباتك. من غير السطر ده الشاشة اللي ملهاش
+  /// بيانات شكلها شبه الشاشة اللي لسه بتحمّل.
+  Widget _periodSummaryCard(PeriodTotals totals, int movements) {
+
     // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
     // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
     // الرقم.
