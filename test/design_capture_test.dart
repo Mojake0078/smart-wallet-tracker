@@ -129,7 +129,7 @@ void main() {
     debugPrint('CAPTURE_TEXT_WALLET >>> ${_texts(tester).join(' || ')}');
     await _expectGoldenIfAvailable(tester, 'shots/02-analytics-dark.png');
 
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await _settle(tester);
     await _expectGoldenIfAvailable(tester, 'shots/03-analytics-light.png');
 

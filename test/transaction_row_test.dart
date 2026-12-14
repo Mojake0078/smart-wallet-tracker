@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/app_icons.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -165,6 +166,6 @@ void main() {
         reason: 'الكود النصي مش المفروض يظهر بعد ما اللوجو وصل');
 
     // ٨. السحب بقى على أيقونة تصنيفه، مش «أخرى».
-    expect(find.byIcon(Icons.atm), findsOneWidget);
+    expect(find.byIcon(AppIcons.coins), findsOneWidget);
   });
 }

@@ -174,7 +174,7 @@ void main() {
     await _shot(tester, 'shots/analytics-02-merchants-dark.png');
 
     // فاتح.
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await _settle(tester, frames: 12);
     _expectPageHasData();
     await _shot(tester, 'shots/analytics-03-light.png');

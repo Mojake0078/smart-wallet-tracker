@@ -96,7 +96,7 @@ void main() {
     await _settle(tester, frames: 10);
     await tester.tap(find.text('الإعدادات').last);
     await _settle(tester, frames: 3);
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await _settle(tester, frames: 8);
     await _scrollToBottom(tester);
     await captureShot(tester, 'shots/settings-bottom-light.png');

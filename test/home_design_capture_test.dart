@@ -118,7 +118,7 @@ void main() {
     await _shot(tester, 'shots/$prefix-dark.png');
 
     // بدّل للفاتح من زرار الثيم في الشريط العلوي.
-    await tester.tap(find.byIcon(Icons.light_mode).first);
+    await tester.tap(find.byTooltip('تبديل الوضع الليلي والنهاري').first);
     await _settle(tester, frames: 12);
     await _shot(tester, 'shots/$prefix-light.png');
   });
