@@ -18,11 +18,12 @@ void main() {
       expect(bankEntryFor('Vodafone Cash')?.number, 101);
       expect(kBankLogos[101]?.assetLight, 'assets/logos/vodafone.com.eg-on-light.png');
       expect(kBankLogos[101]?.assetDark, 'assets/logos/vodafone.com.eg-on-dark.png');
-      // اللوك-أب عريض (٢.٦:١) فبياخد بلاطة ٧٢×٣٦.
+      // السجل لسه بيقول عريضة، والمقاس في الشيت بيفضل ٦٨×٣٤.
       expect(kBankLogos[101]?.wideMark, isTrue);
-      // حبره أبيض على شفاف، فبلاطته غامقة ثابتة مش فاتحة.
+      // الملف الجديد مربع بخلفية بيضا من نفسه، فمش محتاج بلاطة غامقة:
+      // البلاطة الافتراضية بتقراه في الثيمين.
       expect(kBankLogos[101]?.lightPlate, isFalse);
-      expect(kBankLogos[101]?.darkPlate, isTrue);
+      expect(kBankLogos[101]?.darkPlate, isFalse);
     });
 
     test('a full name wins at any length', () {
