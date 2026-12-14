@@ -1,0 +1,76 @@
+[
+ {
+  "slug": "adcb.com.eg",
+  "kind": "bank",
+  "number": 26,
+  "name_ar": "بنك أبوظبي التجاري - مصر",
+  "source": "adcb.com.eg.png",
+  "source_url": "https://www.adcb.com.eg/wp-content/uploads/2020/08/cropped-logo-270x270.png",
+  "fetched": "2026-12-14",
+  "note": "رمز البنك فقط (نجمة ADCB) من موقعه الرسمي — الموقع بيحط الاسم كنص جنبها"
+ },
+ {
+  "slug": "souhoola.com",
+  "kind": "provider",
+  "name_ar": "سهولة",
+  "name_en": "Souhoola",
+  "source": "souhoola.com.svg",
+  "source_dark": "souhoola.com-white.svg",
+  "source_url": "https://www.souhoola.com/assets/img/Souhoola/logo.svg (ونسخة logo_white.svg)",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "halan.com",
+  "kind": "provider",
+  "name_ar": "حالًا",
+  "name_en": "Halan",
+  "source": "halan.com.svg",
+  "source_url": "https://halan.com/wp-content/themes/halan/app/images/Full-logo-black-version.svg",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "sympl.ai",
+  "kind": "provider",
+  "name_ar": "سيمبل",
+  "name_en": "Sympl",
+  "source": "sympl.ai.png",
+  "source_url": "https://sympl.ai/tute51gncouk/basic/uploads/2021/10/logo2.png",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "contact.eg",
+  "kind": "provider",
+  "name_ar": "كونتكت",
+  "name_en": "Contact",
+  "source": "contact.eg.png",
+  "source_url": "https://contact-app-prod.s3.us-east-2.amazonaws.com/contact.eg/logo-ar.png",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "khazna.app",
+  "kind": "provider",
+  "name_ar": "خزنة",
+  "name_en": "Khazna",
+  "source": "khazna.app.png",
+  "source_url": "https://khazna.app/logo.png",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "tabby.ai",
+  "kind": "provider",
+  "name_ar": "تابي",
+  "name_en": "Tabby",
+  "source": "tabby.ai.svg",
+  "source_url": "https://tabby.ai/ (SVG العلامة المضمّن في الصفحة)",
+  "fetched": "2026-12-14"
+ },
+ {
+  "slug": "fawry.com",
+  "kind": "wallet",
+  "number": 108,
+  "name_ar": "فوري",
+  "source": "fawry.com.png",
+  "source_url": "https://www.fawry.com/wp-content/uploads/2023/05/fawry-Logo.png",
+  "fetched": "2026-12-14"
+ }
+]
