@@ -17,7 +17,7 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     final Database raw = await db.database;
-    expect(await raw.getVersion(), 16);
+    expect(await raw.getVersion(), 17);
 
     Future<int> add(String bank, String type, String last4,
         {String? wallet}) async {
