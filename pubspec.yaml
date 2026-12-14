@@ -27,6 +27,12 @@ dependencies:
   # رقم الإصدار اللي التطبيق بيعرضه بيتقري من الحزمة نفسها (نفس
   # versionName في المانيفست)، مش من ثابت في الكود بيفضل قديم.
   package_info_plus: ^8.0.0
+  # تنبيه قبل تجديد الاشتراك: إشعار محلي من غير سيرفر ولا إنترنت، مجاني
+  # (رخصة BSD-3). الجدولة بتوقيت الجدار، فمحتاج timezone + flutter_timezone
+  # عشان تحويل التوقيت الصيفي في مصر مايبوّظش ساعة التنبيه.
+  flutter_local_notifications: ^17.2.4
+  timezone: ^0.9.4
+  flutter_timezone: ^3.0.1
 
 dev_dependencies:
   flutter_test:

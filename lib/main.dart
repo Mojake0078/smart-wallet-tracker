@@ -57,8 +57,11 @@ import 'analytics_range.dart';
 import 'month_compare.dart';
 import 'period_selector.dart';
 import 'spending.dart';
+import 'subscription_link.dart';
 import 'subscriptions.dart';
 import 'subscriptions_page.dart';
+import 'renewal_notifications.dart';
+import 'renewal_reminders.dart';
 import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
@@ -601,6 +604,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         // ميزانيات التصنيفات والاشتراكات المثبتة.
         await createBudgetsAndSubscriptions(db);
         await createInstalmentTables(db);
+        await createSubscriptionCharges(db);
+        await addSubscriptionReminderColumns(db);
 
         await db.execute('''
           CREATE TABLE transactions (
@@ -713,6 +718,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           // الصفوف القديمة، وNULL معناها «لسه مش متسجل» مش صفر.
           await addCardAndRateColumns(db);
         }
+        if (oldVersion < 16) {
+          // إضافة بس: جدول خصومات الاشتراكات، وعمودين للتذكير على
+          // الاشتراكات. الاشتراكات القديمة بتفتح بتذكير مقفول، فمحدش بيفاجأ
+          // بتنبهات هو ماطلبهاش.
+          await createSubscriptionCharges(db);
+          await addSubscriptionReminderColumns(db);
+        }
       },
   );
 
@@ -770,6 +782,52 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       'financed_amount REAL',
       'rate_percent REAL',
     ]);
+  }
+
+  /// خصومات الاشتراكات: صف لكل خصم اتطابق مع اشتراك مثبّت.
+  ///
+  /// `transaction_id` فريد، وده اللي بيمنع الخصم الواحد يتحسب مرتين: الرسالة
+  /// لو وصلت تاني بتترفض «مكررة» قبل ما توصل هنا، ولو وصلت لأي سبب تاني
+  /// القيد الفريد بيرفض الصف التاني. والربط بيتم جوّا نفس المعاملة اللي
+  /// بتسجل الخصم، فمستحيل يبقى فيه خصم من غير معاملة أو العكس.
+  static Future<void> createSubscriptionCharges(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS subscription_charges (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        subscription_id INTEGER NOT NULL,
+        transaction_id INTEGER NOT NULL UNIQUE,
+        amount REAL NOT NULL,
+        expected_amount REAL NOT NULL,
+        status TEXT NOT NULL,
+        charged_at TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE INDEX IF NOT EXISTS subscription_charges_sub
+      ON subscription_charges(subscription_id, charged_at)
+    ''');
+  }
+
+  /// عمودين التذكير على الاشتراكات، بحراسة نفس جدول الاشتراكات (قاعدة قديمة
+  /// جداً مش فيها الجدول ده أصلاً، والـALTER عليها كان بيفشل الفتح كله).
+  static Future<void> addSubscriptionReminderColumns(DatabaseExecutor db) async {
+    final List<Map<String, Object?>> tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscriptions'");
+    if (tables.isEmpty) return;
+    final List<Map<String, Object?>> columns =
+        await db.rawQuery('PRAGMA table_info(subscriptions)');
+    final Set<String> present = <String>{
+      for (final Map<String, Object?> row in columns) '${row['name']}',
+    };
+    for (final String column in <String>[
+      'reminder_enabled INTEGER NOT NULL DEFAULT 0',
+      'reminder_days_before INTEGER NOT NULL DEFAULT 2',
+    ]) {
+      final String name = column.split(' ').first;
+      if (present.contains(name)) continue;
+      await db.execute('ALTER TABLE subscriptions ADD COLUMN $column');
+    }
   }
 
   /// ميزانية شهرية لكل تصنيف، والاشتراكات اللي المستخدم ثبّتها أو رفضها.
@@ -1810,6 +1868,12 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         [accountId],
       );
       final count = (rows.first['c'] as int?) ?? 0;
+      // خصم الاشتراك معاملة: لو المعاملة اتحذفت، الربط بتاعها يروح معاها.
+      await txn.rawDelete(
+        'DELETE FROM subscription_charges WHERE transaction_id IN '
+        '(SELECT id FROM transactions WHERE account_id = ?)',
+        <Object?>[accountId],
+      );
       await txn.delete('transactions',
           where: 'account_id = ?', whereArgs: [accountId]);
       await txn.delete('accounts', where: 'id = ?', whereArgs: [accountId]);
@@ -2048,6 +2112,18 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           'ever_linked': matchedAccount == null ? 0 : 1,
         });
       }
+
+      // خصم اشتراك مثبّت: بيتربط بالاشتراك جوّا نفس المعاملة اللي اتسجل فيها،
+      // ومابيتمسحش ولا بيتمدّد تاريخه لو مفيش تطابق. الحاجة اللي بتتغيّر هي
+      // تاريخ الخصم الجاي بس، وبيتقدّم للأمام.
+      await _linkSubscriptionCharge(txn, txId, <String, dynamic>{
+        'id': txId,
+        'title': parsed.merchant,
+        'type': parsed.type,
+        'amount': parsed.amount,
+        'received_at': eventTime.toIso8601String(),
+        'raw_sms': parsed.normalizedRawSms,
+      });
 
       // Only the explicit historical inbox-sync path skips balance mutation.
       // A delayed live SMS must still be applied; event age alone cannot tell
@@ -2858,22 +2934,214 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return db.query('subscriptions', orderBy: 'next_due_at');
   }
 
-  /// تثبيت اقتراح: بيكتب الاشتراك بس، ومابيلمسش أي معاملة.
+  /// تثبيت اقتراح: بيكتب الاشتراك، وبيضيف عليه الخصومات اللي في السجل اللي
+  /// بتخصه، ومابيلمسش أي معاملة.
+  ///
+  /// التحديث على الصف الموجود مش `REPLACE`: الـREPLACE بيمسح الصف ويعيد
+  /// كتابته برقم جديد، وده كان هيقطع ربط الخصومات اللي اتسجلت قبل كده.
   Future<void> saveSubscription(SubscriptionSuggestion suggestion) async {
     final db = await database;
-    await db.insert(
-      'subscriptions',
-      <String, Object?>{
-        'merchant_key': suggestion.merchantKey,
+    final int subscriptionId = await db.transaction<int>((txn) async {
+      final List<Map<String, Object?>> existing = await txn.query('subscriptions',
+          columns: <String>['id', 'next_due_at'],
+          where: 'merchant_key = ?',
+          whereArgs: <Object?>[suggestion.merchantKey],
+          limit: 1);
+      final Map<String, Object?> values = <String, Object?>{
         'label': suggestion.label,
         'amount': suggestion.amount,
         'cadence_days':
             suggestion.nextExpectedAt.difference(suggestion.lastChargedAt).inDays,
-        'next_due_at': suggestion.nextExpectedAt.toIso8601String(),
+      };
+      // التاريخ بيتقدّم للأمام بس: إعادة تثبيت اشتراك قد اقتراحه ما بترجّعش
+      // تاريخه لورا.
+      final DateTime? stored = existing.isEmpty
+          ? null
+          : DateTime.tryParse('${existing.first['next_due_at'] ?? ''}');
+      if (stored == null || suggestion.nextExpectedAt.isAfter(stored)) {
+        values['next_due_at'] = suggestion.nextExpectedAt.toIso8601String();
+      }
+      if (existing.isNotEmpty) {
+        final int id = (existing.first['id'] as num).toInt();
+        await txn.update('subscriptions', values,
+            where: 'id = ?', whereArgs: <Object?>[id]);
+        return id;
+      }
+      return txn.insert('subscriptions', <String, Object?>{
+        ...values,
+        'merchant_key': suggestion.merchantKey,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+    });
+    await _linkExistingCharges(subscriptionId);
+  }
+
+  /// بيربط خصم واحد باشتراك، وبيرجّع رقم صف الخصم.
+  ///
+  /// `null` معناها مفيش تطابق، أو الخصم مربوط قبل كده (القيد الفريد رفض الصف).
+  Future<int?> _linkSubscriptionCharge(
+    Transaction txn,
+    int transactionId,
+    Map<String, dynamic> transaction,
+  ) async {
+    final List<Map<String, Object?>> rows = await txn.query('subscriptions');
+    final SubscriptionChargeMatch? match = matchChargeToSubscription(
+      transaction,
+      <Map<String, dynamic>>[
+        for (final Map<String, Object?> row in rows) Map<String, dynamic>.from(row),
+      ],
+    );
+    if (match == null) return null;
+    return _recordSubscriptionCharge(txn, transactionId, transaction, match);
+  }
+
+  /// بيكتب صف الخصم ويمدّ «الجاي» للأمام، وكل ده جوّا معاملة القاعدة اللي
+  /// المستدعي فاتحها.
+  Future<int?> _recordSubscriptionCharge(
+    Transaction txn,
+    int transactionId,
+    Map<String, dynamic> transaction,
+    SubscriptionChargeMatch match,
+  ) async {
+    final DateTime? chargedAt =
+        DateTime.tryParse('${transaction['received_at'] ?? ''}');
+    if (chargedAt == null) return null;
+    final int id = await txn.insert(
+      'subscription_charges',
+      <String, Object?>{
+        'subscription_id': match.subscriptionId,
+        'transaction_id': transactionId,
+        'amount': match.actualAmount,
+        'expected_amount': match.expectedAmount,
+        'status': match.amountChanged ? 'amount_changed' : 'matched',
+        'charged_at': chargedAt.toIso8601String(),
         'created_at': DateTime.now().toIso8601String(),
       },
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      conflictAlgorithm: ConflictAlgorithm.ignore,
     );
+    if (id == 0) return null;
+    final DateTime? advanced = advancedNextDue(
+      current: match.currentNextDue,
+      chargedAt: chargedAt,
+      cadenceDays: match.cadenceDays,
+    );
+    if (advanced != null) {
+      await txn.update('subscriptions', <String, Object?>{'next_due_at': advanced.toIso8601String()},
+          where: 'id = ?', whereArgs: <Object?>[match.subscriptionId]);
+    }
+    return id;
+  }
+
+  /// الخصومات اللي في السجل قبل ما المستخدم يثبّت الاشتراك.
+  ///
+  /// من غيرها الشاشة بتقول «مفيش خصم متطابق» لاشتراك عنده سنة خصومات، لأن
+  /// الربط بيحصل وقت وصول الرسالة.
+  Future<int> _linkExistingCharges(int subscriptionId) async {
+    final db = await database;
+    return db.transaction<int>((txn) async {
+      final List<Map<String, Object?>> rows = await txn.query('subscriptions',
+          where: 'id = ?', whereArgs: <Object?>[subscriptionId], limit: 1);
+      if (rows.isEmpty) return 0;
+      final Map<String, dynamic> current = Map<String, dynamic>.from(rows.first);
+      final List<Map<String, Object?>> charges = await txn.query('transactions',
+          columns: <String>['id', 'title', 'type', 'amount', 'received_at', 'raw_sms'],
+          where: 'type = ?',
+          whereArgs: <Object?>['debit'],
+          orderBy: 'COALESCE(received_at, created_at) ASC, id ASC');
+      var linked = 0;
+      for (final Map<String, Object?> row in charges) {
+        final Map<String, dynamic> transaction = Map<String, dynamic>.from(row);
+        final SubscriptionChargeMatch? match =
+            matchChargeToSubscription(transaction, <Map<String, dynamic>>[current]);
+        if (match == null) continue;
+        final int? id = await _recordSubscriptionCharge(
+            txn, (row['id'] as num).toInt(), transaction, match);
+        if (id == null) continue;
+        linked++;
+        final DateTime? chargedAt =
+            DateTime.tryParse('${transaction['received_at'] ?? ''}');
+        if (chargedAt == null) continue;
+        final DateTime? advanced = advancedNextDue(
+          current: match.currentNextDue,
+          chargedAt: chargedAt,
+          cadenceDays: match.cadenceDays,
+        );
+        if (advanced != null) {
+          current['next_due_at'] = advanced.toIso8601String();
+        }
+      }
+      return linked;
+    });
+  }
+
+  /// آخر خصم متطابق لكل اشتراك، مع عنوان المعاملة اللي جابه.
+  ///
+  /// الـJOIN مقصود: صف خصم معاملته اتحذفت مش بيتعرض ولا بيتحسب.
+  Future<Map<int, Map<String, dynamic>>> lastSubscriptionCharges() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery('''
+      SELECT c.id, c.subscription_id, c.transaction_id, c.amount,
+             c.expected_amount, c.status, c.charged_at, t.title AS title
+      FROM subscription_charges c
+      JOIN transactions t ON t.id = c.transaction_id
+      ORDER BY c.charged_at DESC, c.id DESC
+    ''');
+    final Map<int, Map<String, dynamic>> out = <int, Map<String, dynamic>>{};
+    for (final Map<String, Object?> row in rows) {
+      final int id = (row['subscription_id'] as num).toInt();
+      out.putIfAbsent(id, () => Map<String, dynamic>.from(row));
+    }
+    return out;
+  }
+
+  /// «مش خصم الاشتراك»: بيمسح الربط، وبيعيد حساب تاريخ الخصم الجاي من
+  /// الخصومات الباقية — «الجاي» اللي كان اتحسب من الخصم ده مايفضلش واقف عليه.
+  Future<void> unlinkSubscriptionCharge(int chargeId) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final List<Map<String, Object?>> rows = await txn.query('subscription_charges',
+          where: 'id = ?', whereArgs: <Object?>[chargeId], limit: 1);
+      if (rows.isEmpty) return;
+      final int subscriptionId = (rows.first['subscription_id'] as num).toInt();
+      await txn.delete('subscription_charges',
+          where: 'id = ?', whereArgs: <Object?>[chargeId]);
+      final List<Map<String, Object?>> rest = await txn.query('subscription_charges',
+          columns: <String>['charged_at'],
+          where: 'subscription_id = ?',
+          whereArgs: <Object?>[subscriptionId],
+          orderBy: 'charged_at DESC',
+          limit: 1);
+      if (rest.isEmpty) return;
+      final DateTime? last = DateTime.tryParse('${rest.first['charged_at'] ?? ''}');
+      if (last == null) return;
+      final List<Map<String, Object?>> subs = await txn.query('subscriptions',
+          columns: <String>['cadence_days'],
+          where: 'id = ?',
+          whereArgs: <Object?>[subscriptionId],
+          limit: 1);
+      final int cadence = subs.isEmpty
+          ? 30
+          : (subs.first['cadence_days'] as num?)?.toInt() ?? 30;
+      await txn.update(
+          'subscriptions',
+          <String, Object?>{
+            'next_due_at': last.add(Duration(days: cadence > 0 ? cadence : 30)).toIso8601String(),
+          },
+          where: 'id = ?',
+          whereArgs: <Object?>[subscriptionId]);
+    });
+  }
+
+  /// تشغيل/إيقاف تذكير التجديد، وتغيير عدد الأيام اللي قبله.
+  Future<void> setSubscriptionReminder(int id, {bool? enabled, int? daysBefore}) async {
+    final db = await database;
+    final Map<String, Object?> values = <String, Object?>{
+      if (enabled != null) 'reminder_enabled': enabled ? 1 : 0,
+      if (daysBefore != null) 'reminder_days_before': daysBefore,
+    };
+    if (values.isEmpty) return;
+    await db.update('subscriptions', values,
+        where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
   /// «مش اشتراك»: بيتخزن المفتاح فمابيرجعش تاني، ومفيش اشتراك بيتحذف لو
@@ -2890,9 +3158,14 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     );
   }
 
+  /// حذف اشتراك مثبّت، ومعاه خصوماته المربوطة. تنبيهه بيتلغي عند المستدعي.
   Future<void> deleteSavedSubscription(int id) async {
     final db = await database;
-    await db.delete('subscriptions', where: 'id = ?', whereArgs: <Object?>[id]);
+    await db.transaction((txn) async {
+      await txn.delete('subscription_charges',
+          where: 'subscription_id = ?', whereArgs: <Object?>[id]);
+      await txn.delete('subscriptions', where: 'id = ?', whereArgs: <Object?>[id]);
+    });
   }
 
   Future<String> exportBackupJson() async {
@@ -3017,6 +3290,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   Future<void> clearAllForTesting() async {
     final db = await database;
+    await db.delete('subscription_charges');
     await db.delete('transactions');
     await db.delete('accounts');
     // المسح ده من جوه التطبيق: الجهاز متثبت من زمان والمستخدم بيمسح دلوقتي.
@@ -4037,6 +4311,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     await _loadSmsAccess();
     await _catchUpInboxOnStartup();
     await _refreshData();
+    unawaited(_reconcileSubscriptionReminders());
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
       await _refreshData();
@@ -4248,6 +4523,22 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
       ),
     );
+  }
+
+  /// مطابقة تنبيهات التجديد مع الاشتراكات المحفوظة عند فتح التطبيق.
+  ///
+  /// الجدولة بعد إعادة التشغيل بيتولّاها النظام (ScheduledNotificationBoot
+  /// Receiver في البلجن)، والمطابقة دي هي الشبكة التانية: اشتراك اتوقف أو
+  /// اتشال والتنبيه بتاعه لسه مجدول بيتمسح هنا. فشلها مايوقفش فتح التطبيق،
+  /// والتنبيهات حاجة إضافية على السجل مش أساس.
+  Future<void> _reconcileSubscriptionReminders() async {
+    try {
+      final List<Map<String, dynamic>> subs =
+          await DatabaseService.instance.savedSubscriptions();
+      await reconcileSubscriptionReminders(subs);
+    } catch (error) {
+      debugPrint('REMINDER_STARTUP_FAILED >>> $error');
+    }
   }
 
   /// تحميل تصنيفات المستخدم في الذاكرة عشان `categoryFor` يعرفها في كل شاشة.
@@ -6704,8 +6995,15 @@ class _DashboardScreenState extends State<DashboardScreen>
             DatabaseService.instance.recordInstalmentPayment(id),
         onSetPlanReminder: (int id, bool enabled) =>
             DatabaseService.instance.setPlanReminder(id, enabled),
-        onSetSubscriptionEnabled: (int id, bool enabled) =>
-            DatabaseService.instance.setSubscriptionEnabled(id, enabled),
+        onSetSubscriptionEnabled: (int id, bool enabled) async {
+          await DatabaseService.instance.setSubscriptionEnabled(id, enabled);
+          // الاشتراك الموقوف مايوصلهوش تنبيه، والشغّال يتظبط تنبيهه من جديد.
+          if (enabled) {
+            await _reconcileSubscriptionReminders();
+          } else {
+            await renewalNotifier.cancel(id);
+          }
+        },
         onAddPlan: (NewPlanRequest request) async {
           await DatabaseService.instance.addInstalmentPlan(
             providerName: request.providerName,
@@ -6753,13 +7051,20 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Future<void> _openSubscriptions() async {
+    final Map<int, Map<String, dynamic>> charges =
+        await DatabaseService.instance.lastSubscriptionCharges();
+    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (BuildContext ctx) => SubscriptionsPage(
         suggestions: detectSubscriptions(_analyticsTransactions,
             dismissed: _dismissedSubs),
         saved: _savedSubs,
+        lastCharges: charges,
         onConfirm: (SubscriptionSuggestion suggestion) async {
           await DatabaseService.instance.saveSubscription(suggestion);
+          final List<Map<String, dynamic>> subs =
+              await DatabaseService.instance.savedSubscriptions();
+          await reconcileSubscriptionReminders(subs);
         },
         onDismiss: (String merchantKey) async {
           await DatabaseService.instance.dismissSubscription(merchantKey);
@@ -6769,6 +7074,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         },
         onRemoveSaved: (int id) async {
           await DatabaseService.instance.deleteSavedSubscription(id);
+          // اشتراك اتشال: تنبيهه بيتلغي فوراً، مش يستنى إعادة تشغيل.
+          await renewalNotifier.cancel(id);
           if (mounted) {
             setState(() => _savedSubs = <Map<String, dynamic>>[
                   for (final Map<String, dynamic> row in _savedSubs)
@@ -6776,6 +7083,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                 ]);
           }
         },
+        onUnlinkCharge: (int subscriptionId, int chargeId) async {
+          await DatabaseService.instance.unlinkSubscriptionCharge(chargeId);
+          final List<Map<String, dynamic>> fresh =
+              await DatabaseService.instance.savedSubscriptions();
+          if (mounted) setState(() => _savedSubs = fresh);
+          // الصف الجديد بيرجع للصفحة عشان سطر «الجاي» يتصلّح مكانه.
+          return _subscriptionRow(fresh, subscriptionId);
+        },
+        onSetReminder: _setSubscriptionReminder,
+        onSetReminderDays: _setSubscriptionReminderDays,
+        onOpenNotificationSettings: openAppSettings,
       ),
     ));
     if (!mounted) return;
@@ -6791,6 +7109,52 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// حركات كلها تحويلات بين حساباتك. من غير السطر ده الشاشة اللي ملهاش
   /// بيانات شكلها شبه الشاشة اللي لسه بتحمّل.
   Widget _periodSummaryCard(PeriodTotals totals, int movements) {
+
+  /// تشغيل/إيقاف تذكير التجديد لاشتراك.
+  ///
+  /// إذن الإشعارات بيتطلب هنا — أول ما المستخدم يشغّل التذكير — مش عند فتح
+  /// التطبيق. والنتيجة بترجع للصفحة عشان تقول للمستخدم إيه اللي حصل بالظبط.
+  Future<ReminderToggleResult> _setSubscriptionReminder(int id, bool enabled) async {
+    try {
+      final List<Map<String, dynamic>> subs =
+          await DatabaseService.instance.savedSubscriptions();
+      final Map<String, dynamic>? row = _subscriptionRow(subs, id);
+      if (row == null) return ReminderToggleResult.failed;
+      if (!enabled) {
+        await DatabaseService.instance.setSubscriptionReminder(id, enabled: false);
+        await renewalNotifier.cancel(id);
+        return ReminderToggleResult.disabled;
+      }
+      final ReminderToggleResult result = await enableSubscriptionReminder(
+        subscriptionId: id,
+        label: '${row['label'] ?? ''}',
+        amount: (row['amount'] as num?)?.toDouble() ?? 0,
+        dueAt: DateTime.tryParse('${row['next_due_at'] ?? ''}'),
+        daysBefore: reminderDaysOf(row),
+      );
+      if (result == ReminderToggleResult.granted ||
+          result == ReminderToggleResult.grantedNothingToSchedule) {
+        await DatabaseService.instance.setSubscriptionReminder(id, enabled: true);
+      }
+      return result;
+    } catch (error) {
+      debugPrint('REMINDER_TOGGLE_FAILED >>> $error');
+      return ReminderToggleResult.failed;
+    }
+  }
+
+  Future<void> _setSubscriptionReminderDays(int id, int days) async {
+    await DatabaseService.instance.setSubscriptionReminder(id, daysBefore: days);
+    await _reconcileSubscriptionReminders();
+  }
+
+  static Map<String, dynamic>? _subscriptionRow(
+      List<Map<String, dynamic>> rows, int id) {
+    for (final Map<String, dynamic> row in rows) {
+      if ((row['id'] as num?)?.toInt() == id) return row;
+    }
+    return null;
+  }
     // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
     // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
     // الرقم.

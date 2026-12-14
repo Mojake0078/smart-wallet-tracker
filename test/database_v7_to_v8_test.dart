@@ -129,6 +129,15 @@ void main() {
     final Database upgraded = await svc.database;
     expect(await upgraded.getVersion(), 16);
 
+    // جدول خصومات الاشتراكات وعمودين التذكير بيتولدوا في الترقية كمان، مش
+    // في التثبيت الجديد بس.
+    final List<Map<String, Object?>> chargeTable = await upgraded.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscription_charges'");
+    expect(chargeTable, hasLength(1));
+    final List<String> subscriptionColumns = columnsOf(
+        await upgraded.rawQuery('PRAGMA table_info(subscriptions)'));
+    expect(subscriptionColumns, containsAll(<String>['reminder_enabled', 'reminder_days_before']));
+
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
     final List<Map<String, dynamic>> txsAfter = await svc.getTransactions();
