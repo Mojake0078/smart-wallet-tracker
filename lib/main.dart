@@ -13,6 +13,7 @@ import 'account_types.dart';
 import 'account_variants.dart';
 import 'account_sync.dart';
 import 'account_sync_dialog.dart';
+import 'account_delete_dialog.dart';
 import 'analytics_breakdown.dart';
 import 'analytics_tools.dart';
 import 'app_colors.dart';
@@ -1960,8 +1961,18 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return (rows.first['c'] as int?) ?? 0;
   }
 
-  /// بتحذف الحساب وكل معاملاته في معاملة ذرية واحدة: يا الاتنين يتحذفوا، يا
-  /// ولا حاجة. وبترجّع عدد المعاملات اللي اتحذفت.
+  /// بتحذف الحساب **بس**. رسايله المحفوظة (معاملاته) مابتتمسحش: بتفصل عنه
+  /// وبتبقى «من غير حساب»، وبتفضل داخلة في مجاميع الصرف والدخل زي ما هي.
+  ///
+  /// ده قرار المستخدم: الرسالة مش ملك الحساب، وضياعها مع الحساب كان بيخلي
+  /// حساب جديد بنفس البنك والرقم مايلاقيش حاجة يزامنها. الرسايل بتفضل، وأي
+  /// حساب جديد يطابقها بيلاقيها في أول مزامنة.
+  ///
+  /// العلامتين اللي بيمنعوا المزامنة من إنها تعرض الصف تاني بيتشالوا كمان:
+  /// الصف مابقاش على حساب، والاختيار القديم كان لحساب مش موجود، وكان هيخلّي
+  /// المزامنة تسيبه للأبد وتسكت.
+  ///
+  /// وبترجّع عدد المعاملات اللي اتفصلت عن الحساب.
   Future<int> deleteAccountCascade(int accountId) async {
     final db = await database;
     return db.transaction<int>((txn) async {
@@ -1970,14 +1981,16 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         [accountId],
       );
       final count = (rows.first['c'] as int?) ?? 0;
-      // خصم الاشتراك معاملة: لو المعاملة اتحذفت، الربط بتاعها يروح معاها.
-      await txn.rawDelete(
-        'DELETE FROM subscription_charges WHERE transaction_id IN '
-        '(SELECT id FROM transactions WHERE account_id = ?)',
-        <Object?>[accountId],
+      await txn.update(
+        'transactions',
+        <String, Object?>{
+          'account_id': null,
+          'manual_account_choice': 0,
+          'sync_balance_excluded': 0,
+        },
+        where: 'account_id = ?',
+        whereArgs: <Object?>[accountId],
       );
-      await txn.delete('transactions',
-          where: 'account_id = ?', whereArgs: [accountId]);
       await txn.delete('accounts', where: 'id = ?', whereArgs: [accountId]);
       return count;
     });
@@ -7859,7 +7872,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  /// تأكيد حذف حساب: بيقول للمستخدم عدد المعاملات اللي هتتحذف معاه قبل ما يوافق.
+  /// تأكيد حذف حساب: بيقول للمستخدم إيه اللي بيروح وإيه اللي بيفضل قبل ما يوافق.
+  ///
+  /// الرسايل مابتتمسحش مع الحساب — بتفصل عنه وتبقى «من غير حساب» وبتفضل في
+  /// المجاميع — فالجملة لازم تقول ده، وإلا المستخدم يتفاجئ بمصروف فضل بعد ما
+  /// مسح الحساب.
   Future<void> _confirmDeleteAccount(Map<String, dynamic> account) async {
     final int accountId = account['id'] as int;
     final int linked =
@@ -7867,35 +7884,23 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (!mounted) return;
     final bool? confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: const Text('حذف الحساب'),
-          content: Text(
-            'هيتحذف «${account['bank_name']} — ***${account['last4']}» '
-            'ومعاه $linked معاملة مرتبطة بيه.\n\n'
-            'الحذف نهائي ومش ممكن الرجوع فيه.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('إلغاء'),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('حذف'),
-            ),
-          ],
-        ),
+      builder: (_) => AccountDeleteDialog(
+        bankName: account['bank_name'] as String,
+        last4: account['last4'] as String,
+        transactionCount: linked,
       ),
     );
     if (confirmed != true) return;
-    final int deleted =
+    final int detached =
         await DatabaseService.instance.deleteAccountCascade(accountId);
     await _refreshData();
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('اتحذف الحساب و$deleted معاملة مرتبطة بيه.')),
+        SnackBar(
+            content: Text(detached == 0
+                ? 'اتحذف الحساب.'
+                : 'اتحذف الحساب. $detached معاملة بقت من غير حساب '
+                    'ولسه محسوبة في المجاميع.')),
       );
     }
   }
