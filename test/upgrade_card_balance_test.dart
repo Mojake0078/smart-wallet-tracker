@@ -239,27 +239,41 @@ void main() {
     expect(find.text('المستحق على الكارت'), findsNothing);
     expect(find.text('12,000.00 ج.م'), findsOneWidget);
     expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
+  });
 
-    // أول ما الحد يتسجل: المديونية = الحد − المتاح، والعلامة بتتشال.
-    final int cardId = card['id'] as int;
-    await tester
-        .runAsync(() => svc.saveAccountCreditLimit(cardId, 20000));
+  testWidgets('أول ما الحد يتسجل: الرقم بيتحول لمديونية والشاشة بتسميه باسمه الجديد',
+      (WidgetTester tester) async {
+    await _buildV15File(tester, dbPath, <Map<String, Object?>>[
+      <String, Object?>{
+        'bank_name': 'CIB',
+        'account_type': 'credit_card',
+        'last4': '6520',
+        'balance': 12000,
+      },
+    ]);
+
+    final app.DatabaseService svc = app.DatabaseService.instance;
+    final List<Map<String, dynamic>> accounts =
+        (await tester.runAsync(() async {
+      final Database upgraded = await svc.database;
+      expect(await upgraded.getVersion(), 18);
+      return svc.getAccounts();
+    }))!;
+    final int cardId = _byLast4(accounts, '6520')['id'] as int;
+
+    // تسجيل الحد هو اللي بيحوّل الرقم: المديونية = 20,000 − 12,000.
+    await tester.runAsync(() => svc.saveAccountCreditLimit(cardId, 20000));
     final Map<String, dynamic> converted =
         _byLast4((await tester.runAsync(() => svc.getAccounts()))!, '6520');
     expect(_balance(converted), 8000.0, reason: '20,000 − 12,000');
     expect(converted['legacy_available'], 0);
     expect(needsCreditLimit(converted), isFalse);
 
-    await tester.pumpWidget(const app.SmartBankTrackerApp());
-    for (var i = 0; i < 6; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
-      await tester.pump(const Duration(milliseconds: 150));
-      drainPlatformExceptions(tester);
-    }
+    await boot(tester);
     expect(find.text('المستحق على الكارت'), findsOneWidget);
     expect(find.text('الحد الائتماني المتاح'), findsNothing);
     expect(find.text('8,000.00 ج.م'), findsOneWidget);
     expect(find.text('الحد الائتماني 20,000.00 ج.م'), findsOneWidget);
+    expect(find.byKey(const Key('card-needs-limit')), findsNothing);
   });
 }
