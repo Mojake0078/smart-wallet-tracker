@@ -66,6 +66,7 @@ import 'sms_inbox.dart';
 import 'transfer_rules.dart';
 import 'unlinked_transactions.dart';
 import 'unlinked_transactions_page.dart';
+import 'whats_new.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -75,6 +76,9 @@ void main() async {
   // النسخة اللي الشاشة بتعرضها بتتقرا من الحزمة قبل أول رسم، عشان الرقم
   // اللي المستخدم بيشوفه هو نفسه اللي في المانيفست.
   await loadAppVersion();
+  // سجل التغييرات بيتقرا من CHANGELOG.md قبل أول رسم، عشان شاشة «الجديد»
+  // وسجل التغييرات يبقوا نفس النص بالظبط.
+  await loadAppChangelog();
   runApp(const SmartBankTrackerApp());
 }
 
@@ -1421,6 +1425,23 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       <String, Object?>{'key': key, 'value': value},
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  /// هل التطبيق ده اشتغل قبل كده؟ (فيه حساب أو معاملة واحدة على الأقل)
+  ///
+  /// شاشة «الجديد» بتسأل السؤال ده في حالة واحدة بس: مستخدم عنده بيانات من
+  /// نسخة قديمة، ومفيش عنده علامة «آخر نسخة اتشافت» لأن الخاصية نفسها لسه
+  /// جديدة. من غير السؤال ده، أول إصدار فيه الشاشة كان هيعدّي عليه من غير ما
+  /// يشوف حاجة، والخاصية تبان مش شغالة.
+  Future<bool> hasExistingUserData() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        'SELECT (SELECT COUNT(*) FROM accounts) + '
+        '(SELECT COUNT(*) FROM transactions) AS n');
+    if (rows.isEmpty) return false;
+    final Object? value = rows.first['n'];
+    final int count = value is int ? value : int.tryParse('$value') ?? 0;
+    return count > 0;
   }
 
   /// جدول تصنيفات المستخدم. معرّف التصنيف المخصص بيبقى `custom_<id>` عشان
@@ -3928,6 +3949,74 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
     _startInboxPolling();
     _initServices();
+    // شاشة «الجديد» بعد أول رسم، وبعد ما القفل يتفتح لو كان مقفول — مش فوقه.
+    widget.lock.addListener(_onLockChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startWhatsNewCheck());
+  }
+
+  /// شاشة «الجديد» بتتقرر مرة واحدة في عمر الفتحة دي، وبتتعرض مرة واحدة.
+  ///
+  /// القرار (قراءة النسخة المحفوظة من القاعدة) بيبدأ مع أول رسم، مش لما
+  /// القفل يتفتح: القراءة بتحصل مع باقي قراءات الفتح، والشاشة نفسها بتستنى
+  /// لحد ما التطبيق يبقى مفتوح عشان ما تطلعش فوق شاشة القفل.
+  bool _whatsNewStarted = false;
+  bool _whatsNewShown = false;
+  List<AppChange> _pendingWhatsNew = const <AppChange>[];
+
+  Future<void> _startWhatsNewCheck() async {
+    if (_whatsNewStarted || !mounted) return;
+    _whatsNewStarted = true;
+
+    bool hadPreviousInstall = false;
+    try {
+      hadPreviousInstall = await DatabaseService.instance.hasExistingUserData();
+    } catch (_) {
+      // قاعدة مقفولة: منقولش إنه مستخدم قديم من غير دليل.
+    }
+    final WhatsNewDecision decision =
+        await WhatsNewStore(DatabaseService.instance).decide(
+      currentVersion: appVersion.version,
+      hadPreviousInstall: hadPreviousInstall,
+    );
+    if (!mounted || !decision.shouldShow) return;
+    _pendingWhatsNew = decision.changes;
+    _showWhatsNewWhenUnlocked();
+  }
+
+  void _onLockChanged() {
+    if (_pendingWhatsNew.isEmpty) return;
+    _showWhatsNewWhenUnlocked();
+  }
+
+  void _showWhatsNewWhenUnlocked() {
+    if (_whatsNewShown || !mounted || _pendingWhatsNew.isEmpty) return;
+    // مقفول أو لسه بيقرا إعداداته: الشاشة محايدة، ومش معنى إن التطبيق فتح
+    // إن المستخدم شاف حاجة.
+    if (widget.lock.initializing || widget.lock.locked) return;
+    _whatsNewShown = true;
+    unawaited(showWhatsNewSheet(
+      context,
+      version: appVersion.version,
+      changes: _pendingWhatsNew,
+    ));
+  }
+
+  /// «الجديد في هذا الإصدار» من الإعدادات: نفس الشاشة، بنود النسخة الحالية،
+  /// في أي وقت — مش مرة واحدة بس.
+  void _showWhatsNewFromSettings() {
+    final List<AppChange> changes = changelogForVersion(appVersion.version);
+    if (changes.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: Text('مفيش تغييرات مكتوبة للإصدار ده في سجل التغييرات.')));
+      return;
+    }
+    unawaited(showWhatsNewSheet(
+      context,
+      version: appVersion.version,
+      changes: changes,
+    ));
   }
 
   Future<void> _initServices() async {
@@ -4399,6 +4488,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     _homeScroll.dispose();
     _inboxEventsSubscription = null;
     _inboxPoller.close();
+    widget.lock.removeListener(_onLockChanged);
     unawaited(_connectivitySubscription?.cancel());
     _connectivitySubscription = null;
     super.dispose();
@@ -6952,6 +7042,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         MaterialPageRoute<void>(builder: (_) => const CrashLogScreen()),
       ),
       onExportRawMessages: _exportRawMessages,
+      onWhatsNew: _showWhatsNewFromSettings,
     );
   }
 
