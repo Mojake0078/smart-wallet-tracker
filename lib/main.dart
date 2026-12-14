@@ -3340,6 +3340,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       if (before == 0) return 0;
       await txn.delete('transactions');
       await txn.delete('sms_review_queue');
+      // الأرصدة بترجع صفر مع الرسايل. المعاملات كلها في التطبيق جاية من
+      // رسالة (استيراد حقيقي أو تاريخي أو محاكي) — مفيش معاملة بيكتبها
+      // المستخدم بإيده من الشاشة — فمفيش صف بتاعه بيتمسح مع رسايل مش بتاعته.
+      // الحساب المقفول تاريخ مابيتصفّرش: رصيده جزء من سجله القديم ومش داخل
+      // في رصيدك الحالي أصلاً.
+      await txn.rawUpdate(
+          'UPDATE accounts SET balance = 0 WHERE closed_at IS NULL');
       await txn.insert(
         'app_meta',
         <String, Object?>{
@@ -7369,8 +7376,10 @@ class _DashboardScreenState extends State<DashboardScreen>
         title: const Text('مسح كل الرسائل'),
         content: Text(
           'هيتحذف $count رسالة محفوظة (المعاملات وقايمة الرسايل اللي المحلّل '
-          'مارضيهاش). الحذف نهائي ومفيش تراجع.\n\n'
-          'حساباتك وأرصدتك وخططك مش هتتلمس.',
+          'مارضيهاش).\n\n'
+          'وأرصدة حساباتك هترجع صفر معاهم — مش هتفضل زي ما هي.\n\n'
+          'الحذف وتصفير الأرصدة نهائيين، ومفيش تراجع. حساباتك نفسها وخططك '
+          'واشتراكاتك وميزانياتك مش هتتلمس.',
         ),
         actions: <Widget>[
           TextButton(
@@ -7404,7 +7413,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('clear-messages-result'),
         content: Text(deleted == 0
             ? 'مفيش حاجة اتحذفت.'
-            : 'اتحذف $deleted رسالة. حساباتك وأرصدتك زي ما هي.'),
+            : 'اتحذف $deleted رسالة، والأرصدة رجعت صفر.'),
       ),
     );
   }
