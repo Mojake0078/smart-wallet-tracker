@@ -13,6 +13,7 @@ import 'account_sync.dart';
 import 'account_sync_dialog.dart';
 import 'analytics_breakdown.dart';
 import 'app_colors.dart';
+import 'app_icons.dart';
 import 'app_lock.dart';
 import 'app_info.dart';
 import 'bank_directory.dart';
@@ -3488,7 +3489,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             id: 'custom_${row['id']}',
             nameAr: (row['name'] ?? '').toString(),
             nameEn: (row['name'] ?? '').toString(),
-            icon: Icons.label_outline,
+            icon: AppIcons.tag,
             color: const Color(0xFF64748B),
             parent: row['parent']?.toString(),
             matches: <String>[(row['name'] ?? '').toString()],
@@ -4624,7 +4625,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
             icon: isSyncing
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                : const Icon(Icons.sync),
+                : const Icon(AppIcons.arrowsClockwise),
             onPressed: _importOldSmsInbox,
           ),
           IconButton(
@@ -4632,7 +4633,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             iconSize: actionIconSize,
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
-            icon: const Icon(Icons.notifications_active_outlined),
+            icon: const Icon(AppIcons.bellRinging),
             onPressed: () async {
               final granted = await NotificationTrackerService.requestAccess();
               if (!mounted) return;
@@ -4648,7 +4649,7 @@ class _DashboardScreenState extends State<DashboardScreen>
             iconSize: actionIconSize,
             padding: EdgeInsets.zero,
             constraints: BoxConstraints.tightFor(width: actionSize, height: actionSize),
-            icon: Icon(widget.isDarkMode ? Icons.light_mode : Icons.dark_mode),
+            icon: Icon(widget.isDarkMode ? AppIcons.sun : AppIcons.moon),
             onPressed: widget.onToggleTheme,
           ),
         ],
@@ -4661,10 +4662,24 @@ class _DashboardScreenState extends State<DashboardScreen>
         },
         selectedItemColor: const Color(0xFF10B981),
         type: BottomNavigationBarType.fixed,
+        // أيقونة التبويب المختار بتبقى بوزن ممتلئ (Fill) والتانية Regular:
+        // الحركة دي بتقول «إنت هنا» من غير ما نغيّر اللون بس.
         items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home_filled), label: 'الرئيسية'),
-          BottomNavigationBarItem(icon: Icon(Icons.insights), label: 'التحليلات'),
-          BottomNavigationBarItem(icon: Icon(Icons.settings_outlined), label: 'الإعدادات'),
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.house),
+            activeIcon: Icon(AppIconsFill.house),
+            label: 'الرئيسية',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.chartLineUp),
+            activeIcon: Icon(AppIconsFill.chartLineUp),
+            label: 'التحليلات',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(AppIcons.gearSix),
+            activeIcon: Icon(AppIconsFill.gearSix),
+            label: 'الإعدادات',
+          ),
         ],
       ),
       body: isInitialLoading
