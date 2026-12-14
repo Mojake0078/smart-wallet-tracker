@@ -98,7 +98,7 @@ void main() {
     expect(row['account_id'], id);
   });
 
-  testWidgets('خمس أشكال للرقم بتتكتب في الشيت وبتتحفظ كاملة وذيلها آخر أربعة',
+  testWidgets('خمس أشكال للرقم بتتكتب في خانة المحفظة وبتتحفظ كاملة وذيلها آخر أربعة',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
@@ -129,23 +129,30 @@ void main() {
     for (final MapEntry<String, String> shape in shapes.entries) {
       await tester.tap(find.text('إضافة حساب أو بطاقة بنكية'));
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.byType(DropdownButtonFormField<String>));
+
+      final Finder dropdown = find.byType(DropdownButtonFormField<String>);
+      await tester.ensureVisible(dropdown);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tap(dropdown);
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('محفظة إلكترونية').last);
       await tester.pump(const Duration(milliseconds: 300));
+
       final Finder number = find.byKey(const Key('account-wallet-number'));
-      expect(number, findsOneWidget,
-          reason: 'المحفظة بتاخد الرقم، مش خانة آخر أربع');
+      expect(number, findsOneWidget, reason: 'المحفظة بتاخد الرقم كامل');
+      await tester.ensureVisible(number);
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.enterText(number, shape.key);
       await tester.pump();
       expect(find.text('هيتحفظ: ${shape.value}'), findsOneWidget,
           reason: shape.key);
+
       final Finder save = find.text('حفظ وتفعيل الربط التلقائي');
       await tester.ensureVisible(save);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(save);
       await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 800)));
       await tester.pump(const Duration(milliseconds: 200));
     }
 

@@ -107,8 +107,8 @@ void main() {
     };
     expect(after[open], 0);
     expect(after[closing], 500, reason: 'المقفول تاريخ، مابيتلمسش');
-    expect(after[card], 40000,
-        reason: 'الكارت بيخزّن الحد المتاح، وتصفيره معناه «مفيش حد متاح»');
+    expect(after[card], 0,
+        reason: 'رصيد الكارت هو اللي عليه (مديونية)، فصفر معناها مفيش مديونية');
     expect(await db.hasCashToZero(), isFalse);
   });
 
