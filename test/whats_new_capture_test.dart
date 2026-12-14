@@ -113,7 +113,7 @@ void main() {
     await tester.tap(find.byIcon(AppIcons.sun).first);
     await _settle(tester, rounds: 4);
 
-    await tester.tap(find.byIcon(Icons.settings_outlined).last);
+    await tester.tap(find.byIcon(AppIcons.gearSix).last);
     await _settle(tester, rounds: 4);
 
     // الصف تحت في آخر الإعدادات، والقايمة بتبني اللي على الشاشة بس.
