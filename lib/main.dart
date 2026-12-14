@@ -8817,7 +8817,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       height: size,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.92),
+        color: bankLogoPlateColor(bankNumberFor(bankName), dark: Theme.of(context).brightness == Brightness.dark),
         borderRadius: BorderRadius.circular(size * 0.22),
       ),
       child: BankLogoBadge(

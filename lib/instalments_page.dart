@@ -6,6 +6,8 @@
 import 'package:flutter/material.dart';
 
 import 'categories.dart';
+import 'instalment_provider_picker.dart';
+import 'instalment_providers.dart';
 import 'instalments.dart';
 import 'money_format.dart';
 
@@ -1860,19 +1862,47 @@ class _AddPlanPageState extends State<AddPlanPage> {
       builder: (BuildContext ctx) => Directionality(
         textDirection: TextDirection.rtl,
         child: SafeArea(
-          child: ListView(
-            shrinkWrap: true,
+          child: Padding(
             padding: const EdgeInsets.all(12),
-            children: <Widget>[
-              for (final String name in options)
-                ListTile(
-                  key: Key('inst-provider-$name'),
-                  title: Text(name,
-                      style: const TextStyle(
-                          fontSize: 13, color: InstTokens.text)),
-                  onTap: () => Navigator.of(ctx).pop(name),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                const Text('جهة التقسيط',
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: InstTokens.text)),
+                const SizedBox(height: 2),
+                const Text('الخطة بتتفتح باسمها، والقسط بيتسجل تحتها.',
+                    style: TextStyle(fontSize: 10, color: InstTokens.dim)),
+                const SizedBox(height: 6),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: InstProviderPicker(
+                      providers: options
+                          .map(instalmentProviderFor)
+                          .whereType<InstalmentProvider>()
+                          .toList(),
+                      selected: _provider,
+                      onPick: (InstalmentProvider p) =>
+                          Navigator.of(ctx).pop(p.nameAr),
+                    ),
+                  ),
                 ),
-            ],
+                // الأسماء اللي مش في السجل (خطة قديمة باسم حر) بتفضل متاحة.
+                for (final String name in options.where(
+                    (String n) => instalmentProviderFor(n) == null))
+                  ListTile(
+                    key: Key('inst-provider-other-$name'),
+                    dense: true,
+                    title: Text(name,
+                        style: const TextStyle(
+                            fontSize: 12, color: InstTokens.text)),
+                    onTap: () => Navigator.of(ctx).pop(name),
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -2342,18 +2372,42 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                   onTap: () => setState(() => _provider = name),
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 11, vertical: 6),
+                                        horizontal: 8, vertical: 6),
                                     decoration: BoxDecoration(
-                                      color: InstTokens.surfaceAlt,
-                                      borderRadius: BorderRadius.circular(10),
-                                      border:
-                                          Border.all(color: InstTokens.border),
+                                      color: _provider == name
+                                          ? InstTokens.green.withOpacity(0.10)
+                                          : InstTokens.surfaceAlt,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                          color: _provider == name
+                                              ? InstTokens.green
+                                                  .withOpacity(0.55)
+                                              : InstTokens.border),
                                     ),
-                                    child: Text(name,
-                                        style: const TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: InstTokens.muted)),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: <Widget>[
+                                        if (instalmentProviderFor(name)
+                                                ?.hasMark ??
+                                            false)
+                                          InstalmentMark(
+                                            provider:
+                                                instalmentProviderFor(name)!,
+                                            size: 22,
+                                          ),
+                                        if (instalmentProviderFor(name)
+                                                ?.hasMark ??
+                                            false)
+                                          const SizedBox(width: 6),
+                                        Text(name,
+                                            style: TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: _provider == name
+                                                    ? InstTokens.green
+                                                    : InstTokens.muted)),
+                                      ],
+                                    ),
                                   ),
                                 ),
                             ],
