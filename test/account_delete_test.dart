@@ -1,5 +1,5 @@
-// حذف حساب لازم ياخد معاه معاملاته هو بس، وميسيبش معاملات يتيمة ولا يمس
-// معاملات حساب تاني. الاختبار بيشتغل على قاعدة SQLite في الذاكرة عبر FFI.
+// حذف حساب بيمسح الحساب هو بس: رسايله بتفضل محفوظة ومن غير حساب، ورسايل
+// حساب تاني ماتتلمسش. الاختبار بيشتغل على قاعدة SQLite في الذاكرة عبر FFI.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -17,7 +17,7 @@ void main() {
     await db.clearAllForTesting();
   });
 
-  test('deleteAccountCascade removes the account and only its transactions',
+  test('deleteAccountCascade removes the account and only its links',
       () async {
     await db.addAccount(
         bankName: 'CIB',
@@ -49,16 +49,22 @@ void main() {
     expect(await db.countTransactionsForAccount(nbe['id'] as int), 1);
 
     final deleted = await db.deleteAccountCascade(cib['id'] as int);
-    expect(deleted, 1, reason: 'لازم يرجّع عدد المعاملات اللي اتحذفت');
+    expect(deleted, 1, reason: 'لازم يرجّع عدد المعاملات اللي اتفصلت');
 
     final remainingAccounts = await db.getAccounts();
     expect(remainingAccounts.length, 1);
     expect(remainingAccounts.single['last4'], '4512');
 
     final remainingTxs = await db.getTransactions();
-    expect(remainingTxs.length, 1,
-        reason: 'معاملة الحساب المحذوف لازم تختفي');
-    expect(remainingTxs.single['account_id'], nbe['id']);
+    expect(remainingTxs.length, 2,
+        reason: 'رسالة الحساب المحذوف بتفضل محفوظة، مش بتتمسح معاه');
+    final orphan = remainingTxs
+        .firstWhere((t) => (t['raw_sms'] as String).contains('6520'));
+    expect(orphan['account_id'], isNull,
+        reason: 'بتفصل عن الحساب وبتبقى «من غير حساب»');
+    final kept = remainingTxs
+        .firstWhere((t) => (t['raw_sms'] as String).contains('4512'));
+    expect(kept['account_id'], nbe['id']);
     expect(await db.countTransactionsForAccount(cib['id'] as int), 0);
     expect(await db.countTransactionsForAccount(nbe['id'] as int), 1);
   });
