@@ -47,9 +47,11 @@ void main() {
 
   test('the plate follows the theme, and a mark with no white version keeps a light plate',
       () {
-    // 101 (فودافون كاش) حبره أبيض: بلاطة غامقة في الثيمين.
+    // 101 (فودافون كاش) بقى الدائرة الحمرا في مربع ١٦٠×١٦٠ بخلفية بيضا من
+    // الملف نفسه، مش حبر أبيض على شفاف زي النسخة القديمة. فمفيش darkPlate:
+    // البلاطة الافتراضية (غامقة في الغامق، بيضا في الفاتح) هي اللي بتقرا.
     expect(bankLogoPlateColor(101, dark: true), const Color(0xFF16202A));
-    expect(bankLogoPlateColor(101, dark: false), const Color(0xFF16202A));
+    expect(bankLogoPlateColor(101, dark: false), const Color(0xFFFFFFFF));
     // 105 (إنستاباي) ملهوش نسخة بيضا: بلاطة فاتحة في الثيمين، والعلامة بلونها.
     expect(bankLogoPlateColor(105, dark: true), const Color(0xFFF7F7F7));
     expect(bankLogoPlateColor(105, dark: false), const Color(0xFFF7F7F7));
