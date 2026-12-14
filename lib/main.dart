@@ -728,7 +728,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           await addSubscriptionReminderColumns(db);
         }
         if (oldVersion < 18) {
-          // رصيد الكارت كان «الحد المتاح» قبل 1.7.2 وبقى «اللي عليه». الرقم
+          // رصيد الكارت كان «الحد المتاح» قبل 1.8.0 وبقى «اللي عليه». الرقم
           // نفسه بمعنى مقلوب، فبيتحوّل مرة واحدة هنا (شوف
           // convertCardBalancesToDebt). بيشتغل بعد بلوك ١٥ عشان عمود الحد
           // يكون موجود قبل ما نقراه.
@@ -782,7 +782,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         'legacy_available INTEGER NOT NULL DEFAULT 0');
   }
 
-  /// من 1.7.2 رصيد الكارت بقى اللي عليه (مديونية)، وقبل كده كان «الحد
+  /// من 1.8.0 رصيد الكارت بقى اللي عليه (مديونية)، وقبل كده كان «الحد
   /// الائتماني المتاح» اللي الرسالة بتقوله (1.7.1: `updated =
   /// parsed.newAvailableCredit`). نفس الرقم بمعنى مقلوب، والقاعدة مش بتعرف
   /// تفرّق، فالتحويل بيحصل مرة واحدة هنا.
@@ -3408,7 +3408,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     final backupMap = {
       'app': 'SmartBankTrackerEgypt',
       'version': '1.1.0',
-      // معنى `accounts.balance` للكارت: من 1.7.2 هو اللي عليه (مديونية).
+      // معنى `accounts.balance` للكارت: من 1.8.0 هو اللي عليه (مديونية).
       // الاستعادة بتقرا العلامة دي، والملف اللي مالوش العلامة بيتعامل
       // على إنه نسخة قديمة والكارت بيتحوّل زي الترقية بالظبط.
       'card_balance_model': 'debt',
@@ -3624,7 +3624,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       // من رسالة (استيراد حقيقي أو تاريخي أو محاكي) — مفيش معاملة بيكتبها
       // المستخدم بإيده من الشاشة — فمفيش صف بتاعه بيتمسح مع رسايل مش بتاعته.
       //
-      // الكارت بيتصفّر هو كمان: من 1.7.2 `balance` بتاع الكارت هو **اللي
+      // الكارت بيتصفّر هو كمان: من 1.8.0 `balance` بتاع الكارت هو **اللي
       // عليه** (مديونية)، والمتاح بيتحسب على الشاشة ومابيتخزنش. فصفر معناها
       // «مفيش مديونية» — اللي المستخدم يقصده — مش «مفيش حد متاح».
       //
