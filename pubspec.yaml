@@ -41,6 +41,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logos/
+    - assets/instalments/
     - assets/fonts/
     - assets/fonts/alexandria/OFL.txt
   fonts:
