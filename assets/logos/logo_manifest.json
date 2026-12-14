@@ -815,5 +815,100 @@
   "contrast_light_tile": 6.18,
   "contrast_dark_tile": 5.93,
   "brightened_for_dark": false
+ },
+ {
+  "slug": "vodafone.com.eg",
+  "kind": "wallet",
+  "light": "assets/logos/vodafone.com.eg-on-light.png",
+  "dark": "assets/logos/vodafone.com.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.856,
+   "max_chroma": 227,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.926,
+   "max_chroma": 104,
+   "mono": false
+  },
+  "contrast_light_tile": 3.12,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "etisalat.eg",
+  "kind": "wallet",
+  "light": "assets/logos/etisalat.eg-on-light.png",
+  "dark": "assets/logos/etisalat.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.785,
+   "max_chroma": 227,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.893,
+   "max_chroma": 106,
+   "mono": false
+  },
+  "contrast_light_tile": 3.37,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "orange.eg",
+  "kind": "wallet",
+  "light": "assets/logos/orange.eg-on-light.png",
+  "dark": "assets/logos/orange.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.301,
+   "max_chroma": 175,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.91,
+   "max_chroma": 255,
+   "mono": false
+  },
+  "contrast_light_tile": 3.01,
+  "contrast_dark_tile": 3.23,
+  "brightened_for_dark": true
+ },
+ {
+  "slug": "te.eg",
+  "kind": "wallet",
+  "light": "assets/logos/te.eg-on-light.png",
+  "dark": "assets/logos/te.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.12,
+   "max_chroma": 20,
+   "mono": true
+  },
+  "ink_dark": {
+   "mean_lum": 0.959,
+   "max_chroma": 5,
+   "mono": true
+  },
+  "contrast_light_tile": 6.18,
+  "contrast_dark_tile": 5.93,
+  "brightened_for_dark": false
+ },
+ {
+  "slug": "instapay.eg",
+  "kind": "wallet",
+  "light": "assets/logos/instapay.eg-on-light.png",
+  "dark": "assets/logos/instapay.eg-on-dark.png",
+  "ink_light": {
+   "mean_lum": 0.306,
+   "max_chroma": 255,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.686,
+   "max_chroma": 180,
+   "mono": false
+  },
+  "contrast_light_tile": 8.01,
+  "contrast_dark_tile": 4.29,
+  "brightened_for_dark": true
  }
 ]
