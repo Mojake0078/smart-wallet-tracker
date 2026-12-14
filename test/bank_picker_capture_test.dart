@@ -83,7 +83,7 @@ void main() {
       final Element ctx = tester.element(find.byType(BankPickerSheet));
       await tester.runAsync(() async {
         for (final int n in kBankLogos.keys) {
-          await precacheImage(AssetImage(kBankLogos[n]!.asset), ctx);
+          await precacheImage(AssetImage(kBankLogos[n]!.assetFor(dark: dark)), ctx);
         }
       });
       await tester.pump(const Duration(milliseconds: 200));
@@ -141,7 +141,7 @@ void main() {
       final Element ctx = tester.element(find.byType(BankPickerSheet));
       await tester.runAsync(() async {
         for (final int n in fresh) {
-          await precacheImage(AssetImage(kBankLogos[n]!.asset), ctx);
+          await precacheImage(AssetImage(kBankLogos[n]!.assetFor(dark: dark)), ctx);
         }
       });
       await tester.pump(const Duration(milliseconds: 200));
