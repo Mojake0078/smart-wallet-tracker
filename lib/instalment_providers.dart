@@ -4,11 +4,11 @@
 // (`assets/instalments/` مقابل `assets/logos/`)، ومحدش بيتطابق مع التاني.
 //
 // الاسم العربي هو اللي بيتخزن في الخطة (provider_name)، واللاتيني للعرض
-// اللاتيني. `domain` هو اللي بيسّمّي ملفي العلامة:
-//   assets/instalments/<domain>-on-light.png
-//   assets/instalments/<domain>-on-dark.png
-// والجهة اللي مالهاش علامة موثقة (`domain == ''`) بتتعرض بالاسم بس — مفيش
-// مونوجرام ومفيش علامة مخترعة.
+// اللاتيني. `domain` هو اللي بيسّمّي ملف العلامة:
+//   assets/instalments/<domain>-mark.png
+// العلامة واحدة لكل الجهات، على بلاطة بيضا واحدة في الثيمين — زي منتقي أورا.
+// الجهة اللي مالهاش علامة موثقة (`domain == ''`) بتاخد بلاطة فاضية بعلامة
+// الاستفهام مش موجودة: بنعرض الاسم في بلاطة فاضية، ومفيش مونوجرام مخترع.
 import 'package:flutter/material.dart';
 
 class InstalmentProvider {
@@ -16,7 +16,6 @@ class InstalmentProvider {
     required this.nameAr,
     required this.nameEn,
     this.domain = '',
-    this.darkMark = false,
     this.aliases = const <String>[],
   });
 
@@ -26,9 +25,6 @@ class InstalmentProvider {
   /// دومين الجهة، أو '' لما لسه مفيش علامة موثقة.
   final String domain;
 
-  /// فيه نسخة بيضا رسمية من العلامة (بتقعد على بلاطة غامقة).
-  final bool darkMark;
-
   /// أسماء بديلة بتتكتب في الخطة أو بتتقال في الكلام.
   final List<String> aliases;
 
@@ -36,11 +32,8 @@ class InstalmentProvider {
 
   bool get hasMark => domain.isNotEmpty;
 
-  String get markLight => 'assets/instalments/$domain-on-light.png';
-  String get markDark => 'assets/instalments/$domain-on-dark.png';
-
-  String markFor({required bool dark}) =>
-      dark && darkMark ? markDark : markLight;
+  /// ملف العلامة الوحيد. بلاطة واحدة بيضا في الثيمين، فالملف واحد.
+  String get mark => 'assets/instalments/$domain-mark.png';
 }
 
 /// السجل. اللي متحقّق من موقعه الرسمي بس هو اللي له `domain`.
@@ -50,13 +43,13 @@ class InstalmentProvider {
 /// Lucky) موجود بالاسم وبيفتح خطة عادي — بس من غير علامة.
 const List<InstalmentProvider> kInstalmentProviders = <InstalmentProvider>[
   InstalmentProvider(
-      nameAr: 'فاليو', darkMark: true, nameEn: 'valU', domain: 'valu.com.eg',
+      nameAr: 'فاليو', nameEn: 'valU', domain: 'valu.com.eg',
       aliases: <String>['valU', 'فاليو', 'Value']),
   InstalmentProvider(
       nameAr: 'حالًا', nameEn: 'Halan', domain: 'halan.com',
       aliases: <String>['Halan', 'حالًا', 'حالا']),
   InstalmentProvider(
-      nameAr: 'سهولة', darkMark: true, nameEn: 'Souhoola', domain: 'souhoola.com',
+      nameAr: 'سهولة', nameEn: 'Souhoola', domain: 'souhoola.com',
       aliases: <String>['Souhoola', 'سهولة', 'Souhoola Egypt']),
   InstalmentProvider(
       nameAr: 'سيمبل', nameEn: 'Sympl', domain: 'sympl.ai',
@@ -68,13 +61,20 @@ const List<InstalmentProvider> kInstalmentProviders = <InstalmentProvider>[
       nameAr: 'خزنة', nameEn: 'Khazna', domain: 'khazna.app',
       aliases: <String>['Khazna', 'خزنة']),
   InstalmentProvider(
-      nameAr: 'تابي', darkMark: true, nameEn: 'Tabby', domain: 'tabby.ai',
+      nameAr: 'تابي', nameEn: 'Tabby', domain: 'tabby.ai',
       aliases: <String>['Tabby', 'تابي']),
-  // من غير علامة موثقة لحد دلوقتي: موقعهم مش موصول من بيئة الشغل.
+  // فرصة: العلامة متقصوصة من شبكة أورا نفسها (مفيش مصدر أعلى دقة).
   InstalmentProvider(
-      nameAr: 'فرصة', nameEn: 'Forsa', aliases: <String>['Forsa', 'فرصة']),
+      nameAr: 'فرصة',
+      nameEn: 'Forsa',
+      domain: 'forsaegypt.com',
+      aliases: <String>['Forsa', 'فرصة']),
+  // Lucky: علامة من موقعها الرسمي thelucky.app.
   InstalmentProvider(
-      nameAr: 'Lucky', nameEn: 'Lucky', aliases: <String>['Lucky', 'لاكي']),
+      nameAr: 'Lucky',
+      nameEn: 'Lucky',
+      domain: 'thelucky.app',
+      aliases: <String>['Lucky', 'لاكي']),
 ];
 
 /// الجهة اللي الاسم ده بيشاور عليها، أو null لو الاسم مش في السجل.
@@ -94,47 +94,63 @@ InstalmentProvider? instalmentProviderFor(String raw) {
   return null;
 }
 
-/// مربع علامة الجهة، بنفس منطق مربع البنك: علامة موثقة أو لا شيء.
+/// بلاطة علامة الجهة — بلاطة بيضا واحدة، في الثيمين، لكل الجهات.
 ///
-/// الجهة اللي مالهاش علامة مش بتاخد مربع فاضي — المكان بيتحجز بعرض المربع
-/// عشان الصف ما يتحركش، والاسم لوحده هو اللي بيبان.
+/// القاعدة اللي المستخدم طلبها: مفيش بلاطة غامقة لبعض الجهات وبيضا لبعض، ومفيش
+/// جهة من غير بلاطة. اللي مالهاش علامة موثقة بتاخد نفس البلاطة فاضية، والاسم
+/// اللي تحتها هو اللي بيعرّفها.
 class InstalmentMark extends StatelessWidget {
   const InstalmentMark({
     super.key,
     required this.provider,
     this.size = 44,
-    this.dark,
+    this.selected = false,
   });
 
   final InstalmentProvider provider;
   final double size;
-  final bool? dark;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    if (!provider.hasMark) return SizedBox(width: size, height: size);
-    final bool isDark = dark ?? Theme.of(context).brightness == Brightness.dark;
-    // بلاطة العلامة بتتبع الثيم لو فيه نسخة بيضا رسمية؛ غير كده بلاطة فاتحة
-    // في الثيمين عشان العلامة تفضل بلونها الصح — نفس قاعدة البنوك.
-    final bool lightTile = !isDark || !provider.darkMark;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: size,
       height: size,
-      padding: const EdgeInsets.all(6),
+      padding: EdgeInsets.all(size * 0.16),
       decoration: BoxDecoration(
-        color: lightTile ? const Color(0xFFFFFFFF) : const Color(0xFF1B262B),
+        color: const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(size * 0.28),
         border: Border.all(
-            color: lightTile ? const Color(0x1A000000) : const Color(0x33FFFFFF)),
+          color: selected
+              ? InstalmentMarkTokens.accent
+              : (dark ? const Color(0x24FFFFFF) : const Color(0x1F000000)),
+          width: selected ? 2 : 1,
+        ),
+        boxShadow: <BoxShadow>[
+          BoxShadow(
+            color: dark ? const Color(0x40000000) : const Color(0x0F000000),
+            blurRadius: size * 0.16,
+            offset: Offset(0, size * 0.04),
+          ),
+        ],
       ),
-      child: Image.asset(
-        provider.markFor(dark: isDark),
-        key: Key('inst-mark-${provider.domain}'),
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
-            const SizedBox.shrink(),
-      ),
+      child: provider.hasMark
+          ? Image.asset(
+              provider.mark,
+              key: Key('inst-mark-${provider.domain}'),
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (BuildContext c, Object e, StackTrace? s) =>
+                  const SizedBox.shrink(),
+            )
+          : const SizedBox.shrink(),
     );
   }
+}
+
+/// لون التحديد في بلاطة الجهة.
+class InstalmentMarkTokens {
+  InstalmentMarkTokens._();
+  static const Color accent = Color(0xFF10B981);
 }
