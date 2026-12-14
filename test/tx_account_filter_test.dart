@@ -194,6 +194,10 @@ void main() {
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await _settle(tester, frames: 8);
 
+    // الكارت الائتماني بقى بيحمل سطر «حدد الحد الائتماني» فوقه، فزرار
+    // التصفية نزل تحت والقايمة بتبني اللي على الشاشة بس. بننزل للمعاملات
+    // الأول زي ما المستخدم بيعمل، زي ما أول اختبار بيعمل.
+    await _scrollToTransactions(tester);
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تم'));
