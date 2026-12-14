@@ -1,4 +1,5 @@
-// «مسح كل الرسائل»: بيمسح الرسايل المحفوظة بس، الحسابات والأرصدة مابتتلمسش،
+// «مسح كل الرسائل»: بيمسح الرسايل المحفوظة وبيصفّر أرصدة الحسابات المفتوحة
+// معاها، وبيسب الحسابات نفسها (والمقفولة) زي ما هي،
 // والعداد اللي في التأكيد هو اللي بيتحذف فعلًا. آمن لو اتنادى مرتين.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -30,7 +31,7 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  test('بيمسح الرسايل ويسيب الحسابات والأرصدة', () async {
+  test('بيمسح الرسايل ويصفّر الأرصدة المفتوحة', () async {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -58,13 +59,51 @@ void main() {
     expect((await db.getTransactions()).length, 0);
     expect(await db.storedMessageCount(), 0);
 
-    // الحساب ورصيده زي ما هما.
+    // الحساب موجود، ورصيده رجع صفر.
     final List<Map<String, dynamic>> accountsAfter = await db.getAccounts();
     expect(accountsAfter.length, accountsBefore.length);
-    expect(accountsAfter.single['balance'], accountsBefore.single['balance']);
+    expect((accountsAfter.single['balance'] as num).toDouble(), 0);
 
     // التشغيل التاني بيلاقي صفر.
     expect(await db.clearAllMessages(), 0);
+  });
+
+  test('الحساب المقفول مابيتصفّرش، والمسح من غير رسايل مابيلمسش الأرصدة',
+      () async {
+    final app.DatabaseService db = app.DatabaseService.instance;
+    await db.clearAllForTesting();
+    await db.addAccount(
+        bankName: 'البنك الأهلي المصري - NBE',
+        accountType: 'debit_card',
+        last4: '4512',
+        initialBalance: 1000);
+    final int open = (await db.getAccounts()).single['id'] as int;
+    await db.addAccount(
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'debit_card',
+        last4: '6520',
+        initialBalance: 500);
+    final int closing = (await db.getAccounts())
+        .singleWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
+    await (await db.database).update(
+        'accounts', <String, Object?>{'closed_at': DateTime(2026, 12, 1).toIso8601String()},
+        where: 'id = ?', whereArgs: <Object?>[closing]);
+    // مفيش رسايل خالص: الصف بيعتذر ومابيصفّرش حاجة.
+    expect(await db.clearAllMessages(), 0);
+    final Map<int, double> before = <int, double>{
+      for (final Map<String, dynamic> a in await db.getAccounts())
+        a['id'] as int: (a['balance'] as num).toDouble(),
+    };
+    expect(before[open], 1000);
+    // وبعد ما تدخل رسالة، المسح بيصفّر المفتوح بس.
+    await db.importSms('NBE', _sms, receivedAt: DateTime(2026, 12, 11, 9, 0));
+    expect(await db.clearAllMessages(), greaterThan(0));
+    final Map<int, double> after = <int, double>{
+      for (final Map<String, dynamic> a in await db.getAccounts())
+        a['id'] as int: (a['balance'] as num).toDouble(),
+    };
+    expect(after[open], 0);
+    expect(after[closing], before[closing], reason: 'المقفول تاريخ، مابيتلمسش');
   });
 
   test('علامة آخر استيراد بتتحرك لوقت المسح', () async {

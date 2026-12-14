@@ -55,8 +55,8 @@ class SettingsPage extends StatelessWidget {
   /// «إعادة قراءة كل الرسائل»: بتعيد تحليل النص الخام المحفوظ بالبارسر الحالي.
   final VoidCallback? onReparseAll;
 
-  /// «مسح كل الرسائل»: بيمسح الرسايل المحفوظة بس (المعاملات وقايمة المراجعة)،
-  /// ومابيلمسش الحسابات ولا الأرصدة.
+  /// «مسح كل الرسائل»: بيمسح الرسايل المحفوظة (المعاملات وقايمة المراجعة)
+  /// **وبيصفّر أرصدة الحسابات المفتوحة** معاها.
   final VoidCallback? onClearMessages;
 
   /// أدوات الاختبار (القائمة اليدوية والمُحاكي واختبار الـ1000 رسالة). كانت في
@@ -433,7 +433,7 @@ class SettingsPage extends StatelessWidget {
                   color: Theme.of(context).colorScheme.error),
               title: const Text('مسح كل الرسائل'),
               subtitle: const Text(
-                  'بيمسح الرسايل المحفوظة بس — حساباتك وأرصدتك مش هتتلمس'),
+                  'بيمسح الرسايل المحفوظة ويصفّر أرصدة الحسابات معاها'),
               trailing: const Icon(Icons.chevron_left),
               onTap: onClearMessages,
             ),
