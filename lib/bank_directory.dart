@@ -1,5 +1,5 @@
-// The 37 banks on the Central Bank of Egypt's register, keyed by the same
-// number `assets/logos/bank-NN.png` uses — the Sr. No. column of the CBE
+// The 37 banks on the Central Bank of Egypt's register, keyed by the Sr. No.
+// column of the CBE
 // "Registered Banks with the Central Bank of Egypt & licensed to operate"
 // list (read 11 Dec 2026, English and Arabic editions).
 //
@@ -108,7 +108,7 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
 ];
 
 /// المحافظ المصرية. مش بنوك وملهاش رقم على سجل البنك المركزي، فبتاخد أرقام
-/// فوق السجل (101+) وأصولها في `assets/logos/wallet-NNN.png`.
+/// فوق السجل (101+). أصولها في `assets/logos/<الدومين>-on-*.png` زي البنوك.
 const List<BankEntry> kEgyptWallets = <BankEntry>[
   BankEntry(101, <String>['VODAFONE CASH', 'VODAFONE', 'VF-CASH', 'VFCASH'], 'فودافون كاش', 'VFC'),
   BankEntry(102, <String>['ETISALAT CASH', 'ETISALAT'], 'اتصالات كاش', 'ETI'),

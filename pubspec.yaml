@@ -44,6 +44,7 @@ flutter:
     # بيقروا الملف ده وقت الفتح.
     - CHANGELOG.md
     - assets/logos/
+    - assets/instalments/
     - assets/fonts/
     - assets/fonts/alexandria/OFL.txt
   fonts:
