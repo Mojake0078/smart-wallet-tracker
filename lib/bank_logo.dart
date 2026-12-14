@@ -57,11 +57,11 @@ class BankLogoAsset {
 
 const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   1: BankLogoAsset(number: 1, domain: 'banquemisr.com', wideMark: true, lightPlate: true),
-  2: BankLogoAsset(number: 2, domain: 'nbe.com.eg', wideMark: true, lightPlate: true),
+  2: BankLogoAsset(number: 2, domain: 'nbe.com.eg', lightPlate: true, note: 'رمز البنك المربع من mini-logo.svg الرسمي على موقعهم (فيكتور) بدل القفل اللي كان بيدوب'),
   3: BankLogoAsset(number: 3, domain: 'ealb.com', wideMark: true, darkPlate: true, note: 'حبر العلامة فاتح (ختم دهبي + نص رمادي) فبيقرا على بلاطة غامقة؛ موقع البنك نفسه واقف على صفحة parking فمفيش نسخة أحسن موثقة'),
   4: BankLogoAsset(number: 4, domain: 'abe.gov.eg', wideMark: true, lightPlate: true),
   5: BankLogoAsset(number: 5, domain: 'idb.com.eg', wideMark: true, lightPlate: true),
-  6: BankLogoAsset(number: 6, domain: 'bdc.com.eg', wideMark: true, lightPlate: true),
+  6: BankLogoAsset(number: 6, domain: 'bdc.com.eg', wideMark: true, darkPlate: true, note: 'شعار هيدر موقعهم نسخة حبر أبيض — على بلاطة غامقة في الثيمين'),
   7: BankLogoAsset(number: 7, domain: 'theubeg.com', wideMark: true, lightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
   8: BankLogoAsset(number: 8, domain: 'alexbank.com', wideMark: true, note: 'النسخة الرسمية الكاملة: الخضراء (بالقوس البرتقالي وسطر Intesa) على الفاتح، والبيضا على الغامق'),
   9: BankLogoAsset(number: 9, domain: 'midbank.com.eg', wideMark: true, note: 'النسختين الرسميتين من هيدر موقع البنك'),
@@ -73,7 +73,7 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   15: BankLogoAsset(number: 15, domain: 'scbank.com.eg', wideMark: true, lightPlate: true),
   16: BankLogoAsset(number: 16, domain: 'qnb.com.eg', wideMark: true, lightPlate: true),
   17: BankLogoAsset(number: 17, domain: 'banknxt.com', wideMark: true, lightPlate: true),
-  18: BankLogoAsset(number: 18, domain: 'abkegypt.com', wideMark: true, lightPlate: true, note: 'أزرق على أبيض هو الشكل الرسمي؛ مفيش نسخة بيضا على موقع البنك (جرّبت المسارات الرسمية كلها ورجعت 404)'),
+  18: BankLogoAsset(number: 18, domain: 'abkegypt.com', wideMark: true, darkPlate: true, note: 'أزرق على أبيض هو الشكل الرسمي؛ على بلاطة غامقة عشان الأزرق الفاتح يبان'),
   19: BankLogoAsset(number: 19, domain: 'fabmisr.com', darkPlate: true),
   20: BankLogoAsset(number: 20, domain: 'kfh.com.eg', wideMark: true, darkPlate: true),
   21: BankLogoAsset(number: 21, domain: 'faisalbank.com.eg', darkPlate: true, note: 'العلامة دهبي فاتح (حبر ~0.60) وكانت على بلاطة فاتحة فمش باينة — نفس العلامة على بلاطة غامقة في الثيمين'),
@@ -96,7 +96,7 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   101: BankLogoAsset(number: 101, domain: 'vodafone.com.eg', wideMark: true, note: 'علامة فودافون الحمرا (الدائرة بالكومة البيضا) — النسخة البيضا القديمة كانت بتختفي على الفاتح'),
   102: BankLogoAsset(number: 102, domain: 'etisalat.eg', wideMark: true, darkPlate: true),
   103: BankLogoAsset(number: 103, domain: 'orange.eg', wideMark: true, darkPlate: true),
-  104: BankLogoAsset(number: 104, domain: 'te.eg', wideMark: true),
+  104: BankLogoAsset(number: 104, domain: 'te.eg', wideMark: true, lightPlate: true, note: 'شعار WE البنفسجي من te.eg؛ النسخة القديمة كانت حبر أبيض بتاع الفوتر'),
   105: BankLogoAsset(number: 105, domain: 'instapay.eg', wideMark: true, lightPlate: true),
   108: BankLogoAsset(number: 108, domain: 'fawry.com', wideMark: true, lightPlate: true),
 };

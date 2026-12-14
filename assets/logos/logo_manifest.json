@@ -174,7 +174,7 @@
   "slug": "nbe.com.eg",
   "kind": "bank",
   "light": "assets/logos/nbe.com.eg-on-light.png",
-  "dark": "",
+  "dark": "assets/logos/nbe.com.eg-on-dark.png",
   "plate": "light",
   "ink_light": {
    "mean_lum": 0.42,
@@ -250,8 +250,8 @@
   "slug": "bdc.com.eg",
   "kind": "bank",
   "light": "assets/logos/bdc.com.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/bdc.com.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.462,
    "max_chroma": 214,
@@ -441,7 +441,7 @@
   "kind": "bank",
   "light": "assets/logos/abkegypt.com-on-light.png",
   "dark": "assets/logos/abkegypt.com-on-dark.png",
-  "plate": "light",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.442,
    "max_chroma": 224,
@@ -878,7 +878,7 @@
   "kind": "wallet",
   "light": "assets/logos/te.eg-on-light.png",
   "dark": "assets/logos/te.eg-on-dark.png",
-  "plate": "theme",
+  "plate": "light",
   "ink_light": {
    "mean_lum": 0.12,
    "max_chroma": 20,
