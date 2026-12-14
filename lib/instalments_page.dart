@@ -1868,15 +1868,14 @@ class _AddPlanPageState extends State<AddPlanPage> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text('جهة التقسيط',
+                Text('جهة التقسيط',
                     style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w800,
-                        color: InstTokens.text)),
-                const SizedBox(height: 2),
-                const Text('الخطة بتتفتح باسمها، والقسط بيتسجل تحتها.',
-                    style: TextStyle(fontSize: 10, color: InstTokens.dim)),
-                const SizedBox(height: 6),
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? InstTokens.text
+                            : const Color(0xFF0F172A))),
+                const SizedBox(height: 10),
                 Flexible(
                   child: SingleChildScrollView(
                     child: InstProviderPicker(
