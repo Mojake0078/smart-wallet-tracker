@@ -232,50 +232,55 @@ class RoundedTotals {
 
 /// تقريب الفترة بطريقة بتخلي المعروض يجمع لبعضه.
 ///
-/// الخطوات بتعدّل مكوّن واحد بواحد، وكل مرة بتختار التعديل اللي بيسيب الرقم
-/// المعروض أقرب لقيمته الحقيقية. يعني اللي بيتحرك هو الرقم اللي أصلاً كان
-/// عنده كسر، مش رقم صحيح زي الدخل.
+/// المصروف هو نفسه مجموع صفوف التصنيفات المعروضة، مش رقم بيتقرب لوحده: الشاشة
+/// الواحدة ما ينفعش تقول 1,604 في الهيدر و1,605 في قايمة تحته، واللي بيجمع
+/// القايمة بإيده هو اللي بيلاقي الفرق. فالهيدر بياخد تقريب الإجمالي الحقيقي
+/// (نفس اللي صفوف القايمة بتوزّعه على نفسها، شوف [roundedShares])، والصافي
+/// بيتحسب من الأرقام المعروضة نفسها بدل ما يتقرب لوحده تاني.
 RoundedTotals roundedTotals(PeriodTotals totals) {
-  final double exactIncome = totals.income;
-  final double exactExpense = totals.expenseGross;
-  final double exactRefund = totals.refund;
-  int income = exactIncome.round();
-  int expense = exactExpense.round();
-  // الاسترداد اللي بيقرب لصفر بيتخبّى، فمش بياخد فرق تقريب على حساب خانات
-  // ظاهرة.
-  int refund = exactRefund.round();
-  final int net = totals.net.round();
+  final int income = totals.income.round();
+  final int expense = totals.expenseGross.round();
+  final int refund = totals.refund.round();
+  return RoundedTotals(income, expense, refund, income - expense + refund);
+}
 
-  double error(int i, int e, int r) =>
-      (i - exactIncome).abs() +
-      (e - exactExpense).abs() +
-      (r - exactRefund).abs();
-
-  int delta = net - (income - expense + refund);
-  var guard = 0;
-  while (delta != 0 && guard < 8) {
-    guard++;
-    final int step = delta > 0 ? 1 : -1;
-    final List<List<int>> candidates = <List<int>>[
-      <int>[income + step, expense, refund],
-      <int>[income, expense - step, refund],
-      <int>[income, expense, refund + step],
-    ];
-    List<int>? best;
-    double bestError = double.infinity;
-    for (final List<int> c in candidates) {
-      if (c[0] < 0 || c[1] < 0 || c[2] < 0) continue;
-      final double k = error(c[0], c[1], c[2]);
-      if (k < bestError - 1e-9) {
-        bestError = k;
-        best = c;
-      }
-    }
-    if (best == null) break;
-    income = best[0];
-    expense = best[1];
-    refund = best[2];
-    delta = net - (income - expense + refund);
+/// تقريب قايمة مبالغ بحيث مجموع المعروض يساوي تقريب مجموعها الحقيقي.
+///
+/// كل رقم بياخد الجزء الصحيح بتاعه، والفرق بين تقريب الإجمالي ومجموع الأجزاء
+/// الصحيحة بيتوزّع وحدة وحدة على الأرقام اللي كسرها أكبر. النتيجة: الصفوف
+/// بتجمع للإجمالي اللي تحت منها بالحرف، ومفيش صف بعيد عن قيمته بأكتر من 1.
+/// (المبالغ هنا موجبة دائمًا: مصاريف وتصنيفاتها.)
+List<int> roundedShares(List<double> exact) {
+  if (exact.isEmpty) return <int>[];
+  final double total = exact.fold(0.0, (double s, double v) => s + v);
+  final int target = total.round();
+  final List<int> shown = <int>[for (final double v in exact) v.floor()];
+  int left = target - shown.fold(0, (int s, int v) => s + v);
+  final List<int> order = List<int>.generate(exact.length, (int i) => i)
+    ..sort((int a, int b) {
+      final double fa = exact[a] - exact[a].floorToDouble();
+      final double fb = exact[b] - exact[b].floorToDouble();
+      final int byFraction = fb.compareTo(fa);
+      if (byFraction != 0) return byFraction;
+      final int byAmount = exact[b].compareTo(exact[a]);
+      return byAmount != 0 ? byAmount : a.compareTo(b);
+    });
+  for (var i = 0; left > 0 && i < order.length; i++) {
+    shown[order[i]] += 1;
+    left -= 1;
   }
-  return RoundedTotals(income, expense, refund, net);
+  for (var i = order.length - 1; left < 0 && i >= 0; i--) {
+    shown[order[i]] -= 1;
+    left += 1;
+  }
+  return shown;
+}
+
+/// نِسَب مئوية بتجمع 100 بالظبط، بنفس توزيع [roundedShares].
+List<int> roundedPercents(List<double> exact) {
+  final double total = exact.fold(0.0, (double s, double v) => s + v);
+  if (total <= 0) return List<int>.filled(exact.length, 0);
+  return roundedShares(<double>[
+    for (final double v in exact) v / total * 100,
+  ]);
 }

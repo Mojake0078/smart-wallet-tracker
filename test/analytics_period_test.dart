@@ -270,13 +270,16 @@ void main() {
     await _openAnalytics(tester);
     await _pick(tester, AnalyticsRange.today);
 
+    // صفوف التصنيفات المعروضة: 1,241 (أكل) + 64 (مواصلات).
+    expect(find.text('1,241 ج.م'), findsOneWidget);
+    expect(find.text('64 ج.م'), findsOneWidget);
+    // الهيدر بيقول نفس مجموعهم، والصافي بيتحسب منه.
     expect(find.text(_money('+', '3,000')), findsOneWidget);
-    expect(find.text(_money('-', '1,304')), findsOneWidget);
+    expect(find.text(_money('-', '1,305')), findsWidgets);
     expect(find.text(_money('+', '200')), findsOneWidget);
-    expect(find.text(_money('+', '1,896')), findsOneWidget);
-    // الرقم اللي كان بيكسر الجمع مش موجود.
-    expect(find.text(_money('-', '1,305')), findsNothing);
-    // والجمع نفسه: 3,000 − 1,304 + 200 = 1,896.
-    expect(3000 - 1304 + 200, 1896);
+    expect(find.text(_money('+', '1,895')), findsOneWidget);
+    // والجمع: 3,000 − 1,305 + 200 = 1,895، و1,241 + 64 = 1,305.
+    expect(3000 - 1305 + 200, 1895);
+    expect(1241 + 64, 1305);
   });
 }

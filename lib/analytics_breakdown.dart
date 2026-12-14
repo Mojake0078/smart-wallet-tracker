@@ -136,8 +136,14 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
   @override
   Widget build(BuildContext context) {
     final List<_BreakdownRow> rows = _rows();
-    final double total =
-        rows.fold(0.0, (double s, _BreakdownRow r) => s + r.amount);
+    // المعروض في كل صف والنسبة والإجمالي كلهم من تقريب واحد: الصفوف بتجمع
+    // للإجمالي اللي تحتها، والإجمالي هو نفسه رقم المصروف في هيدر الفترة فوق.
+    // قبل كده كل رقم كان بيتقرب لوحده، فالهيدر كان يقول 1,604 والصفوف 1,605.
+    final List<int> shownAmounts = roundedShares(
+        <double>[for (final _BreakdownRow r in rows) r.amount]);
+    final List<int> shownPercents = roundedPercents(
+        <double>[for (final _BreakdownRow r in rows) r.amount]);
+    final int total = shownAmounts.fold(0, (int s, int v) => s + v);
     final List<Map<String, dynamic>> top = _topTransactions();
 
     return Container(
@@ -171,14 +177,15 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                             fontSize: 13, fontWeight: FontWeight.w600)),
                   ),
                   const SizedBox(width: 8),
-                  MoneyText(formatMoney(row.amount, decimals: false),
+                  MoneyText(
+                      formatMoney(shownAmounts[rows.indexOf(row)], decimals: false),
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 40,
-                    child: Text('${(row.share * 100).round()}%',
+                    child: Text('${shownPercents[rows.indexOf(row)]}%',
                         textDirection: TextDirection.ltr,
                         textAlign: TextAlign.end,
                         style: TextStyle(
