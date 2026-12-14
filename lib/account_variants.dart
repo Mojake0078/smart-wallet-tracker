@@ -106,6 +106,28 @@ String tailIssueMessage(TailIssue issue) {
   }
 }
 
+/// مفتاح رقم المحفظة: أرقام لاتينية، ومن غير كود الدولة والصفر اللي قبله.
+/// «01012345678» و«+201012345678» و«00201012345678» كلهم «1012345678» —
+/// الرسالة بتبعت الرقم بشكل والحساب بيتكتب بشكل تاني، والاتنين واحد.
+String walletNumberKey(String raw) {
+  final String digits = toLatinDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.length <= 10) return digits;
+  return digits.substring(digits.length - 10);
+}
+
+/// هل المفتاح شكله رقم موبايل مصري؟ ١٠ أرقام تبدأ بـ1 وبعدها 0/1/2/5.
+/// الفلتر ده بيمنع أرقام مرجعية طويلة في رسايل البنوك إنها تتقري كأرقام محافظ.
+bool isEgyptianMobileKey(String key) =>
+    RegExp(r'^1[0125][0-9]{8}$').hasMatch(key);
+
+/// أرقام المحافظ اللي في نص الرسالة: كل سلسلة ١٠ أرقام أو أكتر، بمفتاحها.
+/// آخر أربع أرقام مش هوية، فالمطابقة لمحفظة ليها رقم بتتم بالأرقام دي.
+List<String> walletNumberKeysIn(String raw) => <String>[
+      for (final Match match
+          in RegExp(r'[0-9]{10,}').allMatches(toLatinDigits(raw)))
+        walletNumberKey(match.group(0)!),
+    ];
+
 /// هل الكتابة [variant] بتطابق الذيل [tail] اللي جاي من رسالة؟
 ///
 /// المقارنة من اليمين للشمال (آخر الخانات)، والحرف X في أي ناحية بيقف مكان
