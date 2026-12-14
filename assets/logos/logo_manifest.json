@@ -497,8 +497,8 @@
   "slug": "faisalbank.com.eg",
   "kind": "bank",
   "light": "assets/logos/faisalbank.com.eg-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/faisalbank.com.eg-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.606,
    "max_chroma": 184,
@@ -821,7 +821,7 @@
   "kind": "wallet",
   "light": "assets/logos/vodafone.com.eg-on-light.png",
   "dark": "assets/logos/vodafone.com.eg-on-dark.png",
-  "plate": "dark",
+  "plate": "theme",
   "ink_light": {
    "mean_lum": 0.856,
    "max_chroma": 227,
