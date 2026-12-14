@@ -9049,15 +9049,6 @@ class _DashboardScreenState extends State<DashboardScreen>
 
         if (cards.isNotEmpty) ...[
           _buildCardsCarousel(cards),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'اضغط مطوّل على البطاقة لحذفها، أو على أيقونة الحذف في قائمة الحسابات.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
-            ),
-          ),
           const SizedBox(height: 18),
         ],
 
@@ -9216,16 +9207,6 @@ class _DashboardScreenState extends State<DashboardScreen>
           }),
         ],
     ];
-  }
-
-  Widget _buildRealistic3DCard(Map<String, dynamic> card) {
-    final gradientColors = _cardThemeFor(card);
-    // الضغط المطوّل على البطاقة بيفتح تأكيد الحذف؛ وفيه سطر تلميح تحت
-    // الكاروسيل بيقول للمستخدم كده.
-    return GestureDetector(
-      onLongPress: () => _confirmDeleteAccount(card),
-      child: _buildCardSurface(card, gradientColors),
-    );
   }
 
   /// وجه البطاقة: شريحة مرسومة، علامة الاتصال اللاتلامسي، لوجو البنك في مربع،
@@ -9546,8 +9527,18 @@ class _DashboardScreenState extends State<DashboardScreen>
                   bottom: 0,
                   left: next == null ? 0 : 34,
                   right: 0,
-                  child: _buildCardSurface(
-                      card, _cardThemeFor(card)),
+                  // الضغط المطوّل على الكارت بيفتح نفس تأكيد الحذف اللي أيقونة
+                  // الحذف في قائمة الحسابات بتفتحه. الجيستشر ده جوه واحد تاني
+                  // بيسحب أفقي: الضغط المطوّل بيكسب الـarena بعد ما الـ500ms
+                  // يعدّوا والصباع ساكن، والسحب بيكسب لما الصباع يتحرك، فالاتنين
+                  // بيعيشوا مع بعض. (الاختبار في test/home_card_long_press_test.dart
+                  // بيثبت الاتنين.)
+                  child: GestureDetector(
+                    key: const Key('home-card-front'),
+                    behavior: HitTestBehavior.opaque,
+                    onLongPress: () => _confirmDeleteAccount(card),
+                    child: _buildCardSurface(card, _cardThemeFor(card)),
+                  ),
                 ),
               ],
             ),
@@ -9578,6 +9569,19 @@ class _DashboardScreenState extends State<DashboardScreen>
               ],
             ),
           ),
+        // التلميح عايش جنب اللي بيعمله. كان قبل كده بره الكاروسيل، والهاندلر
+        // اللي بيتكلم عنه كان في كارت مش مستخدم — فالوعد فضل على الشاشة
+        // والضغط المطوّل مش موجود.
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            'اضغط مطوّل على البطاقة لحذفها، أو على أيقونة الحذف في قائمة الحسابات.',
+            key: const Key('home-card-hint'),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                color: AppColors.secondaryText(context), fontSize: 11),
+          ),
+        ),
       ],
     );
   }
