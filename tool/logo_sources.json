@@ -423,5 +423,50 @@
   "source_url": "https://www.alexbank.com/ (ALEXBANK_Short_White.svg من res.cloudinary.com/alex-bank، مقصوصة عند سطر المجموعة)",
   "fetched": "2026-12-14",
   "note": "كلمة ALEXBANK بس — سطر «Intesa Sanpaolo Group» مقصوص لأنه مش مقروء في حجم الصف، والعلامة القديمة كانت علامة Intesa نفسها"
+ },
+ {
+  "slug": "vodafone.com.eg",
+  "kind": "wallet",
+  "number": 101,
+  "name_ar": "فودافون كاش",
+  "source": "../../assets/logos/wallet-101.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "etisalat.eg",
+  "kind": "wallet",
+  "number": 102,
+  "name_ar": "اتصالات كاش",
+  "source": "../../assets/logos/wallet-102.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "orange.eg",
+  "kind": "wallet",
+  "number": 103,
+  "name_ar": "أورنج كاش",
+  "source": "../../assets/logos/wallet-103.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "te.eg",
+  "kind": "wallet",
+  "number": 104,
+  "name_ar": "WE Pay",
+  "source": "../../assets/logos/wallet-104.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
+ },
+ {
+  "slug": "instapay.eg",
+  "kind": "wallet",
+  "number": 105,
+  "name_ar": "إنستاباي",
+  "source": "../../assets/logos/wallet-105.png",
+  "source_url": "أرشيف الحزمة assets/logos/manifest.json",
+  "fetched": "2026-12-11"
  }
 ]
