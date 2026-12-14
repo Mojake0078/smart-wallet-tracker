@@ -6,8 +6,11 @@
 // الملف اللي بيتفتح هنا بيتبني من الـDDL الحقيقي بتاع الوسم، مش من سكيما
 // مكتوبة بإيد: 1.7.1 كان schema 15، و١٦ ضافت جدولين، و١٨ ضاف عمود. السكيما
 // بتاعة النهاردة ناقصة حاجات ومش نسخة 15، فاختبار مبني عليها كان هيثبت إن
-// الترقية من نسخة مش موجودة شغالة. الاستعلامات في test/fixtures/schema_v15.json
+// الترقية من نسخة مش موجودة شغالة. الجمل في test/fixtures/schema_v15.json
 // مأخوذة حرفيًا من onCreate عند الوسم.
+//
+// كل لمسة للقاعدة هنا جوّه `tester.runAsync`: في اختبار ودجت الزمن وهمي،
+// وsqflite شغال على زمن حقيقي — من غير اللفة دي الاختبار بيستنى للأبد.
 import 'dart:convert';
 import 'dart:io';
 
@@ -58,6 +61,20 @@ Future<Database> _openV15File(String path) =>
           }
         }));
 
+/// بيبني ملف 1.7.1 ويحط فيه الحسابات بأعمدة 15 وبس، وبعدين يقفله — عشان
+/// `DatabaseService` يفتحه بعد كده والترقية هي اللي تشتغل.
+Future<void> _buildV15File(WidgetTester tester, String path,
+    List<Map<String, Object?>> accounts) async {
+  await tester.runAsync(() async {
+    final Database v15 = await _openV15File(path);
+    expect(await v15.getVersion(), 15);
+    for (final Map<String, Object?> account in accounts) {
+      await v15.insert('accounts', account);
+    }
+    await v15.close();
+  });
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -101,38 +118,37 @@ void main() {
 
   testWidgets('كارت بحد معروف: المتاح بيتحول لمديونية، والمعروض هو اللي عليه',
       (WidgetTester tester) async {
-    final Database v15 = await _openV15File(dbPath);
-    expect(await v15.getVersion(), 15);
     // الحد والمتاح زي ما رسالة البنك بتقولهم: متاح 47,519 من حد 50,000.
-    // كتابة مباشرة بأعمدة 15 — مسار الكتابة في التطبيق النهاردة بيكتب عمود
-    // مش موجود في الملف ده.
-    await v15.insert('accounts', <String, Object?>{
-      'bank_name': 'CIB',
-      'account_type': 'credit_card',
-      'last4': '6520',
-      'balance': 47519,
-      'credit_limit': 50000,
-    });
-    await v15.insert('accounts', <String, Object?>{
-      'bank_name': 'NBE',
-      'account_type': 'bank_current',
-      'last4': '4512',
-      'balance': 5000,
-    });
-    await v15.insert('accounts', <String, Object?>{
-      'bank_name': 'بنك قديم',
-      'account_type': 'bank_current',
-      'last4': '9999',
-      'balance': 9000,
-      'closed_at': '2026-01-01T00:00:00.000',
-    });
-    await v15.close();
+    await _buildV15File(tester, dbPath, <Map<String, Object?>>[
+      <String, Object?>{
+        'bank_name': 'CIB',
+        'account_type': 'credit_card',
+        'last4': '6520',
+        'balance': 47519,
+        'credit_limit': 50000,
+      },
+      <String, Object?>{
+        'bank_name': 'NBE',
+        'account_type': 'bank_current',
+        'last4': '4512',
+        'balance': 5000,
+      },
+      <String, Object?>{
+        'bank_name': 'بنك قديم',
+        'account_type': 'bank_current',
+        'last4': '9999',
+        'balance': 9000,
+        'closed_at': '2026-01-01T00:00:00.000',
+      },
+    ]);
 
     final app.DatabaseService svc = app.DatabaseService.instance;
-    final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 18);
-
-    final List<Map<String, dynamic>> accounts = await svc.getAccounts();
+    final List<Map<String, dynamic>> accounts =
+        (await tester.runAsync(() async {
+      final Database upgraded = await svc.database;
+      expect(await upgraded.getVersion(), 18);
+      return svc.getAccounts();
+    }))!;
     final Map<String, dynamic> card = _byLast4(accounts, '6520');
     expect(_balance(card), 2481.0, reason: 'المديونية = 50,000 − 47,519');
     expect(card['legacy_available'], 0);
@@ -161,48 +177,54 @@ void main() {
                   'EGP 45,000.00.'),
           isTrue);
     });
-    expect(_balance(_byLast4(await svc.getAccounts(), '6520')), 5000.0,
+    final List<Map<String, dynamic>> afterSms =
+        (await tester.runAsync(() => svc.getAccounts()))!;
+    expect(_balance(_byLast4(afterSms, '6520')), 5000.0,
         reason: '50,000 − 45,000');
 
     // التصفير: الأرصدة المفتوحة بترجع صفر، والمقفول مابيتلمسش، والمرة
     // التانية مابتطبّقش حاجة تاني.
-    final int? cleared = await tester.runAsync(() => svc.clearAllMessages());
+    final int cleared = (await tester.runAsync(() => svc.clearAllMessages()))!;
     expect(cleared, greaterThan(0));
-    final List<Map<String, dynamic>> afterClear = await svc.getAccounts();
+    final List<Map<String, dynamic>> afterClear =
+        (await tester.runAsync(() => svc.getAccounts()))!;
     expect(_balance(_byLast4(afterClear, '6520')), 0.0);
     expect(_balance(_byLast4(afterClear, '4512')), 0.0);
     expect(_balance(_byLast4(afterClear, '9999')), 9000.0);
     expect(_byLast4(afterClear, '6520')['legacy_available'], 0);
-    final int? again = await tester.runAsync(() => svc.clearAllMessages());
+    final int again = (await tester.runAsync(() => svc.clearAllMessages()))!;
     expect(again, 0, reason: 'مفيش رسايل ومفيش رصيد غير صفر: مفيش حاجة تتطبق تاني');
-    final List<Map<String, dynamic>> afterAgain = await svc.getAccounts();
+    final List<Map<String, dynamic>> afterAgain =
+        (await tester.runAsync(() => svc.getAccounts()))!;
     expect(_balance(_byLast4(afterAgain, '6520')), 0.0);
     expect(_balance(_byLast4(afterAgain, '9999')), 9000.0);
   });
 
   testWidgets('كارت من غير حد: بيتساب زي ما هو، وبيتعرض بمعناه القديم لحد ما الحد يتسجل',
       (WidgetTester tester) async {
-    final Database v15 = await _openV15File(dbPath);
     // ده شكل كل كارت على 1.7.1: الحد عمود موجود في السكيما ومحدش بيكتبه.
-    await v15.insert('accounts', <String, Object?>{
-      'bank_name': 'CIB',
-      'account_type': 'credit_card',
-      'last4': '6520',
-      'balance': 12000,
-    });
-    await v15.insert('accounts', <String, Object?>{
-      'bank_name': 'NBE',
-      'account_type': 'bank_current',
-      'last4': '4512',
-      'balance': 5000,
-    });
-    await v15.close();
+    await _buildV15File(tester, dbPath, <Map<String, Object?>>[
+      <String, Object?>{
+        'bank_name': 'CIB',
+        'account_type': 'credit_card',
+        'last4': '6520',
+        'balance': 12000,
+      },
+      <String, Object?>{
+        'bank_name': 'NBE',
+        'account_type': 'bank_current',
+        'last4': '4512',
+        'balance': 5000,
+      },
+    ]);
 
     final app.DatabaseService svc = app.DatabaseService.instance;
-    final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 18);
-
-    final List<Map<String, dynamic>> accounts = await svc.getAccounts();
+    final List<Map<String, dynamic>> accounts =
+        (await tester.runAsync(() async {
+      final Database upgraded = await svc.database;
+      expect(await upgraded.getVersion(), 18);
+      return svc.getAccounts();
+    }))!;
     final Map<String, dynamic> card = _byLast4(accounts, '6520');
     expect(card['credit_limit'], isNull);
     expect(_balance(card), 12000.0, reason: 'مفيش رقم بيتألف من غير حد');
@@ -220,9 +242,10 @@ void main() {
 
     // أول ما الحد يتسجل: المديونية = الحد − المتاح، والعلامة بتتشال.
     final int cardId = card['id'] as int;
-    await tester.runAsync(() => svc.saveAccountCreditLimit(cardId, 20000));
+    await tester
+        .runAsync(() => svc.saveAccountCreditLimit(cardId, 20000));
     final Map<String, dynamic> converted =
-        _byLast4(await svc.getAccounts(), '6520');
+        _byLast4((await tester.runAsync(() => svc.getAccounts()))!, '6520');
     expect(_balance(converted), 8000.0, reason: '20,000 − 12,000');
     expect(converted['legacy_available'], 0);
     expect(needsCreditLimit(converted), isFalse);
