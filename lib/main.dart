@@ -2079,6 +2079,20 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return const <Map<String, Object?>>[];
   }
 
+  /// اسم البنك اللي بيتقال في شاشة المزامنة لمُرسل مش لاقي حساب.
+  ///
+  /// من سجل البنك المركزي نفسه اللي البادچ واللوجو بيقروا منه، فالمستخدم
+  /// بيقرا نفس الاسم اللي شايفه في القايمة. المُرسل اللي مش على السجل بيتكتب
+  /// زي ما هو بدل ما نخترعله اسم بنك.
+  static String _syncBankLabel(String sender) {
+    final BankEntry? entry = bankEntryFor(sender);
+    if (entry == null) return sender.trim().toUpperCase();
+    final String name = bankDisplayName(entry.nameAr);
+    final String code = entry.codes.isEmpty ? '' : entry.codes.first;
+    if (code.isEmpty || name.contains(code)) return name;
+    return '$name ($code)';
+  }
+
   /// كل الحسابات اللي الرسالة بتطابقها، للاختبارات ولقايمة المراجعة.
   @visibleForTesting
   static Future<List<Map<String, Object?>>> matchingAccountsForSms(
@@ -2296,6 +2310,11 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return db.transaction(_planAccountSync);
   }
 
+  /// المزامنة بتبص على **كل** الرسايل المخزّنة كل مرة، مش على الجديدة بس.
+  ///
+  /// الصف اللي من غير حساب وماتعرضش له سبب بيتسجل في `skipped` عشان الشاشة
+  /// تقول للمستخدم ليه، بدل ما تقول «مفيش معاملات جديدة» وهو شايف ٢٥ رسالة
+  /// في «معاملات من غير حساب».
   Future<AccountSyncPreview> _planAccountSync(Transaction db) async {
     final accounts = await accountsWithTails(db, orderBy: 'id');
     final rows = await db.query('transactions',
@@ -2314,48 +2333,103 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     final totals = <int, double>{};
     final deltas = <int, double>{};
     final counts = <int, int>{};
+    final skipped = <AccountSyncSkip, int>{};
+    // مفتاح المجموعة «البنك|آخر الأرقام» بعدد رسايلها، عشان الشاشة تقول
+    // للمستخدم أي حساب ناقص مش بس كام رسالة اتخطت.
+    final unmatchedByBank = <String, int>{};
+    final unmatchedLabel = <String, List<String>>{};
+    var linkedMessages = 0;
     for (final row in rows) {
       final effect = balanceEffectOf(
           row['type'] as String, (row['amount'] as num).toDouble());
       final existingId = row['account_id'] as int?;
       if (existingId != null) {
+        linkedMessages++;
         totals.update(existingId, (value) => value + effect,
             ifAbsent: () => effect);
         continue;
       }
       if (row['manual_account_choice'] == 1 ||
           row['sync_balance_excluded'] == 1) {
+        skipped.update(AccountSyncSkip.byHand, (value) => value + 1,
+            ifAbsent: () => 1);
         continue;
       }
       final sender = (row['source_sender'] as String?)?.trim() ?? '';
-      if (sender.isEmpty) continue;
+      if (sender.isEmpty) {
+        skipped.update(AccountSyncSkip.unreadable, (value) => value + 1,
+            ifAbsent: () => 1);
+        continue;
+      }
       final parsed = EgyptSmsParser.parse(sender, row['raw_sms'] as String);
-      if (parsed == null) continue;
-      final account = _resolveSmsAccount(sender, parsed, accounts);
-      if (account == null) continue;
-      final id = account['id'] as int;
+      if (parsed == null) {
+        skipped.update(AccountSyncSkip.unreadable, (value) => value + 1,
+            ifAbsent: () => 1);
+        continue;
+      }
+      // قايمة المطابقات كلها، مش `_resolveSmsAccount`: الفرق بين «مفيش حساب»
+      // و«أكتر من حساب» هو اللي بيتقال للمستخدم.
+      final matches = _matchingAccounts(sender, parsed, accounts);
+      if (matches.isEmpty) {
+        skipped.update(AccountSyncSkip.noAccount, (value) => value + 1,
+            ifAbsent: () => 1);
+        final String bank = _syncBankLabel(sender);
+        final String tail = parsed.last4Digits == null
+            ? ''
+            : normalizeAccountTail(parsed.last4Digits!);
+        final String key = '$bank|$tail';
+        unmatchedLabel[key] = <String>[bank, tail];
+        unmatchedByBank.update(key, (value) => value + 1, ifAbsent: () => 1);
+        continue;
+      }
+      if (matches.length > 1) {
+        skipped.update(AccountSyncSkip.ambiguous, (value) => value + 1,
+            ifAbsent: () => 1);
+        continue;
+      }
+      final id = matches.single['id'] as int;
       links[row['id'] as int] = id;
       totals.update(id, (value) => value + effect, ifAbsent: () => effect);
       counts.update(id, (value) => value + 1, ifAbsent: () => 1);
       deltas.update(id, (value) => value + effect, ifAbsent: () => effect);
     }
-    return AccountSyncPreview(links: links, accounts: [
-      for (final account in accounts)
-        if (account['closed_at'] == null)
-          AccountSyncAccount(
-            id: account['id'] as int,
-            name: account['bank_name'] as String,
-            last4: account['last4'] as String,
-            tails: account['tails'] is List
-                ? (account['tails']! as List).map((Object? t) => '$t').toList()
-                : <String>['${account['last4']}'],
-            isCreditCard: account['account_type'] == 'credit_card',
-            balance: (account['balance'] as num).toDouble(),
-            delta: deltas[account['id']] ?? 0,
-            transactionNet: totals[account['id']] ?? 0,
-            links: counts[account['id']] ?? 0,
-          ),
-    ]);
+    final unmatched = <AccountSyncUnmatched>[
+      for (final entry in unmatchedByBank.entries)
+        AccountSyncUnmatched(
+          bank: unmatchedLabel[entry.key]!.first,
+          tail: unmatchedLabel[entry.key]!.last,
+          count: entry.value,
+        ),
+    ]..sort((a, b) {
+        final byCount = b.count.compareTo(a.count);
+        return byCount != 0 ? byCount : a.bank.compareTo(b.bank);
+      });
+    return AccountSyncPreview(
+      links: links,
+      storedMessages: rows.length,
+      linkedMessages: linkedMessages,
+      skipped: skipped,
+      unmatched: unmatched,
+      accounts: [
+        for (final account in accounts)
+          if (account['closed_at'] == null)
+            AccountSyncAccount(
+              id: account['id'] as int,
+              name: account['bank_name'] as String,
+              last4: account['last4'] as String,
+              tails: account['tails'] is List
+                  ? (account['tails']! as List)
+                      .map((Object? t) => '$t')
+                      .toList()
+                  : <String>['${account['last4']}'],
+              isCreditCard: account['account_type'] == 'credit_card',
+              balance: (account['balance'] as num).toDouble(),
+              delta: deltas[account['id']] ?? 0,
+              transactionNet: totals[account['id']] ?? 0,
+              links: counts[account['id']] ?? 0,
+            ),
+      ],
+    );
   }
 
   /// Returns null if the confirmation is stale. Checking and writing use the
@@ -7445,7 +7519,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(applied != null
-            ? 'اتربطت ${preview.links.length} معاملة بالحسابات.'
+            ? 'اتربطت ${preview.links.length} من ${preview.storedMessages} '
+                'رسالة مخزّنة بالحسابات.'
             : 'البيانات اتغيّرت. افتح المزامنة تاني وراجع المعاينة الجديدة.'),
         action: applied == null
             ? null
