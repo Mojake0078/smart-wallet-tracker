@@ -2,7 +2,7 @@ name: smart_bank_tracker_egypt
 description: "Smart Bank & SMS Expense Tracker for Egypt"
 publish_to: 'none'
 
-version: 1.7.2
+version: 1.8.0
 
 environment:
   sdk: '>=3.2.0 <4.0.0'
