@@ -64,9 +64,10 @@ void main() {
     await tester.ensureVisible(save);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(save);
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 700)));
-    await tester.pump(const Duration(milliseconds: 200));
+    // الحفظ بينادي _refreshData، وده بيلطق استعلامات قاعدة كل واحدة فيها مؤقت
+    // عشرة ثواني. لو الزمن الحقيقي مامشيش مع الوهمي، المؤقتات دي بتفضل معلقة
+    // والاختبار بيفشل بعد ما الشجرة بتتقفل.
+    await pumpRealTime(tester, rounds: 10, stepMs: 250);
 
     final List<Map<String, dynamic>> accounts =
         (await tester.runAsync(() => db.getAccounts()))!;
