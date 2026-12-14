@@ -162,11 +162,22 @@ Future<void> shot(
 Future<void> openDevTools(WidgetTester tester, Key rowKey) async {
   await tester.tap(find.text('الإعدادات').last);
   await settle(tester);
+  expect(find.text('الوضع الليلي'), findsOneWidget,
+      reason: 'the Settings tab did not open');
+  // الصفوف تحت الشاشة مابتتبنيش أصلاً: القايمة sliver، فبنسكرول لحد ما
+  // الصف يظهر، وبعدين بندوس عليه.
   final Finder row = find.byKey(rowKey);
+  await tester.scrollUntilVisible(
+    row,
+    300,
+    scrollable: find.descendant(
+      of: find.byKey(const Key('settings-list')),
+      matching: find.byType(Scrollable),
+    ),
+  );
+  await settle(tester);
   expect(row, findsOneWidget,
       reason: 'row $rowKey is missing from Settings → الاختبار');
-  await tester.ensureVisible(row);
-  await settle(tester);
   await tester.tap(row);
   await settle(tester);
 }
