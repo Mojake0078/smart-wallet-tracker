@@ -282,6 +282,16 @@ jobs:
           flutter --version
           flutter pub get
 
+      # بناء قائمة الاختبار بيجرّب السويت بنفسه قبل ما يبني: الرن الواحد بقى
+      # بيثبت ويطلّع الـAPK على نفس الكوميت، بدل ما حد يفتكر يبعت رنّين.
+      - name: Flutter analyze
+        run: flutter analyze --no-fatal-infos lib/
+
+      - name: Full Flutter test suite
+        run: |
+          set -euxo pipefail
+          flutter test --reporter expanded
+
       - name: Build the test-menu release APK
         # TESTMENU_SIGNING يخلّي gradle يوقّع بمفتاح android/test-signing/testmenu.jks
         # الثابت بدل debug.keystore اللي بيتولّد من جديد كل رن، فنسخ الاختبار
