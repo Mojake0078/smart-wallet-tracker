@@ -929,5 +929,24 @@
   },
   "fail_light": 0.906,
   "fail_dark": 0.0
+ },
+ {
+  "slug": "midbank.com.eg",
+  "kind": "bank",
+  "light": "assets/logos/midbank.com.eg-on-light.png",
+  "dark": "assets/logos/midbank.com.eg-on-dark.png",
+  "plate": "theme",
+  "ink_light": {
+   "mean_lum": 0.253,
+   "max_chroma": 170,
+   "mono": false
+  },
+  "ink_dark": {
+   "mean_lum": 0.968,
+   "max_chroma": 0,
+   "mono": true
+  },
+  "fail_light": 0.0,
+  "fail_dark": 0.0
  }
 ]

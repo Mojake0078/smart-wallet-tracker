@@ -64,6 +64,7 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   6: BankLogoAsset(number: 6, domain: 'bdc.com.eg', wideMark: true, lightPlate: true),
   7: BankLogoAsset(number: 7, domain: 'theubeg.com', wideMark: true, lightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
   8: BankLogoAsset(number: 8, domain: 'alexbank.com', wideMark: true, note: 'كلمة ALEXBANK بس — سطر «Intesa Sanpaolo Group» مقصوص لأنه مش مقروء في حجم الصف، والعلامة القديمة كانت علامة Intesa نفسها'),
+  9: BankLogoAsset(number: 9, domain: 'midbank.com.eg', wideMark: true, note: 'النسختين الرسميتين من هيدر موقع البنك'),
   10: BankLogoAsset(number: 10, domain: 'cibeg.com', wideMark: true, lightPlate: true),
   11: BankLogoAsset(number: 11, domain: 'attijariwafabank.com.eg', wideMark: true, lightPlate: true),
   12: BankLogoAsset(number: 12, domain: 'saib.com.eg', wideMark: true, lightPlate: true),
