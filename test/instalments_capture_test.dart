@@ -182,6 +182,9 @@ void main() {
       home: AddPlanPage(
         providers: const <String>['CIB — بطاقة ائتمان', 'NBE — بطاقة خصم'],
         onSave: (NewPlanRequest request) async {},
+        // تاريخ ثابت: الشاشة بتبدأ من «النهاردة»، واللقطة المرجعية كانت
+        // بتتغيّر كل نص الليل لما التاريخ الحقيقي بيتغيّر.
+        today: DateTime(2026, 12, 13),
       ),
     ));
     await tester.pump(const Duration(milliseconds: 200));
@@ -199,6 +202,9 @@ void main() {
       home: AddPlanPage(
         providers: const <String>['CIB — بطاقة ائتمان', 'NBE — بطاقة خصم'],
         onSave: (NewPlanRequest request) async {},
+        // تاريخ ثابت: الشاشة بتبدأ من «النهاردة»، واللقطة المرجعية كانت
+        // بتتغيّر كل نص الليل لما التاريخ الحقيقي بيتغيّر.
+        today: DateTime(2026, 12, 13),
       ),
     ));
     await tester.pump(const Duration(milliseconds: 200));
