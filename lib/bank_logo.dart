@@ -58,7 +58,7 @@ class BankLogoAsset {
 const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   1: BankLogoAsset(number: 1, domain: 'banquemisr.com', wideMark: true, lightPlate: true),
   2: BankLogoAsset(number: 2, domain: 'nbe.com.eg', wideMark: true, lightPlate: true),
-  3: BankLogoAsset(number: 3, domain: 'ealb.com', wideMark: true, lightPlate: true),
+  3: BankLogoAsset(number: 3, domain: 'ealb.com', wideMark: true, darkPlate: true, note: 'حبر العلامة فاتح (ختم دهبي + نص رمادي) فبيقرا على بلاطة غامقة؛ موقع البنك نفسه واقف على صفحة parking فمفيش نسخة أحسن موثقة'),
   4: BankLogoAsset(number: 4, domain: 'abe.gov.eg', wideMark: true, lightPlate: true),
   5: BankLogoAsset(number: 5, domain: 'idb.com.eg', wideMark: true, lightPlate: true),
   6: BankLogoAsset(number: 6, domain: 'bdc.com.eg', wideMark: true, lightPlate: true),
@@ -72,7 +72,7 @@ const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
   15: BankLogoAsset(number: 15, domain: 'scbank.com.eg', wideMark: true, lightPlate: true),
   16: BankLogoAsset(number: 16, domain: 'qnb.com.eg', wideMark: true, lightPlate: true),
   17: BankLogoAsset(number: 17, domain: 'banknxt.com', wideMark: true, lightPlate: true),
-  18: BankLogoAsset(number: 18, domain: 'abkegypt.com', wideMark: true, darkPlate: true),
+  18: BankLogoAsset(number: 18, domain: 'abkegypt.com', wideMark: true, lightPlate: true, note: 'أزرق على أبيض هو الشكل الرسمي؛ مفيش نسخة بيضا على موقع البنك (جرّبت المسارات الرسمية كلها ورجعت 404)'),
   19: BankLogoAsset(number: 19, domain: 'fabmisr.com', darkPlate: true),
   20: BankLogoAsset(number: 20, domain: 'kfh.com.eg', wideMark: true, darkPlate: true),
   21: BankLogoAsset(number: 21, domain: 'faisalbank.com.eg', lightPlate: true),

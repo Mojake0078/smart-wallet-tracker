@@ -193,8 +193,8 @@
   "slug": "ealb.com",
   "kind": "bank",
   "light": "assets/logos/ealb.com-on-light.png",
-  "dark": "",
-  "plate": "light",
+  "dark": "assets/logos/ealb.com-on-dark.png",
+  "plate": "dark",
   "ink_light": {
    "mean_lum": 0.783,
    "max_chroma": 161,
@@ -206,7 +206,7 @@
    "mono": false
   },
   "fail_light": 0.759,
-  "fail_dark": 0.759
+  "fail_dark": 0.079
  },
  {
   "slug": "abe.gov.eg",
@@ -441,7 +441,7 @@
   "kind": "bank",
   "light": "assets/logos/abkegypt.com-on-light.png",
   "dark": "assets/logos/abkegypt.com-on-dark.png",
-  "plate": "dark",
+  "plate": "light",
   "ink_light": {
    "mean_lum": 0.442,
    "max_chroma": 224,

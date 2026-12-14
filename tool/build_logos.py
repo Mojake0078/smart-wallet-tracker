@@ -322,6 +322,15 @@ def main() -> int:
         else:
             dark_fail = light_fail
             plate = 'light'
+        # قرار محسوم بالعين على علامة معيّنة بيغلب القاعدة الأوتوماتيكية
+        override = next((e.get('plate') for e in registry if e['slug'] == b.slug), None)
+        if override in ('light', 'dark', 'theme'):
+            plate = override
+            if override == 'dark' and not b.dark:
+                dark_path = b.light.replace('-on-light.png', '-on-dark.png')
+                b.light_img.save(dark_path, optimize=True)
+                b.dark = os.path.relpath(dark_path, ROOT)
+                dark_fail = fail_share(b.light_img, DARK_TILE)
         manifest.append({
             'slug': b.slug,
             'kind': b.kind,
