@@ -270,14 +270,22 @@ void main() {
     await _openAnalytics(tester);
     await _pick(tester, AnalyticsRange.today);
 
-    // صفوف التصنيفات المعروضة: 1,241 (أكل) + 64 (مواصلات).
-    expect(find.text('1,241 ج.م'), findsOneWidget);
-    expect(find.text('64 ج.م'), findsOneWidget);
-    // الهيدر بيقول نفس مجموعهم، والصافي بيتحسب منه.
+    // الهيدر فوق: 3,000 دخل، 1,305 مصروف، 200 استرداد، 1,895 صافي.
     expect(find.text(_money('+', '3,000')), findsOneWidget);
     expect(find.text(_money('-', '1,305')), findsWidgets);
     expect(find.text(_money('+', '200')), findsOneWidget);
     expect(find.text(_money('+', '1,895')), findsOneWidget);
+    // صفوف التصنيفات (1,241 أكل + 64 مواصلات = 1,305) تحت كارت الالتزامات،
+    // والقايمة بتتبني باللي ظاهر بس، فبننزل لها الأول.
+    for (var i = 0; i < 4; i++) {
+      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      await tester.pump();
+      await pumpRealTime(tester, rounds: 3);
+    }
+    // ignore: avoid_print
+    print('AP breakdown: ${tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).where((String? d) => d != null && d.contains('ج.م')).toList()}');
+    expect(find.text('1,241 ج.م'), findsOneWidget);
+    expect(find.text('64 ج.م'), findsOneWidget);
     // والجمع: 3,000 − 1,305 + 200 = 1,895، و1,241 + 64 = 1,305.
     expect(3000 - 1305 + 200, 1895);
     expect(1241 + 64, 1305);

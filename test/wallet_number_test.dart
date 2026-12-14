@@ -130,12 +130,11 @@ void main() {
       await tester.tap(find.text('إضافة حساب أو بطاقة بنكية'));
       await tester.pump(const Duration(milliseconds: 300));
 
-      final Finder dropdown = find.byType(DropdownButtonFormField<String>);
-      await tester.ensureVisible(dropdown);
+      // النوع خمسة شيبان مفاتيحها account-type-<value>، مش قائمة منسدلة.
+      final Finder walletChip = find.byKey(const Key('account-type-wallet'));
+      await tester.ensureVisible(walletChip);
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(dropdown);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('محفظة إلكترونية').last);
+      await tester.tap(walletChip);
       await tester.pump(const Duration(milliseconds: 300));
 
       final Finder number = find.byKey(const Key('account-wallet-number'));
@@ -151,9 +150,9 @@ void main() {
       await tester.ensureVisible(save);
       await tester.pump(const Duration(milliseconds: 200));
       await tester.tap(save);
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 800)));
-      await tester.pump(const Duration(milliseconds: 200));
+      // الحفظ بينادي _refreshData، وده بيلطق استعلامات قاعدة كل واحدة فيها مؤقت
+      // عشرة ثواني؛ بنمشي الزمن الحقيقي والوهمي مع بعض عشان تخلص.
+      await pumpRealTime(tester, rounds: 8, stepMs: 250);
     }
 
     final List<Map<String, dynamic>> accounts =
