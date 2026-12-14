@@ -480,5 +480,16 @@
   "source_dark": "valu.com.eg-white.png",
   "source_url": "https://valugroup.com/ (علامة valU المضمّنة في الصفحة الرسمية، والنسخة البيضا valu-svg5)",
   "fetched": "2026-12-14"
+ },
+ {
+  "slug": "midbank.com.eg",
+  "kind": "bank",
+  "number": 9,
+  "name_ar": "ميد بنك",
+  "source": "midbank.com.eg.png",
+  "source_dark": "midbank.com.eg-white.png",
+  "source_url": "https://www.midbank.com.eg/media/xfkpp1gu/midbank-logo.png (والنسخة البيضا .../media/jekbcztx/midbank-logo-white.png)",
+  "fetched": "2026-12-14",
+  "note": "النسختين الرسميتين من هيدر موقع البنك"
  }
 ]

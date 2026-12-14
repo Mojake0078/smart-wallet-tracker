@@ -25,11 +25,12 @@ void main() {
 
   testWidgets('a bank with no logo file renders the monogram, never an image',
       (tester) async {
-    // البنك رقم 9 (MIDBANK) مفيش له ملف لوجو في السجل، ومتحفظ عليه كده.
-    expect(kBankLogos.containsKey(9), isFalse);
-    // ورقم 2 بقى له لوجو رسمي، فمينفعش يبقى هو مثال «مفيش لوجو» تاني.
-    expect(kBankLogos.containsKey(2), isTrue);
-    final BankEntry bank = kEgyptBanks.firstWhere((BankEntry b) => b.number == 9);
+    // ميزة (106) لسه من غير علامة موثقة، ومتحفظ عليها كده لحد ما نلاقي مصدر.
+    expect(kBankLogos.containsKey(106), isFalse);
+    // وميد بنك (9) بقى له لوجو رسمي بنسختين، فمينفعش يبقى مثال «مفيش لوجو».
+    expect(kBankLogos.containsKey(9), isTrue);
+    final BankEntry bank =
+        kEgyptWallets.firstWhere((BankEntry b) => b.number == 106);
 
     await pumpBadge(tester, bank);
     expect(find.text(bank.monogram), findsOneWidget);
