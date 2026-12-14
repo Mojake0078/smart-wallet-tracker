@@ -57,6 +57,7 @@ import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
 import 'sms_benchmark_fixtures.dart';
+import 'sms_permission.dart';
 import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
@@ -3121,11 +3122,20 @@ class CategoryRingPainter extends CustomPainter {
 }
 
 class SmartBankTrackerApp extends StatefulWidget {
-  const SmartBankTrackerApp({super.key, this.lockController});
+  const SmartBankTrackerApp({
+    super.key,
+    this.lockController,
+    this.initialDarkMode = true,
+  });
 
   /// اختبار الويدجت بيمرّر كنترولر بمخزن وهمي عشان يشوف حالة القفل من غير
   /// نافذة بصمة حقيقية. التطبيق نفسه بيبني واحد من قاعدة البيانات.
   final AppLockController? lockController;
+
+  /// الثيم اللي التطبيق بيفتح بيه. الافتراضي غامق زي ما هو؛ الاختبار بيمرّره
+  /// عشان ياخد لقطات الثيمين من غير ما يدوس على زرار التبديل — والحوار
+  /// اللي بيطلع عند أول فتح بيغطّي الزرار ده.
+  final bool initialDarkMode;
 
   @override
   State<SmartBankTrackerApp> createState() => _SmartBankTrackerAppState();
@@ -3157,7 +3167,7 @@ ThemeData _appTheme({
 }
 
 class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
-  bool isDarkMode = true;
+  late bool isDarkMode = widget.initialDarkMode;
 
   /// حالة القفل عايشة على مستوى التطبيق كله: الشاشة اللي فوق كل الصفحات،
   /// والغلاف اللي بيقرا الإعدادات من القاعدة مرة واحدة عند الفتح.
@@ -3368,6 +3378,14 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها.
   int rulesCount = 0;
+
+  /// إذن قراءة الرسايل زي ما النظام ردّ آخر مرة. `unknown` مش «مرفوض»: معناها
+  /// إننا ماعرفناش نسأل، وساعتها مابنطلبش ومابنعرضش صف.
+  SmsAccess _smsAccess = SmsAccess.unknown;
+  // سؤال أول فتح اتعرض في الفتحة دي: مفيش سؤال تاني قبل ما التطبيق يتقفل.
+  bool _smsPromptShownThisRun = false;
+  // علامة «اتسأل قبل كده» زي ما اتقرت من القاعدة في الفتحة دي. null = لسه.
+  bool? _smsAskedBefore;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
@@ -3447,6 +3465,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // القفل بيتحمّل بعد الفتح، وسؤال الإذن مابيطلعش وفوق الشاشة قفل: أول ما
+    // القفل يتفك، الفرصة بتبقى موجودة.
+    widget.lock.addListener(_onLockChanged);
     // آخر القايمة = الصفحة اللي بعدها. الشرط بيشتغل مرة واحدة لكل صفحة،
     // والحارس جوّه الدالة بيمنع التكرار.
     _homeScroll.addListener(() {
@@ -3469,12 +3490,221 @@ class _DashboardScreenState extends State<DashboardScreen>
     await _refreshData();
     if (mounted) setState(() => isInitialLoading = false);
     await _drainNativeSmsInbox();
+    // الحالة بتتقرا قبل الاستيراد عشان الشاشة تعرف من أول لحظة تقول الحقيقة.
+    await _loadSmsAccess();
     await _catchUpInboxOnStartup();
     await _refreshData();
     _monitorConnectivity();
     await NotificationTrackerService.initialize(() async {
       await _refreshData();
     });
+    // السؤال آخر حاجة: الشاشة بقت مبنيّة والأرقام ظاهرة، فمفيش حوار بيدخل
+    // وسط تحميل.
+    unawaited(_maybeAskForSmsAccess());
+  }
+
+  /// بيقرا حالة الإذن من النظام ويحدّث الشاشة لو اتغيرت.
+  Future<void> _loadSmsAccess() async {
+    final SmsAccess access = await SmsAccessGateway.read();
+    if (!mounted || access == _smsAccess) return;
+    setState(() => _smsAccess = access);
+  }
+
+  /// سؤال أول فتح، مرة واحدة في عمر التثبيت.
+  ///
+  /// بيخرج من غير سؤال في تلات حالات: اتسأل قبل كده، أو النظام مش رادّ
+  /// (`unknown`)، أو الشاشة لسه مقفولة.
+  Future<void> _maybeAskForSmsAccess() async {
+    if (!mounted || _smsPromptShownThisRun) return;
+    if (widget.lock.initializing || widget.lock.locked) return;
+    // القرار اللي مابيحتاجش قاعدة بيتم الأول: لو الإذن متفعّل أو الحالة مش
+    // معروفة، مفيش سبب نلمس القاعدة أصلاً.
+    if (_smsAccess != SmsAccess.denied) return;
+    final bool askedBefore = await _smsWasAsked();
+    if (!mounted) return;
+    final SmsAccessPrompt prompt =
+        SmsAccessPrompt(access: _smsAccess, askedBefore: askedBefore);
+    if (!prompt.askOnLaunch) return;
+    _smsPromptShownThisRun = true;
+    final bool? allow = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (BuildContext context) => _smsAccessDialog(),
+    );
+    // العلامة بتتكتب قبل أي طلب، وبتتكتب للردين: «مش دلوقتي» معناها مفيش
+    // سؤال تاني، ولو المستخدم قفل الحوار من غير رد مابنكررش عليه في كل فتح.
+    try {
+      await DatabaseService.instance.writeMeta(kSmsAccessAskedKey, '1');
+      _smsAskedBefore = true;
+    } catch (error) {
+      debugPrint('SMS permission flag unwritable: $error');
+    }
+    if (allow != true) return;
+    await _requestSmsAccess();
+  }
+
+  /// العلامة بتتقرا مرة واحدة في الفتحة، ولو القاعدة مش قادرة تقرا بنعتبر
+  /// إننا سألنا: حوار على قراءة فاشلة أسوأ من مفيش حوار، والصف موجود برضه.
+  Future<bool> _smsWasAsked() async {
+    final bool? cached = _smsAskedBefore;
+    if (cached != null) return cached;
+    try {
+      final bool asked =
+          await DatabaseService.instance.readMeta(kSmsAccessAskedKey) == '1';
+      _smsAskedBefore = asked;
+      return asked;
+    } catch (error) {
+      debugPrint('SMS permission flag unreadable: $error');
+      return true;
+    }
+  }
+
+  /// حوار السؤال: سطر واحد يقول الإذن ده لمين، وزرار واضح للرفض.
+  Widget _smsAccessDialog() {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: AlertDialog(
+        key: const Key('sms-access-dialog'),
+        title: const Text(SmsAccessText.dialogTitle),
+        content: const Text(SmsAccessText.dialogBody),
+        actions: <Widget>[
+          TextButton(
+            key: const Key('sms-access-not-now'),
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text(SmsAccessText.notNow),
+          ),
+          FilledButton(
+            key: const Key('sms-access-allow'),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF10B981),
+            ),
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text(SmsAccessText.allow),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// بيطلب الإذن، ولو اتفعّل بيستورد اللي وصل وهو مقفول على طول.
+  Future<void> _requestSmsAccess() async {
+    final SmsAccess access = await SmsAccessGateway.ask();
+    if (!mounted) return;
+    setState(() => _smsAccess = access);
+    if (access.isGranted) {
+      // الرسايل اللي وصلت والإذن ناقص ماقريتش؛ بنقراها دلوقتي بدل ما نستنى
+      // إعادة فتح التطبيق.
+      await _drainNativeSmsInbox();
+      await _catchUpInboxOnStartup();
+      await _refreshData();
+      if (!mounted) return;
+      _showSnack(SmsAccessText.grantedSnack);
+      return;
+    }
+    if (access.isMissing) {
+      _showSnack(access == SmsAccess.permanentlyDenied
+          ? SmsAccessText.rowBodyBlocked
+          : SmsAccessText.stillDenied);
+    }
+  }
+
+  Future<void> _onSmsAccessRowTap() async {
+    final SmsAccessPrompt prompt =
+        SmsAccessPrompt(access: _smsAccess, askedBefore: true);
+    if (prompt.tapOpensSettings) {
+      bool opened = false;
+      try {
+        opened = await SmsAccessGateway.openSettings();
+      } catch (error) {
+        debugPrint('Opening app settings failed: $error');
+      }
+      if (!opened && mounted) _showSnack(SmsAccessText.settingsNotOpened);
+      return;
+    }
+    await _requestSmsAccess();
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// صف الرئيسية: بيقول إن الرسايل مش بتتقرا طول ما الإذن ناقص، وبيسيب طريق
+  /// للتفعيل. مابيتشالش بالدوس عليه — الصف ده هو الطريق الوحيد بعد «مش دلوقتي».
+  Widget _smsAccessRow() {
+    final SmsAccessPrompt prompt =
+        SmsAccessPrompt(access: _smsAccess, askedBefore: true);
+    if (!prompt.showHomeRow) return const SizedBox.shrink();
+    final bool blocked = prompt.tapOpensSettings;
+    final Color accent =
+        blocked ? AppColors.debit(context) : const Color(0xFFF59E0B);
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Material(
+        color: Theme.of(context).cardColor,
+        // حدّ بلون التنبيه: الصف مش صف عادي في القايمة، ولازم يبان على
+        // الخلفية الفاتحة من غير ظل تقيل.
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: accent.withOpacity(0.35)),
+        ),
+        child: InkWell(
+          key: const Key('sms-access-row'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: _onSmsAccessRowTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: accent.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    blocked ? Icons.lock_outline : Icons.sms_failed_outlined,
+                    color: accent,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        blocked
+                            ? SmsAccessText.rowTitleBlocked
+                            : SmsAccessText.rowTitleDenied,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, fontSize: 14),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        blocked
+                            ? SmsAccessText.rowBodyBlocked
+                            : SmsAccessText.rowBodyDenied,
+                        style: TextStyle(
+                          color: AppColors.secondaryText(context),
+                          fontSize: 11,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_left,
+                    color: AppColors.secondaryText(context), size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   /// تحميل تصنيفات المستخدم في الذاكرة عشان `categoryFor` يعرفها في كل شاشة.
@@ -3620,11 +3850,13 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// the archive: it stays behind «استيراد من الرسايل القديمة».
   Future<void> _catchUpInboxOnStartup() async {
     try {
-      final PermissionStatus status = await Permission.sms.status;
-      if (status != PermissionStatus.granted) {
+      // نفس مصدر الحالة اللي الشاشة بتقرا منه، عشان الاستيراد والصف ما
+      // يتناقضوش في نفس اللحظة.
+      final SmsAccess access = await SmsAccessGateway.read();
+      if (!access.isGranted) {
         // Worth a line: without it the inbox catch-up silently does nothing,
         // which looks exactly like "the message was never imported".
-        debugPrint('Startup inbox catch-up skipped: sms permission is $status');
+        debugPrint('Startup inbox catch-up skipped: sms permission is $access');
         return;
       }
       final InboxImportSummary summary =
@@ -3689,15 +3921,35 @@ class _DashboardScreenState extends State<DashboardScreen>
       _stopInboxPolling();
       return;
     }
+    // الإذن ممكن يتغيّر وإحنا بره التطبيق (المستخدم فعّله أو شاله من
+    // الإعدادات)، فالرجوع بيقرا الحالة من جديد.
+    unawaited(_refreshSmsAccessOnResume());
     // The receiver wrote the message to the queue while the app was open; import
     // it now and refresh, so it never needs a restart to appear.
     unawaited(_importQueuedSms());
     _startInboxPolling();
   }
 
+  /// بيرجع من الخلفية: لو الإذن اتفعّل وإحنا بره، بيستورد اللي فات على طول.
+  Future<void> _refreshSmsAccessOnResume() async {
+    final bool wasGranted = _smsAccess.isGranted;
+    await _loadSmsAccess();
+    if (!mounted || wasGranted || !_smsAccess.isGranted) return;
+    await _drainNativeSmsInbox();
+    await _catchUpInboxOnStartup();
+    await _refreshData();
+  }
+
+  /// القفل اتفتح: دي أول لحظة ينفع فيها حوار يظهر.
+  void _onLockChanged() {
+    if (widget.lock.initializing || widget.lock.locked) return;
+    unawaited(_maybeAskForSmsAccess());
+  }
+
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.lock.removeListener(_onLockChanged);
     unawaited(_inboxEventsSubscription?.cancel());
     _homeScroll.dispose();
     _inboxEventsSubscription = null;
@@ -3800,12 +4052,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     // من غير finally، أي استثناء من قراءة صندوق الرسائل (بيحصل على أجهزة
     // معينة) كان بيسيب أيقونة المزامنة بتلف للأبد ومن غير أي رسالة.
     try {
-      var permission = await Permission.sms.status;
-      if (!permission.isGranted) {
-        permission = await Permission.sms.request();
+      // نفس مسار الإذن اللي الرئيسية بتستخدمه: مكان واحد بيسأل النظام، عشان
+      // الطلب اللي من هنا كمان يحدّث الصف والشريحة.
+      SmsAccess access = _smsAccess;
+      if (!access.isGranted) {
+        access = await SmsAccessGateway.ask();
+        if (mounted) setState(() => _smsAccess = access);
       }
 
-      if (permission.isPermanentlyDenied) {
+      if (access == SmsAccess.permanentlyDenied) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('إذن قراءة الرسائل مرفوض نهائياً؛ يرجى تفعيله من إعدادات التطبيق.')),
@@ -3814,7 +4069,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         return;
       }
 
-      if (!permission.isGranted) {
+      if (!access.isGranted) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('استيراد الرسايل القديمة محتاج إذن قراءة الرسائل.')),
@@ -5200,7 +5455,20 @@ class _DashboardScreenState extends State<DashboardScreen>
     borderRadius: BorderRadius.circular(8),
     border: Border.all(color: Colors.white.withOpacity(0.18)),
   ),
-  child: Text('● تتبع الرسائل: نشط', style: TextStyle(color: const Color(0xFF6EE7B7), fontSize: 9, fontWeight: FontWeight.bold)),
+  // الشريحة دي بتقول الحقيقة ولا حاجة: لو الإذن ناقص، الرسايل مش بتتقرا
+  // فعلاً، و«نشط» ساعتها كانت هتطمن المستخدم على حاجة مش شغالة.
+  child: Text(
+    _smsAccess.isMissing
+        ? SmsAccessText.trackingPaused
+        : SmsAccessText.trackingActive,
+    style: TextStyle(
+      color: _smsAccess.isMissing
+          ? const Color(0xFFFDE68A)
+          : const Color(0xFF6EE7B7),
+      fontSize: 9,
+      fontWeight: FontWeight.bold,
+    ),
+  ),
 ),
                   Container(
   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -5218,6 +5486,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             ],
           ),
         ),
+        // صف الإذن تحت كارت الرصيد على طول: أول حاجة المستخدم يشوفها لو
+        // التطبيق مش بيقرا رسايله، مش محتاجة سكرول ولا بحث في الإعدادات.
+        // لما الإذن مظبوط الصف مش بيترسم خالص.
+        _smsAccessRow(),
         // الكارت بيتحط تحت كارت الرصيد على طول، والـ٢٢ اللي بعده هي نفس
         // المسافة اللي كانت بين الرصيد وقسم البطاقات قبل ما الكارت يتولد.
         // لما مفيش خطط الكارت مش بيترسم، والمسافة بتفضل زي ما هي.
@@ -5260,9 +5532,13 @@ class _DashboardScreenState extends State<DashboardScreen>
         else if (transactions.isEmpty)
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.'),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              // الفاضي وإحنا مش بنقرا مش زي الفاضي في أسبوع هادي. لو الإذن
+              // ناقص، السطر بيقول كده بدل ما يعدّي الفاضي على إنه مفيش حركة.
+              child: Text(_smsAccess.isMissing
+                  ? SmsAccessText.emptyNoPermission
+                  : 'لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.'),
             ),
           )
         else
