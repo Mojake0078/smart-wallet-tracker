@@ -92,3 +92,21 @@ String trailingLast4(String raw) {
 /// مش كذيل حساب.
 String digitsOnly(String raw) =>
     toLatinDigits(raw).replaceAll(RegExp(r'[^0-9]'), '');
+
+/// رقم محفظة موحّد للمقارنة.
+///
+/// أرقام لاتينية بس، من غير مسافات ولا شرط ولا أقواس، ومن غير كود الدولة
+/// («+20» أو «0020» أو «20») ومن غير الصفر اللي قدام الرقم. يعني
+/// «01012345678» و«+20 101 234 5678» و«00201012345678» و«٠١٠١٢٣٤٥٦٧٨»
+/// كلهم «1012345678».
+String normalizeWalletNumber(String raw) {
+  String digits = digitsOnly(raw);
+  if (digits.startsWith('00')) digits = digits.substring(2);
+  if (digits.startsWith('20') && digits.length > 10) {
+    digits = digits.substring(2);
+  }
+  if (digits.startsWith('0') && digits.length > 10) {
+    digits = digits.substring(1);
+  }
+  return digits;
+}
