@@ -102,7 +102,8 @@
   "source": "../../assets/logos/bank-03.png",
   "source_url": "03-egyptian-arab-land-bank-c5913a1e.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
   "fetched": "2026-12-11",
-  "note": ""
+  "note": "حبر العلامة فاتح (ختم دهبي + نص رمادي) فبيقرا على بلاطة غامقة؛ موقع البنك نفسه واقف على صفحة parking فمفيش نسخة أحسن موثقة",
+  "plate": "dark"
  },
  {
   "slug": "abe.gov.eg",
@@ -232,7 +233,8 @@
   "source": "../../assets/logos/bank-18.png",
   "source_url": "18_abk-055915ac.png (من أرشيف الحزمة القديم assets/logos/manifest.json)",
   "fetched": "2026-12-11",
-  "note": ""
+  "note": "أزرق على أبيض هو الشكل الرسمي؛ مفيش نسخة بيضا على موقع البنك (جرّبت المسارات الرسمية كلها ورجعت 404)",
+  "plate": "light"
  },
  {
   "slug": "fabmisr.com",
