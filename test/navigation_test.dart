@@ -88,10 +88,10 @@ void main() {
     await _boot(tester);
 
     await _openTab(tester, 'التحليلات');
-    expect(find.text('تحليل المصاريف الشهرية'), findsOneWidget);
+    expect(find.text('تحليل المصاريف'), findsOneWidget);
     // الرسم مابقاش في الرئيسية.
     await _openTab(tester, 'الرئيسية');
-    expect(find.text('تحليل المصاريف الشهرية'), findsNothing);
+    expect(find.text('تحليل المصاريف'), findsNothing);
 
     await _openTab(tester, 'الإعدادات');
     expect(find.byType(SettingsPage), findsOneWidget);
