@@ -238,7 +238,9 @@ void main() {
 
     expect(find.byKey(const Key('clear-messages-dialog')), findsOneWidget);
     expect(find.textContaining('$expected رسالة محفوظة'), findsOneWidget);
-    expect(find.textContaining('حساباتك وأرصدتك وخططك مش هتتلمس'), findsOneWidget);
+    // الحوار بقى بيقول الاتنين: الرسايل بتروح والأرصدة بترجع صفر.
+    expect(find.textContaining('وأرصدة حساباتك هترجع صفر'), findsOneWidget);
+    expect(find.textContaining('حساباتك نفسها وخططك'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('clear-messages-confirm')));
     await settle(6);
