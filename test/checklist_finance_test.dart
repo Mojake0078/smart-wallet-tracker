@@ -7,6 +7,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/account_types.dart';
 import 'package:smart_bank_tracker_egypt/categories.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
@@ -166,11 +167,22 @@ void main() {
     });
   });
 
-  group('البند 03 و16 — بطاقات الائتمان: رصيد نقدي مقابل ائتمان متاح', () {
-    test('03a: a credit card stores available credit and is excluded from cash total', () async {
+  group('البند 03 و16 — بطاقات الائتمان: اللي على الكارت، ومابيتحسبش في الرصيد النقدي', () {
+    // معنى الرصيد على الكارت اتغيّر بقرار المستخدم (14 ديسمبر، 13:05):
+    // `accounts.balance` على الكارت هو المديونية، والمتاح بيتحسب على الشاشة
+    // (الحد − الرصيد) ومابيتخزنش. البند القديم كان بيتوقّع إن المتاح هو اللي
+    // بيتخزن، وده اللي اتصلح هنا — الكود مامشيش ورا البند.
+    test('03a: a credit card stores what is owed, and stays out of the cash total', () async {
       final db = await freshDb();
       addTearDown(db.closeForTesting);
       await db.createAccount(bankName: 'CIB', accountType: 'credit_card', last4: '4456', initialBalance: 10000);
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '9911',
+        initialBalance: 0,
+        creditLimit: 10000,
+      );
       await db.createAccount(bankName: 'NBE', accountType: 'bank_account', last4: '1234', initialBalance: 1000);
 
       expect(
@@ -181,16 +193,35 @@ void main() {
         ),
         isTrue,
       );
+      expect(
+        await db.processIncomingSms(
+          'CIB',
+          'Your credit card ending with 9911 was charged for EGP250.00. '
+              'Your available limit is now 9750.00',
+        ),
+        isTrue,
+      );
 
       final accounts = await db.getAccounts();
-      final card = accounts.singleWhere((a) => a['account_type'] == 'credit_card');
+      final noLimit = accounts.singleWhere((a) => a['last4'] == '4456');
+      final withLimit = accounts.singleWhere((a) => a['last4'] == '9911');
       final cash = accounts.singleWhere((a) => a['account_type'] == 'bank_account');
-      expect((card['balance'] as num).toDouble(), 9750);
+
+      // من غير حد مسجّل: مفيش رقم صح نكتبه، فالرصيد بيفضل زي ما هو والكارت
+      // بيتعلّم إنه محتاج حده بدل ما يكتب «المتاح» في خانة المديونية.
+      expect((noLimit['balance'] as num).toDouble(), 10000);
+      expect(needsCreditLimit(noLimit), isTrue);
+
+      // الحد مسجّل: المديونية = الحد − المتاح.
+      expect((withLimit['balance'] as num).toDouble(), 250);
+      expect(needsCreditLimit(withLimit), isFalse);
+
+      // الكارت مش داخل في الرصيد النقدي، ولا في إجمالي «المتاح».
       expect((cash['balance'] as num).toDouble(), 1000);
       expect(calculateCashBalance(accounts), 1000);
     });
 
-    test('03b: a credit card refund raises available credit when no limit is stated', () async {
+    test('03b: a credit-card refund lowers what is owed when no limit is stated', () async {
       final db = await freshDb();
       addTearDown(db.closeForTesting);
       await db.createAccount(bankName: 'CIB', accountType: 'credit_card', last4: '4456', initialBalance: 5000);
@@ -198,7 +229,10 @@ void main() {
         await db.processIncomingSms('CIB', 'Refund of EGP250.00 to your credit card ending with 4456'),
         isTrue,
       );
-      expect((await db.getAccounts()).single['balance'], 5250);
+      // الاسترداد بيقلّل اللي على الكارت، ومابيخترعش «متاح» من غير حد.
+      final card = (await db.getAccounts()).single;
+      expect((card['balance'] as num).toDouble(), 4750);
+      expect(needsCreditLimit(card), isTrue);
     });
 
     test('16a: a credit-card SMS never fills the cash balance field', () {
