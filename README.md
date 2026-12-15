@@ -2,7 +2,7 @@
 
 تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بوضع ليلي ونهاري، وكل بياناتك على تليفونك.
 
-النسخة الحالية: **1.9.0**.
+النسخة الحالية: **1.9.1**.
 
 ## التطبيق بيعمل إيه
 
@@ -62,7 +62,7 @@ flutter build apk --release
 
 ## النسخة
 
-1.9.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 — ومش مكتوب في مكان تاني.
+1.9.1. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 و1.9.1 = 1009001 — ومش مكتوب في مكان تاني.
 
 ---
 
@@ -70,7 +70,7 @@ flutter build apk --release
 
 An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with a dark and a light theme, and all your data stays on your phone.
 
-Current version: **1.9.0**.
+Current version: **1.9.1**.
 
 ## What the app does
 
@@ -130,4 +130,4 @@ The screen tests compare reference images in `test/shots` and `test/goldens`, an
 
 ## Version
 
-1.9.0. The full history is in [CHANGELOG.md](CHANGELOG.md), the same history is inside the app under Settings → عن التطبيق → سجل التغييرات, and the same text is the «الجديد في هذا الإصدار» screen after each update. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000, 1.7.1 = 1007001 and 1.8.0 = 1008000, 1.9.0 = 1009000. It is never typed in a second place.
+1.9.1. The full history is in [CHANGELOG.md](CHANGELOG.md), the same history is inside the app under Settings → عن التطبيق → سجل التغييرات, and the same text is the «الجديد في هذا الإصدار» screen after each update. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000, 1.7.1 = 1007001 and 1.8.0 = 1008000, 1.9.0 = 1009000, 1.9.1 = 1009001. It is never typed in a second place.
