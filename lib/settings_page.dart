@@ -216,37 +216,195 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+  /// سجل التغييرات كامل: كل إصدار بعنوانه وتاريخه، وتحته أقسام مرقّمة، كل
+  /// قسم بعنوان قصير وبنود قصيرة تحته.
+  ///
+  /// الإصدار الواحد ممكن يطلع من البارسر كذا `AppChange` (واحد لكل مجموعة
+  /// `###` في CHANGELOG)، فبنجمّعهم بنفس الإصدار والتاريخ قبل الرسم — وإلا
+  /// العنوان كان هيتكرر مرة لكل مجموعة. الإصدار القديم اللي ملهوش عناوين
+  /// بيفضل بنود مسطّحة زي ما كان.
   void _showChangelog(BuildContext context) {
+    final List<List<AppChange>> versions = <List<AppChange>>[];
+    for (final AppChange change in appChangelog) {
+      if (versions.isNotEmpty &&
+          versions.last.first.version == change.version &&
+          versions.last.first.date == change.date) {
+        versions.last.add(change);
+      } else {
+        versions.add(<AppChange>[change]);
+      }
+    }
+    final Color primary = Theme.of(context).primaryColor;
+    final Color muted = AppColors.secondaryText(context);
     showDialog<void>(
       context: context,
-      builder: (context) => Directionality(
+      builder: (BuildContext dialogContext) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           title: const Text('سجل التغييرات'),
+          contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           content: SingleChildScrollView(
+            key: const Key('changelog-scroll'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                for (final AppChange change in appChangelog) ...<Widget>[
-                  Text('${change.version} — ${change.date}',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 6),
-                  for (final String line in change.lines)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('• $line',
-                          style: const TextStyle(fontSize: 12)),
-                    ),
-                  const SizedBox(height: 10),
+                for (int v = 0; v < versions.length; v++) ...<Widget>[
+                  if (v > 0) const Divider(height: 30),
+                  _changelogVersionHeader(versions[v].first, primary, muted),
+                  for (final AppChange group in versions[v])
+                    if (group.title.isNotEmpty)
+                      _changelogSection(
+                        number: _sectionNumber(versions[v], group),
+                        title: group.title,
+                        lines: group.lines,
+                        primary: primary,
+                        muted: muted,
+                      )
+                    else
+                      _changelogPlainLines(group.lines, muted),
                 ],
               ],
             ),
           ),
           actions: <Widget>[
             TextButton(
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.pop(dialogContext),
               child: const Text('تمام'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// رقم القسم جوه الإصدار: بيعدّ المجموعات اللي ليها عنوان بس.
+  int _sectionNumber(List<AppChange> version, AppChange group) {
+    var n = 0;
+    for (final AppChange entry in version) {
+      if (entry.title.isEmpty) continue;
+      n++;
+      if (identical(entry, group)) return n;
+    }
+    return n;
+  }
+
+  /// رأس الإصدار: الرقم على اليمين والتاريخ على الشمال، أوضح من سطر واحد
+  /// مختلط بيتقلب ترتيبه في العربية.
+  Widget _changelogVersionHeader(AppChange first, Color primary, Color muted) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: <Widget>[
+          Text(first.version,
+              key: Key('changelog-version-${first.version}'),
+              style: TextStyle(
+                  fontSize: 15, fontWeight: FontWeight.w700, color: primary)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(first.date,
+                style: TextStyle(fontSize: 11, color: muted),
+                textDirection: TextDirection.ltr,
+                textAlign: TextAlign.left),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// قسم مرقّم: دايرة فيها الرقم، وجنبها العنوان، وتحتهم البنود.
+  Widget _changelogSection({
+    required int number,
+    required String title,
+    required List<String> lines,
+    required Color primary,
+    required Color muted,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          // خط رفيع بين الأقسام: الفصل يبان من غير ما نضيف عنوان تاني.
+          if (number > 1)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Divider(height: 1, thickness: 0.6, color: muted.withOpacity(0.35)),
+            ),
+          Row(
+            children: <Widget>[
+              Container(
+                width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle, color: primary.withOpacity(0.16)),
+                child: Text(_arabicDigits(number),
+                    style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(title,
+                    key: Key('changelog-heading-$title'),
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: primary)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final String line in lines)
+            Padding(
+              padding: const EdgeInsets.only(right: 36),
+              child: _changelogLine(line, muted),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// البنود المسطّحة لإصدار قديم ملهوش عناوين: نفس شكل الملف قبل الأقسام.
+  Widget _changelogPlainLines(List<String> lines, Color muted) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        for (final String line in lines) _changelogLine(line, muted),
+        const SizedBox(height: 6),
+      ],
+    );
+  }
+
+  /// بند واحد: نقطة صغيرة، والكلام جنبها، والملفوف بيتحاذى تحت أول حرف مش
+  /// تحت النقطة. والسطر الإنجليزي بيتكتب من الشمال لليمين، وإلا النقطة
+  /// والقفلة بيتقلبوا في سياق عربي.
+  Widget _changelogLine(String line, Color muted) {
+    final bool arabic = _arabicLetters.hasMatch(line);
+    return Directionality(
+      textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
+      child: Padding(
+        padding: const EdgeInsets.only(top: 3, bottom: 3),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                    shape: BoxShape.circle, color: muted.withOpacity(0.75)),
+              ),
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Text(line,
+                  style: const TextStyle(fontSize: 12.5, height: 1.45)),
             ),
           ],
         ),
@@ -584,3 +742,14 @@ class SettingsPage extends StatelessWidget {
     );
   }
 }
+
+/// أرقام عربي للعرض: ١ ٢ ٣ ٤ بدل 1 2 3 4 وسط نص عربي.
+String _arabicDigits(int n) {
+  const List<String> digits = <String>[
+    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
+  ];
+  return '$n'.split('').map((String d) => digits[int.parse(d)]).join();
+}
+
+/// أي سطر فيه حروف عربي بيتكتب من اليمين؛ الإنجليزي من الشمال.
+final RegExp _arabicLetters = RegExp(r'[\u0600-\u06FF]');
