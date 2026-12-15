@@ -91,7 +91,7 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Column(
@@ -115,7 +115,7 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: const Text('مفيش أعطال مسجلة — ده خبر حلو.'),
@@ -124,7 +124,7 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
