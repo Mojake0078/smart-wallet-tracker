@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_icons.dart';
 import 'bank_card_theme.dart';
 import 'categories.dart';
 import 'message_text.dart';
@@ -272,7 +273,7 @@ class SheetDesignB extends StatelessWidget {
           ),
           if (chevron) ...<Widget>[
             const SizedBox(width: 6),
-            Icon(Icons.chevron_left,
+            Icon(AppIcons.caretLeft,
                 size: 16, color: AppColors.secondaryText(context)),
           ],
         ],
@@ -294,7 +295,7 @@ class SheetDesignB extends StatelessWidget {
     final AppCategory cat = data.category;
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Column(
@@ -389,7 +390,7 @@ class SheetDesignC extends StatelessWidget {
     final AppCategory cat = data.category;
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
@@ -479,7 +480,7 @@ class SheetDesignC extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 4),
-                Icon(Icons.chevron_left,
+                Icon(AppIcons.caretLeft,
                     size: 16, color: AppColors.secondaryText(context)),
               ],
             ),
@@ -501,7 +502,7 @@ class SheetDesignC extends StatelessWidget {
                     style: const TextStyle(
                         fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(width: 4),
-                Icon(Icons.chevron_left,
+                Icon(AppIcons.caretLeft,
                     size: 16, color: AppColors.secondaryText(context)),
               ],
             ),

@@ -192,7 +192,7 @@ class WhatsNewSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final Color card = Theme.of(context).cardColor;
+    final Color card = Theme.of(context).colorScheme.surfaceContainerLow;
     final Color primary =
         dark ? const Color(0xFF10B981) : const Color(0xFF065F46);
     final Color secondary = AppColors.secondaryText(context);

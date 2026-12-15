@@ -30,7 +30,7 @@ class PeriodSelector extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color muted = AppColors.secondaryText(context);
     return Material(
-      color: Theme.of(context).cardColor,
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         key: const Key('analytics-period-bar'),
@@ -73,7 +73,7 @@ class PeriodSelector extends StatelessWidget {
       // آخر صف على الموبايلات القصيرة. من غير السطر ده «الشهر الماضي» بيبقى
       // تحت الحد وبره متناول الإيد.
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
