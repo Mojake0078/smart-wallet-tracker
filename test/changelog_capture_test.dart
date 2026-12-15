@@ -48,6 +48,10 @@ void main() {
 
   setUpAll(() async {
     await loadAlexandria();
+    // نفس اللي التطبيق بيعمله وقت الفتح: السجل من الملف، وبعده بنسأل عن
+    // نسخة التطبيق نفسها.
+    setAppChangelogForTesting(
+        parseChangelog(File('CHANGELOG.md').readAsStringSync()));
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
     await _font(
@@ -61,10 +65,9 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
-    final List<AppChange> notes = parseChangelog(
-            File('CHANGELOG.md').readAsStringSync())
-        .where((AppChange c) => c.version == '1.9.0')
-        .toList();
+    // النسخة من التطبيق نفسه مش من نص ثابت: لقطة بتقول رقم قديم مش مرجع.
+    final List<AppChange> notes = changelogForVersion(kAppVersion);
+    expect(notes, isNotEmpty);
 
     final ThemeData lightTheme = _appTheme(
       brightness: Brightness.light,
@@ -98,7 +101,7 @@ void main() {
             builder: (BuildContext context) => Center(
               child: TextButton(
                 onPressed: () =>
-                    showWhatsNewSheet(context, version: '1.9.0', changes: notes),
+                    showWhatsNewSheet(context, version: kAppVersion, changes: notes),
                 child: const Text('سجل التغييرات'),
               ),
             ),
