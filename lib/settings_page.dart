@@ -413,13 +413,18 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _card(BuildContext context, List<Widget> children) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
+    // Material مش Container: الـListTile بيرسم خلفيته وموجة الضغط على أقرب
+    // Material فوقه، فلو الحاوية DecoratedBox بلون، الموجة بتترسم تحت الكارت
+    // ومابتتشافش (وفلاتر 3.47+ بتشتكي منها في وضع الديبج). نفس اللون ونفس
+    // الاستدارة بالظبط، بس اللمسة بقت شغالة.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
       ),
-      child: Column(children: children),
     );
   }
 
