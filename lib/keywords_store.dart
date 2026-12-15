@@ -65,8 +65,6 @@ class KeywordsStore {
     ];
   }
 
-  Map<String, String> _labelCache = <String, String>{};
-
   Future<Map<int, String>> _accountLabels() async {
     final List<Map<String, Object?>> rows = await db.query(
       'accounts',
