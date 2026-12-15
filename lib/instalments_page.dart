@@ -5,6 +5,7 @@
 // مرسوم بيتقال صريح في مكانه.
 import 'package:flutter/material.dart';
 
+import 'app_icons.dart';
 import 'categories.dart';
 import 'instalment_provider_picker.dart';
 import 'instalment_providers.dart';
@@ -348,7 +349,7 @@ class InstTopBar extends StatelessWidget {
           if (showBack)
             IconButton(
               key: const Key('inst-back'),
-              icon: const Icon(Icons.arrow_forward, size: 20),
+              icon: const Icon(Icons.arrow_back, size: 20),
               color: InstTokens.text,
               onPressed: () => Navigator.of(context).maybePop(),
             ),
@@ -1715,7 +1716,7 @@ class InstalmentsHomeCard extends StatelessWidget {
                 InstPill('${totals.activeCount} أقساط نشطة',
                     color: InstTokens.green, dot: true),
                 const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, size: 15, color: InstTokens.dim),
+                const Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
               ],
             ),
             const SizedBox(height: 10),
