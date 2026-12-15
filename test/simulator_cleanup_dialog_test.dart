@@ -24,7 +24,7 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme:
-              ThemeData(fontFamily: 'Alexandria', brightness: Brightness.dark),
+              harnessTheme(Brightness.dark),
           home: Scaffold(
               body: Builder(
                   builder: (context) => TextButton(
