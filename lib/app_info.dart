@@ -137,9 +137,10 @@ List<AppChange> parseChangelog(String markdown) {
   // بيقفل المجموعة اللي بتتجمّع، وبيسيب الإصدار والتاريخ مكانهم: العنوان
   // الفرعي جوه نفس الإصدار بيكمّل عليه.
   void flush() {
-    if (version != null && lines.isNotEmpty) {
+    final String? current = version;
+    if (current != null && lines.isNotEmpty) {
       changes.add(AppChange(
-        version: version!,
+        version: current,
         date: date ?? '',
         lines: List<String>.unmodifiable(lines),
         title: title,
