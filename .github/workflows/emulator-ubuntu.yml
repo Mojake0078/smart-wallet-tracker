@@ -267,6 +267,12 @@ jobs:
         with:
           gradle-version: '8.14'
 
+      # نفس خطوط الاختبار اللي في وظيفة emulator: السويت بيحتاجها.
+      - name: Install test fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-dejavu-core
+
       - name: Gradle wrapper and local.properties
         run: |
           cd "$RUNNER_TEMP" && mkdir -p wrapgen && cd wrapgen
