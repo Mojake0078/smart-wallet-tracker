@@ -34,7 +34,7 @@ class AppChange {
 
 /// نفس `version:` في pubspec.yaml بالحرف.
 
-const String kAppVersion = '1.9.1';
+const String kAppVersion = '1.10.0';
 
 /// النسخة اللي التطبيق بيعرضها فعلاً.
 class AppVersion {
