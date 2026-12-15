@@ -15,263 +15,316 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'db_isolation.dart';
 
+/// آخر تقرير طلع من العينة، عشان اختبار الأرقام يقراه من غير ما يعيد الكود.
+Map<String, dynamic>? lastReport;
+
+Future<void> runFixture() async {
+
+  final Map<String, dynamic> fixture = json.decode(
+      File('test/fixtures/benchmark_500_messages.json').readAsStringSync())
+      as Map<String, dynamic>;
+  final List<dynamic> messages = fixture['messages'] as List<dynamic>;
+  final Map<String, dynamic> accounts = fixture['accounts'] as Map<String, dynamic>;
+
+  final app.DatabaseService db = await app.DatabaseService.openForTesting();
+  try {
+    final Map<String, int> ids = <String, int>{};
+    final Set<String> made = <String>{};
+    for (final MapEntry<String, dynamic> e in accounts.entries) {
+      final Map<String, dynamic> a = e.value as Map<String, dynamic>;
+      final String bank = a['bank'] as String;
+      final String key = '$bank|${a['tail']}';
+      if (made.contains(key)) continue;
+      made.add(key);
+      await db.addAccount(
+        bankName: bank,
+        accountType: a['type'] as String,
+        last4: a['tail'] as String,
+        initialBalance: 40000,
+        creditLimit: a['type'] == 'credit_card' ? 50000 : null,
+      );
+    }
+    for (final Map<String, dynamic> row in await db.getAccounts()) {
+      ids['${row['bank_name']}|${row['last4']}'] = row['id'] as int;
+    }
+
+    final List<Map<String, dynamic>> findings = <Map<String, dynamic>>[];
+    final List<InboxSms> rejected = <InboxSms>[];
+    int saved = 0, dup = 0, rejectedCount = 0;
+    int unexpectedReject = 0, linkedBankNoAccount = 0, foreignNoAccount = 0;
+    int unlinkedButBankLinked = 0;
+    int linkedWithAccount = 0;
+    int typeWrong = 0, amountWrong = 0, tailWrong = 0, bookedNonMoney = 0;
+    // توزيع الرسايل اللي اتسجلت على شهور تاريخ الرسالة نفسها (`received_at`)،
+    // وهو نفس التاريخ اللي مقارنة الشهور في التحليلات بتقراه.
+    final Map<String, int> savedByMonth = <String, int>{};
+    final Map<String, int> byKind = <String, int>{};
+    final Map<String, Map<String, int>> byKindOutcome = <String, Map<String, int>>{};
+
+    for (final dynamic raw in messages) {
+      final Map<String, dynamic> m = raw as Map<String, dynamic>;
+      final String sender = m['sender'] as String;
+      final String body = m['body'] as String;
+      final Map<String, dynamic> exp = m['expect'] as Map<String, dynamic>;
+      final String kind = exp['kind'] as String;
+      final DateTime? at = DateTime.tryParse(m['received_at'] as String);
+      byKind[kind] = (byKind[kind] ?? 0) + 1;
+      byKindOutcome.putIfAbsent(kind, () => <String, int>{});
+      void bump(String k) =>
+          byKindOutcome[kind]![k] = (byKindOutcome[kind]![k] ?? 0) + 1;
+
+      final app.ParsedSmsResult? parsed = app.EgyptSmsParser.parse(sender, body);
+      final InboxImportOutcome outcome =
+          await db.importSms(sender, body, receivedAt: at);
+      m['_outcome'] = outcome.name;
+      final Map<String, dynamic> finding = <String, dynamic>{
+        'id': m['id'],
+        'sender': sender,
+        'kind': kind,
+        'body': body,
+        'outcome': outcome.name,
+      };
+      if (outcome == InboxImportOutcome.saved) {
+        saved++;
+        bump('saved');
+        final String monthKey = at == null
+            ? 'unknown'
+            : '${at.year}-${at.month.toString().padLeft(2, '0')}';
+        savedByMonth[monthKey] = (savedByMonth[monthKey] ?? 0) + 1;
+      } else if (outcome == InboxImportOutcome.duplicate) {
+        dup++;
+        bump('duplicate');
+      } else {
+        rejectedCount++;
+        bump('rejected');
+        rejected.add(InboxSms(
+          sender: sender,
+          body: body,
+          receivedAt: m['received_at'] as String,
+          parts: 1,
+          source: 'benchmark',
+        ));
+        if (exp['parse'] == true) {
+          unexpectedReject++;
+          finding['defect'] = 'rejected a money message';
+        }
+      }
+      if (parsed != null) {
+        finding['parsed'] = <String, dynamic>{
+          'type': parsed.type,
+          'amount': parsed.amount,
+          'last4': parsed.last4Digits,
+          'merchant': parsed.merchant,
+        };
+        if (exp['type'] != null && parsed.type != exp['type']) {
+          typeWrong++;
+          finding['defect'] = '${finding['defect'] ?? ''} type ${parsed.type} != ${exp['type']}';
+        }
+        final num? want = exp['amount'] as num?;
+        if (want != null && (parsed.amount - want.toDouble()).abs() > 0.01) {
+          amountWrong++;
+          finding['defect'] = '${finding['defect'] ?? ''} amount ${parsed.amount} != $want';
+        }
+        final String? wantTail = exp['tail'] as String?;
+        if (wantTail != null && parsed.last4Digits != wantTail) {
+          tailWrong++;
+          finding['defect'] = '${finding['defect'] ?? ''} tail ${parsed.last4Digits} != $wantTail';
+        }
+      }
+      if (outcome == InboxImportOutcome.saved && exp['parse'] == false) {
+        bookedNonMoney++;
+        finding['defect'] = '${finding['defect'] ?? ''} booked a message that is not a transaction';
+      }
+      if (outcome == InboxImportOutcome.saved) {
+        final List<Map<String, dynamic>> rows = await db.getTransactions();
+        final Map<String, dynamic> row = rows.first;
+        finding['account_id'] = row['account_id'];
+        finding['stored_type'] = row['type'];
+        finding['stored_amount'] = row['amount'];
+        finding['title'] = row['title'];
+        finding['category'] = row['category'];
+        if (row['account_id'] == null) {
+          if (exp['account_key'] != null) {
+            linkedBankNoAccount++;
+            finding['defect'] = '${finding['defect'] ?? ''} no account though the bank is linked';
+            bump('no_account_linked_bank');
+          } else if (bankEntryFor(sender) != null &&
+              ids.keys.any((String k) =>
+                  bankEntryFor(k.split('|').first)?.number ==
+                  bankEntryFor(sender)?.number)) {
+            unlinkedButBankLinked++;
+            finding['defect'] = '${finding['defect'] ?? ''} unlinked although that bank is on the app';
+            bump('unlinked_bank_linked');
+          } else {
+            foreignNoAccount++;
+            bump('no_account_foreign_bank');
+          }
+        } else {
+          linkedWithAccount++;
+          bump('linked');
+          final String? wantKey = exp['account_key'] as String?;
+          if (wantKey != null && ids[wantKey] != row['account_id']) {
+            finding['defect'] = '${finding['defect'] ?? ''} landed on the wrong account';
+          }
+        }
+      }
+      if (finding.containsKey('defect')) findings.add(finding);
+    }
+
+    // What the accounts look like afterwards, against the money the fixture
+    // actually moved. Credit cards are skipped: their balance follows the
+    // available-limit clause, not a running sum.
+    final Map<String, double> expectedDelta = <String, double>{};
+    for (final dynamic raw in messages) {
+      final Map<String, dynamic> m = raw as Map<String, dynamic>;
+      final Map<String, dynamic> exp = m['expect'] as Map<String, dynamic>;
+      final String? key = exp['account_key'] as String?;
+      if (key == null || exp['parse'] != true || exp['type'] == null) continue;
+      final num a = exp['amount'] as num;
+      final double d = exp['type'] == 'credit' ? a.toDouble() : -a.toDouble();
+      expectedDelta[key] = (expectedDelta[key] ?? 0) + d;
+    }
+    final List<Map<String, dynamic>> balanceReport = <Map<String, dynamic>>[];
+    for (final Map<String, dynamic> row in await db.getAccounts()) {
+      if (row['account_type'] == 'credit_card') continue;
+      final String key = '${row['bank_name']}|${row['last4']}';
+      final double want = 40000 + (expectedDelta[key] ?? 0);
+      final double got = (row['balance'] as num).toDouble();
+      balanceReport.add(<String, dynamic>{
+        'account': key,
+        'expected': double.parse(want.toStringAsFixed(2)),
+        'stored': double.parse(got.toStringAsFixed(2)),
+        'off_by': double.parse((got - want).toStringAsFixed(2)),
+      });
+    }
+    final Map<String, int> reviewByKind = <String, int>{};
+    for (final dynamic raw in messages) {
+      final Map<String, dynamic> m = raw as Map<String, dynamic>;
+      if (m['_outcome'] == 'rejected') {
+        final String k = (m['expect'] as Map<String, dynamic>)['kind'] as String;
+        reviewByKind[k] = (reviewByKind[k] ?? 0) + 1;
+      }
+    }
+    final int queuedForReview = await db.recordRejectedMessages(rejected);
+    final int pendingReview = await db.pendingReviewCount();
+    final List<Map<String, dynamic>> all = await db.getTransactions();
+    final List<Map<String, dynamic>> samples = <Map<String, dynamic>>[];
+    final Set<String> seenKinds = <String>{};
+    for (final Map<String, dynamic> row in all) {
+      final String k = '${row['type']}|${row['title']}';
+      if (seenKinds.contains(k)) continue;
+      seenKinds.add(k);
+      samples.add(<String, dynamic>{
+        'type': row['type'],
+        'amount': row['amount'],
+        'title': row['title'],
+        'category': row['category'],
+        'raw': (row['raw_sms'] as String).length > 90
+            ? (row['raw_sms'] as String).substring(0, 90)
+            : row['raw_sms'],
+      });
+      if (samples.length >= 40) break;
+    }
+    final Map<String, dynamic> report = <String, dynamic>{
+      'total': messages.length,
+      'saved': saved,
+      'duplicates': dup,
+      'rejected': rejectedCount,
+      'unexpected_reject_money_message': unexpectedReject,
+      'stored_rows': all.length,
+      'linked_to_account': linkedWithAccount,
+      'no_account_bank_is_linked': linkedBankNoAccount,
+      'no_account_bank_not_linked': foreignNoAccount,
+      'unlinked_although_bank_linked': unlinkedButBankLinked,
+      'type_wrong': typeWrong,
+      'amount_wrong': amountWrong,
+      'tail_wrong': tailWrong,
+      'booked_non_transaction': bookedNonMoney,
+      'balances': balanceReport,
+      'review_queue_composition': reviewByKind,
+      'review_queue_added': queuedForReview,
+      'review_queue_pending': pendingReview,
+      'saved_by_month': savedByMonth,
+      'by_kind': byKind,
+      'by_kind_outcome': byKindOutcome,
+      'samples': samples,
+      'findings': findings,
+    };
+    lastReport = report;
+    Directory('build').createSync(recursive: true);
+    File('build/bench500_report.json')
+        .writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
+    final List<Map<String, Object?>> balances = await db.getAccounts();
+    // ignore: avoid_print
+    print('BALANCES ${json.encode(<String, dynamic>{
+      for (final Map<String, Object?> a in balances)
+        '${a['bank_name']}|${a['last4']}': (a['balance'] as num).toDouble(),
+    })}');
+    // ignore: avoid_print
+    print('BENCH500 ${json.encode(<String, dynamic>{
+      'total': report['total'],
+      'saved': saved,
+      'rejected': rejectedCount,
+      'unexpected_reject_money_message': unexpectedReject,
+      'linked_to_account': linkedWithAccount,
+      'no_account_bank_is_linked': linkedBankNoAccount,
+      'no_account_bank_not_linked': foreignNoAccount,
+      'unlinked_although_bank_linked': unlinkedButBankLinked,
+      'type_wrong': typeWrong,
+      'amount_wrong': amountWrong,
+      'tail_wrong': tailWrong,
+      'booked_non_transaction': bookedNonMoney,
+      'review_queue_pending': pendingReview,
+      'saved_by_month': savedByMonth,
+      'by_kind_outcome': byKindOutcome,
+    })}');
+  } finally {
+    await db.closeForTesting();
+  }
+}
+
 void main() {
+
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
   test('500 realistic messages through the real import path', () async {
-    final Map<String, dynamic> fixture = json.decode(
-        File('test/fixtures/benchmark_500_messages.json').readAsStringSync())
-        as Map<String, dynamic>;
-    final List<dynamic> messages = fixture['messages'] as List<dynamic>;
-    final Map<String, dynamic> accounts = fixture['accounts'] as Map<String, dynamic>;
+    await runFixture();
+    expect(lastReport, isNotNull);
+  }, timeout: const Timeout(Duration(minutes: 10)));
 
-    final app.DatabaseService db = await app.DatabaseService.openForTesting();
-    try {
-      final Map<String, int> ids = <String, int>{};
-      final Set<String> made = <String>{};
-      for (final MapEntry<String, dynamic> e in accounts.entries) {
-        final Map<String, dynamic> a = e.value as Map<String, dynamic>;
-        final String bank = a['bank'] as String;
-        final String key = '$bank|${a['tail']}';
-        if (made.contains(key)) continue;
-        made.add(key);
-        await db.addAccount(
-          bankName: bank,
-          accountType: a['type'] as String,
-          last4: a['tail'] as String,
-          initialBalance: 40000,
-          creditLimit: a['type'] == 'credit_card' ? 50000 : null,
-        );
-      }
-      for (final Map<String, dynamic> row in await db.getAccounts()) {
-        ids['${row['bank_name']}|${row['last4']}'] = row['id'] as int;
-      }
+  // الأرقام اللي سجل التغييرات بيقولها لازم تطلع من العينة نفسها في أي رن.
+  // لو الكود اتغيّر والأرقام اتحركت، الاختبار ده بيوقع — والنص بيتصلّح
+  // بعدها، مش العكس.
+  test('the numbers the changelog quotes come out of the fixture', () async {
+    await runFixture();
+    final Map<String, dynamic> report = lastReport!;
 
-      final List<Map<String, dynamic>> findings = <Map<String, dynamic>>[];
-      final List<InboxSms> rejected = <InboxSms>[];
-      int saved = 0, dup = 0, rejectedCount = 0;
-      int unexpectedReject = 0, linkedBankNoAccount = 0, foreignNoAccount = 0;
-      int unlinkedButBankLinked = 0;
-      int linkedWithAccount = 0;
-      int typeWrong = 0, amountWrong = 0, tailWrong = 0, bookedNonMoney = 0;
-      final Map<String, int> byKind = <String, int>{};
-      final Map<String, Map<String, int>> byKindOutcome = <String, Map<String, int>>{};
+    expect(report['total'], 500, reason: 'العينة ٥٠٠ رسالة');
+    expect(report['saved'], 442, reason: '٤٤٢ اتسجلت');
+    expect(report['rejected'], 58, reason: '٥٨ اترمت');
+    expect(report['review_queue_pending'], 3, reason: '٣ بس في المراجعة');
+    expect(report['review_queue_composition'], <String, int>{
+      'otp': 34,
+      'declined': 12,
+      'marketing': 9,
+      'balance_only': 3,
+    }, reason: '٣٤ كود تحقق، ١٢ مرفوضة، ٩ إعلانات، ٣ رصيد');
 
-      for (final dynamic raw in messages) {
-        final Map<String, dynamic> m = raw as Map<String, dynamic>;
-        final String sender = m['sender'] as String;
-        final String body = m['body'] as String;
-        final Map<String, dynamic> exp = m['expect'] as Map<String, dynamic>;
-        final String kind = exp['kind'] as String;
-        final DateTime? at = DateTime.tryParse(m['received_at'] as String);
-        byKind[kind] = (byKind[kind] ?? 0) + 1;
-        byKindOutcome.putIfAbsent(kind, () => <String, int>{});
-        void bump(String k) =>
-            byKindOutcome[kind]![k] = (byKindOutcome[kind]![k] ?? 0) + 1;
-
-        final app.ParsedSmsResult? parsed = app.EgyptSmsParser.parse(sender, body);
-        final InboxImportOutcome outcome =
-            await db.importSms(sender, body, receivedAt: at);
-        m['_outcome'] = outcome.name;
-        final Map<String, dynamic> finding = <String, dynamic>{
-          'id': m['id'],
-          'sender': sender,
-          'kind': kind,
-          'body': body,
-          'outcome': outcome.name,
-        };
-        if (outcome == InboxImportOutcome.saved) {
-          saved++;
-          bump('saved');
-        } else if (outcome == InboxImportOutcome.duplicate) {
-          dup++;
-          bump('duplicate');
-        } else {
-          rejectedCount++;
-          bump('rejected');
-          rejected.add(InboxSms(
-            sender: sender,
-            body: body,
-            receivedAt: m['received_at'] as String,
-            parts: 1,
-            source: 'benchmark',
-          ));
-          if (exp['parse'] == true) {
-            unexpectedReject++;
-            finding['defect'] = 'rejected a money message';
-          }
-        }
-        if (parsed != null) {
-          finding['parsed'] = <String, dynamic>{
-            'type': parsed.type,
-            'amount': parsed.amount,
-            'last4': parsed.last4Digits,
-            'merchant': parsed.merchant,
-          };
-          if (exp['type'] != null && parsed.type != exp['type']) {
-            typeWrong++;
-            finding['defect'] = '${finding['defect'] ?? ''} type ${parsed.type} != ${exp['type']}';
-          }
-          final num? want = exp['amount'] as num?;
-          if (want != null && (parsed.amount - want.toDouble()).abs() > 0.01) {
-            amountWrong++;
-            finding['defect'] = '${finding['defect'] ?? ''} amount ${parsed.amount} != $want';
-          }
-          final String? wantTail = exp['tail'] as String?;
-          if (wantTail != null && parsed.last4Digits != wantTail) {
-            tailWrong++;
-            finding['defect'] = '${finding['defect'] ?? ''} tail ${parsed.last4Digits} != $wantTail';
-          }
-        }
-        if (outcome == InboxImportOutcome.saved && exp['parse'] == false) {
-          bookedNonMoney++;
-          finding['defect'] = '${finding['defect'] ?? ''} booked a message that is not a transaction';
-        }
-        if (outcome == InboxImportOutcome.saved) {
-          final List<Map<String, dynamic>> rows = await db.getTransactions();
-          final Map<String, dynamic> row = rows.first;
-          finding['account_id'] = row['account_id'];
-          finding['stored_type'] = row['type'];
-          finding['stored_amount'] = row['amount'];
-          finding['title'] = row['title'];
-          finding['category'] = row['category'];
-          if (row['account_id'] == null) {
-            if (exp['account_key'] != null) {
-              linkedBankNoAccount++;
-              finding['defect'] = '${finding['defect'] ?? ''} no account though the bank is linked';
-              bump('no_account_linked_bank');
-            } else if (bankEntryFor(sender) != null &&
-                ids.keys.any((String k) =>
-                    bankEntryFor(k.split('|').first)?.number ==
-                    bankEntryFor(sender)?.number)) {
-              unlinkedButBankLinked++;
-              finding['defect'] = '${finding['defect'] ?? ''} unlinked although that bank is on the app';
-              bump('unlinked_bank_linked');
-            } else {
-              foreignNoAccount++;
-              bump('no_account_foreign_bank');
-            }
-          } else {
-            linkedWithAccount++;
-            bump('linked');
-            final String? wantKey = exp['account_key'] as String?;
-            if (wantKey != null && ids[wantKey] != row['account_id']) {
-              finding['defect'] = '${finding['defect'] ?? ''} landed on the wrong account';
-            }
-          }
-        }
-        if (finding.containsKey('defect')) findings.add(finding);
-      }
-
-      // What the accounts look like afterwards, against the money the fixture
-      // actually moved. Credit cards are skipped: their balance follows the
-      // available-limit clause, not a running sum.
-      final Map<String, double> expectedDelta = <String, double>{};
-      for (final dynamic raw in messages) {
-        final Map<String, dynamic> m = raw as Map<String, dynamic>;
-        final Map<String, dynamic> exp = m['expect'] as Map<String, dynamic>;
-        final String? key = exp['account_key'] as String?;
-        if (key == null || exp['parse'] != true || exp['type'] == null) continue;
-        final num a = exp['amount'] as num;
-        final double d = exp['type'] == 'credit' ? a.toDouble() : -a.toDouble();
-        expectedDelta[key] = (expectedDelta[key] ?? 0) + d;
-      }
-      final List<Map<String, dynamic>> balanceReport = <Map<String, dynamic>>[];
-      for (final Map<String, dynamic> row in await db.getAccounts()) {
-        if (row['account_type'] == 'credit_card') continue;
-        final String key = '${row['bank_name']}|${row['last4']}';
-        final double want = 40000 + (expectedDelta[key] ?? 0);
-        final double got = (row['balance'] as num).toDouble();
-        balanceReport.add(<String, dynamic>{
-          'account': key,
-          'expected': double.parse(want.toStringAsFixed(2)),
-          'stored': double.parse(got.toStringAsFixed(2)),
-          'off_by': double.parse((got - want).toStringAsFixed(2)),
-        });
-      }
-      final Map<String, int> reviewByKind = <String, int>{};
-      for (final dynamic raw in messages) {
-        final Map<String, dynamic> m = raw as Map<String, dynamic>;
-        if (m['_outcome'] == 'rejected') {
-          final String k = (m['expect'] as Map<String, dynamic>)['kind'] as String;
-          reviewByKind[k] = (reviewByKind[k] ?? 0) + 1;
-        }
-      }
-      final int queuedForReview = await db.recordRejectedMessages(rejected);
-      final int pendingReview = await db.pendingReviewCount();
-      final List<Map<String, dynamic>> all = await db.getTransactions();
-      final List<Map<String, dynamic>> samples = <Map<String, dynamic>>[];
-      final Set<String> seenKinds = <String>{};
-      for (final Map<String, dynamic> row in all) {
-        final String k = '${row['type']}|${row['title']}';
-        if (seenKinds.contains(k)) continue;
-        seenKinds.add(k);
-        samples.add(<String, dynamic>{
-          'type': row['type'],
-          'amount': row['amount'],
-          'title': row['title'],
-          'category': row['category'],
-          'raw': (row['raw_sms'] as String).length > 90
-              ? (row['raw_sms'] as String).substring(0, 90)
-              : row['raw_sms'],
-        });
-        if (samples.length >= 40) break;
-      }
-      final Map<String, dynamic> report = <String, dynamic>{
-        'total': messages.length,
-        'saved': saved,
-        'duplicates': dup,
-        'rejected': rejectedCount,
-        'unexpected_reject_money_message': unexpectedReject,
-        'stored_rows': all.length,
-        'linked_to_account': linkedWithAccount,
-        'no_account_bank_is_linked': linkedBankNoAccount,
-        'no_account_bank_not_linked': foreignNoAccount,
-        'unlinked_although_bank_linked': unlinkedButBankLinked,
-        'type_wrong': typeWrong,
-        'amount_wrong': amountWrong,
-        'tail_wrong': tailWrong,
-        'booked_non_transaction': bookedNonMoney,
-        'balances': balanceReport,
-        'review_queue_composition': reviewByKind,
-        'review_queue_added': queuedForReview,
-        'review_queue_pending': pendingReview,
-        'by_kind': byKind,
-        'by_kind_outcome': byKindOutcome,
-        'samples': samples,
-        'findings': findings,
-      };
-      Directory('build').createSync(recursive: true);
-      File('build/bench500_report.json')
-          .writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
-      final List<Map<String, Object?>> balances = await db.getAccounts();
-      // ignore: avoid_print
-      print('BALANCES ${json.encode(<String, dynamic>{
-        for (final Map<String, Object?> a in balances)
-          '${a['bank_name']}|${a['last4']}': (a['balance'] as num).toDouble(),
-      })}');
-      // ignore: avoid_print
-      print('BENCH500 ${json.encode(<String, dynamic>{
-        'total': report['total'],
-        'saved': saved,
-        'rejected': rejectedCount,
-        'unexpected_reject_money_message': unexpectedReject,
-        'linked_to_account': linkedWithAccount,
-        'no_account_bank_is_linked': linkedBankNoAccount,
-        'no_account_bank_not_linked': foreignNoAccount,
-        'unlinked_although_bank_linked': unlinkedButBankLinked,
-        'type_wrong': typeWrong,
-        'amount_wrong': amountWrong,
-        'tail_wrong': tailWrong,
-        'booked_non_transaction': bookedNonMoney,
-        'review_queue_pending': pendingReview,
-        'by_kind_outcome': byKindOutcome,
-      })}');
-    } finally {
-      await db.closeForTesting();
-    }
+    // جدول الشهور: بيتحفظ هنا كمرجع للسلوك الحالي، ومش مستخدم في نص
+    // المستخدم لسه.
+    final Map<String, int> months =
+        (report['saved_by_month'] as Map<String, dynamic>)
+            .map((String k, dynamic v) => MapEntry<String, int>(k, v as int));
+    expect(months, <String, int>{
+      '2026-07': 46,
+      '2026-08': 104,
+      '2026-09': 72,
+      '2026-10': 94,
+      '2026-11': 94,
+      '2026-12': 32,
+    }, reason: 'توزيع الـ٤٤٢ رسالة اللي اتسجلت على شهور تاريخ الرسالة');
   }, timeout: const Timeout(Duration(minutes: 10)));
 }
