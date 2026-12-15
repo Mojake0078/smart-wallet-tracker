@@ -271,11 +271,18 @@ class WhatsNewSheet extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     for (int i = 0; i < changes.length; i++)
-                      _ChangeEntry(
-                        key: Key('whats-new-group-$i'),
-                        change: changes[i],
-                        primary: primary,
-                        firstLineKey: i == 0 ? 'whats-new-line-0' : null,
+                      Padding(
+                        // مسافة بين المجموعات، وبس: أول مجموعة بتبدأ من فوق.
+                        padding: EdgeInsets.only(
+                            top: i == 0 ? 0 : 14,
+                            bottom: i == changes.length - 1 ? 0 : 2),
+                        child: _ChangeEntry(
+                          key: Key('whats-new-group-$i'),
+                          number: i + 1,
+                          change: changes[i],
+                          primary: primary,
+                          firstLineKey: i == 0 ? 'whats-new-line-0' : null,
+                        ),
                       ),
                   ],
                 ),
@@ -311,11 +318,14 @@ class WhatsNewSheet extends StatelessWidget {
 class _ChangeEntry extends StatelessWidget {
   const _ChangeEntry({
     super.key,
+    required this.number,
     required this.change,
     required this.primary,
     this.firstLineKey,
   });
 
+  /// رقم القسم في الورقة: ١، ٢، ٣… عشان العين تتابع الأقسام بالترتيب.
+  final int number;
   final AppChange change;
   final Color primary;
   final String? firstLineKey;
@@ -325,30 +335,83 @@ class _ChangeEntry extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (int i = 0; i < change.lines.length; i++)
+        // قسم مرقّم: العنوان جنب رقمه، فالعين تلاقي الموضوع قبل ما تقرا
+        // البنود وتعرف هو رقم كام في الترتيب.
+        if (change.title.isNotEmpty)
           Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.only(top: 3),
-                  child: Icon(Icons.check_circle, size: 16, color: primary),
+                Container(
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: primary.withOpacity(0.18)),
+                  child: Text(_arabicDigits(number),
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: primary)),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    change.lines[i],
-                    key: firstLineKey != null && i == 0
-                        ? Key(firstLineKey!)
-                        : null,
-                    style: const TextStyle(fontSize: 13, height: 1.55),
+                    change.title,
+                    key: const Key('whats-new-heading'),
+                    style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
+                        color: primary),
                   ),
                 ),
               ],
+            ),
+          ),
+        // البند العربي من اليمين والإنجليزي من الشمال، وإلا النقطة والقفلة
+        // بيتقلبوا في سياق عربي.
+        for (int i = 0; i < change.lines.length; i++)
+          Directionality(
+            textDirection: _arabicLetters.hasMatch(change.lines[i])
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: Padding(
+              padding: EdgeInsets.only(
+                  bottom: 8, right: change.title.isEmpty ? 0 : 33),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Icon(Icons.check_circle, size: 16, color: primary),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      change.lines[i],
+                      key: firstLineKey != null && i == 0
+                          ? Key(firstLineKey!)
+                          : null,
+                      style: const TextStyle(fontSize: 13, height: 1.55),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
       ],
     );
   }
 }
+
+/// أرقام عربي للعرض: ١ ٢ ٣ ٤ بدل 1 2 3 4 وسط نص عربي.
+String _arabicDigits(int n) {
+  const List<String> digits = <String>[
+    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
+  ];
+  return '$n'.split('').map((String d) => digits[int.parse(d)]).join();
+}
+
+/// أي سطر فيه حروف عربي بيتكتب من اليمين؛ الإنجليزي من الشمال.
+final RegExp _arabicLetters = RegExp(r'[\u0600-\u06FF]');

@@ -20,16 +20,21 @@ class AppChange {
     required this.version,
     required this.date,
     required this.lines,
+    this.title = '',
   });
 
   final String version;
   final String date;
   final List<String> lines;
+
+  /// عنوان قصير للمجموعة، من `### عنوان` في CHANGELOG. فاضي يعني بنود
+  /// مسطّحة زي ما كانت قبل ما العناوين تبقى موجودة.
+  final String title;
 }
 
 /// نفس `version:` في pubspec.yaml بالحرف.
 
-const String kAppVersion = '1.9.0';
+const String kAppVersion = '1.9.1';
 
 /// النسخة اللي التطبيق بيعرضها فعلاً.
 class AppVersion {
@@ -108,8 +113,13 @@ const String changelogAsset = 'CHANGELOG.md';
 @visibleForTesting
 void setAppChangelogForTesting(List<AppChange> changes) => _changelog = changes;
 
+/// أي عنوان مجموعة فيه حروف عربي بيتعرض؛ العنوان الإنجليزي مش للمستخدم.
+final RegExp _arabicHeading = RegExp(r'[\u0600-\u06FF]');
+
 /// بيقرا `CHANGELOG.md`: كل `## [x.y.z] - yyyy-mm-dd` بيفتح إصدار، وكل سطر
-/// تحته بيبدأ بـ`- ` بيبقى بند فيه.
+/// تحته بيبدأ بـ`- ` بيبقى بند فيه. و`### عنوان` جوه الإصدار بيفتح مجموعة
+/// بعنوانها، فالإصدار الواحد يطلع مجموعات صغيرة بدل قايمة طويلة: الشاشة
+/// بتعرض العنوان القصير، وتحته بنوده.
 ///
 /// السطور المعلّمة `**internal**` مش للمستخدم، فبتتخطّى — نفس اللي الملف نفسه
 /// بيقوله في أوله. وإصدار كل بنوده internal مش بيطلع إصدار خالص، فمش بياخد
@@ -118,21 +128,25 @@ List<AppChange> parseChangelog(String markdown) {
   final List<AppChange> changes = <AppChange>[];
   final RegExp heading = RegExp(
       r'^##\s*\[([0-9]+\.[0-9]+\.[0-9]+)\]\s*-\s*(\d{4}-\d{2}-\d{2})');
+  final RegExp subheading = RegExp(r'^###\s+(.*)$');
   String? version;
   String? date;
+  String title = '';
   List<String> lines = <String>[];
 
+  // بيقفل المجموعة اللي بتتجمّع، وبيسيب الإصدار والتاريخ مكانهم: العنوان
+  // الفرعي جوه نفس الإصدار بيكمّل عليه.
   void flush() {
     if (version != null && lines.isNotEmpty) {
       changes.add(AppChange(
         version: version!,
         date: date ?? '',
         lines: List<String>.unmodifiable(lines),
+        title: title,
       ));
     }
-    version = null;
-    date = null;
     lines = <String>[];
+    title = '';
   }
 
   for (final String raw in const LineSplitter().convert(markdown)) {
@@ -145,6 +159,18 @@ List<AppChange> parseChangelog(String markdown) {
       continue;
     }
     if (version == null) continue;
+    final RegExpMatch? sub = subheading.firstMatch(line);
+    if (sub != null) {
+      final String headingText = sub.group(1)!.trim();
+      // العناوين العربي هي اللي بتتعرض للمستخدم. الإصدارات القديمة فيها عناوين
+      // إنجليزي مكتوبة للي بيقرا الملف (Known limit، Patch — fixes only)،
+      // فبتتخطى زي ما كانت قبل المجموعات بالظبط.
+      if (headingText.isNotEmpty && _arabicHeading.hasMatch(headingText)) {
+        flush();
+        title = headingText;
+      }
+      continue;
+    }
     if (!line.startsWith('- ')) continue;
     final String bullet = line.substring(2).trim();
     if (bullet.isEmpty) continue;
