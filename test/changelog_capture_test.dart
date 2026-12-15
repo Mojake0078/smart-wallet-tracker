@@ -55,7 +55,7 @@ void main() {
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
     await _font(
-        '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+        '${Platform.environment['FLUTTER_ROOT'] ?? '/tmp/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
         'MaterialIcons');
   });
 
