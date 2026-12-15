@@ -24,26 +24,14 @@ Future<void> _font(String path, String family) async {
   await loader.load();
 }
 
-/// نسخة مطابقة لـ _appTheme في main.dart (الدالة خاصة مش متصدّرة).
+/// ثيم التطبيق نفسه بدل نسخة مكتوبة بإيد (كانت بتفضل قديمة مع كل تغيير ثيم).
 ThemeData _appTheme({
   required Brightness brightness,
-  required Color background,
-  required Color card,
-  required Color primary,
-}) {
-  const List<String> fallback = <String>['Roboto'];
-  final ThemeData base = ThemeData(
-    fontFamily: 'Alexandria',
-    brightness: brightness,
-    scaffoldBackgroundColor: background,
-    cardColor: card,
-    primaryColor: primary,
-  );
-  return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: fallback),
-  );
-}
+  Color? background,
+  Color? card,
+  Color? primary,
+}) =>
+    harnessTheme(brightness);
 
 Widget _settings({required bool light}) {
   return MaterialApp(

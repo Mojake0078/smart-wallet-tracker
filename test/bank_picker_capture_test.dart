@@ -59,18 +59,8 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        theme: ThemeData(
-          brightness: Brightness.light,
-          scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-          cardColor: Colors.white,
-          primaryColor: const Color(0xFF065F46),
-        ),
-        darkTheme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF0B1315),
-          cardColor: const Color(0xFF132024),
-          primaryColor: const Color(0xFF10B981),
-        ),
+        theme: harnessTheme(Brightness.light),
+        darkTheme: harnessTheme(Brightness.dark),
         home: const Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(body: BankPickerSheet()),
@@ -114,18 +104,8 @@ void main() {
           GlobalCupertinoLocalizations.delegate,
         ],
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        theme: ThemeData(
-          brightness: Brightness.light,
-          scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-          cardColor: Colors.white,
-          primaryColor: const Color(0xFF065F46),
-        ),
-        darkTheme: ThemeData(
-          brightness: Brightness.dark,
-          scaffoldBackgroundColor: const Color(0xFF0B1315),
-          cardColor: const Color(0xFF132024),
-          primaryColor: const Color(0xFF10B981),
-        ),
+        theme: harnessTheme(Brightness.light),
+        darkTheme: harnessTheme(Brightness.dark),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(

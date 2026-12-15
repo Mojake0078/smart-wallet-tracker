@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -163,3 +164,12 @@ Future<void> loadAlexandria() async {
     await loader.load();
   }
 }
+
+
+/// ثيم التطبيق نفسه، عشان أي هارنس لقطات يرسم بنفس ثيم الشاشة الحقيقية.
+///
+/// قبل كده كل هارنس كان بيبني ThemeData بإيده (لون الكارت وهيكس)، فلما الثيم
+/// اتحوّل لـColorScheme الهارنسات فضلت على القيم القديمة — واللقطات بقت
+/// صور لهارنس مش للتطبيق.
+ThemeData harnessTheme(Brightness brightness) =>
+    brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light();

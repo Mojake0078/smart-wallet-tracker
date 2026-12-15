@@ -13,6 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/instalment_provider_picker.dart';
 import 'package:smart_bank_tracker_egypt/instalment_providers.dart';
+import 'shot_helper.dart';
 
 /// مجلد الإثبات: /downloads/logos لو ينفع يتكتب فيه، وإلا test/failures/logos.
 Directory _evidenceDir() {
@@ -63,14 +64,8 @@ void main() {
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
         themeMode: dark ? ThemeMode.dark : ThemeMode.light,
-        theme: ThemeData(
-            brightness: Brightness.light,
-            fontFamily: 'Alexandria',
-            cardColor: Colors.white),
-        darkTheme: ThemeData(
-            brightness: Brightness.dark,
-            fontFamily: 'Alexandria',
-            cardColor: const Color(0xFF132024)),
+        theme: harnessTheme(Brightness.light),
+        darkTheme: harnessTheme(Brightness.dark),
         home: Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
