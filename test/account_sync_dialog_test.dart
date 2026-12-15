@@ -35,7 +35,7 @@ void main() {
       key: root,
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ThemeData(fontFamily: 'Alexandria', brightness: Brightness.dark),
+        theme: harnessTheme(Brightness.dark),
         home: Builder(
             builder: (context) => Directionality(
                   textDirection: TextDirection.rtl,

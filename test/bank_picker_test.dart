@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart';
 import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 import 'package:smart_bank_tracker_egypt/bank_picker.dart';
+import 'shot_helper.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -64,10 +65,7 @@ void main() {
 
     BankEntry? picked;
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        cardColor: const Color(0xFF132024),
-      ),
+      theme: harnessTheme(Brightness.dark),
       home: Scaffold(
         body: Builder(
           builder: (BuildContext context) => TextButton(
@@ -111,7 +109,7 @@ void main() {
 
     BankEntry? picked;
     await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(brightness: Brightness.light, cardColor: Colors.white),
+      theme: harnessTheme(Brightness.light),
       home: Scaffold(
         body: Builder(
           builder: (BuildContext context) => TextButton(
