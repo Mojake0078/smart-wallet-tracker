@@ -32,6 +32,8 @@ class SettingsPage extends StatelessWidget {
     this.onSimulatedTransactions,
     this.rulesCount = 0,
     this.onCategoryRules,
+    this.keywordsCount = 0,
+    this.onKeywords,
     this.lock,
     required this.onContact,
     required this.onCrashLog,
@@ -73,6 +75,12 @@ class SettingsPage extends StatelessWidget {
 
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها من تعديلاته.
   final int rulesCount;
+
+  /// عدد كلمات المستخدم في قايمة الكلمات.
+  final int keywordsCount;
+
+  /// فتح شاشة قايمة الكلمات.
+  final VoidCallback? onKeywords;
   final VoidCallback? onCategoryRules;
 
   /// حالة القفل: الصفوف بتتغيّر معاها، فالصفحة بتسمع عليها. null في
@@ -371,6 +379,20 @@ class SettingsPage extends StatelessWidget {
                   : '$rulesCount قاعدة اتعلمتها من تعديلاتك'),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onCategoryRules,
+            ),
+          ],
+          if (onKeywords != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-keywords'),
+              leading: const Icon(AppIcons.chatCircleText,
+                  color: Color(0xFF10B981)),
+              title: const Text('قايمة الكلمات'),
+              subtitle: Text(keywordsCount == 0
+                  ? 'الكلمات اللي بتقرر الرسالة دي حركة مالية ولا لأ'
+                  : '$keywordsCount كلمة بتقرر إيه اللي بيتسجّل'),
+              trailing: const Icon(AppIcons.caretLeft),
+              onTap: onKeywords,
             ),
           ],
           if (onReviewMessages != null) ...[
