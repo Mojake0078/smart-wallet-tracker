@@ -27,8 +27,11 @@ const List<String> _mockedChannels = <String>[
 ];
 
 /// رسالة المحلّل بيرفضها (OTP): بتفضل في صندوق النظام وبتتحول لقايمة المراجعة.
+// رسالة بكلمة حركة (خصم) ومن غير مبلغ يتقرا: المحلّل بيرفضها فبتتسجل في
+// قايمة المراجعة. مش كود تحقق، لأن كود التحقق بقى بيترمي قبل القايمة خلاص
+// (قايمة الكلمات: «رمز التحقق» مش فلوس).
 const String _rejectedBatch =
-    '{"sender":"NBE","body":"رمز التحقق الخاص بك هو 849201 لإتمام عملية بمبلغ 5,000.00 جم. لا تشارك الرمز مع أحد.","received_at":"2026-12-12T21:00:00.000","parts":1,"source":"sms_receiver"}\n';
+    '{"sender":"NBE","body":"تم خصم مبلغ من بطاقتك. التفاصيل في تطبيق البنك.","received_at":"2026-12-12T21:00:00.000","parts":1,"source":"sms_receiver"}\n';
 
 class _MemoryStore implements LockKeyValueStore {
   final Map<String, String> values = <String, String>{};
@@ -68,7 +71,9 @@ Future<void> _boot(WidgetTester tester, Widget app) async {
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(app);
-  for (var i = 0; i < 6; i++) {
+  // الفتح بقى بيقرا عدد الكلمات مع باقي القراءات، فبياخد تكتة زيادة قبل ما
+  // يخلص؛ من غير كده الاختبار بيقفل وفيه استعلام لسه شغال (مؤقّت sqflite).
+  for (var i = 0; i < 12; i++) {
     await tester
         .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump(const Duration(milliseconds: 150));
