@@ -63,6 +63,9 @@ import 'subscriptions.dart';
 import 'subscriptions_page.dart';
 import 'renewal_notifications.dart';
 import 'renewal_reminders.dart';
+import 'keywords.dart';
+import 'keywords_page.dart';
+import 'keywords_store.dart';
 import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
@@ -72,6 +75,7 @@ import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
 import 'transfer_rules.dart';
+import 'wallet_topup.dart';
 import 'unlinked_transactions.dart';
 import 'unlinked_transactions_page.dart';
 import 'whats_new.dart';
@@ -558,7 +562,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 18,
+      version: 19,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -603,6 +607,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         // قواعد التصنيف اللي التطبيق بيتعلمها من تعديلات المستخدم.
         await createMerchantRules(db);
 
+        // كلمات المستخدم: الكلمة اللي بتقرر الرسالة دي حركة مالية ولا لأ،
+        // ومصروف ولا دخل، وتروح على أي حساب.
+        await createKeywordsTable(db);
+
         // ميزانيات التصنيفات والاشتراكات المثبتة.
         await createBudgetsAndSubscriptions(db);
         await createInstalmentTables(db);
@@ -627,7 +635,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             category_rule TEXT,
             account_tail TEXT,
             counterparty TEXT,
-            reference TEXT
+            reference TEXT,
+            keyword_word TEXT
           )
         ''');
         await _createSimulationProvenance(db);
@@ -734,6 +743,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           // يكون موجود قبل ما نقراه.
           await addLegacyAvailableColumn(db);
           await convertCardBalancesToDebt(db);
+        }
+        if (oldVersion < 19) {
+          // إضافة بس: جدول كلمات المستخدم، وعمود على المعاملات بيقول الكلمة
+          // اللي قررت الصف. الصفوف القديمة `keyword_word` فيها NULL، وده
+          // معناه «اتقرر من غير كلمة» — مفيش صف بيتغيّر ومفيش رصيد بيتحرك.
+          await createKeywordsTable(db);
+          await addKeywordWordColumn(db);
         }
       },
   );
@@ -1321,8 +1337,16 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     if (messages.isEmpty) return 0;
     final db = await database;
     return db.transaction<int>((Transaction txn) async {
+      // الرسالة اللي قايمة الكلمات بتقول إنها مش فلوس ما بتوصلش لقايمة
+      // المراجعة أصلاً: مش معقولة يقعد يشيل ٤٦ كود تحقق بإيده من ٥٠ صف.
+      // اللي بيتسجل في المراجعة هو الرسالة اللي المحلّل ما قدرش يقراها ولسه
+      // ممكن تكون فلوس.
+      final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
       var added = 0;
       for (final InboxSms message in messages) {
+        final KeywordVerdict verdict =
+            decideByKeywords(message.body, keywords, hasAmount: true);
+        if (verdict.entry != null && !verdict.isMovement) continue;
         final List<Map<String, Object?>> existing = await txn.query(
           'sms_review_queue',
           columns: <String>['id'],
@@ -1355,6 +1379,18 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     );
     return <ReviewMessage>[for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)];
   }
+
+  /// عدد كلمات المستخدم في القايمة (الجاهزة مش محسوبة).
+  Future<int> keywordCount() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows =
+        await db.rawQuery('SELECT COUNT(*) AS c FROM keywords');
+    return (rows.first['c'] as num?)?.toInt() ?? 0;
+  }
+
+  /// كلمات المستخدم: القراءة والإضافة والشيل وعدد الرسايل اللي الكلمة
+  /// قبلتها. القاعدة بتحمل كلماته هو بس، والجاهزة بتيجي من `keywords.dart`.
+  Future<KeywordsStore> keywordsStore() async => KeywordsStore(await database);
 
   /// عدد الرسايل اللي محتاجة مراجعة — اللي بيظهر على صف الإعدادات.
   Future<int> pendingReviewCount() async {
@@ -2181,6 +2217,102 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     return await _storeSms(sender, body, simulator: true) == InboxImportOutcome.saved;
   }
 
+  /// بيسجّل شحن المحفظة كحركة واحدة بين حسابين، أو بيرجّع null لو الحسابين
+  /// مش موجودين (وساعتها الرسالة بتكمل على المسار العادي: مصروف على الكارت).
+  ///
+  /// الصفين نوعهم `transfer`: مش دخل ومش مصروف، والتحليلات بتستثنيهم.
+  static Future<InboxImportOutcome?> _bookWalletTopUp(
+    Transaction txn, {
+    required String sender,
+    required ParsedSmsResult parsed,
+    required WalletTopUp topUp,
+    required DateTime eventTime,
+    required DateTime arrivalTime,
+    required String senderKey,
+    required String dedupeKey,
+    required bool historical,
+  }) async {
+    final List<Map<String, Object?>> accounts = await accountsWithTails(txn);
+    final List<Map<String, Object?>> open =
+        accounts.where((Map<String, Object?> a) => a['closed_at'] == null).toList();
+
+    // المحفظة: حساب محفظة من نفس المحفظة اللي بعتت الرسالة.
+    final BankEntry? senderBank = bankEntryFor(sender);
+    final List<Map<String, Object?>> wallets = open.where((Map<String, Object?> a) {
+      if (a['account_type'] != 'wallet') return false;
+      final BankEntry? accountBank = bankEntryFor('${a['bank_name'] ?? ''}');
+      return senderBank != null &&
+          accountBank != null &&
+          accountBank.number == senderBank.number;
+    }).toList();
+
+    // المصدر: الحساب اللي آخر أرقامه زي ما الرسالة كتبت.
+    final String tail = normalizeAccountTail(topUp.sourceTail);
+    final List<Map<String, Object?>> sources = open.where((Map<String, Object?> a) {
+      final List<String> tails = a['tails'] is List
+          ? (a['tails']! as List).map((Object? t) => '$t').toList()
+          : <String>[normalizeLast4('${a['last4'] ?? ''}')];
+      for (final String stored in tails) {
+        if (tailMatchesVariant(stored, tail)) return true;
+      }
+      return false;
+    }).toList();
+
+    if (wallets.length != 1 || sources.length != 1) return null;
+    final Map<String, Object?> wallet = wallets.single;
+    final Map<String, Object?> source = sources.single;
+    if (wallet['id'] == source['id']) return null;
+
+    final String now = arrivalTime.toIso8601String();
+    final Map<String, Object?> row = <String, Object?>{
+      'title': parsed.merchant,
+      'type': 'transfer',
+      'amount': parsed.amount,
+      'category': 'تحويلات',
+      'raw_sms': parsed.normalizedRawSms,
+      'account_tail': parsed.last4Digits,
+      'source_sender': senderKey,
+      'received_at': eventTime.toIso8601String(),
+      'created_at': now,
+    };
+    await txn.insert('transactions', <String, Object?>{
+      ...row,
+      'account_id': source['id'],
+      'dedupe_key': dedupeKey,
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
+    await txn.insert('transactions', <String, Object?>{
+      ...row,
+      'account_id': wallet['id'],
+      // المفتاح التاني بيقفل التكرار برضه: الرسالة الواحدة ما بتتسجلش مرتين.
+      'dedupe_key': '$dedupeKey|wallet',
+    }, conflictAlgorithm: ConflictAlgorithm.abort);
+
+    if (!historical) {
+      await txn.update('accounts',
+          {'balance': (source['balance'] as num).toDouble() - parsed.amount},
+          where: 'id = ?', whereArgs: <Object?>[source['id']]);
+      await txn.update('accounts',
+          {'balance': (wallet['balance'] as num).toDouble() + parsed.amount},
+          where: 'id = ?', whereArgs: <Object?>[wallet['id']]);
+    }
+    return InboxImportOutcome.saved;
+  }
+
+  /// الحساب اللي كلمة المستخدم بتشاور عليه، بشرط إنه موجود ومفتوح.
+  ///
+  /// الكلمة ما بتنشئش حساب: الحساب اللي اتشال أو ما كانش موجود بيرجع null،
+  /// والحركة بتفضل من غير حساب وبتظهر في المراجعة.
+  static Future<Map<String, Object?>?> _openAccountById(
+      DatabaseExecutor db, int id) async {
+    final List<Map<String, Object?>> rows = await db.query(
+      'accounts',
+      where: 'id = ? AND closed_at IS NULL',
+      whereArgs: <Object?>[id],
+      limit: 1,
+    );
+    return rows.isEmpty ? null : rows.first;
+  }
+
   Future<InboxImportOutcome> _storeSms(
     String sender,
     String rawSms, {
@@ -2189,10 +2321,32 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
     bool simulator = false,
   }) async {
     final bool historical = isHistoricalImport ?? false;
-    final parsed = EgyptSmsParser.parse(sender, rawSms);
-    if (parsed == null) return InboxImportOutcome.rejected;
     final db = await database;
     return db.transaction((txn) async {
+      // قايمة الكلمات بتحكم الأول. الرسالة اللي فيها كلمة «مش فلوس» ما
+      // بتوصلش للمحلّل أصلاً: مفيش معاملة، ومفيش صف في المراجعة، ومفيش رصيد
+      // بيتحرك. ده اللي بيمنع إشعار رصيد إنه ينزل الرصيد بـ٥٤ ألف.
+      final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
+      final KeywordVerdict keyword =
+          decideByKeywords(rawSms, keywords, hasAmount: true);
+      if (keyword.entry != null && !keyword.isMovement) {
+        return InboxImportOutcome.rejected;
+      }
+
+      final parsed = EgyptSmsParser.parse(sender, rawSms);
+      if (parsed == null) return InboxImportOutcome.rejected;
+
+      // كلمة المستخدم بتقرر المعنى (مصروف ولا دخل)، إلا لو الرسالة تحويل بين
+      // حساباته: التحويل الداخلي أقوى من أي كلمة، لأنه مش مصروف ولا دخل.
+      final KeywordEntry? deciding = keyword.entry;
+      String type = parsed.type;
+      if (deciding != null &&
+          !deciding.builtIn &&
+          (keyword.meaning == KeywordMeaning.income ||
+              keyword.meaning == KeywordMeaning.expense) &&
+          !isOwnAccountTransferText(parsed.normalizedRawSms)) {
+        type = keyword.meaning == KeywordMeaning.income ? 'credit' : 'debit';
+      }
       // قاعدة المتجر بتغلب تصنيف المحلّل. الصف بيحمل مفتاح القاعدة عشان
       // الورقة تقدر تقول التصنيف جه منين.
       final String? ruleKey = ruleKeyFor(parsed.merchant);
@@ -2250,13 +2404,41 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
       }
 
-      final matchedAccount =
+      // شحن المحفظة: لو المحفظة والحساب اللي خرجت منه الفلوس الاتنين عند
+      // المستخدم، دي حركة واحدة بين حسابين — ناقص من المصدر وزايد في المحفظة،
+      // ومش مصروف. ولو المحفظة مش متسجلة، الرسالة بتكمل زي ما هي: مصروف على
+      // الكارت، وده قراره هو (١٥ ديسمبر).
+      final WalletTopUp? topUp = parseWalletTopUp(parsed.normalizedRawSms);
+      if (topUp != null) {
+        final InboxImportOutcome? booked = await _bookWalletTopUp(
+          txn,
+          sender: sender,
+          parsed: parsed,
+          topUp: topUp,
+          eventTime: eventTime,
+          arrivalTime: arrivalTime,
+          senderKey: senderKey,
+          dedupeKey: dedupeKey,
+          historical: historical,
+        );
+        if (booked != null) return booked;
+      }
+
+      // المطابقة بالبنك وآخر الأرقام أقوى من الكلمة: لو الرسالة بتطابق حساب
+      // واحد، الكلمة ما تغيّرش الحساب. الكلمة بتحكم بس لما المطابقة ما تلاقيش
+      // حاجة، ووقتها بتشاور على حساب موجود ومفتوح — الكلمة ما بتنشئش حساب،
+      // والحساب المش موجود بيرجع الحركة للمراجعة.
+      Map<String, Object?>? matchedAccount =
           _resolveSmsAccount(sender, parsed, await accountsWithTails(txn));
+      if (matchedAccount == null && deciding?.accountId != null) {
+        matchedAccount = await _openAccountById(txn, deciding!.accountId!);
+      }
 
       final txId = await txn.insert('transactions', {
         'account_id': matchedAccount?['id'],
+        'keyword_word': deciding != null && !deciding.builtIn ? deciding.word : null,
         'title': parsed.merchant,
-        'type': parsed.type,
+        'type': type,
         'amount': parsed.amount,
         'category': category,
         'category_rule': appliedRule,
@@ -2283,7 +2465,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       await _linkSubscriptionCharge(txn, txId, <String, dynamic>{
         'id': txId,
         'title': parsed.merchant,
-        'type': parsed.type,
+        'type': type,
         'amount': parsed.amount,
         'received_at': eventTime.toIso8601String(),
         'raw_sms': parsed.normalizedRawSms,
@@ -2297,7 +2479,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
         double? updated =
-            current + (parsed.type == 'credit' ? parsed.amount : -parsed.amount);
+            current + (type == 'credit' ? parsed.amount : -parsed.amount);
         if (isCreditCard) {
           // رصيد الكارت هو اللي عليه (مديونية)، مش المتاح. الرسالة اللي
           // بتقول «المتاح» مابقتش تتكتب في الرصيد زي ما هي.
@@ -2313,7 +2495,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
             updated = available != null && available >= 0
                 ? available
                 : current +
-                    (parsed.type == 'debit' ? -parsed.amount : parsed.amount);
+                    (type == 'debit' ? -parsed.amount : parsed.amount);
           } else if (available != null && available >= 0 && limit != null && limit > 0) {
             // الحد والمتاح معلومين: المديونية = الحد − المتاح.
             updated = limit - available;
@@ -2325,7 +2507,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           } else {
             // من غير رقم متاح: الشراء بيزوّد المديونية، والسداد بيقلّلها.
             updated =
-                current + (parsed.type == 'debit' ? parsed.amount : -parsed.amount);
+                current + (type == 'debit' ? parsed.amount : -parsed.amount);
           }
         } else if (matchedAccount['account_type'] == 'wallet' &&
             parsed.newBalance != null &&
@@ -4425,6 +4607,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها.
   int rulesCount = 0;
 
+  /// عدد كلمات المستخدم في قايمة الكلمات (الجاهزة مش محسوبة).
+  int keywordsCount = 0;
+
   /// إذن قراءة الرسايل زي ما النظام ردّ آخر مرة. `unknown` مش «مرفوض»: معناها
   /// إننا ماعرفناش نسأل، وساعتها مابنطلبش ومابنعرضش صف.
   SmsAccess _smsAccess = SmsAccess.unknown;
@@ -5120,6 +5305,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.merchantRuleCount(),
         DatabaseService.instance.reviewSimulatedTransactions(),
         DatabaseService.instance.getInstalmentPlans(),
+        DatabaseService.instance.keywordCount(),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -5136,6 +5322,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           (loaded[7]! as SimulatedCleanupReview).total;
       final List<InstalmentPlan> plansNow =
           loaded[8]! as List<InstalmentPlan>;
+      final int keywordsNow = loaded[9]! as int;
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -5152,6 +5339,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           _txTotal = totalNow;
           reviewCount = pendingReview;
           rulesCount = learnedRules;
+          keywordsCount = keywordsNow;
           _linkedIncome = totals['income'] ?? 0;
           _linkedExpense = totals['expense'] ?? 0;
           _unlinkedCount = unlinkedCountNow;
@@ -7609,6 +7797,26 @@ class _DashboardScreenState extends State<DashboardScreen>
     ));
   }
 
+  /// شاشة قايمة الكلمات: الكلمات الجاهزة وكلماته، والإضافة والشيل.
+  Future<void> _showKeywords() async {
+    final KeywordsStore store = await DatabaseService.instance.keywordsStore();
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => KeywordsPage(
+        canEdit: true,
+        load: store.entries,
+        onAdd: (String word, KeywordMeaning meaning, int? accountId) =>
+            store.add(word: word, meaning: meaning, accountId: accountId),
+        onRemove: store.remove,
+        acceptedCount: store.acceptedCount,
+        loadOrphans: store.messagesWithoutTheirWord,
+        loadAccounts: () async =>
+            DatabaseService.instance.getAccounts(),
+      ),
+    ));
+    if (mounted) await _refreshData();
+  }
+
   Future<void> _showMerchantRules() async {
     final db = DatabaseService.instance;
     await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -7858,6 +8066,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       onSimulatedTransactions: _openSimulatedTransactions,
       rulesCount: rulesCount,
       onCategoryRules: _showMerchantRules,
+      keywordsCount: keywordsCount,
+      onKeywords: _showKeywords,
       lock: widget.lock,
       onContact: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const ContactScreen()),
