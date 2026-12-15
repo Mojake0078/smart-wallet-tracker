@@ -250,6 +250,26 @@ Future<void> runFixture() async {
       'samples': samples,
       'findings': findings,
     };
+    // صفوف قايمة المراجعة نفسها، مش عدد محسوب: بنشوف الرسايل اللي دخلت
+    // فعلاً عشان النص المكتوب يبقى قابل للفحص.
+    final rawDb = await db.database;
+    final List<Map<String, Object?>> queueRows = await rawDb.rawQuery(
+        "SELECT message_key, sender, substr(body, 1, 70) AS body "
+        "FROM sms_review_queue WHERE status = 'pending' ORDER BY id");
+    final Map<String, String> kindByBody = <String, String>{
+      for (final dynamic raw in messages)
+        (raw as Map<String, dynamic>)['body'] as String:
+            (raw['expect'] as Map<String, dynamic>)['kind'] as String,
+    };
+    report['review_queue_rows'] = <Map<String, Object?>>[
+      for (final Map<String, Object?> row in queueRows)
+        <String, Object?>{
+          'message_key': row['message_key'],
+          'sender': row['sender'],
+          'kind': kindByBody[row['body']] ?? '?',
+          'body': row['body'],
+        },
+    ];
     lastReport = report;
     Directory('build').createSync(recursive: true);
     File('build/bench500_report.json')
@@ -260,6 +280,8 @@ Future<void> runFixture() async {
       for (final Map<String, Object?> a in balances)
         '${a['bank_name']}|${a['last4']}': (a['balance'] as num).toDouble(),
     })}');
+    // ignore: avoid_print
+    print('QUEUE ${json.encode(report['review_queue_rows'])}');
     // ignore: avoid_print
     print('BENCH500 ${json.encode(<String, dynamic>{
       'total': report['total'],
@@ -315,6 +337,19 @@ void main() {
 
     // جدول الشهور: بيتحفظ هنا كمرجع للسلوك الحالي، ومش مستخدم في نص
     // المستخدم لسه.
+    // الـ٣ اللي في المراجعة لازم يكونوا هم نفسهم اللي في الجدول: إعلانات
+    // كاش باك مالهاش كلمة في القايمة، ومش إشعارات رصيد.
+    final List<Map<String, Object?>> queue =
+        (report['review_queue_rows'] as List<dynamic>)
+            .cast<Map<String, Object?>>();
+    expect(queue.length, 3, reason: '٣ صفوف في قايمة المراجعة');
+    for (final Map<String, Object?> row in queue) {
+      expect('${row['body']}'.toLowerCase(), contains('cashback'),
+          reason: 'التلاتة إعلانات كاش باك');
+      expect('${row['body']}', isNot(contains('رصيد')),
+          reason: 'ولا واحد منهم إشعار رصيد');
+    }
+
     final Map<String, int> months =
         (report['saved_by_month'] as Map<String, dynamic>)
             .map((String k, dynamic v) => MapEntry<String, int>(k, v as int));
