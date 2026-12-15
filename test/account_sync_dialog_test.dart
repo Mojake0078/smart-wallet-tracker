@@ -95,5 +95,12 @@ void main() {
     expect(confirmed,
         [null, AccountSyncMode.linkOnly, AccountSyncMode.linkAndAdjust]);
     expect(tester.takeException(), isNull);
+    // تحميل الخطوط بيوصل كرسالة نظام بعد ما الشجرة بتتبني، وبيسيب frame
+    // callback معلّق بعد الاختبار فبيوقع «An animation is still running».
+    // بنفك الشجرة، ونسيب رسالة النظام توصل في الوقت الحقيقي، ونصوّر فريم.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
   });
 }
