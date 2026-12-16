@@ -2067,7 +2067,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
 
   /// Conservative identity rules shared by import and account sync.
   /// الحساب اللي الرسالة بتروح له. لو أكتر من حساب طابق، بيرجع null:
-  /// الرسالة الغامضة مابتتربطش لوحدها، والمستخدم بيختار من قايمة المراجعة.
+  /// الرسالة الغامضة مابتتربطش لوحدها: الحركة بتتسجل من غير حساب
+  /// (account_id فاضي) وبتظهر في «معاملات من غير حساب» لحد ما المستخدم يحدد
+  /// الحساب. قايمة المراجعة مش مكانها — دي للرسايل اللي المحلّل رفضها بس
+  /// (`recordRejectedMessages`).
   static Map<String, Object?>? _resolveSmsAccount(
     String sender,
     ParsedSmsResult parsed,
@@ -2079,7 +2082,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   }
 
   /// كل الحسابات اللي الرسالة دي بتطابقها. واحد معناها ربط، واتنين أو أكتر
-  /// معناها غموض بيتحل في قايمة المراجعة.
+  /// معناها غموض: الحركة بتتسجل من غير حساب وبتظهر في «معاملات من غير حساب»،
+  /// مش في قايمة المراجعة.
   static List<Map<String, Object?>> _matchingAccounts(
     String sender,
     ParsedSmsResult parsed,
@@ -2302,7 +2306,7 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   /// الحساب اللي كلمة المستخدم بتشاور عليه، بشرط إنه موجود ومفتوح.
   ///
   /// الكلمة ما بتنشئش حساب: الحساب اللي اتشال أو ما كانش موجود بيرجع null،
-  /// والحركة بتفضل من غير حساب وبتظهر في المراجعة.
+  /// والحركة بتفضل من غير حساب وبتظهر في «معاملات من غير حساب».
   static Future<Map<String, Object?>?> _openAccountById(
       DatabaseExecutor db, int id) async {
     final List<Map<String, Object?>> rows = await db.query(
@@ -2428,7 +2432,8 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
       // المطابقة بالبنك وآخر الأرقام أقوى من الكلمة: لو الرسالة بتطابق حساب
       // واحد، الكلمة ما تغيّرش الحساب. الكلمة بتحكم بس لما المطابقة ما تلاقيش
       // حاجة، ووقتها بتشاور على حساب موجود ومفتوح — الكلمة ما بتنشئش حساب،
-      // والحساب المش موجود بيرجع الحركة للمراجعة.
+      // والحساب المش موجود بيخلي الحركة من غير حساب، فبتظهر في «معاملات من
+      // غير حساب».
       Map<String, Object?>? matchedAccount =
           _resolveSmsAccount(sender, parsed, await accountsWithTails(txn));
       if (matchedAccount == null && deciding?.accountId != null) {
