@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:workmanager/workmanager.dart';
 
 import 'account_types.dart';
 import 'account_variants.dart';
@@ -20,6 +21,9 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_lock.dart';
 import 'auto_backup.dart';
+import 'auto_backup_scheduler.dart';
+import 'auto_backup_worker.dart';
+import 'backup_storage.dart';
 import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
@@ -93,6 +97,13 @@ void main() async {
   // سجل التغييرات بيتقرا من CHANGELOG.md قبل أول رسم، عشان شاشة «الجديد»
   // وسجل التغييرات يبقوا نفس النص بالظبط.
   await loadAppChangelog();
+  // مجدول النسخة التلقائية: لازم يتهيّأ قبل أي تسجيل، والفشل هنا مايوقفش
+  // التطبيق — النسخة اليدوية شغالة في كل الأحوال.
+  try {
+    await Workmanager().initialize(autoBackupCallbackDispatcher);
+  } catch (error) {
+    debugPrint('AUTO_BACKUP_SCHEDULER_INIT_FAILED >>> $error');
+  }
   runApp(const SmartBankTrackerApp());
 }
 
@@ -4811,7 +4822,16 @@ class _DashboardScreenState extends State<DashboardScreen>
     // رسم: الفحص بيقرا من القاعدة، وقراءة زيادة في وسط قراءات الفتح بتقف
     // مستنية قفل قاعدة البيانات (sqflite بيحط مؤقت ١٠ ثواني على الانتظار)،
     // وده بيخلّي التطبيق يسيب مؤقت شغّال بعد ما الشاشة تتقفل.
-    unawaited(_maybeRunAutoBackup());
+    // والشغل الأسبوعي عند النظام بيتسجّل في نفس السلسلة بعدها، من الإعدادات
+    // المحفوظة: لو النظام شاله، بيرجع موجود في أول فتح من غير ما المستخدم
+    // يعمل حاجة. سلسلة واحدة، مش قراءتين متوازيتين.
+    unawaited(_maybeRunAutoBackup().then((AutoBackupSettings? settings) {
+      if (settings == null) return null;
+      return applyAutoBackupSettings(
+        settings: settings,
+        scheduler: _autoBackupScheduler,
+      );
+    }));
   }
 
   /// بيقرا حالة الإذن من النظام ويحدّث الشاشة لو اتغيرت.
@@ -8056,24 +8076,18 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// النسخة التلقائية: نفس المخزن اللي القفل بيستخدمه (app_meta).
   late final AutoBackupStore _autoBackupStore =
       AutoBackupStore(DatabaseService.instance);
+  final AutoBackupScheduler _autoBackupScheduler =
+      const WorkManagerAutoBackupScheduler();
 
-  /// مجلد النسخ: جوه مساحة التطبيق الخاصة (جنب قاعدة البيانات)، فمحتاجش أي
-  /// صلاحية، والملفات بتتشال مع التطبيق لو اتمسح.
-  Future<Directory> _autoBackupDir() async {
-    final String dbPath = await getDatabasesPath();
-    return Directory(p.join(p.dirname(dbPath), 'backups'));
-  }
-
-  /// بيعمل نسخة واحدة دلوقتي ويرجّع مسارها. بيرجّع null لو فشلت.
+  /// بيعمل نسخة واحدة دلوقتي ويرجّع مسارها **بره** التطبيق. بيرجّع null لو
+  /// فشلت.
   Future<String?> _runAutoBackupNow() async {
     try {
-      final String json = await DatabaseService.instance.exportBackupJson();
-      final DateTime now = DateTime.now();
-      final Directory dir = await _autoBackupDir();
-      final File file = await writeAutoBackup(json, dir: dir, at: now);
-      await pruneAutoBackups(dir);
-      await _autoBackupStore.markRan(at: now, path: file.path);
-      return file.path;
+      return await AutoBackupRunner(
+        store: _autoBackupStore,
+        storage: const DownloadsBackupStorage(),
+        exportJson: DatabaseService.instance.exportBackupJson,
+      ).run();
     } catch (e) {
       debugPrint('AUTO_BACKUP_FAILED >>> $e');
       return null;
@@ -8083,15 +8097,20 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// بتنفّذ النسخة لو عدّى موعدها الأسبوعي. بتتنادى مع الفتح والرجوع من
   /// الخلفية — مفيش تنفيذ في الخلفية من غير ما التطبيق يتفتح، وده مكتوب في
   /// صف الإعدادات.
-  Future<void> _maybeRunAutoBackup() async {
-    if (!mounted) return;
+  /// بترجّع الإعدادات اللي قارتها، عشان اللي جاي في نفس السلسلة يستخدمها من
+  /// غير قراءة تانية.
+  Future<AutoBackupSettings?> _maybeRunAutoBackup() async {
+    if (!mounted) return null;
     try {
       final AutoBackupSettings settings = await _autoBackupStore.read();
-      if (!mounted) return;
-      if (!isAutoBackupDue(now: DateTime.now(), settings: settings)) return;
-      await _runAutoBackupNow();
+      if (!mounted) return null;
+      if (isAutoBackupDue(now: DateTime.now(), settings: settings)) {
+        await _runAutoBackupNow();
+      }
+      return settings;
     } catch (e) {
       debugPrint('AUTO_BACKUP_CHECK_FAILED >>> $e');
+      return null;
     }
   }
 
@@ -8142,6 +8161,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onMonthlyReport: _openMonthlyReport,
       autoBackup: _autoBackupStore,
       onRunAutoBackup: _runAutoBackupNow,
+      autoBackupScheduler: _autoBackupScheduler,
     );
   }
 
