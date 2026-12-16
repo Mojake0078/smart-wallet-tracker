@@ -106,7 +106,7 @@ void main() {
     await _settle(tester, frames: 6);
     await tester.tap(find.byKey(const Key('settings-auto-backup')));
     await _settle(tester, frames: 3);
-    await captureShot(tester, 'failures/auto-backup-tile-dark.png');
+    await captureShot(tester, 'shots/auto-backup-tile-dark.png');
   });
 
   testWidgets('the auto backup tile, light', (WidgetTester tester) async {
@@ -122,6 +122,6 @@ void main() {
     await _scrollToTile(tester);
     await tester.tap(find.byKey(const Key('settings-auto-backup')));
     await _settle(tester, frames: 3);
-    await captureShot(tester, 'failures/auto-backup-tile-light.png');
+    await captureShot(tester, 'shots/auto-backup-tile-light.png');
   });
 }
