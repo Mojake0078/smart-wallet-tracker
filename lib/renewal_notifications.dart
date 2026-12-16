@@ -106,7 +106,7 @@ class LocalRenewalNotifier implements RenewalNotifier {
         tz.setLocalLocation(tz.getLocation(name));
       }
       await _plugin.initialize(
-        const InitializationSettings(
+        settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         ),
       );
@@ -140,14 +140,12 @@ class LocalRenewalNotifier implements RenewalNotifier {
 
   Future<void> _schedule(PlannedReminder reminder) async {
     await _plugin.zonedSchedule(
-      subscriptionReminderId(reminder.subscriptionId),
-      reminder.title,
-      reminder.body,
-      tz.TZDateTime.from(reminder.at, tz.local),
-      const NotificationDetails(android: _details),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      uiLocalNotificationDateInterpretation:
-          UILocalNotificationDateInterpretation.absoluteTime,
+      id: subscriptionReminderId(reminder.subscriptionId),
+      title: reminder.title,
+      body: reminder.body,
+      scheduledDate: tz.TZDateTime.from(reminder.at, tz.local),
+      notificationDetails: const NotificationDetails(android: _details),
+      scheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: 'subscription:${reminder.subscriptionId}',
     );
   }
@@ -161,7 +159,7 @@ class LocalRenewalNotifier implements RenewalNotifier {
   @override
   Future<void> cancel(int subscriptionId) async {
     if (!await _ensureReady()) return;
-    await _plugin.cancel(subscriptionReminderId(subscriptionId));
+    await _plugin.cancel(id: subscriptionReminderId(subscriptionId));
   }
 
   @override
@@ -176,7 +174,7 @@ class LocalRenewalNotifier implements RenewalNotifier {
       };
       for (final int id in subscriptionIds) {
         if (!keep.contains(id)) {
-          await _plugin.cancel(subscriptionReminderId(id));
+          await _plugin.cancel(id: subscriptionReminderId(id));
         }
       }
       for (final PlannedReminder reminder in plan) {
