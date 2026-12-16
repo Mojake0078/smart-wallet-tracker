@@ -9,6 +9,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/renewal_notifications.dart';
 import 'package:smart_bank_tracker_egypt/subscriptions_page.dart';
 
@@ -64,7 +65,7 @@ ThemeData _theme(Brightness brightness) {
   return ThemeData(
     brightness: brightness,
     useMaterial3: false,
-    fontFamily: 'Alexandria',
+    fontFamily: AppTheme.fontFamily,
     scaffoldBackgroundColor:
         dark ? const Color(0xFF0B1315) : const Color(0xFFF8FAFC),
     cardColor: dark ? const Color(0xFF132024) : Colors.white,

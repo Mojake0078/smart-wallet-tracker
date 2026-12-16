@@ -46,9 +46,8 @@ void main() {
       'Medium',
       'SemiBold',
       'Bold',
-      'ExtraBold'
     ]) {
-      final File font = File('assets/fonts/alexandria/Alexandria-$name.ttf');
+      final File font = File('assets/fonts/plex/IBMPlexSansArabic-$name.ttf');
       expect(font.existsSync(), isTrue, reason: 'ملف $name مش موجود');
       expect(font.lengthSync(), greaterThan(100000), reason: '$name مش خط كامل');
     }
