@@ -5,7 +5,7 @@ publish_to: 'none'
 version: 1.11.0
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.10.0 <4.0.0'
 
 dependencies:
   flutter:
@@ -30,7 +30,7 @@ dependencies:
   # تنبيه قبل تجديد الاشتراك: إشعار محلي من غير سيرفر ولا إنترنت، مجاني
   # (رخصة BSD-3). الجدولة بتوقيت الجدار، فمحتاج timezone + flutter_timezone
   # عشان تحويل التوقيت الصيفي في مصر مايبوّظش ساعة التنبيه.
-  flutter_local_notifications: ^17.2.4
+  flutter_local_notifications: ^22.0.0
   timezone: ^0.9.4
   flutter_timezone: ^5.1.1
   workmanager: ^0.10.10
