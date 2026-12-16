@@ -10,6 +10,7 @@ import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
 import 'auto_backup.dart';
+import 'auto_backup_scheduler.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -43,6 +44,7 @@ class SettingsPage extends StatelessWidget {
     this.onMonthlyReport,
     this.autoBackup,
     this.onRunAutoBackup,
+    this.autoBackupScheduler,
   });
 
   final bool isDarkMode;
@@ -103,6 +105,9 @@ class SettingsPage extends StatelessWidget {
   /// اللي بتعمل النسخة فعلاً. الصف بيدير حالته بنفسه.
   final AutoBackupStore? autoBackup;
   final Future<String?> Function()? onRunAutoBackup;
+
+  /// جدولة الشغل الأسبوعي عند النظام: بتتسجّل وتتلغي مع السويتش.
+  final AutoBackupScheduler? autoBackupScheduler;
 
   /// «الجديد في هذا الإصدار»: نفس شاشة ما بعد التحديث، بتفتح في أي وقت.
   final VoidCallback? onWhatsNew;
@@ -647,6 +652,7 @@ class SettingsPage extends StatelessWidget {
             AutoBackupTile(
               store: autoBackup!,
               onRunNow: onRunAutoBackup!,
+              scheduler: autoBackupScheduler,
             ),
           ],
         ]),
