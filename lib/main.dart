@@ -101,10 +101,14 @@ void main() async {
   await loadAppChangelog();
   // مجدول النسخة التلقائية: لازم يتهيّأ قبل أي تسجيل، والفشل هنا مايوقفش
   // التطبيق — النسخة اليدوية شغالة في كل الأحوال.
-  try {
-    await Workmanager().initialize(autoBackupCallbackDispatcher);
-  } catch (error) {
-    debugPrint('AUTO_BACKUP_SCHEDULER_INIT_FAILED >>> $error');
+  // workmanager 0.10 بقى فيه تنفيذ لينكس بيشغّل عمليات حقيقية؛ التطبيق
+  // أندرويد بس، فبنهيّئ المجدول على الموبايل بس.
+  if (Platform.isAndroid || Platform.isIOS) {
+    try {
+      await Workmanager().initialize(autoBackupCallbackDispatcher);
+    } catch (error) {
+      debugPrint('AUTO_BACKUP_SCHEDULER_INIT_FAILED >>> $error');
+    }
   }
   runApp(const SmartBankTrackerApp());
 }
