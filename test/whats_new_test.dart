@@ -58,6 +58,76 @@ void main() {
       }
     });
 
+    test('a bullet under an English Internal heading is dropped', () {
+      // الإصدارات القديمة (1.1.0، 1.2.0، 1.3.0) كتبت التصنيف الداخلي كعنوان
+      // إنجليزي `### Internal — does not move the number`، مش كعلامة على البند.
+      // العنوان الإنجليزي مش للمستخدم، وبنوده كذلك.
+      final List<AppChange> parsed = parseChangelog('''
+## [2.2.0] - 2027-01-03
+
+### Minor — new features and behaviour changes
+- بند للمستخدم.
+
+### Internal — does not move the number
+- تجهيز داخلي.
+''');
+      expect(parsed.single.lines, <String>['بند للمستخدم.']);
+    });
+
+    test('the old entries show no internal bullet as a user change', () {
+      List<String> linesOf(String version) => <String>[
+            for (final AppChange change in changelogForVersion(version))
+              ...change.lines,
+          ];
+      // أول بند في قسم Internal في 1.3.0.
+      expect(
+          linesOf('1.3.0')
+              .any((String line) => line.startsWith('Schema 6')),
+          isFalse,
+          reason: 'بند داخلي في 1.3.0 بيظهر كتغيير للمستخدم');
+      // بند قسم Known limit في 1.2.0، اللي جانبه في الملف.
+      expect(
+          linesOf('1.2.0')
+              .any((String line) => line.startsWith('Clearing storage')),
+          isFalse,
+          reason: 'حد معروف مش تغيير، ومش بياخد بند في «الجديد»');
+      // والبنود اللي المستخدم بيشوفها في نفس الإصدارين لسه موجودة.
+      expect(linesOf('1.3.0'), hasLength(7));
+      expect(linesOf('1.2.0'), hasLength(4));
+    });
+
+    test('the language picker reads the marker and falls back', () {
+      // الملف بيفتح البلوك الإنجليزي بعلامة، والشاشة بتختار بلغة الواجهة.
+      // الإصدار اللي مكتوب بلغة واحدة بيتعرض بيها في الحالتين.
+      final List<AppChange> parsed = parseChangelog('''
+## [3.0.0] - 2027-01-05
+
+<!-- lang:ar -->
+### جديد
+- بند عربي.
+
+<!-- lang:en -->
+### New
+- An English line.
+
+## [3.0.1] - 2027-01-06
+
+- بند عربي بس.
+''');
+      expect(parsed, hasLength(2));
+      final AppChange both = parsed.first;
+      expect(both.linesFor('ar'), <String>['بند عربي.']);
+      expect(both.linesFor('en'), <String>['An English line.']);
+      expect(both.linesFor('en-GB'), <String>['An English line.']);
+      expect(both.titleFor('ar'), 'جديد');
+      expect(both.titleFor('en'), 'New');
+
+      final AppChange arabicOnly = parsed.last;
+      expect(arabicOnly.hasEnglish, isFalse);
+      expect(arabicOnly.linesFor('en'), <String>['بند عربي بس.'],
+          reason: 'إصدار بلغة واحدة مايختفيش لما الواجهة بلغة تانية');
+    });
+
     test('the preamble and non-bullet lines are not entries', () {
       final List<AppChange> parsed = parseChangelog('''
 # Changelog

@@ -160,6 +160,39 @@ String formatChangelogDate(String isoDate) {
   return '$day ${_arabicMonths[month - 1]} ${match.group(1)}';
 }
 
+const List<String> _englishMonths = <String>[
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// `2026-12-14` → `14 December 2026` للإنجليزي، وبنفس قواعد العربية: التاريخ
+/// اللي مش بالشكل ده بيرجع زي ما هو.
+String formatChangelogDateEn(String isoDate) {
+  final RegExpMatch? match =
+      RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(isoDate.trim());
+  if (match == null) return isoDate;
+  final int month = int.parse(match.group(2)!);
+  if (month < 1 || month > 12) return isoDate;
+  final int day = int.parse(match.group(3)!);
+  return '$day ${_englishMonths[month - 1]} ${match.group(1)}';
+}
+
+/// التاريخ بلغة الواجهة.
+String formatChangelogDateFor(String isoDate, String languageCode) =>
+    isArabicLanguage(languageCode)
+        ? formatChangelogDate(isoDate)
+        : formatChangelogDateEn(isoDate);
+
 /// بتفتح شاشة «الجديد» لبنود [changes]. لو مفيش بنود مش بتفتح حاجة.
 Future<void> showWhatsNewSheet(
   BuildContext context, {
@@ -192,6 +225,9 @@ class WhatsNewSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
+    // لغة الشاشة هي لغة بنود سجل التغييرات: الإصدار اللي مكتوب بلغتين بيتعرض
+    // باللي الواجهة بتتكلم بيه، واللي مكتوب بلغة واحدة بيتعرض بيها في الحالتين.
+    final String language = Localizations.localeOf(context).languageCode;
     final Color card = Theme.of(context).colorScheme.surfaceContainerLow;
     final Color primary =
         dark ? const Color(0xFF10B981) : const Color(0xFF065F46);
@@ -199,7 +235,11 @@ class WhatsNewSheet extends StatelessWidget {
     final String date = changes.first.date;
 
     return Directionality(
-      textDirection: TextDirection.rtl,
+      // الورقة كلها باتجاه لغة الواجهة: عربي من اليمين، إنجليزي من الشمال. البند
+      // نفسه مايحددش الاتجاه — بند إنجليزي فيه اقتباس عربي مش بيقلب السطر كله.
+      textDirection: isArabicLanguage(language)
+          ? TextDirection.rtl
+          : TextDirection.ltr,
       child: Container(
         key: const Key('whats-new-sheet'),
         constraints: BoxConstraints(
@@ -245,7 +285,9 @@ class WhatsNewSheet extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
                         Text(
-                          'الجديد في $version',
+                          isArabicLanguage(language)
+                              ? 'الجديد في $version'
+                              : 'What\'s new in $version',
                           key: const Key('whats-new-title'),
                           style: const TextStyle(
                               fontSize: 19, fontWeight: FontWeight.bold),
@@ -253,7 +295,7 @@ class WhatsNewSheet extends StatelessWidget {
                         if (date.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 3),
                           Text(
-                            formatChangelogDate(date),
+                            formatChangelogDateFor(date, language),
                             style:
                                 TextStyle(fontSize: 12, color: secondary),
                           ),
@@ -280,6 +322,7 @@ class WhatsNewSheet extends StatelessWidget {
                           key: Key('whats-new-group-$i'),
                           number: i + 1,
                           change: changes[i],
+                          language: language,
                           primary: primary,
                           firstLineKey: i == 0 ? 'whats-new-line-0' : null,
                         ),
@@ -302,8 +345,8 @@ class WhatsNewSheet extends StatelessWidget {
                     ),
                   ),
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('تمام',
-                      style: TextStyle(
+                  child: Text(isArabicLanguage(language) ? 'تمام' : 'Done',
+                      style: const TextStyle(
                           fontSize: 15, fontWeight: FontWeight.w600)),
                 ),
               ),
@@ -320,6 +363,7 @@ class _ChangeEntry extends StatelessWidget {
     super.key,
     required this.number,
     required this.change,
+    required this.language,
     required this.primary,
     this.firstLineKey,
   });
@@ -327,17 +371,22 @@ class _ChangeEntry extends StatelessWidget {
   /// رقم القسم في الورقة: ١، ٢، ٣… عشان العين تتابع الأقسام بالترتيب.
   final int number;
   final AppChange change;
+
+  /// لغة الواجهة: هي اللي بتختار بلوك الملف اللي بيتعرض.
+  final String language;
   final Color primary;
   final String? firstLineKey;
 
   @override
   Widget build(BuildContext context) {
+    final String title = change.titleFor(language);
+    final List<String> lines = change.linesFor(language);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         // قسم مرقّم: العنوان جنب رقمه، فالعين تلاقي الموضوع قبل ما تقرا
         // البنود وتعرف هو رقم كام في الترتيب.
-        if (change.title.isNotEmpty)
+        if (title.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
@@ -349,7 +398,8 @@ class _ChangeEntry extends StatelessWidget {
                   decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: primary.withOpacity(0.18)),
-                  child: Text(_arabicDigits(number),
+                  child: Text(
+                      isArabicLanguage(language) ? _arabicDigits(number) : '$number',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
@@ -358,7 +408,7 @@ class _ChangeEntry extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    change.title,
+                    title,
                     key: const Key('whats-new-heading'),
                     style: TextStyle(
                         fontSize: 14.5,
@@ -369,16 +419,16 @@ class _ChangeEntry extends StatelessWidget {
               ],
             ),
           ),
-        // البند العربي من اليمين والإنجليزي من الشمال، وإلا النقطة والقفلة
-        // بيتقلبوا في سياق عربي.
-        for (int i = 0; i < change.lines.length; i++)
+        // كل بند بيتكتب باتجاه لغة الورقة: العربي من اليمين والإنجليزي من
+        // الشمال، وإلا النقطة والقفلة بيتقلبوا.
+        for (int i = 0; i < lines.length; i++)
           Directionality(
-            textDirection: _arabicLetters.hasMatch(change.lines[i])
+            textDirection: isArabicLanguage(language)
                 ? TextDirection.rtl
                 : TextDirection.ltr,
             child: Padding(
               padding: EdgeInsets.only(
-                  bottom: 8, right: change.title.isEmpty ? 0 : 33),
+                  bottom: 8, right: title.isEmpty ? 0 : 33),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -389,7 +439,7 @@ class _ChangeEntry extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      change.lines[i],
+                      lines[i],
                       key: firstLineKey != null && i == 0
                           ? Key(firstLineKey!)
                           : null,
@@ -413,5 +463,3 @@ String _arabicDigits(int n) {
   return '$n'.split('').map((String d) => digits[int.parse(d)]).join();
 }
 
-/// أي سطر فيه حروف عربي بيتكتب من اليمين؛ الإنجليزي من الشمال.
-final RegExp _arabicLetters = RegExp(r'[\u0600-\u06FF]');
