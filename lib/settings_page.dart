@@ -9,6 +9,8 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
+import 'auto_backup.dart';
+import 'auto_backup_scheduler.dart';
 import 'user_name.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -42,6 +44,10 @@ class SettingsPage extends StatelessWidget {
     required this.onCrashLog,
     this.onExportRawMessages,
     this.onWhatsNew,
+    this.onMonthlyReport,
+    this.autoBackup,
+    this.onRunAutoBackup,
+    this.autoBackupScheduler,
   });
 
   final bool isDarkMode;
@@ -98,6 +104,17 @@ class SettingsPage extends StatelessWidget {
 
   /// تصدير الرسايل الخام: بيكتب ملف المستخدم بيخرجه بنفسه.
   final VoidCallback? onExportRawMessages;
+
+  /// «التقرير الشهري»: شاشة فيها أرقام الشهر جاهزة للمشاركة كصورة أو نص.
+  final VoidCallback? onMonthlyReport;
+
+  /// النسخة الاحتياطية التلقائية: المخزن اللي بيقرا ويكتب موعدها، والوظيفة
+  /// اللي بتعمل النسخة فعلاً. الصف بيدير حالته بنفسه.
+  final AutoBackupStore? autoBackup;
+  final Future<String?> Function()? onRunAutoBackup;
+
+  /// جدولة الشغل الأسبوعي عند النظام: بتتسجّل وتتلغي مع السويتش.
+  final AutoBackupScheduler? autoBackupScheduler;
 
   /// «الجديد في هذا الإصدار»: نفس شاشة ما بعد التحديث، بتفتح في أي وقت.
   final VoidCallback? onWhatsNew;
@@ -616,6 +633,18 @@ class SettingsPage extends StatelessWidget {
               onTap: onExportRawMessages,
             ),
           ],
+          if (onMonthlyReport != null) ...[
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-monthly-report'),
+              leading: const Icon(AppIcons.fileText, color: Color(0xFF10B981)),
+              title: const Text('التقرير الشهري'),
+              subtitle: const Text(
+                  'دخل الشهر ومصروفه وأكبر ٥ مصارف — جاهز تبعته صورة أو نص'),
+              trailing: const Icon(AppIcons.caretLeft),
+              onTap: onMonthlyReport,
+            ),
+          ],
           if (onReparseAll != null) ...[
             const Divider(height: 1),
             ListTile(
@@ -640,6 +669,14 @@ class SettingsPage extends StatelessWidget {
                   'بيمسح الرسايل المحفوظة ويصفّر أرصدة الحسابات معاها'),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onClearMessages,
+            ),
+          ],
+          if (autoBackup != null && onRunAutoBackup != null) ...[
+            const Divider(height: 1),
+            AutoBackupTile(
+              store: autoBackup!,
+              onRunNow: onRunAutoBackup!,
+              scheduler: autoBackupScheduler,
             ),
           ],
         ]),
