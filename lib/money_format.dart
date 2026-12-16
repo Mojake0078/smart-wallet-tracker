@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter/widgets.dart';
 
+import 'app_theme.dart';
+
 /// بترجّع المبلغ منسّق: `44209` → `44,209.00`، و`2000000` → `2,000,000.00`.
 ///
 /// [withCurrency] بيضيف «ج.م» في الآخر، و[decimals] لو false بيقرّب لعدد صحيح
@@ -37,7 +39,7 @@ String formatMoney(
 }
 
 /// خط المبالغ: Alexandria، بنفس الوزن اللي الطلب بيحدده.
-const String kMoneyFontFamily = 'Alexandria';
+const String kMoneyFontFamily = AppTheme.fontFamily;
 
 /// كل رقم بياخد نفس العرض، فالمبلغ ما بيتزحلقش لما رقم يتغيّر.
 ///
