@@ -4719,10 +4719,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     _initServices();
     // شاشة «الجديد» بعد أول رسم، وبعد ما القفل يتفتح لو كان مقفول — مش فوقه.
     WidgetsBinding.instance.addPostFrameCallback((_) => _startWhatsNewCheck());
-    // النسخة التلقائية بتتفحص مع أول رسم، ومع كل رجوع للتطبيق.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_maybeRunAutoBackup());
-    });
   }
 
   /// شاشة «الجديد» بتتقرر مرة واحدة في عمر الفتحة دي، وبتتعرض مرة واحدة.
@@ -4811,6 +4807,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     // السؤال آخر حاجة: الشاشة بقت مبنيّة والأرقام ظاهرة، فمفيش حوار بيدخل
     // وسط تحميل.
     unawaited(_maybeAskForSmsAccess());
+    // النسخة التلقائية بتتفحص بعد ما سلسلة قراءات الفتح تخلص، مش في أول
+    // رسم: الفحص بيقرا من القاعدة، وقراءة زيادة في وسط قراءات الفتح بتقف
+    // مستنية قفل قاعدة البيانات (sqflite بيحط مؤقت ١٠ ثواني على الانتظار)،
+    // وده بيخلّي التطبيق يسيب مؤقت شغّال بعد ما الشاشة تتقفل.
+    unawaited(_maybeRunAutoBackup());
   }
 
   /// بيقرا حالة الإذن من النظام ويحدّث الشاشة لو اتغيرت.
@@ -5252,8 +5253,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     unawaited(_refreshSmsAccessOnResume());
     // The receiver wrote the message to the queue while the app was open; import
     // it now and refresh, so it never needs a restart to appear.
-    unawaited(_importQueuedSms());
-    unawaited(_maybeRunAutoBackup());
+    // الاستيراد الأول، وبعده فحص النسخة: الاتنين بيقروا من نفس القاعدة،
+    // والتوازي بينهم بيخلي واحد يستنى قفل القاعدة بمؤقت.
+    unawaited(_importQueuedSms().then((_) => _maybeRunAutoBackup()));
     _startInboxPolling();
   }
 
@@ -8082,8 +8084,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// الخلفية — مفيش تنفيذ في الخلفية من غير ما التطبيق يتفتح، وده مكتوب في
   /// صف الإعدادات.
   Future<void> _maybeRunAutoBackup() async {
+    if (!mounted) return;
     try {
       final AutoBackupSettings settings = await _autoBackupStore.read();
+      if (!mounted) return;
       if (!isAutoBackupDue(now: DateTime.now(), settings: settings)) return;
       await _runAutoBackupNow();
     } catch (e) {
