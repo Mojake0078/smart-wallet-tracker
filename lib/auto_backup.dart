@@ -1,0 +1,419 @@
+// النسخة الاحتياطية التلقائية: تصدير مجدول لملف على تليفونك، وتاريخ آخر نسخة
+// ظاهر في الإعدادات — عشان المستخدم مايعتمدش على إنه يفتكر.
+//
+// الملف ده منطق الجدولة والملفات + صف الإعدادات. ما بيعرفش حاجة عن قاعدة
+// البيانات: بياخد مخزن مفتاح/قيمة ووظيفة بتطلّع نص النسخة، فبيتختبر من غير
+// تطبيق شغّال.
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
+
+import 'app_colors.dart';
+import 'app_icons.dart';
+
+/// مخزن مفتاح/قيمة صغير (نفس شكل `LockKeyValueStore`، والخدمة بتعمله).
+abstract class BackupMetaStore {
+  Future<String?> readMeta(String key);
+  Future<void> writeMeta(String key, String value);
+}
+
+/// إعدادات النسخة التلقائية وحالتها.
+class AutoBackupSettings {
+  const AutoBackupSettings({
+    this.enabled = false,
+    this.weekday = DateTime.saturday,
+    this.hour = 3,
+    this.since,
+    this.lastAt,
+    this.lastPath,
+  });
+
+  final bool enabled;
+
+  /// ١ = الاثنين … ٧ = الأحد (نفس ترتيب `DateTime.weekday`).
+  final int weekday;
+
+  /// ساعة اليوم اللي النسخة بتتنفذ فيها (٠..٢٣).
+  final int hour;
+
+  /// وقت التفعيل: أول موعد بعد التفعيل هو أول نسخة، مش التفعيل نفسه.
+  final DateTime? since;
+  final DateTime? lastAt;
+  final String? lastPath;
+
+  AutoBackupSettings copyWith({
+    bool? enabled,
+    int? weekday,
+    int? hour,
+    DateTime? since,
+    DateTime? lastAt,
+    String? lastPath,
+  }) =>
+      AutoBackupSettings(
+        enabled: enabled ?? this.enabled,
+        weekday: weekday ?? this.weekday,
+        hour: hour ?? this.hour,
+        since: since ?? this.since,
+        lastAt: lastAt ?? this.lastAt,
+        lastPath: lastPath ?? this.lastPath,
+      );
+}
+
+class AutoBackupStore {
+  AutoBackupStore(this.store);
+
+  static const String enabledKey = 'auto_backup_enabled';
+  static const String weekdayKey = 'auto_backup_weekday';
+  static const String hourKey = 'auto_backup_hour';
+  static const String sinceKey = 'auto_backup_since';
+  static const String lastAtKey = 'auto_backup_last_at';
+  static const String lastPathKey = 'auto_backup_last_path';
+
+  final BackupMetaStore store;
+
+  Future<AutoBackupSettings> read() async {
+    final String? enabled = await store.readMeta(enabledKey);
+    final String? weekday = await store.readMeta(weekdayKey);
+    final String? hour = await store.readMeta(hourKey);
+    final String? since = await store.readMeta(sinceKey);
+    final String? lastAt = await store.readMeta(lastAtKey);
+    final String? lastPath = await store.readMeta(lastPathKey);
+    return AutoBackupSettings(
+      enabled: enabled == '1',
+      weekday: int.tryParse(weekday ?? '') ?? DateTime.saturday,
+      hour: int.tryParse(hour ?? '') ?? 3,
+      since: DateTime.tryParse(since ?? ''),
+      lastAt: DateTime.tryParse(lastAt ?? ''),
+      lastPath: lastPath,
+    );
+  }
+
+  Future<void> write(AutoBackupSettings settings) async {
+    await store.writeMeta(enabledKey, settings.enabled ? '1' : '0');
+    await store.writeMeta(weekdayKey, '${settings.weekday}');
+    await store.writeMeta(hourKey, '${settings.hour}');
+    if (settings.since != null) {
+      await store.writeMeta(
+          sinceKey, settings.since!.toUtc().toIso8601String());
+    }
+    if (settings.lastAt != null) {
+      await store.writeMeta(
+          lastAtKey, settings.lastAt!.toUtc().toIso8601String());
+    }
+    if (settings.lastPath != null) {
+      await store.writeMeta(lastPathKey, settings.lastPath!);
+    }
+  }
+
+  Future<void> markRan({required DateTime at, required String path}) async {
+    await store.writeMeta(lastAtKey, at.toUtc().toIso8601String());
+    await store.writeMeta(lastPathKey, path);
+  }
+}
+
+/// آخر موعد (يوم + ساعة) حصل فعلاً، على أو قبل [now].
+DateTime previousSlot(DateTime now, int weekday, int hour) {
+  DateTime slot = DateTime(now.year, now.month, now.day, hour);
+  while (slot.weekday != weekday) {
+    slot = slot.subtract(const Duration(days: 1));
+  }
+  if (slot.isAfter(now)) slot = slot.subtract(const Duration(days: 7));
+  return slot;
+}
+
+/// الموعد الجاي بعد [now].
+DateTime nextSlot(DateTime now, int weekday, int hour) {
+  DateTime slot = DateTime(now.year, now.month, now.day, hour);
+  while (slot.weekday != weekday) {
+    slot = slot.add(const Duration(days: 1));
+  }
+  if (!slot.isAfter(now)) slot = slot.add(const Duration(days: 7));
+  return slot;
+}
+
+/// هل المفروض تتنفذ نسخة دلوقتي؟
+///
+/// القاعدة: عدّى موعد أسبوعي بعد آخر نسخة. أول تفعيل مش بينتج نسخة فوراً —
+/// أول موعد بعده هو الأول، وده اللي بيمنع نسخة كل مرة التطبيق يتفتح.
+bool isAutoBackupDue({
+  required DateTime now,
+  required AutoBackupSettings settings,
+}) {
+  if (!settings.enabled) return false;
+  final DateTime? reference = settings.lastAt ?? settings.since;
+  if (reference == null) return false;
+  return previousSlot(now, settings.weekday, settings.hour).isAfter(reference);
+}
+
+/// اسم ملف النسخة: التاريخ بيقول إمتى اتعملت.
+String autoBackupFileName(DateTime at) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return 'smart-wallet-auto-${at.year}-${two(at.month)}-${two(at.day)}.json';
+}
+
+/// بيكتب النسخة في مجلد التطبيق الخاص ويرجّع الملف.
+Future<File> writeAutoBackup(
+  String json, {
+  required Directory dir,
+  required DateTime at,
+}) async {
+  if (!dir.existsSync()) {
+    await dir.create(recursive: true);
+  }
+  final File file = File(p.join(dir.path, autoBackupFileName(at)));
+  await file.writeAsString(json, flush: true);
+  return file;
+}
+
+/// بيسيب آخر [keep] نسخ وبيمسح الأقدم. الترتيب من الاسم (تاريخ)، مش من وقت
+/// التعديل، عشان النسخة اللي اتكتبت بإيد المستخدم مايتأثرش بالترتيب.
+Future<List<File>> pruneAutoBackups(Directory dir, {int keep = 8}) async {
+  if (!dir.existsSync()) return const <File>[];
+  final List<File> files = dir
+      .listSync()
+      .whereType<File>()
+      .where((File f) => p.basename(f.path).startsWith('smart-wallet-auto-'))
+      .toList()
+    ..sort((File a, File b) => p.basename(b.path).compareTo(p.basename(a.path)));
+  for (final File old in files.skip(keep)) {
+    try {
+      await old.delete();
+    } catch (_) {
+      // ملف مقفول أو اتشال: مش سبب يوقف النسخة اللي بعدها.
+    }
+  }
+  return files.take(keep).toList();
+}
+
+const List<String> _weekdayNames = <String>[
+  'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+];
+
+String weekdayLabel(int weekday) =>
+    _weekdayNames[(weekday - 1).clamp(0, 6)];
+
+String hourLabel(int hour) {
+  if (hour == 0) return '١٢ ص';
+  if (hour < 12) return '$hour ص';
+  if (hour == 12) return '١٢ م';
+  return '${hour - 12} م';
+}
+
+/// «السبت ٥ ديسمبر، ٣ ص» — التاريخ اللي بيتعرض في الصف.
+String backupWhenLabel(DateTime at) {
+  final List<String> months = <String>[
+    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  ];
+  return '${weekdayLabel(at.weekday)} ${at.day} '
+      '${months[at.month - 1]}، ${hourLabel(at.hour)}';
+}
+
+/// صف الإعدادات: سويتش، والموعد، وآخر نسخة، وزرار «نسخة الآن».
+class AutoBackupTile extends StatefulWidget {
+  const AutoBackupTile({
+    super.key,
+    required this.store,
+    required this.onRunNow,
+    this.now,
+  });
+
+  final AutoBackupStore store;
+
+  /// بتنفّذ النسخة فعلاً وترجّع مسار الملف (أو null لو فشلت).
+  final Future<String?> Function() onRunNow;
+  final DateTime? now;
+
+  @override
+  State<AutoBackupTile> createState() => _AutoBackupTileState();
+}
+
+class _AutoBackupTileState extends State<AutoBackupTile> {
+  AutoBackupSettings _settings = const AutoBackupSettings();
+  bool _loading = true;
+  bool _running = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final AutoBackupSettings settings = await widget.store.read();
+    if (!mounted) return;
+    setState(() {
+      _settings = settings;
+      _loading = false;
+    });
+  }
+
+  DateTime get _now => widget.now ?? DateTime.now();
+
+  Future<void> _toggle(bool enabled) async {
+    final AutoBackupSettings next = _settings.copyWith(
+      enabled: enabled,
+      since: enabled ? (_settings.since ?? _now) : _settings.since,
+    );
+    await widget.store.write(next);
+    if (!mounted) return;
+    setState(() => _settings = next);
+  }
+
+  Future<void> _runNow() async {
+    setState(() => _running = true);
+    final String? path = await widget.onRunNow();
+    await _load();
+    if (!mounted) return;
+    setState(() => _running = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        key: const Key('auto-backup-result'),
+        content: Text(path == null
+            ? 'النسخة ماعملتش. جرّب تاني.'
+            : 'اتحفظت نسخة احتياطية في تليفونك.'),
+      ),
+    );
+  }
+
+  Future<void> _pickTime() async {
+    int weekday = _settings.weekday;
+    int hour = _settings.hour;
+    final bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext context) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(
+          builder: (BuildContext context, StateSetter setDialogState) {
+            return AlertDialog(
+              title: const Text('موعد النسخة'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('اليوم',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondaryText(context))),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: <Widget>[
+                      for (var d = 1; d <= 7; d++)
+                        ChoiceChip(
+                          key: Key('auto-backup-day-$d'),
+                          label: Text(weekdayLabel(d)),
+                          selected: weekday == d,
+                          onSelected: (_) =>
+                              setDialogState(() => weekday = d),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text('الساعة',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.secondaryText(context))),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    children: <Widget>[
+                      for (final int h in <int>[3, 9, 15, 21])
+                        ChoiceChip(
+                          key: Key('auto-backup-hour-$h'),
+                          label: Text(hourLabel(h)),
+                          selected: hour == h,
+                          onSelected: (_) => setDialogState(() => hour = h),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('إلغاء'),
+                ),
+                TextButton(
+                  key: const Key('auto-backup-save-time'),
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('حفظ'),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final AutoBackupSettings next =
+        _settings.copyWith(weekday: weekday, hour: hour);
+    await widget.store.write(next);
+    if (!mounted) return;
+    setState(() => _settings = next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final Color secondary = AppColors.secondaryText(context);
+    final String subtitle;
+    if (_loading) {
+      subtitle = 'بيتحمّل…';
+    } else if (!_settings.enabled) {
+      subtitle = 'متوقفة — بتعمل نسخة أسبوعية على تليفونك من غير ما تفتكرها';
+    } else {
+      final DateTime next = nextSlot(_now, _settings.weekday, _settings.hour);
+      final String last = _settings.lastAt == null
+          ? 'لسه ماعملتش نسخة'
+          : 'آخر نسخة: ${backupWhenLabel(_settings.lastAt!.toLocal())}';
+      subtitle = 'كل ${weekdayLabel(_settings.weekday)} '
+          '${hourLabel(_settings.hour)} — $last\n'
+          'الجاية: ${backupWhenLabel(next)}';
+    }
+    return Column(
+      children: <Widget>[
+        SwitchListTile(
+          key: const Key('settings-auto-backup'),
+          secondary: const Icon(AppIcons.cloudArrowUp),
+          title: const Text('نسخة احتياطية تلقائية'),
+          subtitle: Text(subtitle),
+          isThreeLine: _settings.enabled && !_loading,
+          value: _settings.enabled,
+          onChanged: _loading ? null : _toggle,
+        ),
+        if (_settings.enabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: <Widget>[
+                TextButton(
+                  key: const Key('auto-backup-pick-time'),
+                  onPressed: _pickTime,
+                  child: const Text('غيّر الموعد'),
+                ),
+                const Spacer(),
+                TextButton(
+                  key: const Key('auto-backup-run-now'),
+                  onPressed: _running ? null : _runNow,
+                  child: Text(_running ? 'بتتعمل…' : 'نسخة الآن'),
+                ),
+              ],
+            ),
+          ),
+        if (!_loading && _settings.enabled)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                'الرفع لـDrive لسه مش مفعّل — النسخة بتتحفظ على تليفونك.',
+                style: TextStyle(fontSize: 11, color: secondary),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}

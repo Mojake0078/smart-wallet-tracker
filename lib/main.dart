@@ -19,6 +19,7 @@ import 'analytics_tools.dart';
 import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_lock.dart';
+import 'auto_backup.dart';
 import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
@@ -42,6 +43,7 @@ import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
 import 'money_format.dart';
+import 'monthly_report_page.dart';
 import 'operation_label.dart';
 import 'raw_messages_export.dart';
 import 'instalments.dart';
@@ -546,7 +548,8 @@ class EgyptSmsParser {
   }
 }
 
-class DatabaseService implements InboxImportStore, LockKeyValueStore {
+class DatabaseService
+    implements InboxImportStore, LockKeyValueStore, BackupMetaStore {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
@@ -4716,6 +4719,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     _initServices();
     // شاشة «الجديد» بعد أول رسم، وبعد ما القفل يتفتح لو كان مقفول — مش فوقه.
     WidgetsBinding.instance.addPostFrameCallback((_) => _startWhatsNewCheck());
+    // النسخة التلقائية بتتفحص مع أول رسم، ومع كل رجوع للتطبيق.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_maybeRunAutoBackup());
+    });
   }
 
   /// شاشة «الجديد» بتتقرر مرة واحدة في عمر الفتحة دي، وبتتعرض مرة واحدة.
@@ -5246,6 +5253,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     // The receiver wrote the message to the queue while the app was open; import
     // it now and refresh, so it never needs a restart to appear.
     unawaited(_importQueuedSms());
+    unawaited(_maybeRunAutoBackup());
     _startInboxPolling();
   }
 
@@ -8043,6 +8051,56 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) await _refreshData();
   }
 
+  /// النسخة التلقائية: نفس المخزن اللي القفل بيستخدمه (app_meta).
+  late final AutoBackupStore _autoBackupStore =
+      AutoBackupStore(DatabaseService.instance);
+
+  /// مجلد النسخ: جوه مساحة التطبيق الخاصة (جنب قاعدة البيانات)، فمحتاجش أي
+  /// صلاحية، والملفات بتتشال مع التطبيق لو اتمسح.
+  Future<Directory> _autoBackupDir() async {
+    final String dbPath = await getDatabasesPath();
+    return Directory(p.join(p.dirname(dbPath), 'backups'));
+  }
+
+  /// بيعمل نسخة واحدة دلوقتي ويرجّع مسارها. بيرجّع null لو فشلت.
+  Future<String?> _runAutoBackupNow() async {
+    try {
+      final String json = await DatabaseService.instance.exportBackupJson();
+      final DateTime now = DateTime.now();
+      final Directory dir = await _autoBackupDir();
+      final File file = await writeAutoBackup(json, dir: dir, at: now);
+      await pruneAutoBackups(dir);
+      await _autoBackupStore.markRan(at: now, path: file.path);
+      return file.path;
+    } catch (e) {
+      debugPrint('AUTO_BACKUP_FAILED >>> $e');
+      return null;
+    }
+  }
+
+  /// بتنفّذ النسخة لو عدّى موعدها الأسبوعي. بتتنادى مع الفتح والرجوع من
+  /// الخلفية — مفيش تنفيذ في الخلفية من غير ما التطبيق يتفتح، وده مكتوب في
+  /// صف الإعدادات.
+  Future<void> _maybeRunAutoBackup() async {
+    try {
+      final AutoBackupSettings settings = await _autoBackupStore.read();
+      if (!isAutoBackupDue(now: DateTime.now(), settings: settings)) return;
+      await _runAutoBackupNow();
+    } catch (e) {
+      debugPrint('AUTO_BACKUP_CHECK_FAILED >>> $e');
+    }
+  }
+
+  void _openMonthlyReport() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MonthlyReportPage(
+          load: () => DatabaseService.instance.getTransactions(),
+        ),
+      ),
+    );
+  }
+
   /// Connects Settings to the dashboard actions.
   Widget _buildSettingsTab() {
     return SettingsPage(
@@ -8077,6 +8135,9 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
       onExportRawMessages: _exportRawMessages,
       onWhatsNew: _showWhatsNewFromSettings,
+      onMonthlyReport: _openMonthlyReport,
+      autoBackup: _autoBackupStore,
+      onRunAutoBackup: _runAutoBackupNow,
     );
   }
 
