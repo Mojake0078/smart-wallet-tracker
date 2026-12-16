@@ -2,7 +2,7 @@
 
 تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بوضع ليلي ونهاري، وكل بياناتك على تليفونك.
 
-النسخة الحالية: **1.10.0**.
+النسخة الحالية: **1.11.0**.
 
 ## التطبيق بيعمل إيه
 
@@ -29,6 +29,9 @@
 - يقفل التطبيق بالبصمة أو رقم سر الجهاز، والأرقام مش بتبان في صورة التطبيقات الأخيرة.
 - حذف الحساب بيسيب معاملاته: بتفضل موجودة من غير حساب وبتفضل في مجاميع الصرف والدخل لحد ما تربطها بحساب تاني.
 - بيطلب إذن قراءة الرسايل مرة واحدة في أول فتح، وطول ما الإذن ناقص صف في الرئيسية بيقول إن الرسايل مش بتتقرا وبيوصلّك لمكانه في إعدادات النظام.
+- تقرير شهري: صفحة فيها إجمالي الدخل والمصروف وأكبر فئات الصرف ومقارنة بالشهر اللي فات، وزرارين مشاركة بكلام الكارت.
+- نسخة احتياطية أسبوعية تلقائية لملف على تليفونك في مجلد التنزيلات، بسويتش تشغيل وإيقاف، و«آخر نسخة» بتاريخها، و«نسخة الآن». النسخة التلقائية متاحة من أندرويد ١٠ وأحدث.
+- أول فتح بيسأل اسمك مرة واحدة والتحية بقت بالاسم، وتغيّره من الإعدادات.
 - شاشة «الجديد في هذا الإصدار» بعد كل تحديث، وبتتفتح في أي وقت من الإعدادات ← عن التطبيق. وسجل التغييرات جوه التطبيق بيتقرا من `CHANGELOG.md` نفسه، فمفيش نصين مختلفين.
 - في نسخة الاختبار بس (زي اللي بتتبني للمراجعة): «قائمة الاختبار اليدوي»، و«مُحاكي الرسائل البنكية» بـ14 سيناريو، و«اختبار إلزامي لـ1000 رسالة».
 
@@ -65,7 +68,7 @@ flutter build apk --release
 
 ## النسخة
 
-1.10.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 و1.9.1 = 1009001 و1.10.0 = 1010000 — ومش مكتوب في مكان تاني.
+1.10.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 و1.9.1 = 1009001 و1.10.0 = 1010000 و1.11.0 = 1011000 — ومش مكتوب في مكان تاني.
 
 ---
 
@@ -73,7 +76,7 @@ flutter build apk --release
 
 An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with a dark and a light theme, and all your data stays on your phone.
 
-Current version: **1.10.0**.
+Current version: **1.11.0**.
 
 ## What the app does
 
@@ -100,6 +103,9 @@ Current version: **1.10.0**.
 - Locks the app behind the device fingerprint or passcode, and keeps the figures out of the recent-apps preview.
 - Deleting an account keeps its transactions: they stay, unassigned, and stay counted in the spending and income totals until you attach them to another account.
 - Asks for the message permission once, on first launch, and while it is missing a row on the home screen says the messages are not being read and takes you to where the permission lives in system settings.
+- A monthly report page with total income and spending, your biggest spending categories and a comparison with the previous month, plus two share buttons in the card's own wording.
+- A weekly automatic backup file on your phone in the Downloads folder, with an on/off switch, a «آخر نسخة» line with its date, and «نسخة الآن». Automatic backup is available on Android 10 and newer.
+- The first launch asks your name once, the greeting uses it, and you can change it from Settings.
 - A «الجديد في هذا الإصدار» screen after each update, openable at any time from Settings → عن التطبيق. The in-app changelog is read from `CHANGELOG.md` itself, so there are never two versions of the text.
 - In a test build only (the ones built for review): «قائمة الاختبار اليدوي», «مُحاكي الرسائل البنكية» with 14 scenarios, and «اختبار إلزامي لـ1000 رسالة».
 

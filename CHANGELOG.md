@@ -26,6 +26,76 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.11.0] - 2026-12-16
+
+<!-- lang:ar -->
+### الثيم والخط
+- الخط بقى IBM Plex Sans Arabic في التطبيق كله، وألكسندريا اتشالت خلاص.
+- ألوان الكارت والحبر اتظبطت على بعض، فالنص باين على الكارت في الوضع الفاتح والغامق.
+
+### اسمك
+- أول فتح بيسأل اسمك مرة واحدة، والتحية على الرئيسية بقت بالاسم.
+- الاسم بيتخزن في التطبيق، وتقدر تغيّره من الإعدادات.
+
+### التقرير الشهري
+- صفحة تقرير شهري: إجمالي الدخل والمصروف، وأكبر فئات الصرف، ومقارنة بالشهر اللي فات.
+- زرارين مشاركة، وبيشاركوا بكلام الكارت نفسه.
+
+### النسخة الاحتياطية التلقائية
+- نسخة أسبوعية لملف على تليفونك في مجلد التنزيلات، والملف بيتكتب بره التطبيق، فالنسخة بتتعمل من غير ما تفتحه.
+- سويتش تشغيل وإيقاف، وتحت السويتش «آخر نسخة» بتاريخها والموعد الجاي.
+- «نسخة الآن» لو عايز نسخة على طول من غير ما تستنى الموعد.
+- النسخة التلقائية متاحة من أندرويد ١٠ وأحدث. على أندرويد ٩ وأقدم النسخة التلقائية مش متاحة، والصف بيقول كده صريح بدل ما يدّيك سويتش بيفشل.
+- الفحص بيتعمل بعد قراءات أول ما التطبيق يفتح، مش في وسطها.
+
+### الرصيد بعد الاسترجاع
+- الاسترجاع مابقاش يلمس رصيد الحسابات الموجودة: الحركات بترجع زي الأول، والرصيد اللي ظابطه بنفسك بيفضل زي ما هو.
+
+### سجل التغييرات بلغتين
+- سجل التغييرات بقى بلغتين: العربي من اليمين والإنجليزي من الشمال، والشاشة بتختار بلغة الواجهة.
+- أقسام Internal وKnown limit القديمة مابقتش توصل لشاشة «الجديد في هذا الإصدار».
+
+- **internal** رقم النسخة في `pubspec.yaml` بقى 1.11.0 (1011000).
+- **internal** اللقطات المرجعية اتولّدت من جديد على Flutter 3.50.3 مع الثيم الجديد، وبساعة مثبّتة.
+- **internal** الاختبارات بتستنى قراءات قاعدة البيانات الحقيقية قبل ما تقفل الشجرة.
+- **internal** أرقام سجل 1.9.0 بتتقارن بالعينة نفسها في اختبار، فأي جملة غلط بتمسك.
+- **internal** قايمة الكلمات اتضافت لمميزات وصفحات README، بالعربي والإنجليزي.
+- **internal** تعليقات قديمة اتصلحت، منها تعليق خط المبالغ اللي كان لسه بيقول ألكسندريا.
+
+<!-- lang:en -->
+### Theme and font
+- The font is IBM Plex Sans Arabic across the app, and Alexandria is gone.
+- Card colours and ink were tuned to each other, so text reads on the card in both light and dark.
+
+### Your name
+- The first launch asks your name once, and the greeting on the home screen uses it.
+- The name is stored in the app and you can change it from Settings.
+
+### Monthly report
+- A monthly report page: total income and spending, your biggest spending categories, and a comparison with the previous month.
+- Two share buttons, and they share in the card's own wording.
+
+### Automatic backup
+- A weekly backup file on your phone in the Downloads folder, written outside the app, so the backup runs without you opening it.
+- An on/off switch, and under it a «آخر نسخة» line with the date and the next scheduled run.
+- «نسخة الآن» when you want a copy right away instead of waiting for the scheduled run.
+- Automatic backup is available on Android 10 and newer. On Android 9 and older automatic backup is not available, and the row says so plainly instead of offering a switch that fails.
+- The check runs after the reads the app does at launch, not in the middle of them.
+
+### Balance after restore
+- Restore no longer touches the balances of existing accounts: the transactions come back, and a balance you set yourself stays as it was.
+
+### Changelog in two languages
+- The changelog is written twice: Arabic right to left and English left to right, and the screen picks the block that matches the app language.
+- The old Internal and Known limit sections no longer reach the «الجديد في هذا الإصدار» screen.
+
+- **internal** The version in `pubspec.yaml` is 1.11.0 (1011000).
+- **internal** The reference goldens were regenerated on Flutter 3.50.3 with the new theme and a pinned clock.
+- **internal** The tests wait for the real database reads before the tree closes.
+- **internal** The 1.9.0 numbers are compared against the same sample in a test, so a wrong sentence is caught.
+- **internal** The keyword list was added to the README features and screens, in Arabic and English.
+- **internal** Old comments were fixed, including the money-font comment that still named Alexandria.
+
 ## [1.10.0] - 2026-12-15
 
 <!-- lang:ar -->

@@ -38,7 +38,7 @@ String formatMoney(
   return withCurrency ? '$sign$number ج.م' : '$sign$number';
 }
 
-/// خط المبالغ: Alexandria، بنفس الوزن اللي الطلب بيحدده.
+/// خط المبالغ: خط التطبيق (IBM Plex Sans Arabic)، بنفس الوزن اللي الطلب بيحدده.
 const String kMoneyFontFamily = AppTheme.fontFamily;
 
 /// كل رقم بياخد نفس العرض، فالمبلغ ما بيتزحلقش لما رقم يتغيّر.

@@ -1,4 +1,5 @@
 // النسخة الاحتياطية التلقائية: الموعد الأسبوعي، والملفات، والاحتفاظ بآخر ٨.
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/auto_backup.dart';
 
@@ -82,5 +83,31 @@ void main() {
     expect(hourLabel(3), '3 ص');
     expect(hourLabel(15), '3 م');
     expect(backupWhenLabel(DateTime(2026, 12, 5, 3)), 'السبت 5 ديسمبر، 3 ص');
+  });
+
+  test('النسخة التلقائية متاحة من أندرويد ١٠ (API 29) وطالع', () {
+    expect(automaticBackupAvailable(osVersion: 'Android 9 (API 28)'), isFalse);
+    expect(automaticBackupAvailable(osVersion: 'Android 10 (API 29)'), isTrue);
+    expect(automaticBackupAvailable(osVersion: 'Android 14 (API 34)'), isTrue);
+    // مش أندرويد أو صيغة مش معروفة: زي الأول، متاحة.
+    expect(automaticBackupAvailable(osVersion: 'Linux 6.1'), isTrue);
+  });
+
+  testWidgets('تحت أندرويد ١٠: الصف بيقول إنها مش متاحة، ومفيش سويتش',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: AutoBackupTile(
+          store: AutoBackupStore(_FakeMeta()),
+          onRunNow: () async => null,
+          available: false,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('النسخة التلقائية متاحة من أندرويد ١٠ وأحدث.'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.byKey(const Key('auto-backup-run-now')), findsNothing);
+    expect(find.byKey(const Key('auto-backup-pick-time')), findsNothing);
   });
 }

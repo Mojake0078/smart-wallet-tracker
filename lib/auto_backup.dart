@@ -5,6 +5,7 @@
 // البيانات: بياخد مخزن مفتاح/قيمة ووظيفة بتطلّع نص النسخة، فبيتختبر من غير
 // تطبيق شغّال.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -13,6 +14,23 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'auto_backup_scheduler.dart';
 import 'backup_storage.dart';
+
+/// هل النسخة التلقائية متاحة على الجهاز ده؟
+///
+/// من أندرويد ١٠ (API 29) الكتابة بتمر على MediaStore من غير أي صلاحية. على
+/// ٩ وأقدم الكتابة على مجلد التنزيلات محتاجة صلاحية التخزين، والتطبيق
+/// مابيطلبهاش، فالنسخة بتفشل — فبنقول للمستخدم إنها مش متاحة بدل ما نسيب
+/// سويتش بيكدب عليه.
+///
+/// [osVersion] بيتاخد من `Platform.operatingSystemVersion` اللي بيجيب
+/// «Android 14 (API 34)». لو الرقم مش مقروء (مش أندرويد، أو صيغة تانية)
+/// بنسيب السلوك زي ما كان: متاحة.
+bool automaticBackupAvailable({String? osVersion}) {
+  final String version = osVersion ?? Platform.operatingSystemVersion;
+  final RegExpMatch? match = RegExp(r'API (\d+)').firstMatch(version);
+  if (match == null) return true;
+  return int.parse(match.group(1)!) >= 29;
+}
 
 /// مخزن مفتاح/قيمة صغير (نفس شكل `LockKeyValueStore`، والخدمة بتعمله).
 abstract class BackupMetaStore {
@@ -241,6 +259,7 @@ class AutoBackupTile extends StatefulWidget {
     required this.onRunNow,
     this.scheduler,
     this.now,
+    this.available,
   });
 
   final AutoBackupStore store;
@@ -252,6 +271,9 @@ class AutoBackupTile extends StatefulWidget {
   /// بتنفّذ النسخة فعلاً وترجّع مسار الملف (أو null لو فشلت).
   final Future<String?> Function() onRunNow;
   final DateTime? now;
+
+  /// هل النسخة التلقائية متاحة على الجهاز. null معناها اسأل النظام.
+  final bool? available;
 
   @override
   State<AutoBackupTile> createState() => _AutoBackupTileState();
@@ -410,6 +432,16 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
       subtitle = 'كل ${weekdayLabel(_settings.weekday)} '
           '${hourLabel(_settings.hour)} — $last\n'
           'الجاية: ${backupWhenLabel(next)}';
+    }
+    // أقل من أندرويد ١٠: مفيش سويتش ولا موعد ولا «نسخة الآن» — الكتابة
+    // نفسها هتفشل، فبنقول السبب بدل ما ندّي زرار بيكدب.
+    if (!(widget.available ?? automaticBackupAvailable())) {
+      return ListTile(
+        key: const Key('settings-auto-backup-unavailable'),
+        leading: const Icon(AppIcons.cloudArrowUp),
+        title: const Text('نسخة احتياطية تلقائية'),
+        subtitle: const Text('النسخة التلقائية متاحة من أندرويد ١٠ وأحدث.'),
+      );
     }
     return Column(
       children: <Widget>[
