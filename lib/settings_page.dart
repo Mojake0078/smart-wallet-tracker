@@ -129,7 +129,7 @@ class SettingsPage extends StatelessWidget {
     if (lock == null) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -177,7 +177,7 @@ class SettingsPage extends StatelessWidget {
   Future<void> _showLanguageSheet(BuildContext context) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -413,13 +413,18 @@ class SettingsPage extends StatelessWidget {
   }
 
   Widget _card(BuildContext context, List<Widget> children) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+    // Material مش Container: الـListTile بيرسم خلفيته وموجة الضغط على أقرب
+    // Material فوقه، فلو الحاوية DecoratedBox بلون، الموجة بتترسم تحت الكارت
+    // ومابتتشافش (وفلاتر 3.47+ بتشتكي منها في وضع الديبج). نفس اللون ونفس
+    // الاستدارة بالظبط، بس اللمسة بقت شغالة.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Column(children: children),
       ),
-      child: Column(children: children),
     );
   }
 
@@ -614,7 +619,7 @@ class SettingsPage extends StatelessWidget {
               title: const Text('مسح كل الرسائل'),
               subtitle: const Text(
                   'بيمسح الرسايل المحفوظة ويصفّر أرصدة الحسابات معاها'),
-              trailing: const Icon(Icons.chevron_left),
+              trailing: const Icon(AppIcons.caretLeft),
               onTap: onClearMessages,
             ),
           ],
@@ -694,7 +699,7 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text('آخر اللي اتغيّر في ${appVersion.label}',
                 style: TextStyle(
                     color: AppColors.secondaryText(context), fontSize: 11)),
-            trailing: const Icon(Icons.chevron_left),
+            trailing: const Icon(AppIcons.caretLeft),
             onTap: onWhatsNew,
           ),
           const Divider(height: 1),

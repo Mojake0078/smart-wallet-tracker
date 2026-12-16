@@ -24,7 +24,7 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme:
-              ThemeData(fontFamily: 'Alexandria', brightness: Brightness.dark),
+              harnessTheme(Brightness.dark),
           home: Scaffold(
               body: Builder(
                   builder: (context) => TextButton(
@@ -71,5 +71,13 @@ void main() {
     await open();
     expect(find.textContaining('مفيش معاملات نقدر نحذفها'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
+
+    // تحميل الخطوط بيوصل كرسالة نظام بعد ما الشجرة بتتبني، وبيسيب frame
+    // callback معلّق بعد الاختبار فبيوقع «An animation is still running».
+    // بنفك الشجرة، ونسيب رسالة النظام توصل في الوقت الحقيقي، ونصوّر فريم.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
   });
 }
