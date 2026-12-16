@@ -6648,11 +6648,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
   ];
 
-  DateTime _txDate(Map<String, dynamic> tx) =>
-      DateTime.tryParse(
-          (tx['received_at'] ?? tx['created_at'] ?? '').toString()) ??
-      DateTime.fromMillisecondsSinceEpoch(0);
-
   bool get _txFilterActive =>
       _txMonth != null ||
       _txType != 'all' ||
@@ -8545,34 +8540,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                         ?.newAvailableCredit
                     : null,
           );
-
-          Widget typeChip(String value, String label, IconData icon) {
-            final bool selected = type == value;
-            return Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 3),
-                child: ChoiceChip(
-                  key: Key('tx-type-$value'),
-                  selected: selected,
-                  showCheckmark: false,
-                  avatar: Icon(icon,
-                      size: 16,
-                      color: selected
-                          ? Colors.white
-                          : AppColors.secondaryText(context)),
-                  label: Text(label,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: selected
-                              ? Colors.white
-                              : Theme.of(context).textTheme.bodyMedium?.color)),
-                  selectedColor: const Color(0xFF10B981),
-                  backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                  onSelected: (_) => apply(setSheetState, type: value, label: label),
-                ),
-              ),
-            );
-          }
 
           return Directionality(
             textDirection: TextDirection.rtl,
