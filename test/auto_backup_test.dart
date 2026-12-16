@@ -1,6 +1,4 @@
 // النسخة الاحتياطية التلقائية: الموعد الأسبوعي، والملفات، والاحتفاظ بآخر ٨.
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/auto_backup.dart';
 
@@ -77,31 +75,6 @@ void main() {
     final AutoBackupSettings afterRun = await store.read();
     expect(afterRun.lastAt!.toUtc(), DateTime(2026, 12, 7, 21, 2).toUtc());
     expect(afterRun.lastPath, '/x/a.json');
-  });
-
-  test('الملف بيتكتب باسم تاريخه، والاحتفاظ بآخر ٨', () async {
-    final Directory dir = await Directory.systemTemp.createTemp('auto-backup');
-    addTearDown(() => dir.delete(recursive: true));
-
-    final File first =
-        await writeAutoBackup('{"a":1}', dir: dir, at: DateTime(2026, 12, 5, 3));
-    expect(first.path.endsWith('smart-wallet-auto-2026-12-05.json'), isTrue);
-    expect(first.readAsStringSync(), '{"a":1}');
-
-    // ١٠ نسخ: الأقدم بيتمسح.
-    for (var i = 1; i <= 9; i++) {
-      await writeAutoBackup('{}', dir: dir, at: DateTime(2026, 12, 5 + i, 3));
-    }
-    final List<File> kept = await pruneAutoBackups(dir);
-    expect(kept, hasLength(8));
-    final List<String> names =
-        dir.listSync().whereType<File>().map((File f) => f.uri.pathSegments.last).toList()
-          ..sort();
-    expect(names, hasLength(8));
-    // ١٠ نسخ (٥ ديسمبر + ٦..١٤)، والاحتفاظ ٨: أول اتنين اتمسحوا.
-    expect(names.first, 'smart-wallet-auto-2026-12-07.json',
-        reason: 'نسخ ٥ و٦ ديسمبر اتشالت');
-    expect(names.last, 'smart-wallet-auto-2026-12-14.json');
   });
 
   test('اللي بيتعرض في الصف: اليوم والساعة', () {

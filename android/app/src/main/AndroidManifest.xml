@@ -9,6 +9,12 @@
          مش عند فتح التطبيق)، وبيتجدول من جديد بعد إعادة تشغيل الجهاز. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- النسخة الاحتياطية التلقائية: ملفها بيتكتب في «التنزيلات/SmartWallet»
+         عشان يفضل بعد إلغاء التثبيت. من أندرويد ١٠ الكتابة بتمر على MediaStore
+         اللي مش محتاج صلاحية، والصلاحية دي للنسخ الأقدم بس (حد أقصى ٢٨). -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:label="محفظتي الذكية"

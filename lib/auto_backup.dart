@@ -4,13 +4,15 @@
 // الملف ده منطق الجدولة والملفات + صف الإعدادات. ما بيعرفش حاجة عن قاعدة
 // البيانات: بياخد مخزن مفتاح/قيمة ووظيفة بتطلّع نص النسخة، فبيتختبر من غير
 // تطبيق شغّال.
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
 
 import 'app_colors.dart';
 import 'app_icons.dart';
+import 'auto_backup_scheduler.dart';
+import 'backup_storage.dart';
 
 /// مخزن مفتاح/قيمة صغير (نفس شكل `LockKeyValueStore`، والخدمة بتعمله).
 abstract class BackupMetaStore {
@@ -112,6 +114,61 @@ class AutoBackupStore {
   }
 }
 
+/// بينفّذ نسخة واحدة: بيطلّع نص النسخة، بيحفظها **بره** مساحة التطبيق،
+/// وبيسجّل وقتها ومسارها.
+///
+/// الحفظ بره التطبيق مش تفصيلة: النسخة اللي جوه مساحة التطبيق بتتمسح مع إلغاء
+/// التثبيت، وهو ده الوقت اللي محتاجها فيه.
+class AutoBackupRunner {
+  AutoBackupRunner({
+    required this.store,
+    required this.storage,
+    required this.exportJson,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  final AutoBackupStore store;
+  final BackupStorage storage;
+  final Future<String> Function() exportJson;
+  final DateTime Function() _now;
+
+  /// بيرجّع مسار الملف اللي المستخدم يقدر يلاقيه، أو null لو الحفظ فشل.
+  Future<String?> run() async {
+    final DateTime at = _now();
+    final String json = await exportJson();
+    final String name = autoBackupFileName(at);
+    final String? path = await storage.save(
+      fileName: name,
+      bytes: Uint8List.fromList(utf8.encode(json)),
+    );
+    if (path == null) return null;
+    await store.markRan(at: at, path: path);
+    return path;
+  }
+}
+
+/// بيقرا الإعدادات المحفوظة ويطبّقها على المجدول. بيتنادى في كل فتح للتطبيق،
+/// فالشغل المجدول بيرجع موجود بعد إعادة تشغيل التطبيق أو الجهاز (الشغل نفسه
+/// محفوظ عند النظام، والقراءة دي بتعيد تسجيله لو النظام شاله).
+Future<void> applyAutoBackupSchedule({
+  required AutoBackupStore store,
+  required AutoBackupScheduler scheduler,
+}) async =>
+    applyAutoBackupSettings(settings: await store.read(), scheduler: scheduler);
+
+/// نفس الحاجة، بس بالإعدادات اللي في الإيد: اللي قاراها قبل كده في نفس
+/// السلسلة مايقراهاش تاني.
+Future<void> applyAutoBackupSettings({
+  required AutoBackupSettings settings,
+  required AutoBackupScheduler scheduler,
+}) async {
+  if (!settings.enabled) {
+    await scheduler.cancel();
+    return;
+  }
+  await scheduler.ensureWeekly(weekday: settings.weekday, hour: settings.hour);
+}
+
 /// آخر موعد (يوم + ساعة) حصل فعلاً، على أو قبل [now].
 DateTime previousSlot(DateTime now, int weekday, int hour) {
   DateTime slot = DateTime(now.year, now.month, now.day, hour);
@@ -152,40 +209,6 @@ String autoBackupFileName(DateTime at) {
   return 'smart-wallet-auto-${at.year}-${two(at.month)}-${two(at.day)}.json';
 }
 
-/// بيكتب النسخة في مجلد التطبيق الخاص ويرجّع الملف.
-Future<File> writeAutoBackup(
-  String json, {
-  required Directory dir,
-  required DateTime at,
-}) async {
-  if (!dir.existsSync()) {
-    await dir.create(recursive: true);
-  }
-  final File file = File(p.join(dir.path, autoBackupFileName(at)));
-  await file.writeAsString(json, flush: true);
-  return file;
-}
-
-/// بيسيب آخر [keep] نسخ وبيمسح الأقدم. الترتيب من الاسم (تاريخ)، مش من وقت
-/// التعديل، عشان النسخة اللي اتكتبت بإيد المستخدم مايتأثرش بالترتيب.
-Future<List<File>> pruneAutoBackups(Directory dir, {int keep = 8}) async {
-  if (!dir.existsSync()) return const <File>[];
-  final List<File> files = dir
-      .listSync()
-      .whereType<File>()
-      .where((File f) => p.basename(f.path).startsWith('smart-wallet-auto-'))
-      .toList()
-    ..sort((File a, File b) => p.basename(b.path).compareTo(p.basename(a.path)));
-  for (final File old in files.skip(keep)) {
-    try {
-      await old.delete();
-    } catch (_) {
-      // ملف مقفول أو اتشال: مش سبب يوقف النسخة اللي بعدها.
-    }
-  }
-  return files.take(keep).toList();
-}
-
 const List<String> _weekdayNames = <String>[
   'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
 ];
@@ -216,10 +239,15 @@ class AutoBackupTile extends StatefulWidget {
     super.key,
     required this.store,
     required this.onRunNow,
+    this.scheduler,
     this.now,
   });
 
   final AutoBackupStore store;
+
+  /// جدولة الشغل في الخلفية: بتتسجّل لما السويتش يتفتح، وتتلغي لما يتقفل،
+  /// وبتتظبط من جديد لما الموعد يتغيّر.
+  final AutoBackupScheduler? scheduler;
 
   /// بتنفّذ النسخة فعلاً وترجّع مسار الملف (أو null لو فشلت).
   final Future<String?> Function() onRunNow;
@@ -257,6 +285,12 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
       since: enabled ? (_settings.since ?? _now) : _settings.since,
     );
     await widget.store.write(next);
+    if (enabled) {
+      await widget.scheduler
+          ?.ensureWeekly(weekday: next.weekday, hour: next.hour);
+    } else {
+      await widget.scheduler?.cancel();
+    }
     if (!mounted) return;
     setState(() => _settings = next);
   }
@@ -351,6 +385,10 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
     final AutoBackupSettings next =
         _settings.copyWith(weekday: weekday, hour: hour);
     await widget.store.write(next);
+    if (next.enabled) {
+      await widget.scheduler
+          ?.ensureWeekly(weekday: next.weekday, hour: next.hour);
+    }
     if (!mounted) return;
     setState(() => _settings = next);
   }
@@ -362,7 +400,8 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
     if (_loading) {
       subtitle = 'بيتحمّل…';
     } else if (!_settings.enabled) {
-      subtitle = 'متوقفة — بتعمل نسخة أسبوعية على تليفونك من غير ما تفتكرها';
+      subtitle = 'متوقفة — نسخة أسبوعية في «التنزيلات/SmartWallet» على '
+          'تليفونك، بتفضل بعد إلغاء التثبيت';
     } else {
       final DateTime next = nextSlot(_now, _settings.weekday, _settings.hour);
       final String last = _settings.lastAt == null
@@ -404,11 +443,14 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
           ),
         if (!_loading && _settings.enabled)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: Text(
-                'الرفع لـDrive لسه مش مفعّل — النسخة بتتحفظ على تليفونك.',
+                'النسخة بتتحفظ في «التنزيلات/SmartWallet» — بتفضل بعد إلغاء '
+                'تثبيت التطبيق. أندرويد بيأخّر الشغل المجدول لنافذة صيانة، '
+                'فالفاصل ٧ أيام أو أكتر، مش ٧ بالظبط. الرفع لـDrive لسه مش '
+                'مفعّل.',
                 style: TextStyle(fontSize: 11, color: secondary),
               ),
             ),
