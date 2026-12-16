@@ -145,7 +145,7 @@ class LocalRenewalNotifier implements RenewalNotifier {
       body: reminder.body,
       scheduledDate: tz.TZDateTime.from(reminder.at, tz.local),
       notificationDetails: const NotificationDetails(android: _details),
-      scheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       payload: 'subscription:${reminder.subscriptionId}',
     );
   }
