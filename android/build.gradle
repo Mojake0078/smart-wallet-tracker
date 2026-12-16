@@ -13,10 +13,21 @@ subprojects {
 }
 subprojects { p ->
     // Gradle 9 + KGP 2.4 بيفرضوا إن جافا وكوتلن في نفس الموديول ليهم نفس الـJVM
-    // target. AGP 9 بيجبر جافا في موديولات المكتبات على 11، والبلاجنز زي
-    // flutter_timezone بتسيب كوتلن على 1.8، فالبناء بيفشل بـ«Inconsistent
-    // JVM-target compatibility». بنخلي كوتلن يطابق اللي AGP بيفرضه: 11
-    // للمكتبات، و17 للتطبيق نفسه (compileOptions فيه 17).
+    // target، وكل بلاجن بيسيب رقم مختلف: flutter_timezone كوتلن 1.8 وجافا 11،
+    // package_info_plus جافا 17. فبنوحّد موديولات المكتبات على 11 — نفس الرقم
+    // اللي AGP 9 بيديه للمكتبات — والتطبيق نفسه بيفضل 17 (compileOptions).
+    //
+    // الترتيب مهم: AGP بيسجّل تكوينه في afterEvaluate وقت ما بيتربط، فلو حطينا
+    // التكوين بتاعنا في afterEvaluate كمان بيتنفّذ بعده، وده اللي بيخلي قيمتنا
+    // هي اللي تثبت على التاسك.
+    p.afterEvaluate {
+        if (p.path != ':app') {
+            p.tasks.withType(JavaCompile).configureEach { t ->
+                t.sourceCompatibility = '11'
+                t.targetCompatibility = '11'
+            }
+        }
+    }
     p.plugins.withId('org.jetbrains.kotlin.android') {
         final boolean isApp = p.path == ':app'
         p.tasks.matching {
