@@ -201,7 +201,7 @@ class CommitmentsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final DateTime today = dayStart(now ?? DateTime.now());
+    final DateTime today = dayStart(now ?? forecastClock());
     final List<Commitment> upcoming = upcomingCommitments(
       plans: plans,
       subscriptions: subscriptions,

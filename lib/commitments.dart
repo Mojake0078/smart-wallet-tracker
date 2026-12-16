@@ -366,6 +366,13 @@ class BalanceForecast {
 /// عدد أيام العيّنة اللي متوسط الصرف بيتحسب عليها.
 const int kForecastSampleDays = 30;
 
+/// الساعة اللي التوقع بيقرا منها «النهاردة».
+///
+/// الافتراضي ساعة الجهاز. الاختبارات اللي بتصوّر الشاشة بتثبّتها، لأن رقم
+/// التوقع بيتحسب من تاريخ اليوم: لقطة مرجعية مبنية على تاريخ النهاردة بتبقى
+/// غلط بكرة، والفشل بيبان كأن الشاشة اتغيرت وهي ما اتغيرتش.
+DateTime Function() forecastClock = DateTime.now;
+
 /// التوقع من البيانات اللي مع التطبيق.
 ///
 /// الأساس، بالترتيب:
@@ -384,7 +391,7 @@ BalanceForecast forecastBalance({
   DateTime? now,
   int horizonDays = kCommitmentHorizonDays,
 }) {
-  final DateTime from = dayStart(now ?? DateTime.now());
+  final DateTime from = dayStart(now ?? forecastClock());
   final DateTime to = from.add(Duration(days: horizonDays));
 
   double startBalance = 0;
