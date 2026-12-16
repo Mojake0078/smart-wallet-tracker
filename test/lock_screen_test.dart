@@ -133,7 +133,7 @@ void main() {
     final AppLockController lock = await controller();
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('ar'),
-      theme: ThemeData(brightness: Brightness.dark),
+      theme: harnessTheme(Brightness.dark),
       builder: (BuildContext context, Widget? child) =>
           AppLockGate(controller: lock, child: child!),
       home: const Scaffold(

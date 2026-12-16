@@ -55,6 +55,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'analytics_range.dart';
+import 'app_theme.dart';
 import 'month_compare.dart';
 import 'period_selector.dart';
 import 'spending.dart';
@@ -4362,30 +4363,6 @@ class SmartBankTrackerApp extends StatefulWidget {
   State<SmartBankTrackerApp> createState() => _SmartBankTrackerAppState();
 }
 
-/// ثيم التطبيق: ألكسندريا، ومعاها Roboto كخط احتياطي.
-///
-/// ألكسندريا بتغطي 969 حرف، وكل حرف مستخدم في الواجهة موجود فيها ما عدا «●»
-/// (U+25CF) اللي كان بيطلع مربع فاضي في شريحتي الحالة. والخط الاحتياطي بيفيد
-/// كمان في أي نص جاي من بره: اسم تاجر فيه إيموجي أو رمز مش في الخط.
-ThemeData _appTheme({
-  required Brightness brightness,
-  required Color background,
-  required Color card,
-  required Color primary,
-}) {
-  const List<String> fallback = <String>['Roboto'];
-  final ThemeData base = ThemeData(
-    fontFamily: 'Alexandria',
-    brightness: brightness,
-    scaffoldBackgroundColor: background,
-    cardColor: card,
-    primaryColor: primary,
-  );
-  return base.copyWith(
-    textTheme: base.textTheme.apply(fontFamilyFallback: fallback),
-    primaryTextTheme: base.primaryTextTheme.apply(fontFamilyFallback: fallback),
-  );
-}
 
 class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
   late bool isDarkMode = widget.initialDarkMode;
@@ -4427,18 +4404,8 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: _appTheme(
-        brightness: Brightness.light,
-        background: const Color(0xFFF8FAFC),
-        card: Colors.white,
-        primary: const Color(0xFF065F46),
-      ),
-      darkTheme: _appTheme(
-        brightness: Brightness.dark,
-        background: const Color(0xFF0B1315),
-        card: const Color(0xFF132024),
-        primary: const Color(0xFF10B981),
-      ),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
       // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
       // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
       builder: (BuildContext context, Widget? child) => AppLockGate(
@@ -4946,7 +4913,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Material(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         // حدّ بلون التنبيه: الصف مش صف عادي في القايمة، ولازم يبان على
         // الخلفية الفاتحة من غير ظل تقيل.
         shape: RoundedRectangleBorder(
@@ -5000,7 +4967,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ),
                 const SizedBox(width: 8),
-                Icon(Icons.chevron_left,
+                Icon(AppIcons.caretLeft,
                     color: AppColors.secondaryText(context), size: 20),
               ],
             ),
@@ -5721,7 +5688,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -5834,7 +5801,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -5981,7 +5948,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -7113,7 +7080,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -7262,7 +7229,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
             borderRadius: BorderRadius.circular(20),
           ),
           child: LayoutBuilder(
@@ -7351,7 +7318,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -7698,7 +7665,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
@@ -8303,7 +8270,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -8808,7 +8775,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           : Theme.of(context).textTheme.bodyMedium?.color)),
             ),
           const SizedBox(width: 6),
-          Icon(Icons.chevron_left,
+          Icon(AppIcons.caretLeft,
               size: 18, color: AppColors.secondaryText(context)),
         ],
       ),
@@ -8823,7 +8790,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         .toList();
     return showModalBottomSheet<int>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -8879,7 +8846,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Future<AppCategory?> _pickCategoryForTransaction(String currentId) async {
     return showModalBottomSheet<AppCategory>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -9354,7 +9321,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Row(
@@ -9441,7 +9408,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                color: Theme.of(context).cardColor,
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                     color: AppColors.secondaryText(context).withOpacity(0.25)),

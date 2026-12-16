@@ -109,20 +109,10 @@ List<Map<String, dynamic>> fakeTransactions() {
   return out;
 }
 
-/// نفس الثيمين اللي في main.dart، عشان الرندر يبان زي التطبيق بالظبط.
-ThemeData lightTheme() => ThemeData(
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-      cardColor: Colors.white,
-      primaryColor: const Color(0xFF065F46),
-    );
+/// ثيم التطبيق نفسه، عشان الرندر يبان زي التطبيق بالظبط.
+ThemeData lightTheme() => harnessTheme(Brightness.light);
 
-ThemeData darkTheme() => ThemeData(
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF0B1315),
-      cardColor: const Color(0xFF132024),
-      primaryColor: const Color(0xFF10B981),
-    );
+ThemeData darkTheme() => harnessTheme(Brightness.dark);
 
 Widget harness({required bool dark, List<Map<String, dynamic>>? transactions}) {
   return MaterialApp(

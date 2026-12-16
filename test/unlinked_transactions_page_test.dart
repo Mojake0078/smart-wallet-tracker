@@ -60,7 +60,7 @@ void main() {
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
           theme:
-              ThemeData(fontFamily: 'Alexandria', brightness: Brightness.dark),
+              harnessTheme(Brightness.dark),
           home: Builder(
               builder: (context) => Directionality(
                     textDirection: TextDirection.rtl,
@@ -139,5 +139,12 @@ void main() {
     await tester.tap(find.text('تراجع'));
     await tester.pumpAndSettle();
     expect(find.text('Carrefour'), findsOneWidget);
+
+    // تحميل الخطوط بيسيب frame callback معلّق بعد ما الشجرة بتتفك (رسالة
+    // «خطوط النظام اتغيّرت» بتوصل متأخرة)، فبنفك الشجرة ونستنّى الرسالة.
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await tester.pump();
   });
 }

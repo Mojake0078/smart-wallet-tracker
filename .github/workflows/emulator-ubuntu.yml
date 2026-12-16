@@ -61,7 +61,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
 
@@ -82,7 +82,7 @@ jobs:
       - name: Flutter version and dependencies
         run: |
           flutter --version
-          flutter pub get
+          flutter pub get --enforce-lockfile
 
       # The analyzer claim has to be provable from a run, not from a local
       # session. This gates: a warning in lib/ is a real warning.
@@ -259,7 +259,7 @@ jobs:
 
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
 
@@ -286,7 +286,7 @@ jobs:
       - name: Flutter version and dependencies
         run: |
           flutter --version
-          flutter pub get
+          flutter pub get --enforce-lockfile
 
       # بناء قائمة الاختبار بيجرّب السويت بنفسه قبل ما يبني: الرن الواحد بقى
       # بيثبت ويطلّع الـAPK على نفس الكوميت، بدل ما حد يفتكر يبعت رنّين.
