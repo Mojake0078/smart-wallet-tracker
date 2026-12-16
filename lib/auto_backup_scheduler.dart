@@ -4,6 +4,8 @@
 // بيتنفذ في نافذة صيانة، والنظام بيجمّعه مع شغل تطبيقات تانية وبيأخّره لو
 // الجهاز في وضع توفير طاقة. اللي مضمون: الشغل مسجّل عند النظام وبيقوم حتى لو
 // التطبيق مقفول، والفاصل بين النسخ **٧ أيام أو أكتر**، مش ٧ أيام بالظبط.
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 
@@ -15,6 +17,12 @@ abstract class AutoBackupScheduler {
 }
 
 /// المجدول الحقيقي على أندرويد.
+///
+/// workmanager من 0.10 بقى federated وفيه تنفيذ لينكس بيشغّل عمليات حقيقية؛
+/// التطبيق أندرويد بس، فمن بره الموبايل (زي الاختبارات على المكنة) بنسيب
+/// الجدولة على طول بدل ما نفتح عمليات مالهاش لازمة.
+bool get _workManagerSupported => Platform.isAndroid || Platform.isIOS;
+
 class WorkManagerAutoBackupScheduler implements AutoBackupScheduler {
   const WorkManagerAutoBackupScheduler();
 
@@ -23,6 +31,7 @@ class WorkManagerAutoBackupScheduler implements AutoBackupScheduler {
 
   @override
   Future<void> ensureWeekly({required int weekday, required int hour}) async {
+    if (!_workManagerSupported) return;
     // إعادة التسجيل بنفس الاسم بتستبدل القديم، فالتسجيل بيتكرر بأمان في كل
     // فتح للتطبيق من غير ما يبقى فيه شغلين.
     //
@@ -43,6 +52,7 @@ class WorkManagerAutoBackupScheduler implements AutoBackupScheduler {
 
   @override
   Future<void> cancel() async {
+    if (!_workManagerSupported) return;
     try {
       await Workmanager().cancelByUniqueName(uniqueName);
     } catch (error) {
