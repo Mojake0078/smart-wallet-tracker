@@ -9,11 +9,14 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
+import 'user_name.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
     required this.isDarkMode,
+    this.userName = '',
+    this.onEditUserName,
     required this.onToggleTheme,
     required this.onBackupRestore,
     required this.onImportOldSms,
@@ -42,6 +45,10 @@ class SettingsPage extends StatelessWidget {
   });
 
   final bool isDarkMode;
+
+  /// الاسم المحفوظ، فاضي لو مفيش. الصف بيعرضه، والحوار بيفتح منه.
+  final String userName;
+  final VoidCallback? onEditUserName;
   final VoidCallback onToggleTheme;
   final VoidCallback onBackupRestore;
   final VoidCallback onImportOldSms;
@@ -456,6 +463,18 @@ class SettingsPage extends StatelessWidget {
       children: <Widget>[
         _sectionTitle(context, 'المظهر واللغة'),
         _card(context, <Widget>[
+          ListTile(
+            key: const Key('settings-user-name'),
+            title: const Text(UserNameText.settingsTitle),
+            subtitle: Text(
+              userName.isEmpty ? UserNameText.settingsEmpty : userName,
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            trailing: const Icon(AppIcons.caretLeft),
+            onTap: onEditUserName,
+          ),
+          const Divider(height: 1),
           SwitchListTile(
             key: const Key('settings-dark-mode'),
             value: isDarkMode,
