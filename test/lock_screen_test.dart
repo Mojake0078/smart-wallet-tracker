@@ -250,6 +250,16 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    // صف النسخة الاحتياطية تحت القفل بيقرا القاعدة أول ما يتبني. لو الشجرة
+    // اتقفلت والقراءة لسه شغّالة، sqflite بيسيب مؤقّت ١٠ ثواني شغّال،
+    // والاختبار بيسقط على «Timer is still pending» مش على اللي بيثبته.
+    // فبنستنى القراءة تخلص — «بيتحمّل…» يختفي — قبل ما نكمل.
+    for (var i = 0; i < 30 && find.text('بيتحمّل…').evaluate().isNotEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump();
+    }
+
     expect(find.byKey(const Key('settings-app-lock')), findsOneWidget);
     expect(
         find.text('مفعّل — رقم سر الجهاز بس (مفيش بصمة على الجهاز)'),
