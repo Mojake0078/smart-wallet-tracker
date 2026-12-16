@@ -16,18 +16,6 @@ subprojects { p ->
     // target، وكل بلاجن بيسيب رقم مختلف: flutter_timezone كوتلن 1.8 وجافا 11،
     // package_info_plus جافا 17. فبنوحّد موديولات المكتبات على 11 — نفس الرقم
     // اللي AGP 9 بيديه للمكتبات — والتطبيق نفسه بيفضل 17 (compileOptions).
-    //
-    // الترتيب مهم: AGP بيسجّل تكوينه في afterEvaluate وقت ما بيتربط، فلو حطينا
-    // التكوين بتاعنا في afterEvaluate كمان بيتنفّذ بعده، وده اللي بيخلي قيمتنا
-    // هي اللي تثبت على التاسك.
-    p.afterEvaluate {
-        if (p.path != ':app') {
-            p.tasks.withType(JavaCompile).configureEach { t ->
-                t.sourceCompatibility = '11'
-                t.targetCompatibility = '11'
-            }
-        }
-    }
     p.plugins.withId('org.jetbrains.kotlin.android') {
         final boolean isApp = p.path == ':app'
         p.tasks.matching {
@@ -36,6 +24,20 @@ subprojects { p ->
             t.compilerOptions.jvmTarget.set(isApp
                     ? org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
                     : org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
+        }
+    }
+}
+// الجافا لازم تتظبط بعد ما AGP يظبطها، وAGP بيسجّل تكوينه في afterEvaluate لكل
+// موديول — و`afterEvaluate` على مشروع اتقيّم خلاص بيرمي. فبنظبط على مستوى
+// الـbuild كله: بعد ما كل المشاريع تتقيّم، والتسجيل اللي بيحصل هنا بيتنفّذ بعد
+// تسجيل AGP، فقيمتنا هي اللي تثبت على التاسك.
+gradle.projectsEvaluated {
+    subprojects { p ->
+        if (p.path != ':app') {
+            p.tasks.withType(JavaCompile).configureEach { t ->
+                t.sourceCompatibility = '11'
+                t.targetCompatibility = '11'
+            }
         }
     }
 }
