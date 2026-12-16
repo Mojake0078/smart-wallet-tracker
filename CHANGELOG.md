@@ -20,20 +20,34 @@ Bullets marked **internal** are not user-facing and do not move the number.
 The git tags were published before this rule existed and keep their old names;
 each entry names its tag on the commits line.
 
+**Every entry is written twice.** The Arabic block comes first, marked
+`<!-- lang:ar -->`, then the English one, marked `<!-- lang:en -->`. The app
+shows the block that matches its own language and falls back to the other block
+when an entry has only one. Both blocks of an entry list the same sections in
+the same order, so the screen numbers them the same way in either language.
+
 ## [1.10.0] - 2026-12-15
 
+<!-- lang:ar -->
 ### سجل التغييرات
-
 - الرقم اتحرك لـ١.١٠.٠ مش ١.٩.١: ده تغيير في شكل شاشة سجل التغييرات نفسها (أقسام مرقّمة، خطوط فاصلة، مسافات، واتجاه كل سطر)، والقاعدة إن الشكل الجديد بيتحرك بيه الرقم الأوسط.
 - سجل التغييرات بقى أقسام مرقّمة: كل تغيير برقم وعنوان واضح، وتحته نقاط قصيرة.
 - خط فاصل ومسافة بين الأقسام، والنسخة على اليمين وتاريخها على الشمال.
 - البند العربي بيتكتب من اليمين والإنجليزي من الشمال، فالنص الإنجليزي مابقاش يتقلب.
 - الأرقام اللي في سجل 1.9.0 اتظبطت على اللي الكود بيعمله فعلاً، والـ٥٠٠ رسالة مكتوبة إنها عينة اختبار.
 
+<!-- lang:en -->
+### Changelog screen
+- The number moved to 1.10.0, not 1.9.1: the changelog screen itself changed shape (numbered sections, dividers, spacing, and the direction of each line), and a new shape is what moves the middle number.
+- The changelog is now numbered sections: every change has a number and a clear title, with short points underneath.
+- A divider and a gap between sections, the version on the right and its date on the left.
+- An Arabic point reads right to left and an English one left to right, so English text no longer flips.
+- The numbers in the 1.9.0 entry were corrected to what the code actually does, and the 500 messages are now described as a sample run.
+
 ## [1.9.0] - 2026-12-15
 
+<!-- lang:ar -->
 ### قايمة الكلمات
-
 - ٨٣ كلمة عربي وإنجليزي في خمس مجموعات.
 - دخل ٢٩، مصروف ٢٣، «مش فلوس» ٩، «ما تمتش» ٦، وشرطية للرصيد والعروض ١٦.
 - الشرطية بتلغي الرسالة بس لما ميكونش فيها حركة.
@@ -41,20 +55,17 @@ each entry names its tag on the commits line.
 - الكلمة ما بتنشئش حساب: لو الحساب مش موجود أو اتقفل، الحركة بتتسجل من غير حساب وبتظهر في «معاملات من غير حساب».
 
 ### شاشة الكلمات في الإعدادات
-
 - كل كلمة ومعناها والحساب اللي بتروح عليه.
 - تضيف كلمة من عندك، وتشيل كلمة من عندك، وتغيّر معنى كلمة جاهزة بإنك تضيفها بمعناك.
 - شيل كلمة مابيمسحش أي معاملة: الحركات اللي اتقبلت بيها بتفضل بمبالغها، وبتظهر في «رسايل اتشالت من الكلمات» تحت القايمة.
 
 ### شحن المحفظة
-
 - لو الحساب اللي الفلوس خرجت منه والمحفظة الاتنين عندك: الحركة واحدة بين حسابين.
 - ناقص من اللي خرجت منه، وزايد في المحفظة.
 - ومش داخلة في المصروف.
 - لو المحفظة مش مسجّلة كحساب: بتتسجل مصروف على الكارت زي ما هي.
 
 ### قايمة المراجعة
-
 - الرسالة اللي كلمة من القايمة بتقول إنها مش فلوس (كود تحقق، إعلان، عملية مرفوضة، إشعار رصيد) مابقتش تدخل القايمة أصلاً.
 - اللي بيفضل فيها: الرسالة اللي مالهاش كلمة ولسه ممكن تكون فلوس.
 - على عينة اختبار من ٥٠٠ رسالة: ٤٤٢ اتسجلت، ٥٨ اترمت، و٣ بس فضلوا في المراجعة.
@@ -62,8 +73,35 @@ each entry names its tag on the commits line.
 - الـ٥٨: ٣٤ كود تحقق، ١٢ مرفوضة، ٩ إعلانات، ٣ رصيد.
 - **internal** الـ٥٠٠ رسالة وهارنس التشغيل في `test/fixtures/benchmark_500_messages.json` و`test/benchmark_500_test.dart`، عشان الأرقام دي تبقى قابلة للتكرار في أي رن.
 
+<!-- lang:en -->
+### Keyword list
+- 83 Arabic and English words in five groups.
+- 29 income, 23 expense, 9 «not money», 6 «did not go through», and 16 conditional words for balances and offers.
+- A conditional word drops the message only when it carries no movement.
+- Your own word beats a built-in one, and the longer word beats the shorter.
+- A word never creates an account: if the account is missing or closed, the movement is recorded with no account and appears in «معاملات من غير حساب».
+
+### The keywords screen in Settings
+- Every word, its meaning, and the account it goes to.
+- You add a word of your own, remove one of your own, and change a built-in word's meaning by adding it with yours.
+- Removing a word deletes no transaction: the movements it accepted keep their amounts and appear under «رسايل اتشالت من الكلمات» below the list.
+
+### Wallet top-up
+- When the account the money left and the wallet are both yours, the movement is one movement between two accounts.
+- Down in the account it left, up in the wallet.
+- And it is not counted as spending.
+- When the wallet is not recorded as an account, the charge is recorded on the card as it came.
+
+### Review queue
+- A message a word in the list calls not money (a verification code, an advert, a declined operation, a balance notice) no longer enters the queue at all.
+- What stays in it: the message with no matching word that could still be money.
+- On a test sample of 500 messages: 442 were recorded, 58 were dropped, and only 3 stayed in review.
+- Those 3 are cashback adverts with no word in the list, so they went to review instead of becoming spending.
+- The 58: 34 verification codes, 12 declined, 9 adverts, 3 balance notices.
+- **internal** The 500 messages and the runner live in `test/fixtures/benchmark_500_messages.json` and `test/benchmark_500_test.dart`, so these numbers can be reproduced in any run.
 ## [1.8.0] - 2026-12-14
 
+<!-- lang:ar -->
 - شاشة إضافة الحساب بقت خمسة أنواع بدل اختيار واحد، وأكواد البنوك في المنتقي جاية من سجل البنك المركزي.
 - الكارت: خانة «الرصيد» (اللي عليه) وخانة «الحد الائتماني» لوحدها، و«المتاح» بيتحسب على الشاشة (الحد − الرصيد) ومابيتخزنش. الاستيراد بيكتب مديونية = الحد − المتاح لما الحد يكون معروف، ومن غير حد الرصيد بيفضل زي ما هو والكارت بيتعلّم إنه محتاج حده.
 - كتابات الحساب (آخر أربعة أرقام) بقت أكتر من واحدة، في جدول `account_tails` (نسخة القاعدة ١٥ → ١٦) بتعبئة من `last4`: بتتوحّد قبل الحفظ، المطابقة بتستخدمها كلها، وأي كتابة كتبها صاحب الحساب مقبولة، وبتنتقل مع الحساب لما أرقامه تتغيّر.
@@ -86,29 +124,73 @@ each entry names its tag on the commits line.
 - حذف الحساب بيسيب رسايله: المعاملات بتفضل موجودة من غير حساب وبتفضل محسوبة في مجاميع الصرف والدخل، والتأكيد بيقول العدد بالنص، وأول مزامنة بعد كده بتربطهم بالحساب الجديد.
 - الأيقونات بقت من مجموعة Phosphor في شريط التبويبات وصفوف الإعدادات وأيقونات التصنيفات وأزرار الهيدر، وخط ألكسندريا اتأكد باختبار إن الأرقام اللاتينية والهندية والعربي والإنجليزي كلهم من نفس العائلة.
 - إصلاح: المصروف في هيدر الفترة بقى مجموع صفوف التصنيفات بعد تقريب واحد، فالأرقام المعروضة بتجمع لبعضها.
-- الترقية من 1.7.1: الكروت اللي على تليفونه رصيدها كان «الحد الائتماني المتاح»، وبقى اللي عليها. الحد المعروف بيتحوّل بالحساب (الحد − المتاح)، والكارت اللي مالهوش حد مسجّل بيفضل رقمه زي ما هو وبيتعرض بمعناه القديم لحد ما الحد يتسجل، وأول ما يتسجل بيتحوّل. الكاش والحسابات المقفولة مابتتلمسش، ومفيش رقم بيتألف من غير حد.
+- الترقية من 1.7.1: الكروت اللي على تليفونه رصيدها كان «الحد الائتماني المتاح»، وبقى اللي عليها. الحد المعروف بيتحوّل بالحساب (الحد − المتاح)، والكارت اللي مالهوش حد مسجّل بيفضل رقمه زي ما هو وبيتعرض بمعناه القديم لحد ما الحد يتسجل، وأول ما يتسجل بيتحوّل. والكاش والحسابات المقفولة مابتتلمسش، ومفيش رقم بيتألف من غير حد.
 - النسخة الاحتياطية بقت تقول جواها معنى رصيد الكارت، وملف قديم بيتحوّل عند الاستعادة بنفس تحويل الترقية — وإلا الاستعادة بعد التحديث كانت بترجّع الأرقام مقلوبة.
 - «مسح كل الرسائل» بقى بيصفّر أرصدة الحسابات المفتوحة مع الرسايل، الكروت كمان: بعد المسح الكارت بيقول «المستحق 0» مش «حد متاح 0»، والحساب المقفول مابيتلمسش.
 - **internal** اختبار لقطة إثبات لمنتقي جهات التقسيط، بيتكتب في كل رن زي لقطة اللوجوهات وبيتخطّى على الـCI لما المرجع مش موجود بدل ما يفشل.
 - **internal** الصور المرجعية للشاشات اللي اتغيّرت (الأيقونات، التحليلات، منتقي البنوك، شيت الحساب) اتاخدت من جديد، واختبارات الترقية والاستعادة اشتغلت على السكيما الحقيقية بتاعة الوسم.
 - **internal** ٥٣ كوميت من `test-menu-1.7.1-1007001` لـ`b475a6b`. النسخة دي اتنشرت يوم ١٤ ديسمبر بالوسم `test-menu-1.7.2-1007002` وبالرقم 1.7.2، والرقم اتصحح هنا لـ1.8.0 لأن اللي جواها مميزات جديدة، وده تغيير فرعي (minor) مش إصلاح. الوسم بيفضل باسمه لأنه اتنشر بيه.
 
+<!-- lang:en -->
+- The add-account sheet has five types instead of one choice, and the bank codes in the picker come from the Central Bank register.
+- The card: a «الرصيد» field for what is owed, the credit limit in its own field, and «المتاح» computed on screen (limit − owed) and never stored. An import writes owed = limit − available when the limit is known; with no limit the figure stays as it is and the card is marked as needing one.
+- An account's writings (last four digits) are more than one now, in an `account_tails` table (schema 15 → 16) filled from `last4`: they are unified before saving, matching uses all of them, any writing the account holder typed is accepted, and they move with the account when its numbers change.
+- A card with no credit limit shows «حدد الحد الائتماني» above it; tapping opens the edit sheet on the limit field, and the row disappears the moment the limit is saved.
+- The figure on the card is no longer called «الحد الائتماني المتاح»: the column stores the debt, so the label is «المستحق على الكارت» with the recorded limit on a line beneath it. The balance field in the edit sheet says only what it stores, «الرصيد», and a card gets the line «اللي على الكارت دلوقتي — المديونية».
+- Account writings in the edit sheet work like the add sheet, and any writing whose messages are removed stays on the account with the save message saying how many.
+- A wallet is identified by its number: the sheet takes the whole number, matching reads it unified, the number you type is stored as its last four digits, and upgrade 16 repairs a tail that had been cut at the front.
+- The last-digits field now carries one example inside it in a faint style that is never saved, instead of being written twice in the label and the value.
+- Review queue: a message matching more than one account is shown with a multiple choice, what will happen to each account beside it, and a warning that picking two counts the amount twice.
+- The «الجديد في هذا الإصدار» screen: it appears once, on the first launch after the version changes, and opens at any time from Settings → عن التطبيق. The in-app changelog is read from `CHANGELOG.md` itself at launch, so the screen, the log and the file are one text.
+- Analytics over a period you pick: today, yesterday, this week, last week, this month, last month. The header, the ring and the ranking follow the period, the period list states each one's net, and the week starts on Saturday. The month comparison stays monthly, with a title and a line that say so.
+- An «الالتزامات والرصيد» section under the budgets card: bills and subscriptions in one list, a balance forecast built from your account balances and your actual average spending, and a monthly obligations calendar.
+- The obligations calendar: a colour key beneath it (amber for due within a week, green after that, red for overdue), and an overdue item does not vanish when it falls in a past month: it is marked on today's cell with its amount on a line below.
+- Subscription charge linking: a charge that arrives from a pinned subscription's shop is recorded once as a subscription charge; when the amount changed it is marked «اتغيّر» and the subscription's own amount is not changed, the next charge date only moves forward, and pinning links the charges already in the log.
+- The renewal reminder: a local notification at 9 am, the number of days before the charge that you choose, the permission asked at the moment the reminder is turned on rather than at launch, and the schedule restoring itself after a phone restart. A subscription that is stopped, removed or has its reminder turned off has its notification cancelled.
+- The logos: 43 marks named by domain in `assets/logos`, each in the version its brand publishes for each theme, every image measured for contrast (WCAG) before it goes in, and the plate now comes from the theme instead of an invented colour. The bank picker shows a name-only row for a bank with no verified mark.
+- The instalment provider picker is a grid with marks (valU, tabby, فرصة, سهولة, حالًا, كونتكت, سيمبل, خزنة, Lucky) on one plate with the same size and shadow in both themes, instead of a list of names.
+- The message permission is asked on first launch, once in the life of the install, in a sentence that says what the permission is for. While it is missing, a row on the home screen says the messages are not being read; if the refusal was permanent the row names the path in system settings and tapping it opens that path. While the permission is missing, the «تتبع الرسائل» chip reads «متوقف» instead of «نشط».
+- Sync now says what happened in numbers: how many messages were stored, how many matched, and why the rest did not (no account matching the bank and last digits, a message that fits more than one account, one you linked or unlinked yourself, or not a bank message). The «مفيش حساب» figure is split by bank and last digits with a count per group, so you can see which account is missing.
+- Deleting an account keeps its messages: the transactions stay, with no account, and stay counted in the spending and income totals; the confirmation states the number in words, and the first sync after that attaches them to the new account.
+- The icons come from the Phosphor set in the tab bar, the settings rows, the category icons and the header buttons, and a test confirms the Alexandria font draws Latin digits, Arabic-Indic digits, Arabic and English from the same family.
+- Fix: the spending figure in the period header is now the sum of the category rows after a single rounding, so the numbers shown add up.
+- Upgrading from 1.7.1: the cards on his phone had «الحد الائتماني المتاح» as their balance and now hold what is owed. A known limit is converted by the rule (limit − available); a card with no recorded limit keeps its figure and is shown with its old meaning until a limit is saved, and converts the moment it is. Cash and closed accounts are not touched, and no figure is invented without a limit.
+- The backup now records what a card's balance means, and an old file is converted on restore by the same upgrade rule — otherwise a restore after the update would bring the figures back inverted.
+- «مسح كل الرسائل» now zeroes the balances of the open accounts along with the messages, cards included: after the clear a card reads «المستحق 0», not «حد متاح 0», and a closed account is not touched.
+- **internal** A proof capture test for the instalment provider picker, written on every run like the logos capture and skipped on CI when the reference image is missing instead of failing.
+- **internal** The reference images for the screens that changed (icons, analytics, bank picker, account sheet) were taken again, and the upgrade and restore tests ran on the real schema from the tag.
+- **internal** 53 commits from `test-menu-1.7.1-1007001` to `b475a6b`. That build was published on 14 December under the tag `test-menu-1.7.2-1007002` with the number 1.7.2, and the number is corrected here to 1.8.0 because it carries new features, which is a minor change and not a fix. The tag keeps its name because it was published under it.
 ## [1.7.1] - 2026-12-14
 
+<!-- lang:ar -->
 - صف «مسح كل الرسائل» في الإعدادات ← بياناتك، جنب «إعادة قراءة كل الرسائل»: بيمسح الرسايل المحفوظة بس (المعاملات وقايمة اللي المحلّل مارضيهاش)، ويسيب الحسابات والأرصدة والخطط والاشتراكات زي ما هي.
 - التأكيد بيقول العدد بالظبط («هيتحذف N رسالة محفوظة») وبيقول صريح إن الحسابات والأرصدة مش هتتلمس، والحذف نهائي.
 - بيرفض يمسح وسط استيراد شغّال، وبعد المسح علامة آخر استيراد بتتحرك فالرسايل القديمة ماترجعش لوحدها.
 
+<!-- lang:en -->
+- A «مسح كل الرسائل» row in Settings → بياناتك, beside «إعادة قراءة كل الرسائل»: it clears the stored messages only (the transactions and the list the parser rejected) and leaves accounts, balances, plans and subscriptions as they are.
+- The confirmation states the exact number («هيتحذف N رسالة محفوظة») and says plainly that accounts and balances are not touched and the deletion is final.
+- It refuses to clear while an import is running, and after the clear the last-import mark moves forward so old messages do not come back on their own.
+
 ## [1.7.0] - 2026-12-14
 
+<!-- lang:ar -->
 - صفحة «خطة جديدة» بقى فيها طريقتين: «القسط والعدد» تكتب القسط والشهور والإجمالي بيتحسب بالضرب، أو «المبلغ والفائدة» تكتب المبلغ والنسبة والتطبيق يحسب الفايدة والإجمالي والقسط. مفيش قسمة في أي مكان.
 - الفايدة مرة واحدة على المبلغ كله، والقسط بيتقرّب للقرش، وآخر قسط بياخد فرق القرش عشان مجموع الأقساط يساوي الإجمالي بالظبط — والسطر ده مكتوب على الشاشة.
 - كارت المعاملة: لوجو البنك بصورته بدل الحروف، والرسالة الأصلية بأربع سطور بالكتير، و«الحد الائتماني المتاح» على كارت الائتمان بدل «الرصيد المتاح».
 - الإعدادات: آخر صف بقى بيطلع كامل فوق شريط التبويبات، وقائمة ⋮ اتشالت وأدوات الاختبار بقت صفوف في الإعدادات تحت «الاختبار».
 - سطر «عندك جدول الأقساط في صورة؟» اتشال من شاشة الخطة لحد ما مسار الصورة يبقى موجود.
 
+<!-- lang:en -->
+- The «خطة جديدة» page has two modes: «القسط والعدد», where you type the instalment and the months and the total is the product, or «المبلغ والفائدة», where you type the amount and the rate and the app works out the interest, the total and the instalment. Nothing is divided anywhere.
+- Interest is charged once on the whole amount, the instalment is rounded to the piastre, and the last instalment takes the piastre difference so the instalments add up to the total exactly — and that line is on the screen.
+- The transaction card: the bank's logo as an image instead of letters, the original message in at most four lines, and «الحد الائتماني المتاح» on a credit card instead of «الرصيد المتاح».
+- Settings: the last row now scrolls fully above the tab bar, the ⋮ menu is gone, and the test tools are rows in Settings under «الاختبار».
+- The line «عندك جدول الأقساط في صورة؟» was removed from the plan screen until the image path exists.
+
 ## [1.6.0] - 2026-12-13
 
+<!-- lang:ar -->
 **1.6.0 (8)**
 
 - صفحة «الاشتراكات والأقساط»: تاب الأقساط بإجمالي القسط الشهري والتوقّع والقسط الجاي، وتاب الاشتراكات بتشغيل وإيقاف، وتفاصيل الخطة بسجل دفعاتها وتذكير قبل كل قسط.
@@ -129,8 +211,30 @@ each entry names its tag on the commits line.
 - إصلاح بطاقة الائتمان: مابقتش تعرض حد متاح بالسالب، وبتنتظر رسالة بالحد.
 - رقم الإصدار اللي في الإعدادات بقى بيتقري من التطبيق نفسه، فمش ممكن يقول رقم قديم.
 
+<!-- lang:en -->
+**1.6.0 (8)**
+
+- The «الاشتراكات والأقساط» page: an instalments tab with the monthly instalment total, the forecast and the next instalment, a subscriptions tab with on and off, and a plan detail with its payment log and a reminder before each instalment.
+- A new plan: the amount and the number of months, the preview with the monthly instalment and the last one, and the names of the instalment companies. If the amount does not divide evenly, saving stays locked until a rounding rule is decided.
+- A card on the home screen under the balance opens the page with the same numbers.
+- The original message is drawn in its own direction: an English message inside an Arabic screen now puts its full stop where it belongs, on every screen that shows a raw message.
+- A sender with no bank on the register takes the first letter of each word («MW», «PS») instead of two letters cut from the first word.
+- A mobile top-up is titled «شحن رصيد موبايل» and filed under «فواتير واتصالات», instead of a piece of the message text or «رسوم بنكية» because of the words «Service Fee».
+- A transfer message that mentions its fee («Transfer Fee» and «Total Debited») is a transfer, not a bank fee.
+
+**1.6.0 (7)**
+
+- Reading is wider: «ج.م» counts as a currency, a balance-only message is not a movement, «عكس عملية» in Arabic is income, an English mobile top-up is spending, «استخدام البطاقة» is read, the merchant name comes from the brackets and from «for your X subscription», and the bank's name is never taken as a merchant.
+- A wallet transfer: the other side is stored and shown, the message is typed as a wallet transfer, and the account has an optional field for the wallet's number.
+- Simulated transactions: a page that shows the generated rows before deleting them, a delete that reverses their effect on the balance, and the four seeded accounts removed only when no real message sits on them.
+- Re-reading the stored messages with the new reading, telling you how many rows will change before it runs.
+- The transaction list: «لسه فيه معاملات أقدم» disappears once everything is loaded, and a background refresh no longer returns the list to the first page.
+- Credit card fix: it no longer shows a negative available limit, and it waits for a message that carries the limit.
+- The version in Settings is read from the app itself, so it cannot show an old number.
+
 ## [1.5.0] - 2026-12-12
 
+<!-- lang:ar -->
 **1.5.0 (6)**
 
 - قايمة «رسائل محتاجة مراجعة»: الرسالة اللي مش عارفين نقراها بقت بتستناك، تسجّلها أو تتجاهلها، بدل ما تفضل في الصندوق من غير ما تعرف.
@@ -140,8 +244,18 @@ each entry names its tag on the commits line.
 - إصلاح آخر أربعة أرقام: الحساب المقنّع بقى بياخد الأربعة اللي بعد القناع، مش أول أربعة في الرسالة.
 - المحاكاة الكبيرة بقت بتحط كل رسالة على بنكها، فالمعاملات بتتربط بحساباتها، والرسايل المولّدة معلّمة، وفيه مسح آمن للمولّد بس بدل مسح كل حاجة.
 
+<!-- lang:en -->
+**1.5.0 (6)**
+
+- A «رسائل محتاجة مراجعة» list: a message we cannot read waits for you to record it or dismiss it, instead of sitting in the inbox unnoticed.
+- App lock: the device fingerprint or passcode, a timeout you choose before it locks, and the figures kept out of the recent-apps preview.
+- A filter on the home screen by account, with «من غير حساب» for the ones still unassigned.
+- The figures bar at the top counts only the transactions attached to your accounts, so the total is not thrown off by an unassigned one.
+- Last-four-digits fix: a masked account takes the four digits after the mask, not the first four in the message.
+- The big simulation now puts each message on its own bank, so the transactions attach to their accounts, the generated messages are marked, and there is a safe clear for the generated ones only instead of clearing everything.
 ## [1.4.0] - 2026-12-12
 
+<!-- lang:ar -->
 **1.4.0 (5)**
 
 - التطبيق شايل خطه جواه، فشكله زي ما هو على أي تليفون.
@@ -155,123 +269,160 @@ each entry names its tag on the commits line.
 - الرسالة الواحدة مابقتش تتحول لمعاملتين.
 - شريحة الحالة بقت تقول حاجة واحدة بدل اتنين.
 
+<!-- lang:en -->
+**1.4.0 (5)**
+
+- The app carries its own font, so it looks the same on any phone.
+- The account card takes the bank's colours and pattern, and the logo has a margin instead of sitting against the letter.
+- The wallet picker has a wallets section and a search, and every wallet has its mark.
+- A filter and a sort on the latest transactions.
+- Account sync: it attaches old messages to your accounts and shows what will change before you save.
+- A list of the transactions with no account, which you assign by hand from Settings.
+- Balance fix: a transaction recorded on an account moves it, whether the app was open or closed, and whether the link was automatic or made by hand.
+- The balance field reads Arabic-Indic digits.
+- One message no longer turns into two transactions.
+- The status chip says one thing instead of two.
+
 ## [1.3.0] - 2026-12-12
 
+<!-- lang:ar -->
+**1.3.0 (4)**
+
+### مميزات وتغييرات في السلوك
+- اسم المعاملة بيتاخد من نص الرسالة بس. لو النص فيه اسم تاجر أو اسم شخص بيفضل زي ما هو (CARREFOUR EGYPT، JOHN DOE، UBER EGYPT)، ولو مافيهوش اسم بيظهر نوع العملية: «سحب ATM»، «مرتب»، «إيداع من 01098765432»، «تحويل إلى 01012345678»، «فاتورة كهرباء»، «إيداع بطاقة»، «خصم من الحساب».
+- اسم البنك اللي بعت الرسالة مابقاش يتسجل كاسم تاجر. ده كان الحل الاحتياطي، فكان خصم من غير اسم بيتسمى «NBE».
+- الرقم اللي في الرسالة بيفضل في العنوان جنب النوع بدل ما يتشال: «إيداع من 01098765432»، «تحويل إلى 01012345678».
+- السحب عنوانه «سحب ATM» واسم الفرع اللي في الرسالة ما بيتستخدمش. ده بدل سلوك 1.2.0 اللي كان بيكتب اسم الفرع.
+- علامة البنك في الصف بقت لوجو البنك على بلاطة بدل كود الحروف. والبنك اللي مالهوش ملف لوجو (فودافون كاش مش على سجل البنك المركزي) بيفضل بحروفه، فالمساحة مابتفرغش.
+- السطر التاني في الصف مابقاش بيكرر العنوان: العنوان اللي نوعه عملية بيكتب «رسالة SMS» بس، والعنوان اللي اسم تاجر بيفضل معاه تصنيفه.
+- السحب بيتصنّف `atm_withdrawal` بدل «أخرى»، والمرتب بيتصنّف `salary`.
+
+### داخلي — مش بيحرك الرقم
+- **internal** السكيما ٦: الصفوف الموجودة في القاعدة بتتسمى من جديد مرة واحدة وقت الترقية من ٥ لـ٦، وبس لما يكون العنوان المخزّن هو نفسه اللي كانت القاعدة القديمة هتكتبه من نفس نص الرسالة. العنوان اللي عدّله بإيده، والعنوان الفاضي، والصف اللي مالهوش مرسل مخزّن (مكتوب قبل السكيما ٢، لما كانت القاعدة القديمة بتستخدم المرسل كاسم افتراضي) بيفضلوا زي ما هما بدل ما يتخمنوا. التشغيل بيكتب عدده بنفسه — اتغيّر / فضل / مفيش مرسل — في `app_meta` تحت `labels_backfill_1_3_0`، وهو نفسه اللي بيمنع تشغيل تاني. التكلفة على تليفونه: من ثانية لثانيتين في أول فتحة بعد التحديث، مرة واحدة.
+- **internal** `categoryFor` بقى يفهم القيمة المخزّنة اللي بتساوي الاسم العربي للتصنيف نفسه، فالمحلّل بيخزّن أسماء السجل («سحب ATM»، «راتب») من غير كلمة لكل تصنيف.
+- **internal** `ParsedSmsResult.operation` بقى شايل النوع اللي العنوان اتكتب منه.
+- **internal** الصور المرجعية اللي بتعرض قايمة المعاملات اتاخدت تاني على رندر الـCI لـnav_capture وdetail_sheet_capture وmerchants_alias_capture وanalytics_capture وanalytics_summary_capture.
+
+<!-- lang:en -->
 **1.3.0 (4)**
 
 ### Minor — new features and behaviour changes
-- A transaction row is named from the message body only. When the body names a
-  merchant or a person the name is unchanged (CARREFOUR EGYPT, JOHN DOE, UBER
-  EGYPT); when it names nobody the row shows the operation: «سحب ATM»، «مرتب»،
-  «إيداع من 01098765432»، «تحويل إلى 01012345678»، «فاتورة كهرباء»،
-  «إيداع بطاقة»، «خصم من الحساب».
-- The bank that sent the SMS is never used as the merchant name any more. That
-  was the fallback, so an unnamed debit used to be titled «NBE».
-- A number the message states stays in the title next to the type instead of
-  being dropped: «إيداع من 01098765432»، «تحويل إلى 01012345678».
-- A withdrawal is titled «سحب ATM» and the branch it names is not used. This
-  replaces the 1.2.0 behaviour that printed the branch name.
-- The bank marker in the row is the bank's own logo on a plate instead of the
-  text code. A bank with no logo file (Vodafone Cash is not on the CBE register)
-  keeps its text monogram, so the space is never empty.
-- The row's subtitle no longer repeats the title: a type title carries
-  «رسالة SMS» only, a merchant title keeps its category.
-- A withdrawal lands on the `atm_withdrawal` category instead of «أخرى», and
-  salary on `salary`.
+- A transaction row is named from the message body only. When the body names a merchant or a person the name is unchanged (CARREFOUR EGYPT, JOHN DOE, UBER EGYPT); when it names nobody the row shows the operation: «سحب ATM», «مرتب», «إيداع من 01098765432», «تحويل إلى 01012345678», «فاتورة كهرباء», «إيداع بطاقة», «خصم من الحساب».
+- The bank that sent the SMS is never used as the merchant name any more. That was the fallback, so an unnamed debit used to be titled «NBE».
+- A number the message states stays in the title next to the type instead of being dropped: «إيداع من 01098765432», «تحويل إلى 01012345678».
+- A withdrawal is titled «سحب ATM» and the branch it names is not used. This replaces the 1.2.0 behaviour that printed the branch name.
+- The bank marker in the row is the bank's own logo on a plate instead of the text code. A bank with no logo file (Vodafone Cash is not on the CBE register) keeps its text monogram, so the space is never empty.
+- The row's subtitle no longer repeats the title: a type title carries «رسالة SMS» only, a merchant title keeps its category.
+- A withdrawal lands on the `atm_withdrawal` category instead of «أخرى», and salary on `salary`.
 
 ### Internal — does not move the number
-- Schema 6. Rows already in the database are relabelled once, during the
-  5 → 6 upgrade, and only when the stored title is exactly what the old rule
-  would have written from the same message text. A title he edited by hand, an
-  empty title, and a row with no stored sender (written before schema 2, where
-  the old rule used the sender as the default name) are left alone rather than
-  guessed at. The run writes its own counts — changed / kept / no sender — to
-  `app_meta` under `labels_backfill_1_3_0`, which is also what stops a second
-  run. Cost on his phone: order of one to two seconds on the first launch after
-  the update, once.
-- `categoryFor` resolves a stored value that equals a category's own Arabic name,
-  so the parser stores registry labels («سحب ATM»، «راتب») without a keyword
-  entry per category.
-- `ParsedSmsResult.operation` carries the kind the title came from.
-- The reference images that show the transaction list were taken again on the
-  CI renderer for nav_capture, detail_sheet_capture, merchants_alias_capture,
-  analytics_capture and analytics_summary_capture.
-
+- **internal** Schema 6. Rows already in the database are relabelled once, during the 5 → 6 upgrade, and only when the stored title is exactly what the old rule would have written from the same message text. A title he edited by hand, an empty title, and a row with no stored sender (written before schema 2, where the old rule used the sender as the default name) are left alone rather than guessed at. The run writes its own counts — changed / kept / no sender — to `app_meta` under `labels_backfill_1_3_0`, which is also what stops a second run. Cost on his phone: order of one to two seconds on the first launch after the update, once.
+- **internal** `categoryFor` resolves a stored value that equals a category's own Arabic name, so the parser stores registry labels («سحب ATM»، «راتب») without a keyword entry per category.
+- **internal** `ParsedSmsResult.operation` carries the kind the title came from.
+- **internal** The reference images that show the transaction list were taken again on the CI renderer for nav_capture, detail_sheet_capture, merchants_alias_capture, analytics_capture and analytics_summary_capture.
 ## [1.2.0] - 2026-12-12
 
+<!-- lang:ar -->
+**1.2.0 (3)**
+
+### مميزات وتغييرات في السلوك
+- الاستيراد القديم للرسايل بقى تحت «استيراد من الرسايل القديمة» في الإعدادات، بياناتك، ومابيتعملش غير لما تدوس عليه.
+- فتح التطبيق بقى بيستورد الرسايل الجديدة بس. مسح البيانات بيسيب التطبيق فاضي، والرسايل القديمة مابقتش تتدخل مع كل فتح.
+- التحليلات بقت بقاعدة صرف واحدة في كل مكان: النقل بين حساباتك مش دخل ولا مصروف، والتحويل لشخص تاني مصروف، والاسترداد بيقلل المصروف بدل ما يتحسب دخل.
+
+### إصلاحات
+- الحلقة والقايمة المرتبة وكارت ملخص الشهر بقوا بيطبعوا نفس الأرقام لنفس الشهر، فالنسبة اللي في الحلقة بتطابق الصف اللي تحتها.
+
+### داخلي — مش بيحرك الرقم
+- **internal** السكيما ٥، ومعاها علامة في `app_meta` لطابور الاستيراد.
+- **internal** كل مجموعة لقطات بتصوّر قاعدة بياناتها هي، مش قاعدة مشتركة للرن كله، والصورة المرجعية الغايبة بقت تفشّل الاختبار بدل ما تعدّي في صمت.
+- **internal** اختبار بيثبت اسم التاجر اللي بينتهي بنقطة. المحلّل كان بيتعامل معاه أصلاً، ومفيش حاجة في التطبيق اتغيّرت عشانه.
+
+### حد معروف
+- **internal** مسح التخزين من إعدادات أندرويد نفسها مابيفرقش عن تثبيت جديد، فالرسايل بتتستورد تاني من تاريخ التثبيت. المسح من جوه التطبيق بيسيبه فاضي، وده المسار المدعوم.
+
+<!-- lang:en -->
 **1.2.0 (3)**
 
 ### Minor — new features and behaviour changes
-- The old SMS backlog is now behind «استيراد من الرسايل القديمة» in Settings, بياناتك.
-  It is imported only when he presses it.
-- Launch imports new messages only. Clearing the data leaves the app empty, and
-  the old backlog is no longer pulled in on every start.
-- Analytics uses one spending rule everywhere: a move between his own accounts is
-  neither income nor spending, a transfer to another person is spending, and a
-  refund reduces spending instead of counting as income.
+- The old SMS backlog is now behind «استيراد من الرسايل القديمة» in Settings, بياناتك. It is imported only when he presses it.
+- Launch imports new messages only. Clearing the data leaves the app empty, and the old backlog is no longer pulled in on every start.
+- Analytics uses one spending rule everywhere: a move between his own accounts is neither income nor spending, a transfer to another person is spending, and a refund reduces spending instead of counting as income.
 
 ### Patch — fixes only
-- The ring, the ranked list and the month summary card now print the same numbers
-  for the same month, so the percentage in the ring matches the row under it.
+- The ring, the ranked list and the month summary card now print the same numbers for the same month, so the percentage in the ring matches the row under it.
 
 ### Internal — does not move the number
-- The database schema is 5, with an app_meta watermark for the import backlog.
-- Each capture suite photographs its own database instead of a run-wide shared
-  one, and a missing reference image now fails the test instead of passing
-  silently.
-- A test now pins the merchant name that ends at a full stop. The parser already
-  handled it; nothing in the app changed for it.
+- **internal** The database schema is 5, with an `app_meta` watermark for the import backlog.
+- **internal** Each capture suite photographs its own database instead of a run-wide shared one, and a missing reference image now fails the test instead of passing silently.
+- **internal** A test now pins the merchant name that ends at a full stop. The parser already handled it; nothing in the app changed for it.
 
 ### Known limit
-- Clearing storage from Android's own settings cannot be told apart from a fresh
-  install, so it imports messages from the install date again. Clearing from
-  inside the app keeps it empty, and that is the supported path.
+- **internal** Clearing storage from Android's own settings cannot be told apart from a fresh install, so it imports messages from the install date again. Clearing from inside the app keeps it empty, and that is the supported path.
 
 Commits: `v0.0.2-combined..68701b6` (9 commits).
 
 ## [1.1.0] - 2026-12-12
 
-**1.1.0 (2)** — tagged `v0.0.2-combined` when it was published; the second build
-he received.
+<!-- lang:ar -->
+**1.1.0 (2)** — الوسم `v0.0.2-combined` وقت ما اتنشر؛ تاني بناء وصله.
+
+### مميزات وتغييرات في السلوك
+- سجل ٥١ تصنيف مع تصنيفات يضيفها بنفسه، وترقية بتحافظ على كل صف موجود.
+- سجل البنك المركزي الكامل مع اللوجوهات الرسمية، ومنتقي بنوك وقت إضافة الحساب.
+- شريحة الكارت، وتفصيل الصرف المرتّب، وصفحة الإعدادات، وشاشة سجل الأعطال.
+- تحليلات بالتاجر، صف لكل تاجر، وبدأت بكارفور.
+- الرسالة اللي بتوصل والتطبيق مفتوح بتتستورد على طول، والطابور بيتفضّى لما التطبيق يرجع للمقدمة.
+
+### إصلاحات
+- الصف اللي في الطابور ومش مقروء مابيتأكدش أبداً، فبيتعاد بدل ما يضيع.
+- المحلّل مابيستخدمش اسم البنك كاسم تاجر لما الرسالة بتقول اسم، وبيقرا أرقام الكارت المقنّعة والتاجر اللي بعد المبلغ.
+- النقل بين حساباتك بيتسجل خصم على الحساب اللي الفلوس خرجت منه، ومصنّف تحويل، ومش داخل في الدخل ولا المصروف.
+
+### داخلي — مش بيحرك الرقم
+- **internal** طبقة القاعدة هي بتاعة بناء الصبح، وكل خدمة بتستخدم مقبضها هي بدل المشترك.
+
+<!-- lang:en -->
+**1.1.0 (2)** — tagged `v0.0.2-combined` when it was published; the second build he received.
 
 ### Minor — new features and behaviour changes
-- A 51-category registry with custom categories he can add himself, and a
-  migration that keeps every existing row.
-- The full Central Bank bank register with the official logos, and a bank picker
-  when adding an account.
+- A 51-category registry with custom categories he can add himself, and a migration that keeps every existing row.
+- The full Central Bank bank register with the official logos, and a bank picker when adding an account.
 - Card chip, ranked spending breakdown, settings page and a crash-log screen.
 - Analytics by shop, one row per shop, starting with Carrefour.
-- A message that arrives while the app is open is imported straight away, and the
-  queue is drained when the app comes back to the foreground.
+- A message that arrives while the app is open is imported straight away, and the queue is drained when the app comes back to the foreground.
 
 ### Patch — fixes only
-- A queued record that cannot be read is never acknowledged, so it is retried
-  rather than lost.
-- The parser never uses the bank name as the merchant when the message names one,
-  and reads masked card tails and the merchant named after the amount.
-- A move between his own accounts is recorded as a debit on the account the money
-  leaves, filed as a transfer, and left out of both income and spending.
+- A queued record that cannot be read is never acknowledged, so it is retried rather than lost.
+- The parser never uses the bank name as the merchant when the message names one, and reads masked card tails and the merchant named after the amount.
+- A move between his own accounts is recorded as a debit on the account the money leaves, filed as a transfer, and left out of both income and spending.
 
 ### Internal — does not move the number
-- The database layer is the one from the morning build, and each service uses its
-  own handle instead of the shared one.
+- **internal** The database layer is the one from the morning build, and each service uses its own handle instead of the shared one.
 
 Commits: `v0.0.1-morning..v0.0.2-combined` (22 commits).
 
 ## [1.0.0] - 2026-12-12
 
-**1.0.0 (1)** — tagged `v0.0.1-morning` when it was published; the first build he
-received.
+<!-- lang:ar -->
+**1.0.0 (1)** — الوسم `v0.0.1-morning` وقت ما اتنشر؛ أول بناء وصله.
+
+### أول بناء
+- بيقرا رسايل وملاحظات البنوك والمحافظ المصرية، وبيخزّن كل حاجة في قاعدة SQLite محلية، وبيعمل نسخة احتياطية ويرجّعها من ملف JSON.
+- واجهة عربية من اليمين للشمال، بوضع نهاري وليلي.
+
+### إصلاحات
+- شايل اختبار الـ1000 رسالة الإلزامي، وتأكيد قبل مسح البيانات، وفحص الرسايل المكررة، وحل احتياطي لمطابقة الحساب، وأولوية تصنيف التحويل، والتحقق من ملف النسخة الاحتياطية.
+
+<!-- lang:en -->
+**1.0.0 (1)** — tagged `v0.0.1-morning` when it was published; the first build he received.
 
 ### Major — the first build
-- Reads SMS and notifications from Egyptian banks and wallets, stores everything
-  in a local SQLite database, and backs up and restores to JSON.
+- Reads SMS and notifications from Egyptian banks and wallets, stores everything in a local SQLite database, and backs up and restores to JSON.
 - Arabic interface, right to left, with a dark and a light theme.
 
 ### Patch — fixes only
-- Carries the mandatory 1000-message test, a confirmation before clearing data,
-  duplicate-message checks, an account-matching fallback, transfer classification
-  priority, and JSON backup validation.
+- Carries the mandatory 1000-message test, a confirmation before clearing data, duplicate-message checks, an account-matching fallback, transfer classification priority, and JSON backup validation.
 
 The second build also displayed 1.0.0 in the app, because the version was not
 being stepped per build yet. It is written here as 1.1.0 so the history reads in

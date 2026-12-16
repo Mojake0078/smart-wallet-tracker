@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/app_info.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'benchmark_500_test.dart' show lastReport, runFixture;
@@ -70,19 +71,32 @@ void main() {
 
     final String changelog = File('CHANGELOG.md').readAsStringSync();
 
-    // «على عينة اختبار من ٥٠٠ رسالة: ٤٤٢ اتسجلت، ٥٨ اترمت، و٣ بس فضلوا في المراجعة.»
-    final List<int> totals =
+    // العربي: «على عينة اختبار من ٥٠٠ رسالة: ٤٤٢ اتسجلت، ٥٨ اترمت، و٣ بس فضلوا في المراجعة.»
+    final List<int> totalsAr =
         numbersIn(lineContaining(changelog, 'عينة اختبار من'));
-    expect(totals, <int>[total, saved, rejected, pending],
-        reason: 'الجملة في CHANGELOG.md لازم تقول $total/$saved/$rejected/'
-            '$pending زي ما العينة طلعت، مش العكس');
+    expect(totalsAr, <int>[total, saved, rejected, pending],
+        reason: 'الجملة العربية في CHANGELOG.md لازم تقول $total/$saved/'
+            '$rejected/$pending زي ما العينة طلعت، مش العكس');
 
     // «الـ٥٨: ٣٤ كود تحقق، ١٢ مرفوضة، ٩ إعلانات، ٣ رصيد.»
-    final List<int> split =
-        numbersIn(lineContaining(changelog, 'إعلانات،'));
-    expect(split, <int>[rejected, otp, declined, marketing, balanceOnly],
-        reason: 'تقسيم الـ$rejected لازم يطابق العينة: $otp كود تحقق، '
+    final List<int> splitAr = numbersIn(lineContaining(changelog, 'إعلانات،'));
+    expect(splitAr, <int>[rejected, otp, declined, marketing, balanceOnly],
+        reason: 'تقسيم الـ$rejected في العربي لازم يطابق العينة: $otp كود تحقق، '
             '$declined مرفوضة، $marketing إعلانات، $balanceOnly رصيد');
+
+    // الإنجليزي: «On a test sample of 500 messages: 442 were recorded, 58 were
+    // dropped, and only 3 stayed in review.»
+    final List<int> totalsEn =
+        numbersIn(lineContaining(changelog, 'test sample of'));
+    expect(totalsEn, <int>[total, saved, rejected, pending],
+        reason: 'الجملة الإنجليزية لازم تقول نفس الأرقام: $total/$saved/'
+            '$rejected/$pending');
+
+    // «The 58: 34 verification codes, 12 declined, 9 adverts, 3 balance notices.»
+    final List<int> splitEn =
+        numbersIn(lineContaining(changelog, 'verification codes'));
+    expect(splitEn, <int>[rejected, otp, declined, marketing, balanceOnly],
+        reason: 'تقسيم الـ$rejected في الإنجليزي لازم يطابق العينة');
 
     // جدول الشهور مش مكتوب في نص المستخدم لسه، فبيتثبت هنا: نفس الاختبار
     // اللي بيقارن الجملة هو اللي بيمسك لو توزيع الشهور اتحرك مع تغيير في
@@ -102,6 +116,22 @@ void main() {
     expect(otp + declined + marketing + balanceOnly, rejected,
         reason: 'تقسيم الـ$rejected لازم يغطيه كله');
   }, timeout: const Timeout(Duration(minutes: 10)));
+
+  test('every entry carries both languages', () {
+    // «أي إصدار جديد بيتكتب بلغتين» قاعدة في الملف، والاختبار هو اللي بيمسكها.
+    final List<AppChange> all =
+        parseChangelog(File('CHANGELOG.md').readAsStringSync());
+    expect(all, isNotEmpty);
+    for (final AppChange change in all) {
+      expect(change.hasArabic, isTrue,
+          reason: 'إصدار ${change.version} مالوش بنود عربي');
+      expect(change.hasEnglish, isTrue,
+          reason: 'إصدار ${change.version} مالوش بنود إنجليزي');
+      expect(change.lines.length, change.linesEn.length,
+          reason: 'إصدار ${change.version}: ${change.lines.length} بند عربي '
+              'و${change.linesEn.length} إنجليزي — لازم يتقابلوا قسم بقسم');
+    }
+  });
 
   test('westernDigits reads the changelog digits', () {
     // الاختبار اللي فوق بيعتمد على التحويل ده؛ لو اتكسر، الأرقام كلها هتبقى

@@ -96,6 +96,38 @@ void main() {
       expect(linesOf('1.2.0'), hasLength(4));
     });
 
+    test('the language picker reads the marker and falls back', () {
+      // الملف بيفتح البلوك الإنجليزي بعلامة، والشاشة بتختار بلغة الواجهة.
+      // الإصدار اللي مكتوب بلغة واحدة بيتعرض بيها في الحالتين.
+      final List<AppChange> parsed = parseChangelog('''
+## [3.0.0] - 2027-01-05
+
+<!-- lang:ar -->
+### جديد
+- بند عربي.
+
+<!-- lang:en -->
+### New
+- An English line.
+
+## [3.0.1] - 2027-01-06
+
+- بند عربي بس.
+''');
+      expect(parsed, hasLength(2));
+      final AppChange both = parsed.first;
+      expect(both.linesFor('ar'), <String>['بند عربي.']);
+      expect(both.linesFor('en'), <String>['An English line.']);
+      expect(both.linesFor('en-GB'), <String>['An English line.']);
+      expect(both.titleFor('ar'), 'جديد');
+      expect(both.titleFor('en'), 'New');
+
+      final AppChange arabicOnly = parsed.last;
+      expect(arabicOnly.hasEnglish, isFalse);
+      expect(arabicOnly.linesFor('en'), <String>['بند عربي بس.'],
+          reason: 'إصدار بلغة واحدة مايختفيش لما الواجهة بلغة تانية');
+    });
+
     test('the preamble and non-bullet lines are not entries', () {
       final List<AppChange> parsed = parseChangelog('''
 # Changelog
