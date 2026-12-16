@@ -12,20 +12,19 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 subprojects { p ->
-    // Gradle 9 + KGP 2.4 بيفرضوا إن جافا وكوتلن ليهم نفس الـJVM target. بعض
-    // البلاجنز (flutter_timezone) بتضبط كوتلن على 1.8 وAGP بيضبط جافا على 11،
-    // فالبناء بيفشل بـ«Inconsistent JVM-target compatibility». بنوحّد الاتنين
-    // على 17 لكل البلاجنز، نفس اللي التطبيق نفسه بيستخدمه.
-    p.tasks.withType(JavaCompile).configureEach {
-        sourceCompatibility = JavaVersion.VERSION_17.toString()
-        targetCompatibility = JavaVersion.VERSION_17.toString()
-    }
+    // Gradle 9 + KGP 2.4 بيفرضوا إن جافا وكوتلن في نفس الموديول ليهم نفس الـJVM
+    // target. AGP 9 بيجبر جافا في موديولات المكتبات على 11، والبلاجنز زي
+    // flutter_timezone بتسيب كوتلن على 1.8، فالبناء بيفشل بـ«Inconsistent
+    // JVM-target compatibility». بنخلي كوتلن يطابق اللي AGP بيفرضه: 11
+    // للمكتبات، و17 للتطبيق نفسه (compileOptions فيه 17).
     p.plugins.withId('org.jetbrains.kotlin.android') {
+        final boolean isApp = p.path == ':app'
         p.tasks.matching {
             it.name.startsWith('compile') && it.name.endsWith('Kotlin')
         }.configureEach { t ->
-            t.compilerOptions.jvmTarget.set(
-                    org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+            t.compilerOptions.jvmTarget.set(isApp
+                    ? org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+                    : org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
         }
     }
 }
