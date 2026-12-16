@@ -13,6 +13,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/instalment_provider_picker.dart';
 import 'package:smart_bank_tracker_egypt/instalment_providers.dart';
+import 'package:smart_bank_tracker_egypt/app_theme.dart';
+
 import 'shot_helper.dart';
 
 /// مجلد الإثبات: /downloads/logos لو ينفع يتكتب فيه، وإلا test/failures/logos.
@@ -37,12 +39,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUpAll(() async {
-    const String dir = 'assets/fonts/alexandria';
-    await _loadFont('$dir/Alexandria-Regular.ttf', 'Alexandria');
-    await _loadFont('$dir/Alexandria-Medium.ttf', 'Alexandria');
-    await _loadFont('$dir/Alexandria-SemiBold.ttf', 'Alexandria');
-    await _loadFont('$dir/Alexandria-Bold.ttf', 'Alexandria');
-    await _loadFont('$dir/Alexandria-ExtraBold.ttf', 'Alexandria');
+    await loadAlexandria();
   });
 
   for (final bool dark in <bool>[true, false]) {
@@ -86,7 +83,7 @@ void main() {
                     Text('جهة التقسيط',
                         style: TextStyle(
                             fontSize: 13,
-                            fontFamily: 'Alexandria',
+                            fontFamily: AppTheme.fontFamily,
                             fontWeight: FontWeight.w800,
                             color: title)),
                     const SizedBox(height: 10),

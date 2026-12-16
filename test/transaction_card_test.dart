@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_card_theme.dart';
 import 'package:smart_bank_tracker_egypt/transaction_card.dart';
+import 'shot_helper.dart';
 
 Future<void> _font(String path, String family) async {
   final File f = File(path);
@@ -64,6 +65,9 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
 
 void main() {
   setUpAll(() async {
+    // خط التطبيق: الكارت بيرسم بنمط الثيم، فلازم الخط يكون مسجّل وإلا
+    // بيقع على خط الاختبار الافتراضي اللي بيرسم مربعات سودة.
+    await loadAlexandria();
     const String noto = '/usr/share/fonts/truetype/noto';
     await _font('$noto/NotoSansArabic-Regular.ttf', 'AppFont');
     await _font('$noto/NotoSansArabic-Bold.ttf', 'AppFont');
