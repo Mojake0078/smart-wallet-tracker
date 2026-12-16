@@ -3661,10 +3661,13 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
           };
           final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
+            // الحساب موجود: بنربطه بالمعاملة وبنلمسهش. رصيده هو الحقيقة الحية
+            // (رسايل اتستوردت بعد النسخة)، والاستعادة اللي بترجّع رصيد قديم
+            // بتسيب الحركات الجديدة والرصيد بيتناقض معاها. الاستعادة بتعمل
+            // الناقص وتضيف المعاملات بس.
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
-            await txn.update('accounts', values, where: 'id = ?', whereArgs: [existing.first['id']]);
           } else {
             final newAccountId = await txn.insert('accounts', <String, Object?>{
               'bank_name': bankName,
