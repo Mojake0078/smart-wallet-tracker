@@ -91,6 +91,10 @@ Future<void> captureShot(WidgetTester tester, String path) async {
     }
     _missing.add(path);
     _registerTeardown();
+  // قراءة قاعدة لسه شغّالة بعد آخر رسم (فحص النسخة التلقائية)؛ بنسيبها تخلص
+  // قبل ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
+  await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 120)));
     return;
   }
   try {
@@ -101,6 +105,10 @@ Future<void> captureShot(WidgetTester tester, String path) async {
       _registerTeardown();
     }
   }
+  // قراءة قاعدة لسه شغّالة بعد آخر رسم (فحص النسخة التلقائية)؛ بنسيبها تخلص
+  // قبل ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
+  await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 120)));
 }
 
 /// بيسجّل فشل مقارنة لقطة بدل ما يوقّف الاختبار عندها.

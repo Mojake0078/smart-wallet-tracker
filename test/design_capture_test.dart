@@ -12,6 +12,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/commitments.dart'
+    show forecastClock;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -59,6 +61,10 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
   setUpAll(isolateTestDatabases);
+  // التوقع بيتحسب من تاريخ اليوم، فلقطة مرجعية من غير تاريخ مثبّت بتبقى
+  // غلط بكرة. بنثبّت الساعة على يوم التقاط اللقطات.
+  setUpAll(() => forecastClock = () => DateTime(2026, 12, 16, 12));
+  tearDownAll(() => forecastClock = DateTime.now);
 
   setUpAll(() async {
     await loadAlexandria();
