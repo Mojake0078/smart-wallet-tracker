@@ -78,6 +78,7 @@ import 'transfer_rules.dart';
 import 'wallet_topup.dart';
 import 'unlinked_transactions.dart';
 import 'unlinked_transactions_page.dart';
+import 'user_name.dart';
 import 'whats_new.dart';
 
 void main() async {
@@ -4617,6 +4618,14 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool _smsPromptShownThisRun = false;
   // علامة «اتسأل قبل كده» زي ما اتقرت من القاعدة في الفتحة دي. null = لسه.
   bool? _smsAskedBefore;
+
+  /// الاسم اللي المستخدم كتبه، فاضي لو مفيش. بيتقرا من `app_meta` قبل أول
+  /// رسم، وبيتحفظ من الحوار، والتحية في الشريط بتقراه.
+  String _userName = '';
+  // سؤال الاسم اتعرض في الفتحة دي: مفيش سؤال تاني قبل ما التطبيق يتقفل.
+  bool _userNamePromptShownThisRun = false;
+  // علامة «اتسأل قبل كده» زي ما اتقرت من القاعدة في الفتحة دي. null = لسه.
+  bool? _userNameAskedBefore;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
@@ -4789,6 +4798,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   Future<void> _initServices() async {
     await _loadCustomCategories();
+    // الاسم قبل أول رسم بالأرقام: التحية تظهر كاملة من أول فريم بدل ما تنط
+    // من «مرحباً» ل«مرحباً، فلان» بعد ما الشاشة تبان.
+    await _loadUserName();
     await _refreshData();
     if (mounted) setState(() => isInitialLoading = false);
     await _drainNativeSmsInbox();
@@ -4801,10 +4813,89 @@ class _DashboardScreenState extends State<DashboardScreen>
     await NotificationTrackerService.initialize(() async {
       await _refreshData();
     });
-    // السؤال آخر حاجة: الشاشة بقت مبنيّة والأرقام ظاهرة، فمفيش حوار بيدخل
-    // وسط تحميل.
-    unawaited(_maybeAskForSmsAccess());
+    // السؤالين آخر حاجة: الشاشة بقت مبنيّة والأرقام ظاهرة، فمفيش حوار بيدخل
+    // وسط تحميل. واحد ورا التاني، مش فوق بعض — حوار فوق حوار بيبان كأن
+    // التطبيق وقع.
+    unawaited(_runFirstRunPrompts());
   }
+
+  Future<void> _runFirstRunPrompts() async {
+    await _maybeAskForSmsAccess();
+    await _maybeAskForUserName();
+  }
+
+  /// بيقرا الاسم المحفوظ ويحدّث التحية لو اتغير.
+  Future<void> _loadUserName() async {
+    final String name = await readUserName(DatabaseService.instance);
+    if (!mounted || name == _userName) return;
+    setState(() => _userName = name);
+  }
+
+  /// أول فتح: السؤال مرة واحدة في عمر التثبيت.
+  ///
+  /// بيخرج من غير سؤال في تلات حالات: اتسأل قبل كده، أو الشاشة لسه مقفولة،
+  /// أو اتعرض في الفتحة دي.
+  Future<void> _maybeAskForUserName() async {
+    if (!mounted || _userNamePromptShownThisRun) return;
+    if (widget.lock.initializing || widget.lock.locked) return;
+    if (await _userNameWasAsked()) return;
+    if (!mounted) return;
+    _userNamePromptShownThisRun = true;
+    final String? entered = await _userNameDialog(firstRun: true);
+    // العلامة بتتكتب للردين: «تخطي» قرار بيتحفظ، ولو الحوار اتقفل من غير رد
+    // مابنكررش عليه في كل فتح.
+    try {
+      await markUserNameAsked(DatabaseService.instance);
+      _userNameAskedBefore = true;
+    } catch (error) {
+      debugPrint('user name flag unwritable: $error');
+    }
+    if (!mounted || entered == null) return;
+    await _applyUserName(entered);
+  }
+
+  /// العلامة بتتقرا مرة واحدة في الفتحة.
+  Future<bool> _userNameWasAsked() async {
+    final bool? cached = _userNameAskedBefore;
+    if (cached != null) return cached;
+    final bool asked = await userNameAsked(DatabaseService.instance);
+    _userNameAskedBefore = asked;
+    return asked;
+  }
+
+  /// بيحفظ الاسم (أو بيمسحه لو الخانة فاضية) ويحدّث التحية.
+  Future<void> _applyUserName(String raw) async {
+    final String name = normalizeUserName(raw);
+    try {
+      await writeUserName(DatabaseService.instance, name);
+    } catch (error) {
+      debugPrint('user name unwritable: $error');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text(UserNameText.saveFailed)));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _userName = name);
+  }
+
+  /// تعديل الاسم من الإعدادات: نفس الحوار، وأزرار المسح والإلغاء.
+  Future<void> _editUserName() async {
+    final String? entered = await _userNameDialog(firstRun: false);
+    // إلغاء: مفيش تغيير. النص الفاضي معناه «امسح».
+    if (entered == null) return;
+    await _applyUserName(entered);
+  }
+
+  /// حوار الاسم. بيرجّع النص اللي المستخدم كتبه، أو نص فاضي لو تخطى/مسح،
+  /// أو null لو قفل الحوار من غير رد.
+  Future<String?> _userNameDialog({required bool firstRun}) => showDialog<String>(
+        context: context,
+        barrierDismissible: !firstRun,
+        builder: (BuildContext context) =>
+            UserNameDialog(initialName: _userName, firstRun: firstRun),
+      );
 
   /// بيقرا حالة الإذن من النظام ويحدّث الشاشة لو اتغيرت.
   Future<void> _loadSmsAccess() async {
@@ -6395,11 +6486,16 @@ class _DashboardScreenState extends State<DashboardScreen>
         titleSpacing: 8,
         // FittedBox.scaleDown كان بيعصر العنوان لحد ما يبقى غير مقروء على 320dp
         // لما الأدوات بتاخد مساحة الهيدر كلها؛ القص بالنقط أوضح بكتير.
-        // مفيش اسم في التحية: كان فيه اسم شخص ثابت في الكود، ومش اسم صاحب
-        // الموبايل. التحية دلوقتي «مرحباً» بس، وtest/no_personal_name_test.dart
-        // بيمنع أي اسم يرجع.
+        // التحية بقت الاسم المحفوظ في الإعدادات: «مرحباً، أحمد» لو فيه اسم،
+        // و«مرحباً» لوحدها لو مفيش. الاسم جاي من المستخدم وقت التشغيل، مش ثابت
+        // في الكود — وtest/no_personal_name_test.dart لسه بيمنع أي اسم شخص
+        // مكتوب في المصدر.
         title: Text(
-          const <String>['مرحباً', 'التحليلات', 'الإعدادات'][_currentIndex],
+          switch (_currentIndex) {
+            0 => homeGreeting(_userName),
+            1 => 'التحليلات',
+            _ => 'الإعدادات',
+          },
           maxLines: 1,
           softWrap: false,
           overflow: TextOverflow.ellipsis,
@@ -8047,6 +8143,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildSettingsTab() {
     return SettingsPage(
       isDarkMode: widget.isDarkMode,
+      userName: _userName,
+      onEditUserName: _editUserName,
       onToggleTheme: widget.onToggleTheme,
       onBackupRestore: _showBackupRestoreModal,
       onImportOldSms: _importOldSmsInbox,
