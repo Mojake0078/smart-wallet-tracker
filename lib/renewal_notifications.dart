@@ -95,8 +95,10 @@ class LocalRenewalNotifier implements RenewalNotifier {
     try {
       tzdata.initializeTimeZones();
       try {
-        final String zone = await FlutterTimezone.getLocalTimezone();
-        tz.setLocalLocation(tz.getLocation(zone));
+        // flutter_timezone 5 بترجّع TimezoneInfo مش نص، والمعرّف هو اللي
+        // timezone بيقبلها.
+        final TimezoneInfo info = await FlutterTimezone.getLocalTimezone();
+        tz.setLocalLocation(tz.getLocation(info.identifier));
       } catch (error) {
         debugPrint('REMINDER_ZONE_FALLBACK >>> $error');
         final int hours = DateTime.now().timeZoneOffset.inHours;
