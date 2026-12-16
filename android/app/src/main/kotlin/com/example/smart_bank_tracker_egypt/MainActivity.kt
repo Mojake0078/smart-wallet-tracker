@@ -20,6 +20,23 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // النسخة الاحتياطية التلقائية: الكتابة في «التنزيلات/SmartWallet»،
+        // مكان بره مساحة التطبيق بيفضل بعد إلغاء التثبيت.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smart_wallet/backup_storage")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "saveToDownloads" -> {
+                        val fileName = call.argument<String>("fileName")
+                        val bytes = call.argument<ByteArray>("bytes")
+                        if (fileName == null || bytes == null) {
+                            result.error("bad_args", "fileName/bytes مطلوبين", null)
+                        } else {
+                            result.success(BackupStorage.write(this, fileName, bytes))
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smart_wallet/sms_inbox")
             .setMethodCallHandler { call, result ->
                 when (call.method) {

@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:workmanager/workmanager.dart';
 
 import 'account_types.dart';
 import 'account_variants.dart';
@@ -19,6 +20,10 @@ import 'analytics_tools.dart';
 import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_lock.dart';
+import 'auto_backup.dart';
+import 'auto_backup_scheduler.dart';
+import 'auto_backup_worker.dart';
+import 'backup_storage.dart';
 import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
@@ -42,6 +47,7 @@ import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
 import 'money_format.dart';
+import 'monthly_report_page.dart';
 import 'operation_label.dart';
 import 'raw_messages_export.dart';
 import 'instalments.dart';
@@ -93,6 +99,13 @@ void main() async {
   // سجل التغييرات بيتقرا من CHANGELOG.md قبل أول رسم، عشان شاشة «الجديد»
   // وسجل التغييرات يبقوا نفس النص بالظبط.
   await loadAppChangelog();
+  // مجدول النسخة التلقائية: لازم يتهيّأ قبل أي تسجيل، والفشل هنا مايوقفش
+  // التطبيق — النسخة اليدوية شغالة في كل الأحوال.
+  try {
+    await Workmanager().initialize(autoBackupCallbackDispatcher);
+  } catch (error) {
+    debugPrint('AUTO_BACKUP_SCHEDULER_INIT_FAILED >>> $error');
+  }
   runApp(const SmartBankTrackerApp());
 }
 
@@ -548,7 +561,8 @@ class EgyptSmsParser {
   }
 }
 
-class DatabaseService implements InboxImportStore, LockKeyValueStore {
+class DatabaseService
+    implements InboxImportStore, LockKeyValueStore, BackupMetaStore {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
@@ -4796,6 +4810,20 @@ class _DashboardScreenState extends State<DashboardScreen>
     // وسط تحميل. واحد ورا التاني، مش فوق بعض — حوار فوق حوار بيبان كأن
     // التطبيق وقع.
     unawaited(_runFirstRunPrompts());
+    // النسخة التلقائية بتتفحص بعد ما سلسلة قراءات الفتح تخلص، مش في أول
+    // رسم: الفحص بيقرا من القاعدة، وقراءة زيادة في وسط قراءات الفتح بتقف
+    // مستنية قفل قاعدة البيانات (sqflite بيحط مؤقت ١٠ ثواني على الانتظار)،
+    // وده بيخلّي التطبيق يسيب مؤقت شغّال بعد ما الشاشة تتقفل.
+    // والشغل الأسبوعي عند النظام بيتسجّل في نفس السلسلة بعدها، من الإعدادات
+    // المحفوظة: لو النظام شاله، بيرجع موجود في أول فتح من غير ما المستخدم
+    // يعمل حاجة. سلسلة واحدة، مش قراءتين متوازيتين.
+    unawaited(_maybeRunAutoBackup().then((AutoBackupSettings? settings) {
+      if (settings == null) return null;
+      return applyAutoBackupSettings(
+        settings: settings,
+        scheduler: _autoBackupScheduler,
+      );
+    }));
   }
 
   Future<void> _runFirstRunPrompts() async {
@@ -5315,7 +5343,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     unawaited(_refreshSmsAccessOnResume());
     // The receiver wrote the message to the queue while the app was open; import
     // it now and refresh, so it never needs a restart to appear.
-    unawaited(_importQueuedSms());
+    // الاستيراد الأول، وبعده فحص النسخة: الاتنين بيقروا من نفس القاعدة،
+    // والتوازي بينهم بيخلي واحد يستنى قفل القاعدة بمؤقت.
+    unawaited(_importQueuedSms().then((_) => _maybeRunAutoBackup()));
     _startInboxPolling();
   }
 
@@ -8118,6 +8148,57 @@ class _DashboardScreenState extends State<DashboardScreen>
     if (mounted) await _refreshData();
   }
 
+  /// النسخة التلقائية: نفس المخزن اللي القفل بيستخدمه (app_meta).
+  late final AutoBackupStore _autoBackupStore =
+      AutoBackupStore(DatabaseService.instance);
+  final AutoBackupScheduler _autoBackupScheduler =
+      const WorkManagerAutoBackupScheduler();
+
+  /// بيعمل نسخة واحدة دلوقتي ويرجّع مسارها **بره** التطبيق. بيرجّع null لو
+  /// فشلت.
+  Future<String?> _runAutoBackupNow() async {
+    try {
+      return await AutoBackupRunner(
+        store: _autoBackupStore,
+        storage: const DownloadsBackupStorage(),
+        exportJson: DatabaseService.instance.exportBackupJson,
+      ).run();
+    } catch (e) {
+      debugPrint('AUTO_BACKUP_FAILED >>> $e');
+      return null;
+    }
+  }
+
+  /// بتنفّذ النسخة لو عدّى موعدها الأسبوعي. بتتنادى مع الفتح والرجوع من
+  /// الخلفية — مفيش تنفيذ في الخلفية من غير ما التطبيق يتفتح، وده مكتوب في
+  /// صف الإعدادات.
+  /// بترجّع الإعدادات اللي قارتها، عشان اللي جاي في نفس السلسلة يستخدمها من
+  /// غير قراءة تانية.
+  Future<AutoBackupSettings?> _maybeRunAutoBackup() async {
+    if (!mounted) return null;
+    try {
+      final AutoBackupSettings settings = await _autoBackupStore.read();
+      if (!mounted) return null;
+      if (isAutoBackupDue(now: DateTime.now(), settings: settings)) {
+        await _runAutoBackupNow();
+      }
+      return settings;
+    } catch (e) {
+      debugPrint('AUTO_BACKUP_CHECK_FAILED >>> $e');
+      return null;
+    }
+  }
+
+  void _openMonthlyReport() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MonthlyReportPage(
+          load: () => DatabaseService.instance.getTransactions(),
+        ),
+      ),
+    );
+  }
+
   /// Connects Settings to the dashboard actions.
   Widget _buildSettingsTab() {
     return SettingsPage(
@@ -8154,6 +8235,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       ),
       onExportRawMessages: _exportRawMessages,
       onWhatsNew: _showWhatsNewFromSettings,
+      onMonthlyReport: _openMonthlyReport,
+      autoBackup: _autoBackupStore,
+      onRunAutoBackup: _runAutoBackupNow,
+      autoBackupScheduler: _autoBackupScheduler,
     );
   }
 
