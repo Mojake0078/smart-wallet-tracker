@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_info.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
@@ -68,6 +69,15 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('ar'),
+      // الورقة بتختار لغة سجل التغييرات من لغة الواجهة، فلازم الـMaterialApp
+      // يقول اللغة دي زي ما التطبيق الحقيقي بيعمل. من غير الـdelegates اللغة
+      // بترجع إنجليزي مهما كتبنا فوق.
+      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       home: Scaffold(
         body: Builder(
           builder: (BuildContext context) => Center(
