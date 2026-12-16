@@ -116,14 +116,27 @@ void setAppChangelogForTesting(List<AppChange> changes) => _changelog = changes;
 /// أي عنوان مجموعة فيه حروف عربي بيتعرض؛ العنوان الإنجليزي مش للمستخدم.
 final RegExp _arabicHeading = RegExp(r'[\u0600-\u06FF]');
 
+/// الأقسام اللي الملف نفسه بيقول إنها مش للمستخدم.
+///
+/// `**internal**` هي العلامة الحالية على البند، لكن الإصدارات القديمة
+/// (1.1.0 و1.2.0 و1.3.0) ما كانش فيها العلامة دي: التصنيف كان عنوان إنجليزي
+/// — `### Internal — does not move the number` — و`### Known limit` جنبه في
+/// 1.2.0. من غير ما نقرا العنوان ده، بنوده بتقع في المجموعة اللي قبله
+/// وتتعرض كأنها تغييرات للمستخدم.
+bool _hiddenSection(String heading) {
+  final String lower = heading.toLowerCase();
+  return lower.contains('internal') || lower.contains('known limit');
+}
+
 /// بيقرا `CHANGELOG.md`: كل `## [x.y.z] - yyyy-mm-dd` بيفتح إصدار، وكل سطر
 /// تحته بيبدأ بـ`- ` بيبقى بند فيه. و`### عنوان` جوه الإصدار بيفتح مجموعة
 /// بعنوانها، فالإصدار الواحد يطلع مجموعات صغيرة بدل قايمة طويلة: الشاشة
 /// بتعرض العنوان القصير، وتحته بنوده.
 ///
 /// السطور المعلّمة `**internal**` مش للمستخدم، فبتتخطّى — نفس اللي الملف نفسه
-/// بيقوله في أوله. وإصدار كل بنوده internal مش بيطلع إصدار خالص، فمش بياخد
-/// شاشة «الجديد».
+/// بيقوله في أوله. ونفس الحكم على أي `###` عنوانه بيقول internal (أو Known
+/// limit) في الإصدارات القديمة اللي اتكتبت قبل العلامة. وإصدار كل بنوده
+/// internal مش بيطلع إصدار خالص، فمش بياخد شاشة «الجديد».
 List<AppChange> parseChangelog(String markdown) {
   final List<AppChange> changes = <AppChange>[];
   final RegExp heading = RegExp(
@@ -133,6 +146,8 @@ List<AppChange> parseChangelog(String markdown) {
   String? date;
   String title = '';
   List<String> lines = <String>[];
+  // إحنا جوه قسم مش للمستخدم: بنوده بتتقرا ومابتتضافش.
+  bool hidden = false;
 
   // بيقفل المجموعة اللي بتتجمّع، وبيسيب الإصدار والتاريخ مكانهم: العنوان
   // الفرعي جوه نفس الإصدار بيكمّل عليه.
@@ -155,6 +170,7 @@ List<AppChange> parseChangelog(String markdown) {
     final RegExpMatch? match = heading.firstMatch(line);
     if (match != null) {
       flush();
+      hidden = false;
       version = match.group(1);
       date = match.group(2);
       continue;
@@ -168,13 +184,20 @@ List<AppChange> parseChangelog(String markdown) {
       // فبتتخطى زي ما كانت قبل المجموعات بالظبط.
       if (headingText.isNotEmpty && _arabicHeading.hasMatch(headingText)) {
         flush();
+        hidden = false;
         title = headingText;
+      } else if (_hiddenSection(headingText)) {
+        // قسم داخلي أو حد معروف: بنقفل المجموعة اللي فاتت (عشان بنوده
+        // ماتدخلش فيها) وبنرمي اللي جواه.
+        flush();
+        hidden = true;
       }
       continue;
     }
     if (!line.startsWith('- ')) continue;
     final String bullet = line.substring(2).trim();
     if (bullet.isEmpty) continue;
+    if (hidden) continue;
     if (bullet.contains('**internal**')) continue;
     lines.add(bullet);
   }
