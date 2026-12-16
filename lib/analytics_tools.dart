@@ -8,6 +8,7 @@
 // التقويم) ومابتتبعش فلتر الفترة اللي بيحكم أرقام الماضي في التحليلات.
 import 'package:flutter/material.dart';
 
+import 'app_icons.dart';
 import 'app_colors.dart';
 import 'commitments.dart';
 import 'instalments.dart';
@@ -97,7 +98,7 @@ class _ToolCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.all(padding),
         decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(20),
         ),
         child: child,
@@ -255,7 +256,7 @@ class CommitmentsSection extends StatelessWidget {
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_left,
+                Icon(AppIcons.caretLeft,
                     size: 18, color: AppColors.secondaryText(context)),
               ],
             ),
@@ -718,7 +719,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                       IconButton(
                         key: const Key('calendar-prev'),
                         onPressed: () => _shiftMonth(-1),
-                        icon: const Icon(Icons.chevron_right),
+                        icon: const Icon(Icons.chevron_left),
                         tooltip: 'الشهر اللي فات',
                       ),
                       Expanded(
@@ -743,7 +744,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                       IconButton(
                         key: const Key('calendar-next'),
                         onPressed: () => _shiftMonth(1),
-                        icon: const Icon(Icons.chevron_left),
+                        icon: const Icon(Icons.chevron_right),
                         tooltip: 'الشهر الجاي',
                       ),
                     ],

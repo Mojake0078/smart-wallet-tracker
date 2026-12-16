@@ -35,7 +35,7 @@ Future<BankEntry?> showBankPicker(BuildContext context) {
   return showModalBottomSheet<BankEntry>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Theme.of(context).cardColor,
+    backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),

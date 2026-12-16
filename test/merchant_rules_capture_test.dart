@@ -151,17 +151,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
       locale: const Locale('ar'),
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        fontFamily: 'Alexandria',
-        scaffoldBackgroundColor: const Color(0xFF0B1315),
-        cardColor: const Color(0xFF132024),
-        primaryColor: const Color(0xFF10B981),
-      ).copyWith(
-        textTheme: ThemeData(brightness: Brightness.dark)
-            .textTheme
-            .apply(fontFamily: 'Alexandria', fontFamilyFallback: <String>['Roboto']),
-      ),
+      theme: harnessTheme(Brightness.dark),
       home: MerchantRulesPage(
         load: () async => rules,
         remove: (String key) async {},

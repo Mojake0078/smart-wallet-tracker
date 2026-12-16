@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
+          flutter-version: '3.50.3'
           channel: stable
           cache: true
       - uses: gradle/actions/setup-gradle@v4
@@ -34,7 +34,7 @@ jobs:
       - name: Flutter version and dependencies
         run: |
           flutter --version
-          flutter pub get
+          flutter pub get --enforce-lockfile
       - name: Flutter test
         continue-on-error: true
         run: |

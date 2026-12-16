@@ -20,19 +20,7 @@ Future<void> _loadFont(String path, String family) async {
   await loader.load();
 }
 
-ThemeData _theme(Brightness brightness) => ThemeData(
-      fontFamily: 'Alexandria',
-      brightness: brightness,
-      scaffoldBackgroundColor:
-          brightness == Brightness.dark ? const Color(0xFF0B1315) : const Color(0xFFF8FAFC),
-      cardColor: brightness == Brightness.dark ? const Color(0xFF132024) : Colors.white,
-      primaryColor:
-          brightness == Brightness.dark ? const Color(0xFF10B981) : const Color(0xFF065F46),
-    ).copyWith(
-      textTheme: ThemeData(brightness: brightness)
-          .textTheme
-          .apply(fontFamily: 'Alexandria', fontFamilyFallback: <String>['Roboto']),
-    );
+ThemeData _theme(Brightness brightness) => harnessTheme(brightness);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

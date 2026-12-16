@@ -10,6 +10,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -146,20 +147,31 @@ void drainPlatformExceptions(WidgetTester tester) {
 /// assets/fonts/alexandria. أي لقطة بتبوّت التطبيق الحقيقي لازم تحمّلها،
 /// وإلا الرندرة بتطلع مربعات فاضية — ودي مش لقطة، دي صورة خط ناقص.
 Future<void> loadAlexandria() async {
+  // بتسجّل خط التطبيق تحت اسم العيلة اللي التطبيق بيطلبها، عشان اللقطات
+  // ترسم بالخط الحقيقي مش بخط احتياطي. الاسم فضل زي ما هو عشان كل
+  // الاختبارات بتناديها، والخط نفسه بقى IBM Plex Sans Arabic.
   for (final String weight in <String>[
     'Regular',
     'Medium',
     'SemiBold',
     'Bold',
-    'ExtraBold',
   ]) {
-    final File file = File('assets/fonts/alexandria/Alexandria-$weight.ttf');
+    final File file = File('assets/fonts/plex/IBMPlexSansArabic-$weight.ttf');
     if (!file.existsSync()) {
       throw StateError('خط مش موجود: ${file.path}');
     }
-    final FontLoader loader = FontLoader('Alexandria')
+    final FontLoader loader = FontLoader(AppTheme.fontFamily)
       ..addFont(Future<ByteData>.value(
           ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer)));
     await loader.load();
   }
 }
+
+
+/// ثيم التطبيق نفسه، عشان أي هارنس لقطات يرسم بنفس ثيم الشاشة الحقيقية.
+///
+/// قبل كده كل هارنس كان بيبني ThemeData بإيده (لون الكارت وهيكس)، فلما الثيم
+/// اتحوّل لـColorScheme الهارنسات فضلت على القيم القديمة — واللقطات بقت
+/// صور لهارنس مش للتطبيق.
+ThemeData harnessTheme(Brightness brightness) =>
+    brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light();

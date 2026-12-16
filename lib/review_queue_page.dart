@@ -102,7 +102,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
     if (_busy) return;
     final String? reason = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Theme.of(context).cardColor,
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -246,7 +246,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Theme.of(context).cardColor,
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Column(
