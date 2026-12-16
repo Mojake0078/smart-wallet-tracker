@@ -52,20 +52,7 @@ flutter:
     - assets/logos/
     - assets/instalments/
     - assets/fonts/
-    - assets/fonts/alexandria/OFL.txt
   fonts:
-    - family: Alexandria
-      fonts:
-        - asset: assets/fonts/alexandria/Alexandria-Regular.ttf
-          weight: 400
-        - asset: assets/fonts/alexandria/Alexandria-Medium.ttf
-          weight: 500
-        - asset: assets/fonts/alexandria/Alexandria-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/alexandria/Alexandria-Bold.ttf
-          weight: 700
-        - asset: assets/fonts/alexandria/Alexandria-ExtraBold.ttf
-          weight: 800
     # أيقونات Phosphor: ملفين بس (Regular وFill) بدل ستة أوزان، والأيقونات
     # المستخدمة نفسها في lib/app_icons.dart. الترخيص في assets/fonts/phosphor.
     - family: Phosphor
