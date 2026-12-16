@@ -34,7 +34,7 @@ class WorkManagerAutoBackupScheduler implements AutoBackupScheduler {
         taskName,
         frequency: const Duration(days: 7),
         initialDelay: delayUntilNextSlot(DateTime.now(), weekday, hour),
-        existingWorkPolicy: ExistingWorkPolicy.replace,
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.replace,
       );
     } catch (error) {
       debugPrint('AUTO_BACKUP_SCHEDULE_FAILED >>> $error');
