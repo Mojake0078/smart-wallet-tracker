@@ -23,8 +23,10 @@ class AppTheme {
   static const Color darkBackground = Color(0xFF0B1315);
   static const Color darkCard = Color(0xFF132024);
 
-  /// ألكسندريا بتغطي كل حروف الواجهة ما عدا «●»، وRoboto بيفيد كخط
-  /// احتياطي لأي نص جاي من بره (اسم تاجر فيه إيموجي أو رمز مش في الخط).
+  /// خط التطبيق: IBM Plex Sans Arabic. عربي ولاتيني من نفس العيلة، وRoboto
+  /// بيفيد كخط احتياطي لأي نص جاي من بره (اسم تاجر فيه إيموجي أو رمز مش فيه).
+  static const String fontFamily = 'IBMPlexSansArabic';
+
   static const List<String> fontFallback = <String>['Roboto'];
 
   static ThemeData light() => _theme(
@@ -70,7 +72,7 @@ class AppTheme {
       card: card,
     );
     final ThemeData base = ThemeData(
-      fontFamily: 'Alexandria',
+      fontFamily: fontFamily,
       brightness: brightness,
       colorScheme: colors,
       scaffoldBackgroundColor: background,
