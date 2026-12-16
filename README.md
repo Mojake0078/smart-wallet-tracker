@@ -8,6 +8,9 @@
 
 - يقرا رسالة البنك أو المحفظة ويستخرج منها المبلغ والتاجر وآخر أربعة أرقام والرصيد اللي بعد العملية، ويسيب اللي مش حركة (زي رسالة كود التحقق).
 - يعرف نوع العملية: خصم، إيداع، استرداد، أو تحويل بين حساباتك.
+- قايمة كلمات هي اللي بتقرر الرسالة دي حركة مالية ولا لأ: كلمات جاهزة عربي وإنجليزي في خمس مجموعات — دخل، مصروف، «مش فلوس» (كود تحقق وإعلان)، «ما تمتش» (عملية مرفوضة)، وشرطية للرصيد والعروض بتلغي الرسالة بس لما ميكونش فيها حركة. كلمتك أقوى من الجاهزة، والأطول أقوى من الأقصر.
+- الكلمة ما بتنشئش حساب: لو الحساب اللي الكلمة بتشاور عليه مش موجود أو مقفول، الحركة بتتسجل من غير حساب وبتظهر في «معاملات من غير حساب». وشحن المحفظة من حساب عندك حركة واحدة بين حسابين: ناقصة من اللي خرجت منه وزايدة في المحفظة، ومش داخلة في المصروف.
+- شاشة «قايمة الكلمات» في الإعدادات: كل كلمة ومعناها والحساب اللي بتروح عليه، تضيف كلمة من عندك أو تشيل واحدة، وكلمة جاهزة يتغيّر معناها لما تضيفها إنت بمعناك. شيل كلمة مابيمسحش أي معاملة: الحركات اللي اتقبلت بيها بتفضل بمبالغها وبتظهر في «رسايل اتشالت من الكلمات» تحت القايمة.
 - يعرض كل معاملة على كارت شكله زي رسالة البنك: لوجو البنك نفسه، والمبلغ، والتاجر والتاريخ وآخر أربعة أرقام، والرسالة الأصلية زي ما البنك بعتها (بأربع سطور). ولو الحساب كارت ائتمان بيظهر «المستحق على الكارت» (المديونية) والحد الائتماني المسجّل في سطر تحته.
 - اللوجوهات: ٤٣ علامة بأسماء الدومين، كل واحدة بنسختها اللي البنك بينشرها في الوضعين، وكل صورة مقيس عليها التضاد قبل ما تدخل، والبلاطة من الثيم. والبنك اللي مالهوش علامة موثقة بيظهر باسمه بس.
 - يحسب رصيد كل حساب من الحركات اللي بتتسجل عليه، ويجمع المصروف بالشهر وبالتصنيف، ويقارن الشهور جنب بعض.
@@ -33,7 +36,7 @@
 
 - **الرئيسية**: إجمالي الرصيد المتاح، الإضافة والخصم، كارت الأقساط، صف الإذن لما الرسايل مش بتتقرا، بطاقاتك وحساباتك، وأحدث المعاملات التلقائية مع التصفية والترتيب.
 - **التحليلات**: شريط الفترة (من اليوم للشهر الماضي) وتحليل المصاريف بالحلقة والترتيب، ملخص الميزانيات، ملخص الاشتراكات، وقسم «الالتزامات والرصيد» اللي بيفتح الفواتير والاشتراكات وتوقع الرصيد وتقويم الالتزامات.
-- **الإعدادات**: المظهر واللغة؛ بياناتك (النسخة الاحتياطية والاسترداد، استيراد من الرسايل القديمة، مزامنة الحسابات، معاملات من غير حساب، قواعد التصنيف، رسايل محتاجة مراجعة، تصدير الرسايل الخام، إعادة قراءة كل الرسائل، مسح كل الرسائل، ومعاملات المحاكاة في نسخة الاختبار)؛ القفل والخصوصية؛ المساعدة (اتصل بينا، سجل الأعطال)؛ عن التطبيق (سجل التغييرات، «الجديد في هذا الإصدار»)؛ و«الاختبار» في نسخة الاختبار بس.
+- **الإعدادات**: المظهر واللغة؛ بياناتك (النسخة الاحتياطية والاسترداد، استيراد من الرسايل القديمة، مزامنة الحسابات، معاملات من غير حساب، قواعد التصنيف، قايمة الكلمات، رسايل محتاجة مراجعة، تصدير الرسايل الخام، إعادة قراءة كل الرسائل، مسح كل الرسائل، ومعاملات المحاكاة في نسخة الاختبار)؛ القفل والخصوصية؛ المساعدة (اتصل بينا، سجل الأعطال)؛ عن التطبيق (سجل التغييرات، «الجديد في هذا الإصدار»)؛ و«الاختبار» في نسخة الاختبار بس.
 - **الاشتراكات والأقساط**: التابين وتفاصيل الخطة وشاشة «خطة جديدة» ومنتقي جهات التقسيط.
 
 ## بيقرا من فين
@@ -76,6 +79,9 @@ Current version: **1.10.0**.
 
 - Reads a bank or wallet message and extracts the amount, the merchant, the last four digits, and the balance after the operation, and ignores messages that are not a movement (a verification code, for example).
 - Works out the kind of movement: debit, credit, refund, or a transfer between your own accounts.
+- A keyword list decides whether a message is a money movement at all: built-in Arabic and English words in five groups, income, expense, «مش فلوس» (a verification code or an advert), «ما تمتش» (a declined operation), and conditional words for balance notices and offers that only drop a message when it carries no movement. Your own word beats a built-in one, and the longer word beats the shorter.
+- A keyword never creates an account: if the account a word points at is missing or closed, the movement is recorded with no account and appears in «معاملات من غير حساب». A wallet top-up from an account you hold is one movement between two accounts, out of the one it left and into the wallet, and is not counted as spending.
+- The «قايمة الكلمات» screen in Settings: every word with its meaning and the account it goes to, your own word added or removed, and a built-in word's meaning changed by adding it with yours. Removing a word deletes no transaction: the movements it accepted stay with their amounts and appear under «رسايل اتشالت من الكلمات» below the list.
 - Draws each transaction as a card that reads like the bank's own message: the bank's real logo, the amount, the merchant, the date and the last four digits, and the original message in up to four lines. On a credit card the figure reads «المستحق على الكارت», the debt, with the recorded credit limit on a line beneath it.
 - The logos: 43 marks named by domain, each in the version its brand publishes for each theme, every image measured for contrast before it goes in, on a plate from the theme. A bank with no verified mark shows its name alone.
 - Keeps each account's balance from the movements recorded on it, groups spending by month and by category, and compares months side by side.
@@ -101,7 +107,7 @@ Current version: **1.10.0**.
 
 - **الرئيسية**: total available balance, income and expense, the instalments card, the permission row while messages are not being read, your cards and accounts, and the latest automatic transactions with filtering and sorting.
 - **التحليلات**: the period bar (today through last month) with the spending ring and ranking, the budget summary, the subscription summary, and the «الالتزامات والرصيد» section that opens bills and subscriptions, the balance forecast and the obligations calendar.
-- **الإعدادات**: appearance and language; your data (backup and restore, import from old messages, account sync, transactions with no account, category rules, messages needing review, export of raw messages, re-reading every message, clearing every message, and simulated transactions in a test build); lock and privacy; help (contact us, crash log); about (the changelog, «الجديد في هذا الإصدار»); and «الاختبار» in a test build only.
+- **الإعدادات**: appearance and language; your data (backup and restore, import from old messages, account sync, transactions with no account, category rules, the keyword list, messages needing review, export of raw messages, re-reading every message, clearing every message, and simulated transactions in a test build); lock and privacy; help (contact us, crash log); about (the changelog, «الجديد في هذا الإصدار»); and «الاختبار» in a test build only.
 - **الاشتراكات والأقساط**: the two tabs, the plan detail, «خطة جديدة», and the instalment provider picker.
 
 ## What it reads
