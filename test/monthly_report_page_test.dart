@@ -72,6 +72,10 @@ void main() {
     expect(find.text('EGP 12,000.00'), findsOneWidget);
     expect(find.textContaining('December 2026'), findsOneWidget);
     expect(find.text('Income'), findsOneWidget);
+    // الزرارين بيتكلموا لغة الكارت، مش عربي وسط إنجليزي.
+    expect(find.text('Share as image'), findsOneWidget);
+    expect(find.text('Share as text'), findsOneWidget);
+    expect(find.text('شارك كصورة'), findsNothing);
   });
 
   testWidgets('مشاركة النص بتبعت نص الشهر', (WidgetTester tester) async {

@@ -134,7 +134,9 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                     key: const Key('report-share-image'),
                     onPressed: _sharing ? null : _shareImage,
                     icon: const Icon(AppIcons.cloudArrowUp, size: 18),
-                    label: const Text('شارك كصورة'),
+                    // الزرارين بيتكلموا لغة الكارت: شاشة فيها كارت إنجليزي
+                    // وزرارين عربي بتتقري نص مترجم.
+                    label: Text(_arabic ? 'شارك كصورة' : 'Share as image'),
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -144,7 +146,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                     key: const Key('report-share-text'),
                     onPressed: _shareText,
                     icon: const Icon(AppIcons.chatCircleText, size: 18),
-                    label: const Text('شارك كنص'),
+                    label: Text(_arabic ? 'شارك كنص' : 'Share as text'),
                   ),
                 ),
               ],
