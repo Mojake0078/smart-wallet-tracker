@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/user_name.dart';
 
 // pumpAndSettle بيستنى طابور الفريمات يفضى، والتطبيق فيه مؤشرات تحميل
 // مستمرة، فبنعمل pump لعدد فريمات ثابت بدل ما نعلّق.
@@ -49,6 +50,9 @@ Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) asy
 Future<void> seed() async {
   final db = app.DatabaseService.instance;
   await db.clearAllForTesting();
+  // سؤال الاسم في أول فتح مش جزء من اللقطات: العلامة بتتسجّل قبل ما التطبيق
+  // يفتح، وإلا الحوار بيقعد فوق أول لقطة بدل ما تبان الشاشة.
+  await markUserNameAsked(db);
   await db.addAccount(
       bankName: 'CIB',
       accountType: 'credit_card',
