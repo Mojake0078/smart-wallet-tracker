@@ -1678,6 +1678,10 @@ class DatabaseService implements InboxImportStore, LockKeyValueStore {
   static Future<void> useInMemoryDatabaseForTesting() async {
     instance._database =
         await _openAt(inMemoryDatabasePath, singleInstance: false);
+    // قاعدة في الذاكرة بتبدأ نضيفة، يعني من غير علامة سؤال الاسم — والحوار
+    // كان بيقعد فوق الشاشة في كل اختبار بيصوّر التطبيق. الاختبار اللي معناه
+    // بالسؤال (user_name_test) بيمسح العلامة بنفسه.
+    await markUserNameAsked(instance);
   }
 
   @visibleForTesting
