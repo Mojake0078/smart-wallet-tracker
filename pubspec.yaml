@@ -71,6 +71,19 @@ flutter:
     - family: Phosphor
       fonts:
         - asset: assets/fonts/phosphor/Phosphor-Regular.ttf
+    # IBM Plex Sans Arabic: خط التطبيق. عربي ولاتيني من نفس العيلة (اللاتيني
+    # في Plex Arabic هو نفس لاتيني Plex Sans)، فالسطر المخلوط بيفضل متّسق من
+    # غير عيلة تانية. الترخيص OFL في assets/fonts/plex/OFL.txt.
+    - family: IBMPlexSansArabic
+      fonts:
+        - asset: assets/fonts/plex/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/plex/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/plex/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/plex/IBMPlexSansArabic-Bold.ttf
+          weight: 700
     - family: PhosphorFill
       fonts:
         - asset: assets/fonts/phosphor/Phosphor-Fill.ttf
