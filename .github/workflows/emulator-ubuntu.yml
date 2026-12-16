@@ -67,13 +67,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14'
+          gradle-version: '9.3.1'
 
       - name: Gradle wrapper and local.properties
         run: |
           cd "$RUNNER_TEMP" && mkdir -p wrapgen && cd wrapgen
           echo "rootProject.name = 'wrapgen'" > settings.gradle
-          gradle wrapper --gradle-version 8.14 --distribution-type bin
+          gradle wrapper --gradle-version 9.3.1 --distribution-type bin
           cp -r gradlew gradlew.bat gradle "$GITHUB_WORKSPACE/android/"
           chmod +x "$GITHUB_WORKSPACE/android/gradlew"
           echo "flutter.sdk=$FLUTTER_ROOT" > "$GITHUB_WORKSPACE/android/local.properties"
@@ -265,7 +265,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.14'
+          gradle-version: '9.3.1'
 
       # نفس خطوط الاختبار اللي في وظيفة emulator: السويت بيحتاجها.
       - name: Install test fonts
@@ -277,7 +277,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP" && mkdir -p wrapgen && cd wrapgen
           echo "rootProject.name = 'wrapgen'" > settings.gradle
-          gradle wrapper --gradle-version 8.14 --distribution-type bin
+          gradle wrapper --gradle-version 9.3.1 --distribution-type bin
           cp -r gradlew gradlew.bat gradle "$GITHUB_WORKSPACE/android/"
           chmod +x "$GITHUB_WORKSPACE/android/gradlew"
           echo "flutter.sdk=$FLUTTER_ROOT" > "$GITHUB_WORKSPACE/android/local.properties"
