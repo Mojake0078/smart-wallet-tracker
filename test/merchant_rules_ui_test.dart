@@ -46,6 +46,12 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
   }
 }
 
+
+/// قراءات القاعدة بتمشي بعد الرسم على قاعدة حقيقية؛ بنسيبها تخلص قبل أي
+/// استعلام جديد، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال بعد ما الشجرة تتقفل.
+Future<void> _settleDb(WidgetTester tester) => tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 150)));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -79,23 +85,31 @@ void main() {
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
+    // قراءات الفتح بتمشي على قاعدة حقيقية بعد الرسم؛ بنسيبها تخلص قبل
+    // ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
     await _settle(tester, frames: 8);
     await _scrollToTransactions(tester);
 
     // افتح تفاصيل المعاملة وغيّر التصنيف من الورقة.
     await tester.tap(find.textContaining('CARREFOUR'));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
     expect(find.text('تفاصيل المعاملة'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tx-category-row')));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
     // المنتقي قايمة طويلة، والتصنيف المطلوب مش أول الشاشة.
     await tester.scrollUntilVisible(
         find.byKey(const Key('tx-category-health')), 200,
         scrollable: find.byType(Scrollable).last);
     await tester.pumpAndSettle();
+    await _settleDb(tester);
     await tester.tap(find.byKey(const Key('tx-category-health')));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
 
     // القاعدة اتكتبت من التعديل.
     final List<MerchantRule> rules =
@@ -115,6 +129,8 @@ void main() {
     expect(fresh['category_rule'], 'كارفور');
     // سيب أي مؤقت (شريط تنبيه) يخلص قبل نهاية الاختبار.
     await tester.pump(const Duration(seconds: 5));
+    // وقراءة إعادة الرسم اللي بدأت بعد الحفظ خلصت على القاعدة الحقيقية.
+    await _settleDb(tester);
   });
 
   testWidgets('الورقة بتقول إن التصنيف جه من قاعدة، ومسحها بيشيلها',
@@ -137,16 +153,22 @@ void main() {
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
+    // قراءات الفتح بتمشي على قاعدة حقيقية بعد الرسم؛ بنسيبها تخلص قبل
+    // ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
     await _settle(tester, frames: 8);
     await _scrollToTransactions(tester);
     await tester.tap(find.textContaining('CARREFOUR'));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
 
     expect(find.byKey(const Key('tx-category-rule-note')), findsOneWidget);
     expect(find.byKey(const Key('tx-category-rule-delete')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('tx-category-rule-delete')));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
     expect((await tester.runAsync(() => db.merchantRules()))!, isEmpty);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -178,6 +200,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
 
     expect(find.text('كارفور'), findsOneWidget);
     expect(find.text('TALABAT EGYPT'), findsOneWidget);
@@ -186,6 +209,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('rule-delete-1')));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
     expect(removed, <String>['كارفور']);
     expect(find.text('كارفور'), findsNothing);
   });
@@ -199,6 +223,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    await _settleDb(tester);
     expect(find.textContaining('مفيش قواعد لسه'), findsOneWidget);
   });
 }

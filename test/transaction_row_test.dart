@@ -117,6 +117,10 @@ void main() {
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
+    // قراءات الفتح بتمشي على قاعدة حقيقية بعد الرسم؛ بنسيبها تخلص قبل
+    // ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 400)));
