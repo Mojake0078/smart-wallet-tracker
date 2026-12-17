@@ -352,6 +352,12 @@ jobs:
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos lib/
 
+      # بوابة مسار استقبال الرسايل: التحليل + اختبارات المسار في سكربت واحد
+      # جوه المسار نفسه. خطوة لوحدها عشان فشلها يوقف الـAPK بحكم واضح في
+      # اللوج، مش مدفونة جوه خطوة تانية.
+      - name: Repair-ingest suite
+        run: ./tool/repair_ingest_suite.sh || exit 1
+
       - name: Full Flutter test suite
         run: |
           set -euxo pipefail
