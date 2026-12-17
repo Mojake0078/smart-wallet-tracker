@@ -12,6 +12,7 @@
 //     بيعتبر قديم ومش جزء من الحساب.
 //   • مفيش رقم بيتخمّن: التوقع بيقول كل رقم استخدمه من فين، والشاشة بتعرض
 //     الافتراضات مع الأرقام نفسها.
+import 'piastres.dart';
 import 'account_cash.dart';
 import 'instalments.dart';
 import 'merchant_rules.dart';
@@ -275,17 +276,17 @@ double monthlyCommitments({
   required List<InstalmentPlan> plans,
   required List<Map<String, dynamic>> subscriptions,
 }) {
-  double total = 0;
+  int total = 0;
   for (final InstalmentPlan plan in plans) {
     if (!plan.isActive || plan.remainingCount <= 0) continue;
-    total += plan.monthlyAmount;
+    total += piastresFromPounds(plan.monthlyAmount);
   }
   for (final Map<String, dynamic> row in subscriptions) {
     final SavedSubscription sub = SavedSubscription.fromRow(row);
     if (!sub.enabled) continue;
-    total += sub.amount;
+    total += piastresFromPounds(sub.amount);
   }
-  return total;
+  return poundsFromPiastres(total);
 }
 
 /// يوم في التقويم: الالتزامات اللي عليه ومجموعها.
@@ -296,7 +297,7 @@ class CommitmentDay {
   final List<Commitment> items;
 
   double get total =>
-      items.fold<double>(0, (double sum, Commitment c) => sum + c.amount);
+      sumPounds(items.map((item) => item.amount));
 }
 
 /// الالتزامات مجمّعة باليوم، مرتبة، للتقويم.
@@ -361,7 +362,7 @@ class BalanceForecast {
   final double withoutVariableSpend;
 
   double get committedTotal =>
-      commitments.fold<double>(0, (double sum, Commitment c) => sum + c.amount);
+      sumPounds(commitments.map((item) => item.amount));
 }
 
 /// عدد أيام العيّنة اللي متوسط الصرف بيتحسب عليها.
@@ -434,12 +435,12 @@ BalanceForecast forecastBalance({
     to: to,
   );
   final double committed =
-      commitments.fold<double>(0, (double sum, Commitment c) => sum + c.amount);
+      sumPounds(commitments.map((item) => item.amount));
 
   final Set<String> committedKeys = committedMerchantKeys(subscriptions);
 
   final DateTime windowStart = from.subtract(const Duration(days: kForecastSampleDays));
-  double spendSum = 0;
+  int spendSum = 0;
   DateTime? earliest;
   for (final Map<String, dynamic> tx in transactions) {
     if (!countsAsVariableSpend(tx, committedKeys)) continue;
@@ -448,7 +449,7 @@ BalanceForecast forecastBalance({
     if (when == null) continue;
     final DateTime day = dayStart(when);
     if (day.isBefore(windowStart) || day.isAfter(from)) continue;
-    spendSum += (tx['amount'] as num?)?.toDouble() ?? 0;
+    spendSum += rowPoundsToPiastres(tx['amount']);
     if (earliest == null || day.isBefore(earliest)) earliest = day;
   }
   final bool hasHistory = earliest != null;
@@ -457,7 +458,7 @@ BalanceForecast forecastBalance({
   final int sampleDays = earliest == null
       ? 0
       : (from.difference(earliest).inDays + 1).clamp(1, kForecastSampleDays);
-  final double averageDailySpend = sampleDays == 0 ? 0 : spendSum / sampleDays;
+  final double averageDailySpend = sampleDays == 0 ? 0 : poundsFromPiastres(spendSum) / sampleDays;
   final double variableSpend = averageDailySpend * horizonDays;
 
   return BalanceForecast(
