@@ -21,6 +21,17 @@ import java.io.File
  * المنطق مفصول في object عشان اختبار JVM يشوف القرار من غير جهاز.
  */
 object BackupStorage {
+    /**
+     * اسم مجلد «التنزيلات» العلوي زي ما أندرويد بيسميه.
+     *
+     * مكتوب هنا بدل `Environment.DIRECTORY_DOWNLOADS` عن قصد: اختبار الوحدة
+     * على الـJVM بيقرا القيمة من android.jar الوهمي اللي بيحطّه AGP، مش من
+     * جهاز، فكانت بترجع null وبتخلي الاختبار بيختبر الـstub مش التطبيق. القيمة
+     * دي هي نفسها اللي أندرويد بيستخدمها، والمسار اللي بيتكتب على الجهاز
+     * زي ما هو: Download/SmartWallet.
+     */
+    const val DOWNLOADS_DIR = "Download"
+
     const val FOLDER = "SmartWallet"
     const val MODE_MEDIASTORE = "mediastore"
     const val MODE_LEGACY = "legacy"
@@ -29,7 +40,7 @@ object BackupStorage {
         if (sdkInt >= Build.VERSION_CODES.Q) MODE_MEDIASTORE else MODE_LEGACY
 
     /** المسار النسبي اللي بيتخزن في MediaStore، واللي بيتعرض للمستخدم. */
-    fun relativeFolder(): String = "${Environment.DIRECTORY_DOWNLOADS}/$FOLDER"
+    fun relativeFolder(): String = "$DOWNLOADS_DIR/$FOLDER"
 
     /** بيرجّع المسار اللي بيتعرض للمستخدم، أو null لو فشل. */
     fun write(context: Context, fileName: String, bytes: ByteArray): String? =
