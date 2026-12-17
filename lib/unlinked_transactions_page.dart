@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'bank_directory.dart';
 import 'money_format.dart';
 import 'unlinked_transactions.dart';
+import 'arabic_plural.dart';
 
 class UnlinkedTransactionsPage extends StatefulWidget {
   const UnlinkedTransactionsPage(
@@ -69,7 +70,7 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
                 scrollable: true,
                 title: const Text('اختار حساب'),
                 content: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text('${rows.length} معاملة. مفيش حساب متحدد تلقائي.'),
+                  Text('${arabicTransactionsCount(rows.length)}. مفيش حساب متحدد تلقائي.'),
                   if (snapshot.accounts.isEmpty)
                     const Text(
                         'مفيش حسابات مفتوحة. ضيف حساب من الرئيسية الأول.'),
@@ -114,7 +115,7 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
                     ? const Text(
                         'هتفضل من غير حساب، والمزامنة مش هتربطها تلقائي. تقدر تربطها بإيدك بعدين. الرصيد مش هيتغيّر.')
                     : Text(
-                        '${rows.length} معاملة على ${_accountLabel(account)}.\n'
+                        '${arabicTransactionsCount(rows.length)} على ${_accountLabel(account)}.\n'
                         'أثر الربط: ${formatMoney(delta, showPlus: true)}\n'
                         'قبل الربط: ${formatMoney(account['balance'] as num)}\n'
                         'بعد الربط: ${formatMoney((account['balance'] as num) + delta)}\n\n'
