@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [fix/financial-integrity-p0, 'work/checklist-*', 'release/*']
+    branches: [fix/financial-integrity-p0, 'work/**', 'release/*', main]
     # كوميت على الوثايق لوحده مش محتاج رن كامل. CHANGELOG.md مقصود إنه مش هنا:
     # `test/app_info_test.dart` بيقارنه بـpubspec، فلو اتخطّى الرن ممكن يكسر
     # السويت من غير ما حد يشوف.
