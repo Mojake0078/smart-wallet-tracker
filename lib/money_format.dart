@@ -46,10 +46,24 @@ String formatMoney(
 
 /// النسبة المئوية بنفس قواعد الأرقام: أرقام لاتينية، وعلامة ٪ مكتوبة،
 /// ومفيش كسور عشرية على نسبة مقرّبة (النسبة مش مبلغ).
+/// النسبة اللي تحتها بنكتب عشري واحد.
+///
+/// نسبة زي 0.4% لو اتقرّبت لعدد صحيح تبقى «0%»، وده بيقول لمحمد إن
+/// الكلمة مش واخدة حاجة من مصروفه وهي واخدة. فوق 10% العشري بيبقى ضوضاء
+/// في عمود ضيق، فبنرجع لعدد صحيح.
+const num kPercentOneDecimalBelow = 10;
+
 String formatPercent(num value) {
   final double v = value.toDouble();
-  final String number = v.abs().round().toString();
-  return v < 0 ? '$kMinusSign$number%' : '$number%';
+  final double a = v.abs();
+  final String sign = v < 0 ? kMinusSign : '';
+  if (a == 0) return '0%';
+  // تحت 0.05 العشري الواحد بيتقرّب لـ 0.0، فبنقول «أقل من 0.1%» بدل صفر كدب.
+  if (a < 0.05) return '${sign}<0.1%';
+  final String number = a < kPercentOneDecimalBelow
+      ? a.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '')
+      : a.round().toString();
+  return '$sign$number%';
 }
 
 /// خط المبالغ: خط التطبيق (IBM Plex Sans Arabic)، بنفس الوزن اللي الطلب بيحدده.

@@ -14,6 +14,30 @@ import 'package:flutter/material.dart';
 /// أخضر الهوية اللي محمد اختاره. البذرة اللي الثيمين بيتولّدوا منها.
 const Color kBrandGreen = Color(0xFF10B981);
 
+// ---- ألوان الفلوس ----
+//
+// أحمر وأخضر هنا معناهم حاجة واحدة بس: اتجاه المبلغ. ما يتستعملوش
+// لمعنى «تمام» أو «نجاح» أو «مختار» أو «الشهر الحالي» — الحاجات دي
+// ليها ألوان الواجهة (primary / onSurface / hintColor).
+//
+// وأحمر الفلوس مش أحمر الخطر: kMoneyExpense معناه «فلوس خارجة»،
+// و dangerActionColor معناه «الزرار ده بيمسح». الاتنين أحمر، ومعناهم
+// مختلف، فكل واحد ليه اسم.
+const Color kMoneyIncome = Color(0xFF10B981);
+const Color kMoneyIncomeDark = Color(0xFF34D399);
+const Color kMoneyExpense = Color(0xFFEF4444);
+const Color kMoneyExpenseDark = Color(0xFFFB7185);
+const Color kMoneyTransfer = Color(0xFF3B82F6);
+
+// نسخة كارت المعاملة: نفس المعنى على كارت غامق ثابت، درجات أغمق
+// عشان تبان على #1D282C.
+const Color kCardMoneyIncome = Color(0xFF2E9E6B);
+const Color kCardMoneyExpense = Color(0xFFB3453F);
+
+/// أحمر الخطر: أزرار الحذف والمسح. مش لون مبلغ.
+Color dangerActionColor(BuildContext context) =>
+    Theme.of(context).colorScheme.error;
+
 /// ألوان الثيم: خلفية الصفحة، ولون الكروت، والهوية.
 class AppTheme {
   AppTheme._();
