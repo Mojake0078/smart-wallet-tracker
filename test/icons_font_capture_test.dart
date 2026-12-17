@@ -87,6 +87,10 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
       find.descendant(of: homeList, matching: find.byType(Scrollable)).first);
   settle.position.jumpTo(settle.position.pixels);
   await tester.pumpAndSettle();
+  // الموضع اللي بيستقر عليه هو آخر القايمة، وده نفس الإطار اللي لقطة الوضع
+  // النهاري (06) كانت متصوّرة بيه من الأول: تلميح «اضغط مطوّل على البطاقة…»
+  // بيبان في أوله متقصّ من تحت الهيدر. ده سطر ثابت في الشاشة (home-card-hint
+  // في lib/main.dart)، مش طبقة مؤقتة، فمفيش حاجة تنتظرها أو تتقفل.
 }
 
 /// ورق التفاصيل ← صف التصنيف ← المنتقي بكل أيقونات التصنيفات.
