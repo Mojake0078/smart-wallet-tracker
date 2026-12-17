@@ -91,7 +91,7 @@ flutter {
 
 dependencies {
     // نفس النسخة اللي البلجن بيطلبها، عشان مفيش نسختين من الـdesugar.
-    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:1.2.2"
+    coreLibraryDesugaring "com.android.tools:desugar_jdk_libs:2.1.4"
     testImplementation "junit:junit:4.13.2"
     // Robolectric needs bouncycastle at runtime, so it stays on the test
     // classpath; gradle.properties skips it in jetifier instead, because
