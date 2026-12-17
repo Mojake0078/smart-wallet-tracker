@@ -24,7 +24,7 @@ void autoBackupCallbackDispatcher() {
         final String? path = await AutoBackupRunner(
           store: AutoBackupStore(db),
           storage: const DownloadsBackupStorage(),
-          exportJson: db.exportBackupJson,
+          exportArchive: db.exportBackupArchive,
         ).run();
         return path != null;
       } catch (error) {

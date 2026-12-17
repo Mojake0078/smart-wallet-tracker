@@ -25,6 +25,8 @@ import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
 import 'auto_backup_worker.dart';
 import 'backup_storage.dart';
+import 'full_wallet_backup.dart';
+import 'ora/obligations/store.dart' show SqliteObligationsRepository;
 import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
@@ -3797,27 +3799,40 @@ class DatabaseService
     });
   }
 
+  Future<String> _backupDirectory(Database database) async =>
+      database.path == inMemoryDatabasePath
+          ? await getDatabasesPath()
+          : p.dirname(database.path);
+
   Future<String> exportBackupJson() async {
-    final accs = await getAccounts();
-    final txs = await getTransactions();
-    final backupMap = {
-      'app': 'SmartBankTrackerEgypt',
-      'version': '1.1.0',
-      // معنى `accounts.balance` للكارت: من 1.8.0 هو اللي عليه (مديونية).
-      // الاستعادة بتقرا العلامة دي، والملف اللي مالوش العلامة بيتعامل
-      // على إنه نسخة قديمة والكارت بيتحوّل زي الترقية بالظبط.
-      'card_balance_model': 'debt',
-      'exported_at': DateTime.now().toIso8601String(),
-      'accounts': accs,
-      'transactions': txs,
-    };
-    return const JsonEncoder.withIndent('  ').convert(backupMap);
+    final db = await database;
+    return exportWalletSnapshotJson(db, await _backupDirectory(db));
+  }
+
+  Future<Uint8List> exportBackupArchive() async {
+    final db = await database;
+    return exportWalletArchive(db, await _backupDirectory(db));
+  }
+
+  Future<int> restoreBackupBytes(Uint8List bytes) async {
+    if (bytes.length > maxWalletBackupBytes) {
+      throw const FormatException('Backup is too large');
+    }
+    if (!isWalletArchive(bytes)) return restoreBackupJson(utf8.decode(bytes));
+    final db = await database;
+    return restoreWalletArchive(db, await _backupDirectory(db), bytes,
+        createObligations: SqliteObligationsRepository.createBackupSchema);
   }
 
   Future<int> restoreBackupJson(String jsonString) async {
     final decoded = jsonDecode(jsonString);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid backup root');
+    }
+    if (decoded.containsKey('backup_format') || decoded.containsKey('tables')) {
+      final db = await database;
+      return restoreWalletSnapshot(db, await _backupDirectory(db), decoded,
+          createObligations: SqliteObligationsRepository.createBackupSchema);
     }
     // أي ملف JSON تاني مينفعش يتحسب نسخة فاضية ويقول للمستخدم «تم الاسترداد».
     // النسخ القديمة (والاختبارات) مابتكتبش مفتاح app، فعلامة النسخة كافية لو
@@ -6051,17 +6066,16 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// (SAF) هو اللي بيمنح الوصول للملف المختار بس.
   Future<void> _exportBackupToFile() async {
     try {
-      final String backupJson =
-          await DatabaseService.instance.exportBackupJson();
+      final Uint8List backup = await DatabaseService.instance.exportBackupArchive();
       final DateTime now = DateTime.now();
       String two(int v) => v.toString().padLeft(2, '0');
       final String fileName =
-          'smart-wallet-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
+          'smart-wallet-backup-${now.year}-${two(now.month)}-${two(now.day)}.zip';
       final String? savedPath = await FilePicker.platform.saveFile(
         dialogTitle: 'احفظ النسخة الاحتياطية',
         fileName: fileName,
         type: FileType.any,
-        bytes: Uint8List.fromList(utf8.encode(backupJson)),
+        bytes: backup,
       );
       if (savedPath == null) return; // المستخدم قفل النافذة من غير ما يحفظ.
       if (!mounted) return;
@@ -6071,6 +6085,11 @@ class _DashboardScreenState extends State<DashboardScreen>
             content: Text(
                 'اتحفظت النسخة الاحتياطية في «$fileName». احتفظ بالملف في مكان تقدر توصله بعد إعادة التثبيت.')),
       );
+    } on WalletBackupPhotoError catch (e) {
+      debugPrint('BACKUP_SAVE_PHOTO_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('النسخة ما اتحفظتش: فيه مشكلة في ملفات صور الفواتير أو حجم النسخة.')));
     } catch (e) {
       debugPrint('BACKUP_SAVE_FAILED >>> $e');
       if (!mounted) return;
@@ -6086,26 +6105,41 @@ class _DashboardScreenState extends State<DashboardScreen>
       final FilePickerResult? result = await FilePicker.platform.pickFiles(
         dialogTitle: 'اختار ملف النسخة الاحتياطية',
         type: FileType.any,
-        withData: true,
+        withData: false,
       );
       if (result == null || result.files.isEmpty) return; // اتلغى الاختيار.
       final PlatformFile picked = result.files.first;
-      String content;
+      if (picked.size > maxWalletBackupBytes) {
+        throw const FormatException('Backup is too large');
+      }
+      final Uint8List content;
       if (picked.bytes != null) {
-        content = utf8.decode(picked.bytes!);
+        content = picked.bytes!;
       } else if (picked.path != null) {
-        content = await File(picked.path!).readAsString();
+        final file = File(picked.path!);
+        if (await file.length() > maxWalletBackupBytes) {
+          throw const FormatException('Backup is too large');
+        }
+        content = await file.readAsBytes();
       } else {
         throw const FormatException('الملف مش مقروء');
       }
-      final int count =
-          await DatabaseService.instance.restoreBackupJson(content);
+      await DatabaseService.instance.restoreBackupBytes(content);
       await _refreshData();
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('تم استرداد $count رسالة وحساب من الملف بنجاح!')),
-      );
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تمت استعادة النسخة. البيانات المطابقة ما اتكررتش.')));
+    } on WalletBackupConflict catch (e) {
+      debugPrint('BACKUP_RESTORE_CONFLICT >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('النسخة بتتعارض مع بيانات موجودة. ولا سجل اتغيّر.')));
+    } on WalletBackupPhotoError catch (e) {
+      debugPrint('BACKUP_RESTORE_PHOTO_FAILED >>> $e');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('الاستعادة وقفت بسبب صور فواتير ناقصة أو غير صالحة. ولا سجل اتغيّر.')));
     } on FormatException catch (e) {
       debugPrint('BACKUP_RESTORE_BAD_FILE >>> $e');
       if (!mounted) return;
@@ -6140,93 +6174,105 @@ class _DashboardScreenState extends State<DashboardScreen>
             left: 20,
             right: 20,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('النسخ الاحتياطي واسترداد الرسائل',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 8),
-              Text(
-                'النسخة الاحتياطية ملف تحفظه في أي مكان تحبه (الملفات، بطاقة الذاكرة، Drive). '
-                'لو مسحت التطبيق أو غيّرت الموبايل، تختار الملف ده وتستعيد منه كل حساباتك ورسائلك.',
-                style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF10B981),
-                    foregroundColor: Colors.white,
-                  ),
-                  onPressed: _exportBackupToFile,
-                  icon: const Icon(Icons.save_alt),
-                  label: const Text('حفظ نسخة احتياطية في ملف (JSON)'),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('النسخ الاحتياطي والاستعادة',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 8),
+                Text(
+                  'الملف فيه بيانات المحفظة وصور الفواتير. خليه في مكان آمن. '
+                  'تقدر تستعيده على تثبيت جديد، أو لو البيانات الموجودة مطابقة للنسخة.',
+                  style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12),
                 ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF10B981)),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: _exportBackupToFile,
+                    icon: const Icon(AppIcons.cloudArrowUp),
+                    label: const Text('حفظ نسخة كاملة (ZIP)'),
                   ),
-                  onPressed: _restoreBackupFromFile,
-                  icon: const Icon(Icons.file_open_outlined),
-                  label: const Text('استعادة من ملف'),
                 ),
-              ),
-              const SizedBox(height: 18),
-              Text('أو الصق كود النسخة الاحتياطية يدوياً:',
-                  style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 12)),
-              const SizedBox(height: 8),
-              TextField(
-                controller: restoreController,
-                maxLines: 3,
-                textDirection: TextDirection.ltr,
-                decoration: const InputDecoration(
-                  labelText: 'ألصق كود النسخة الاحتياطية (JSON) هنا للاسترداد',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 46,
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: Color(0xFF10B981)),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFF10B981)),
+                    ),
+                    onPressed: _restoreBackupFromFile,
+                    icon: const Icon(AppIcons.arrowDown),
+                    label: const Text('استعادة من ملف (ZIP أو JSON)'),
                   ),
-                  onPressed: () async {
-                    if (restoreController.text.trim().isNotEmpty) {
-                      try {
-                        int count = await DatabaseService.instance.restoreBackupJson(restoreController.text.trim());
-                        await _refreshData();
-                        if (mounted) {
-                          Navigator.pop(context);
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('تم استرداد $count رسالة وحساب بنجاح!')),
-                          );
-                        }
-                      } catch (e) {
-                        if (mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('صيغة النسخة الاحتياطية غير صحيحة.')),
-                          );
+                ),
+                const SizedBox(height: 18),
+                Text('معاك نسخة JSON قديمة؟ تقدر تلصقها هنا:',
+                    style: TextStyle(
+                        color: AppColors.secondaryText(context), fontSize: 12)),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: restoreController,
+                  maxLines: 3,
+                  textDirection: TextDirection.ltr,
+                  decoration: const InputDecoration(
+                    labelText: 'كود JSON القديم',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: Color(0xFF10B981)),
+                    ),
+                    onPressed: () async {
+                      if (restoreController.text.trim().isNotEmpty) {
+                        try {
+                          await DatabaseService.instance.restoreBackupJson(restoreController.text.trim());
+                          await _refreshData();
+                          if (mounted) {
+                            Navigator.pop(context);
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('تمت استعادة النسخة. البيانات المطابقة ما اتكررتش.')),
+                            );
+                          }
+                        } on WalletBackupConflict {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                content: Text('النسخة بتتعارض مع بيانات موجودة. ولا سجل اتغيّر.')));
+                          }
+                        } on WalletBackupPhotoError {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                                content: Text('اختار ملف ZIP عشان تستعيد صور الفواتير.')));
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('صيغة النسخة الاحتياطية غير صحيحة.')),
+                            );
+                          }
                         }
                       }
-                    }
-                  },
-                  icon: Icon(Icons.restore, color: AppColors.credit(context)),
-                  label: Text('استرداد الرسائل والحسابات الآن (Restore)',
-                      style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
+                    },
+                    icon: Icon(AppIcons.arrowUDownLeft, color: AppColors.credit(context)),
+                    label: Text('استعادة النسخة القديمة',
+                        style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -8554,7 +8600,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       return await AutoBackupRunner(
         store: _autoBackupStore,
         storage: const DownloadsBackupStorage(),
-        exportJson: DatabaseService.instance.exportBackupJson,
+        exportArchive: DatabaseService.instance.exportBackupArchive,
       ).run();
     } catch (e) {
       debugPrint('AUTO_BACKUP_FAILED >>> $e');

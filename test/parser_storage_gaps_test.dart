@@ -3,6 +3,7 @@
 // ٢٥ب: الاستعادة التانية مابتحركش رصيد حساب موجود (كانت بترجّعه لقيمة النسخة).
 // ٢٨ب: ملف v1 بيتفتح على الإصدار الحالي من مسار التطبيق نفسه، بكل سلسلة الترقيات،
 //      والصفوف والأرصدة زي ما هي — مش `migrateV1ToV2` لوحدها.
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -127,7 +128,14 @@ void main() {
       ),
       isTrue,
     );
-    final String backup = await source.exportBackupJson();
+    // The old additive account/transaction format keeps its behavior.
+    // Complete snapshots refuse conflicts rather than merging ledgers.
+    final snapshot = jsonDecode(await source.exportBackupJson()) as Map<String, dynamic>;
+    final String backup = jsonEncode({
+      'app': 'SmartBankTrackerEgypt', 'version': '1.1.0',
+      'card_balance_model': 'debt',
+      'accounts': snapshot['accounts'], 'transactions': snapshot['transactions'],
+    });
 
     final DatabaseService target = await DatabaseService.openForTesting();
     addTearDown(target.closeForTesting);

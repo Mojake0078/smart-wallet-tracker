@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:smart_bank_tracker_egypt/backup_schema.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:smart_bank_tracker_egypt/sms_benchmark_fixtures.dart';
 
@@ -447,6 +448,37 @@ void main() {
     final parsed = jsonDecode(exported.first) as Map<String, dynamic>;
     expect((parsed['transactions'] as List), hasLength(120));
   }, timeout: const Timeout(Duration(minutes: 6)));
+
+  testWidgets('android sqlite: restore a full wallet ZIP and its photo', (tester) async {
+    final dir = await Directory.systemTemp.createTemp('wallet-archive-ci-');
+    addTearDown(() => dir.delete(recursive: true));
+    final source = await app.DatabaseService.openForTesting(path: '${dir.path}/source.db');
+    addTearDown(source.closeForTesting);
+    await source.addAccount(bankName: 'CIB', accountType: 'bank_account',
+        last4: '1234', initialBalance: 25.50);
+    final raw = await source.database;
+    await raw.execute(optionalBackupSchemas['ora_wealth_purchases']!);
+    final photoDir = await Directory('${dir.path}/ora_wealth_invoices').create();
+    final photo = File('${photoDir.path}/invoice-1797508800000.jpg');
+    final bytes = (await rootBundle.load('assets/logos/cibeg.com-on-light.png'))
+        .buffer.asUint8List();
+    await photo.writeAsBytes(bytes);
+    await raw.insert('ora_wealth_purchases', {
+      'id': 3, 'amount_egp': 90.09, 'grams': 1.125, 'karat': 21,
+      'photo_path': photo.path, 'at': '2026-12-17', 'created_at': '2026-12-17',
+    });
+    final archive = await source.exportBackupArchive();
+    await photoDir.delete(recursive: true);
+    final target = await app.DatabaseService.openForTesting(path: '${dir.path}/target.db');
+    addTearDown(target.closeForTesting);
+    await target.restoreBackupBytes(archive);
+    final restored = await target.database;
+    expect((await restored.query('accounts')).single['balance'], 2550);
+    final invoice = (await restored.query('ora_wealth_purchases')).single;
+    expect(invoice['photo_path'], photo.path);
+    expect(invoice['amount_egp'], 90.09);
+    expect(await photo.readAsBytes(), bytes);
+  });
 
   // Checklist item 30. A large backup restored through the real device
   // database: every row lands, the totals match, and a second restore of the
