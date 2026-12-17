@@ -44,6 +44,24 @@ jobs:
             exit 1
           fi
 
+      # الخط اللي اختبارات التصميم بتقراه من النظام (reference_design و
+      # transaction_card). الـrunner مش بيجيبه دايماً، وغيابه بيفشّل setUpAll
+      # في تستين مالهمش علاقة بالبرانش ده.
+      - name: Noto Arabic font the design tests load
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-core || true
+          D=/usr/share/fonts/truetype/noto
+          sudo mkdir -p "$D"
+          for f in NotoSansArabic-Regular NotoSansArabic-Bold; do
+            if [ ! -f "$D/$f.ttf" ]; then
+              sudo curl -sSL --retry 3 -o "$D/$f.ttf" \
+                "https://raw.githubusercontent.com/googlefonts/noto-fonts/main/hinted/ttf/NotoSansArabic/$f.ttf"
+            fi
+            test -s "$D/$f.ttf" || { echo "::error::missing $f.ttf"; exit 1; }
+          done
+          ls -l "$D"/NotoSansArabic-*.ttf | head
+
       # الـsuite كامل. الفشل مش بيوقف الشغل هنا عن قصد، عشان الأرتيفاكت
       # يترفع وتشوف الصور اللي فشلت؛ الخطوة الأخيرة هي اللي بتفشّل الشغل.
       - name: Full test suite
