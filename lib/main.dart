@@ -81,6 +81,7 @@ import 'sms_permission.dart';
 import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
+import 'transactions_page.dart';
 import 'transfer_rules.dart';
 import 'wallet_topup.dart';
 import 'unlinked_transactions.dart';
@@ -3006,6 +3007,160 @@ class DatabaseService
     final List<Map<String, Object?>> rows =
         await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
     return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// شروط البحث في شاشة «كل العمليات»: نص حر واحد بيدوّر في المتجر والفئة
+  /// والمبلغ، وكمان النوع والشهر والفواتير والحساب.
+  ///
+  /// كله في القاعدة، مش فوق الصفحة المحمّلة: البحث والتصفية فوق الصفحة بيبقوا
+  /// كذبة أول ما المستخدم ينزل صفحة تانية.
+  static (String, List<Object?>) _txSearchWhere({
+    String query = '',
+    String type = 'all',
+    DateTime? month,
+    bool billsOnly = false,
+    bool unlinkedOnly = false,
+    int? accountId,
+  }) {
+    final List<String> clauses = <String>[];
+    final List<Object?> args = <Object?>[];
+    final String q = normalizeDigits(query).trim();
+    if (q.isNotEmpty) {
+      // المتجر: العنوان المحفوظ، والطرف التاني لما يكون اتقرا من الرسالة.
+      final List<String> parts = <String>['title LIKE ?', 'counterparty LIKE ?'];
+      args.add('%$q%');
+      args.add('%$q%');
+      // الفئة مخزّنة بمعرّفها الإنجليزي، والبحث بيبقى بالاسم العربي أو
+      // الإنجليزي زي ما هو مكتوب في شاشة التصنيفات.
+      final String needle = q.toLowerCase();
+      final List<String> catIds = <String>[
+        for (final AppCategory c in <AppCategory>[
+          ...kCategories,
+          ...kCustomCategories,
+        ])
+          if (c.nameAr.contains(q) || c.nameEn.toLowerCase().contains(needle))
+            c.id,
+      ];
+      if (catIds.isNotEmpty) {
+        parts.add(
+            'category IN (${List<String>.filled(catIds.length, '?').join(', ')})');
+        args.addAll(catIds);
+      }
+      // المبلغ: الرقم اللي المستخدم كتبه بيتقارن بالمبلغ منسّق بخانتين، فـ
+      // «24667» و«24,667» و«24667.00» كلهم بيلاقوا نفس الصف.
+      final String numeric = q.replaceAll(',', '').replaceAll(' ', '');
+      if (RegExp(r'^\d+(\.\d+)?$').hasMatch(numeric)) {
+        parts.add("printf('%.2f', amount) LIKE ?");
+        args.add('%$numeric%');
+      }
+      clauses.add('(${parts.join(' OR ')})');
+    }
+    if (type != 'all') {
+      clauses.add('type = ?');
+      args.add(type);
+    }
+    if (billsOnly) {
+      // «فواتير» = الفواتير وملحقاتها زي ما هي في شاشة التصنيفات.
+      clauses.add("category IN ('bills', 'utilities', 'rent', "
+          "'internet_mobile', 'subscriptions')");
+    }
+    if (unlinkedOnly) {
+      clauses.add('account_id IS NULL');
+    } else if (accountId != null) {
+      clauses.add('account_id = ?');
+      args.add(accountId);
+    }
+    if (month != null) {
+      clauses.add("strftime('%Y-%m', COALESCE(received_at, created_at)) = ?");
+      args.add('${month.year}-${month.month.toString().padLeft(2, '0')}');
+    }
+    return (clauses.isEmpty ? '' : 'WHERE ${clauses.join(' AND ')}', args);
+  }
+
+  /// صفحة من نتيجة البحث. الشاشة بتقرا ٥٠ صف في المرة.
+  Future<List<Map<String, dynamic>>> transactionsSearch({
+    String query = '',
+    String type = 'all',
+    DateTime? month,
+    bool billsOnly = false,
+    bool unlinkedOnly = false,
+    int? accountId,
+    String sort = 'newest',
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    final db = await database;
+    final (String where, List<Object?> args) = _txSearchWhere(
+      query: query,
+      type: type,
+      month: month,
+      billsOnly: billsOnly,
+      unlinkedOnly: unlinkedOnly,
+      accountId: accountId,
+    );
+    return db.rawQuery(
+      'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
+      'LIMIT ? OFFSET ?',
+      <Object?>[...args, limit, offset],
+    );
+  }
+
+  /// عدد اللي البحث بيطابقه — هو اللي بيقول «فيه صفحات تانية ولا لأ».
+  Future<int> transactionsSearchCount({
+    String query = '',
+    String type = 'all',
+    DateTime? month,
+    bool billsOnly = false,
+    bool unlinkedOnly = false,
+    int? accountId,
+  }) async {
+    final db = await database;
+    final (String where, List<Object?> args) = _txSearchWhere(
+      query: query,
+      type: type,
+      month: month,
+      billsOnly: billsOnly,
+      unlinkedOnly: unlinkedOnly,
+      accountId: accountId,
+    );
+    final List<Map<String, Object?>> rows =
+        await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
+    return (rows.first['c'] as int?) ?? 0;
+  }
+
+  /// إجماليات اللي البحث بيطابقه: بتتحسب في القاعدة على كل الصفوف المطابقة،
+  /// مش على الصفحة المحمّلة — الرقم اللي فوق القايمة مايتغيّرش لما المستخدم
+  /// ينزل صفحة تانية.
+  Future<Map<String, double>> transactionsSearchTotals({
+    String query = '',
+    String type = 'all',
+    DateTime? month,
+    bool billsOnly = false,
+    bool unlinkedOnly = false,
+    int? accountId,
+  }) async {
+    final db = await database;
+    final (String where, List<Object?> args) = _txSearchWhere(
+      query: query,
+      type: type,
+      month: month,
+      billsOnly: billsOnly,
+      unlinkedOnly: unlinkedOnly,
+      accountId: accountId,
+    );
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+        "SELECT "
+        "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS debit, "
+        "COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS credit, "
+        "COALESCE(SUM(CASE WHEN type = 'transfer' THEN amount ELSE 0 END), 0) AS transfer "
+        "FROM transactions $where",
+        args);
+    final Map<String, Object?> row = rows.first;
+    return <String, double>{
+      'debit': (row['debit'] as num?)?.toDouble() ?? 0,
+      'credit': (row['credit'] as num?)?.toDouble() ?? 0,
+      'transfer': (row['transfer'] as num?)?.toDouble() ?? 0,
+    };
   }
 
   /// دخل ومصروف المعاملات المربوطة بحساب — أرقام شرائح الرئيسية.
@@ -6770,6 +6925,49 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// فـ `transactions` هي الصفحة الأولى اللي اتقرت خلاص.
   List<Map<String, dynamic>> _visibleTransactions() => transactions;
 
+  /// شاشة «كل العمليات»: نفس البيانات، بس بحث وفلاتر وتجميع بالتاريخ وتحيل
+  /// أقدم بزرار. القسم اللي في الرئيسية بيفضل معاينة آخر الحركات.
+  Future<void> _openAllTransactions() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TransactionsPage(
+        load: (TransactionsFilter filter, int limit, int offset) =>
+            DatabaseService.instance.transactionsSearch(
+          query: filter.query,
+          type: filter.type,
+          month: filter.month,
+          billsOnly: filter.billsOnly,
+          unlinkedOnly: filter.unlinkedOnly,
+          sort: filter.sort,
+          limit: limit,
+          offset: offset,
+        ),
+        count: (TransactionsFilter filter) =>
+            DatabaseService.instance.transactionsSearchCount(
+          query: filter.query,
+          type: filter.type,
+          month: filter.month,
+          billsOnly: filter.billsOnly,
+          unlinkedOnly: filter.unlinkedOnly,
+        ),
+        totals: (TransactionsFilter filter) =>
+            DatabaseService.instance.transactionsSearchTotals(
+          query: filter.query,
+          type: filter.type,
+          month: filter.month,
+          billsOnly: filter.billsOnly,
+          unlinkedOnly: filter.unlinkedOnly,
+        ),
+        months: () => DatabaseService.instance.transactionMonths(),
+        accounts: accounts,
+        onOpen: (Map<String, dynamic> tx) {
+          unawaited(_showTransactionDetail(tx));
+        },
+      ),
+    ));
+    if (!mounted) return;
+    await _refreshData();
+  }
+
   /// وصف التصفية الشغالة، الأهم الأول (النوع ثم الترتيب ثم الشهر) عشان لو
   /// اتقصّ في الزرار الصغير يفضل أول حاجة باينة.
   String _txFilterSummary() {
@@ -6919,6 +7117,32 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Row(
       children: <Widget>[
         Expanded(child: _sectionTitle('أحدث المعاملات التلقائية')),
+        // «الكل» بيفتح شاشة كل العمليات. القسم ده بيفضل معاينة آخر الحركات،
+        // والشاشة الكاملة هي اللي فيها البحث والفلاتر والتجميع.
+        InkWell(
+          key: const Key('tx-open-all'),
+          borderRadius: BorderRadius.circular(24),
+          onTap: _openAllTransactions,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text('الكل',
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: accent,
+                          fontWeight: FontWeight.w500)),
+                  const SizedBox(width: 2),
+                  Icon(AppIcons.caretLeft, size: 12, color: accent),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
         Tooltip(
           message: active ? _txFilterSummary() : 'تصفية وفرز',
           child: Container(
