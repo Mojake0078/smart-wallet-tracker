@@ -26,6 +26,20 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.12.0] - 2026-12-17
+
+<!-- lang:ar -->
+### شاشة «كل العمليات»
+- شاشة واحدة لكل اللي اتسجل: بحث بالاسم أو الفئة أو المبلغ، وفلاتر أساسية وفرعية، والمعاملات متجمّعة تحت يومها بأسماء الأيام بالعربي.
+- البحث والفلاتر بيشتغلوا على كل اللي متخزّن، مش على الصفحة اللي على الشاشة، والإجمالي اللي فوق بيعدّ اللي الفلتر لاقاه كله حتى اللي لسه ما اتحمّلش. و«حمّل معاملات أقدم» بتجيب اللي قبله من غير ما تكرّر حاجة.
+- تحويل إنستاباي ورسومه بيتعرضوا في بطاقة واحدة لما الدليل يبان: وقت قريب، ومبلغ الرسوم في حدود المعقول، وحساب واحد لو الاتنين مكتوب عليهم حساب. لو الدليل مش كفاية، كل صف بيفضل لوحده.
+
+<!-- lang:en -->
+### The all-transactions screen
+- One screen for everything stored: search by merchant, category or amount, primary and secondary filters, and transactions grouped under their day with the weekday named in Arabic.
+- Search and filters run over the whole stored set, not the page that happens to be on screen, and the total at the top counts everything the filter matches, including rows not loaded yet. «حمّل معاملات أقدم» fetches what came before without repeating anything.
+- An InstaPay transfer and its fee show as one card when the evidence is there: close in time, a fee within reason, and the same account when both rows name one. When the evidence is not enough, each row stays on its own.
+
 ## [1.11.1] - 2026-12-17
 
 <!-- lang:ar -->
