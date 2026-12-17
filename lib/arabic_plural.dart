@@ -21,6 +21,11 @@ String arabicPlural(
   return many;
 }
 
-/// «3 معاملات»، «1 معاملة»، «2 معاملتان»، «15 معاملة».
+/// «3 معاملات»، «1 معاملة»، «2 معاملتان»، «15 معاملة» — المعدود لوحده.
 String arabicTransactionsCount(int count) =>
     '$count ${arabicPlural(count, one: 'معاملة', two: 'معاملتان', few: 'معاملات', many: 'معاملة')}';
+
+/// نفس العدد لكن مفعول به («احذف ٢ معاملتين»): المثنى بس اللي بيتغيّر،
+/// 3-10 و11+ زي ما هما في الحالتين.
+String arabicTransactionsCountObject(int count) =>
+    '$count ${arabicPlural(count, one: 'معاملة', two: 'معاملتين', few: 'معاملات', many: 'معاملة')}';

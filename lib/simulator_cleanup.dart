@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'arabic_plural.dart';
 
 class SimulatorCleanupPreview {
   SimulatorCleanupPreview(List<int> ids, this.markedCount)
@@ -39,7 +40,7 @@ class SimulatorCleanupDialog extends StatelessWidget {
                 foregroundColor: Theme.of(context).colorScheme.onError,
               ),
               onPressed: () => Navigator.pop(context, true),
-              child: Text('احذف $count معاملة'),
+              child: Text('احذف ${arabicTransactionsCountObject(count)}'),
             ),
         ],
       ),
