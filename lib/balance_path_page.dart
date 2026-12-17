@@ -12,9 +12,11 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_theme.dart';
 import 'commitments.dart';
+import 'income_reminders.dart';
 import 'money_format.dart';
 import 'money_truth.dart';
 import 'recurring_income.dart';
+import 'renewal_notifications.dart';
 import 'month_compare.dart';
 
 class BalancePathPage extends StatelessWidget {
@@ -22,10 +24,46 @@ class BalancePathPage extends StatelessWidget {
     super.key,
     required this.path,
     required this.monthEnd,
+    this.incomeReminders,
   });
 
   final BalancePath path;
   final MonthEndProjection monthEnd;
+
+  /// جدولة تذكير الدخل. null في الاختبارات اللي مش عايزة تلمس قناة أندرويد.
+  final IncomeReminderScheduler? incomeReminders;
+
+  /// بيطلب الإذن، وبعدين بيجدول. الرد بيتقال للمستخدم بالحرف: الإذن مرفوض،
+  /// أو مفيش حاجة تتحسب، أو اتظبط.
+  Future<void> _enableIncomeReminders(BuildContext context) async {
+    final IncomeReminderScheduler? scheduler = incomeReminders;
+    if (scheduler == null) return;
+    final ReminderToggleResult permission = await scheduler.ensurePermission();
+    if (!context.mounted) return;
+    String message;
+    if (permission != ReminderToggleResult.granted) {
+      message = switch (permission) {
+        ReminderToggleResult.permanentlyDenied =>
+          'الإذن مرفوض نهائيًا، فمفيش تذكير هيوصلك. فعّله من إعدادات النظام.',
+        ReminderToggleResult.failed =>
+          'مش عارف أطلب إذن الإشعارات دلوقتي، فمفيش تذكير اتظبط.',
+        _ => 'الإذن مرفوض، فمفيش تذكير هيوصلك. تقدر تسمح بيه من إعدادات النظام.',
+      };
+    } else {
+      final List<PlannedIncomeReminder> plan =
+          planIncomeReminders(path.incomes, now: path.from);
+      if (plan.isEmpty) {
+        message = 'مفيش تذكير جاي يتظبط: كل الدخل المتوقع معاده قريب أو فات.';
+      } else {
+        final bool ok = await scheduler.scheduleAll(plan);
+        message = ok
+            ? 'اتظبط ${plan.length} تذكير قبل الدخل المتوقع.'
+            : 'الإذن موجود، بس النظام رفض الجدولة، فمفيش تذكير اتظبط.';
+      }
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +77,12 @@ class BalancePathPage extends StatelessWidget {
           _MonthEndCard(path: path, monthEnd: monthEnd),
           const SizedBox(height: 14),
           if (path.incomes.isNotEmpty) ...<Widget>[
-            _ExpectedIncomeCard(path: path),
+            _ExpectedIncomeCard(
+              path: path,
+              onEnableReminders: incomeReminders == null
+                  ? null
+                  : () => _enableIncomeReminders(context),
+            ),
             const SizedBox(height: 14),
           ],
           if (!path.hasNumber)
@@ -371,9 +414,12 @@ class _CommitmentsCard extends StatelessWidget {
 /// كل سطر بيقول على كام مرة اتحسب، عشان المستخدم يعرف إن ده استنتاج من حركات
 /// شافها التطبيق، مش وعد. والتذكير مكتوب بصراحة: لو مش هينفع، بنقول ليه.
 class _ExpectedIncomeCard extends StatelessWidget {
-  const _ExpectedIncomeCard({required this.path});
+  const _ExpectedIncomeCard({required this.path, this.onEnableReminders});
 
   final BalancePath path;
+
+  /// دوسة «فعّل التذكير». null لما مفيش جدولة متاحة (اختبار).
+  final VoidCallback? onEnableReminders;
 
   @override
   Widget build(BuildContext context) {
@@ -458,6 +504,16 @@ class _ExpectedIncomeCard extends StatelessWidget {
                     ),
                   ),
                 ],
+              ),
+            ),
+          if (onEnableReminders != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('expected-income-reminder'),
+                onPressed: onEnableReminders,
+                icon: const Icon(AppIcons.bellRinging, size: 16),
+                label: const Text('فعّل تذكير الدخل'),
               ),
             ),
         ],

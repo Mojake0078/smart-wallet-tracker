@@ -55,6 +55,7 @@ import 'spend_today_card.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
 import 'raw_messages_export.dart';
+import 'income_reminders.dart';
 import 'instalments.dart';
 import 'instalments_page.dart';
 import 'transaction_card.dart';
@@ -5619,7 +5620,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     final MonthEndProjection? end = _monthEnd;
     if (path == null || end == null) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => BalancePathPage(path: path, monthEnd: end),
+      builder: (_) => BalancePathPage(
+        path: path,
+        monthEnd: end,
+        incomeReminders: LocalIncomeReminderScheduler(),
+      ),
     ));
   }
 
