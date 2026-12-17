@@ -182,6 +182,27 @@ void main() {
     expect(await files.readPending(), isEmpty);
   });
 
+  test('السطر اللي ورقة الودجت بتكتبه بيتقرا وبيتسجل زي ما هو', () async {
+    // نفس الشكل اللي OraQuickSaveActivity بيكتبه: مفتاح id، نوع، مبلغ،
+    // account_id أو null، ملاحظة، ووقت محلي بدون منطقة زمنية.
+    await files.directory.create(recursive: true);
+    await files.pendingFile.writeAsString(
+      '{"id":"0b6f4c7e-1111-4222-8333-944455556666","type":"debit",'
+      '"amount":75.5,"account_id":$accountId,"note":"قهوة",'
+      '"created_at":"2026-12-17T15:40:12.123"}\n',
+    );
+
+    final QuickSaveReport report =
+        await QuickSaveDrainer(database: await db.database, files: files).drain();
+
+    expect(report.booked, 1);
+    final Map<String, dynamic> tx = (await db.getTransactions()).single;
+    expect(tx['amount'], 75.5);
+    expect(tx['title'], 'قهوة');
+    expect(tx['received_at'], '2026-12-17T15:40:12.123');
+    expect(await balanceOf(accountId), 1000 - 75.5);
+  });
+
   test('أثر الإدخال على الرصيد زي قاعدة التطبيق نفسها', () {
     for (final String type in <String>['debit', 'credit', 'transfer']) {
       expect(

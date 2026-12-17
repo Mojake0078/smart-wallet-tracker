@@ -49,6 +49,8 @@ class MainActivity : FlutterFragmentActivity() {
                     else -> result.notImplemented()
                 }
             }
+        // سطح الشاشة الرئيسية: تحديث الودجت وتثبيته. المنطق كله في ملفه.
+        OraSurfaceChannel.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         // Tells the running app that the receiver queued a message, so it can
         // import and refresh immediately instead of waiting for a restart.
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "smart_wallet/sms_inbox_events")
