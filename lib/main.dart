@@ -5425,18 +5425,22 @@ class _DashboardScreenState extends State<DashboardScreen>
         message.body,
         receivedAt: DateTime.tryParse(message.receivedAt),
       ),
+      // رسالة المحلّل رفضها بتتحفظ في قايمة المراجعة قبل ما الدفعة تتفك: من
+      // غير كده الرسالة الواحدة اللي مش مقروءة بتحبس الطابور كله، لأن الملف
+      // المنتظر هو النسخة الوحيدة وكل فتح بياخده تاني، والرسايل اللي بتوصل
+      // بعده عمرها ما تتاخد أصلاً.
+      quarantine: (List<InboxSms> rejected) =>
+          DatabaseService.instance.recordRejectedMessages(rejected),
     );
     if (result.error != null) {
       // Keep the pending batch on disk so it can be retried next launch.
       debugPrint('Native SMS inbox sync failed: ${result.error}');
     } else if (result.hasRejected) {
-      // The batch stays on disk (it is the only copy of the message), and the
-      // same messages go into the review queue so he can act on them instead
-      // of the app only logging a count.
-      final int added = await DatabaseService.instance
-          .recordRejectedMessages(result.rejected);
-      debugPrint('SMS inbox kept ${result.rejected.length} unreadable message(s) '
-          'on disk and queued $added for review: '
+      // The rejected messages are in the review queue in full (sender, body,
+      // time), so the batch could be released and the queue keeps moving. He
+      // acts on them there instead of the app only logging a count.
+      debugPrint('SMS inbox moved ${result.rejected.length} unreadable '
+          'message(s) to review: '
           '${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
       if (mounted) {
         final int pending = await DatabaseService.instance.pendingReviewCount();

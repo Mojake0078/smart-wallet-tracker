@@ -108,6 +108,7 @@ class InboxDrainResult {
     this.error,
     this.stoppedOnAckFailure = false,
     this.rejected = const <InboxSms>[],
+    this.quarantined = false,
   });
 
   /// Records the importer reported as new.
@@ -122,9 +123,15 @@ class InboxDrainResult {
   /// True when the pass stopped because the batch could not be acknowledged.
   final bool stoppedOnAckFailure;
 
-  /// Records the importer rejected. The batch holding them is never
-  /// acknowledged, so they stay on disk for a retry or a manual fix.
+  /// Records the importer rejected. Without a [drainInbox] quarantine handler
+  /// the batch holding them is never acknowledged, so they stay on disk for a
+  /// retry or a manual fix. With one, they are handed to it and the batch is
+  /// released.
   final List<InboxSms> rejected;
+
+  /// True when every rejected record in this pass was handed to the quarantine
+  /// handler and its batch was acknowledged.
+  final bool quarantined;
 
   /// True when a record in the batch could not be imported.
   bool get hasRejected => rejected.isNotEmpty;
@@ -135,7 +142,8 @@ class InboxDrainResult {
   @override
   String toString() =>
       'InboxDrainResult(saved: $saved, batches: $batches, error: $error, '
-      'stoppedOnAckFailure: $stoppedOnAckFailure)';
+      'stoppedOnAckFailure: $stoppedOnAckFailure, '
+      'rejected: ${rejected.length}, quarantined: $quarantined)';
 }
 
 /// Drains the native SMS queue until it is empty.
@@ -146,14 +154,25 @@ class InboxDrainResult {
 /// acknowledged: that would drop the good records sharing the file. When
 /// [acknowledge] fails the pass stops instead of taking the same pending batch
 /// again in a loop, and the batch stays on disk for the next launch.
+///
+/// [quarantine] is how a record the importer refuses stops being a dead end.
+/// The pending file is the queue's only copy, so without a handler one
+/// unreadable message keeps its batch on disk forever: every later pass takes
+/// the same batch again, and the messages that arrived after it are never taken
+/// at all. A handler takes those records somewhere durable (the review queue),
+/// the batch is acknowledged once it has them, and the queue keeps moving.
+/// Nothing is imported twice on the way: the readable records were already
+/// stored, and the next pass sees them as duplicates.
 Future<InboxDrainResult> drainInbox({
   required Future<String?> Function() take,
   required Future<bool> Function() acknowledge,
   required Future<InboxImportOutcome> Function(InboxSms sms) importSms,
+  Future<void> Function(List<InboxSms> rejected)? quarantine,
   int maxBatches = 100,
 }) async {
   var saved = 0;
   var batches = 0;
+  final List<InboxSms> quarantined = <InboxSms>[];
   while (batches < maxBatches) {
     final String? jsonl;
     try {
@@ -162,7 +181,12 @@ Future<InboxDrainResult> drainInbox({
       return InboxDrainResult(saved: saved, batches: batches, error: error);
     }
     if (jsonl == null || jsonl.trim().isEmpty) {
-      return InboxDrainResult(saved: saved, batches: batches);
+      return InboxDrainResult(
+        saved: saved,
+        batches: batches,
+        rejected: quarantined,
+        quarantined: quarantined.isNotEmpty,
+      );
     }
     final List<InboxSms> messages;
     try {
@@ -191,13 +215,49 @@ Future<InboxDrainResult> drainInbox({
       }
     }
     if (rejected.isNotEmpty) {
-      // Keep the whole batch: acknowledging it would delete the only copy of a
-      // message the importer could not read.
-      return InboxDrainResult(
-        saved: saved,
-        batches: batches,
-        rejected: rejected,
-      );
+      final Future<void> Function(List<InboxSms> rejected)? handler = quarantine;
+      if (handler == null) {
+        // Keep the whole batch: acknowledging it would delete the only copy of
+        // a message the importer could not read.
+        return InboxDrainResult(
+          saved: saved,
+          batches: batches,
+          rejected: rejected,
+        );
+      }
+      try {
+        await handler(rejected);
+      } catch (error) {
+        // Nowhere durable to put it, so the batch stays the copy of record.
+        return InboxDrainResult(
+          saved: saved,
+          batches: batches,
+          error: error,
+          rejected: rejected,
+        );
+      }
+      final bool released;
+      try {
+        released = await acknowledge();
+      } catch (error) {
+        return InboxDrainResult(
+          saved: saved,
+          batches: batches,
+          error: error,
+          stoppedOnAckFailure: true,
+          rejected: rejected,
+        );
+      }
+      if (!released) {
+        return InboxDrainResult(
+          saved: saved,
+          batches: batches,
+          stoppedOnAckFailure: true,
+          rejected: rejected,
+        );
+      }
+      quarantined.addAll(rejected);
+      continue;
     }
     final bool acknowledged;
     try {
@@ -218,5 +278,10 @@ Future<InboxDrainResult> drainInbox({
       );
     }
   }
-  return InboxDrainResult(saved: saved, batches: batches);
+  return InboxDrainResult(
+    saved: saved,
+    batches: batches,
+    rejected: quarantined,
+    quarantined: quarantined.isNotEmpty,
+  );
 }
