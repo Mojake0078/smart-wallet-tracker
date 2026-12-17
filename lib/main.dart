@@ -4777,6 +4777,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Map<String, dynamic>> _moneyTxs = <Map<String, dynamic>>[];
   /// يوم المرتب اللي المستخدم كتبه. null = مش محدد، والرقم بيتحسب على الشهر.
   int? _paydayDay;
+
+  /// الثيم الكحلي اتقرا من القاعدة مرة واحدة، فالتحديثات اللي بعده مابتمسحهوش.
+  bool _navySkinLoaded = false;
   // الحسابات التلاتة محسوبة مرة مع كل تحميل، مش مع كل رسم: كل واحدة بتلف على
   // الحركات، ورسمة زي تغيير التبويب مش سبب كافي لإعادة الحساب.
   SpendToday? _spendToday;
@@ -5735,10 +5738,14 @@ class _DashboardScreenState extends State<DashboardScreen>
       final List<Map<String, dynamic>> moneyTxsNow =
           loaded[11]! as List<Map<String, dynamic>>;
       final int? paydayNow = parsePaydayDay(loaded[12] as String?);
-      // الثيم الكحلي محفوظ في app_meta، والقراءة بتحصل مرة واحدة مع باقي
-      // الإعدادات عشان الشاشة تفتح بالثيم اللي اختاره من غير وميض.
+      // الثيم الكحلي محفوظ في app_meta، والقراءة بتحصل مرة واحدة بس عند
+      // أول تحميل: التحديث اللي بعد كل صفحة مابيرجعش يكتب فوق اللي
+      // المستخدم اختاره من السويتش (وإلا الثيم بيرجع لغامق وهو بيدوس).
       final bool navyNow = (loaded[13] as String?) == '1';
-      if (kNavySkin.value != navyNow) kNavySkin.value = navyNow;
+      if (!_navySkinLoaded) {
+        _navySkinLoaded = true;
+        kNavySkin.value = navyNow;
+      }
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
