@@ -129,10 +129,22 @@ jobs:
         if: always()
         working-directory: android
         run: |
-          set -euxo pipefail
+          set -uo pipefail
           echo "JAVA_HOME=$JAVA_HOME"
           java -version
-          ./gradlew :app:testDebugUnitTest --no-daemon
+          # Maven Central بيرجّع 429 لما الرنزات بتتوازى، وده مش فشل في كودنا.
+          # إعادة محاولة بفاصل زمني على نفس الخطوة، والعدّ بيتطبع في الآخر
+          # عشان اللوج يقول اللي حصل مش إن الخطوة عدّت.
+          ok=0
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest --no-daemon; then ok=1; break; fi
+            echo "gradle attempt $attempt failed; backing off"
+            sleep $((attempt * 45))
+          done
+          if [ "$ok" != "1" ]; then
+            echo "ANDROID UNIT TESTS: gradle failed after 3 attempts"
+            exit 1
+          fi
           # العدّ من تقارير الاختبار نفسها، عشان الخطوة تقول كم اختبار اشتغل
           # بدل ما اللوج الأخضر يبقى هو الدليل الوحيد.
           total=$(grep -ho 'tests=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
