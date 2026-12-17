@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'home_layout.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
@@ -48,9 +49,15 @@ class SettingsPage extends StatelessWidget {
     this.autoBackup,
     this.onRunAutoBackup,
     this.autoBackupScheduler,
+    this.homeLayout = HomeLayout.defaults,
+    this.onHomeLayoutChanged,
   });
 
   final bool isDarkMode;
+
+  /// ترتيب أقسام الرئيسية والستايل، واللي بيتحفظ لما يتغيّروا.
+  final HomeLayout homeLayout;
+  final ValueChanged<HomeLayout>? onHomeLayoutChanged;
 
   /// الاسم المحفوظ، فاضي لو مفيش. الصف بيعرضه، والحوار بيفتح منه.
   final String userName;
@@ -452,6 +459,120 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+  /// اختيار الستايل: لونين موجودين في التطبيق بالفعل.
+  Future<void> _showHomeStyleSheet(BuildContext context) async {
+    final HomeLayout layout = homeLayout;
+    final String? picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            const Padding(
+              padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 6),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text('ستايل الرئيسية',
+                    style:
+                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            for (final MapEntry<String, String> entry in kHomeStyles.entries)
+              ListTile(
+                key: Key('home-style-${entry.key}'),
+                title: Text(entry.value),
+                trailing: entry.key == layout.style
+                    ? const Icon(AppIcons.checkCircle,
+                        color: Color(0xFF10B981))
+                    : null,
+                onTap: () => Navigator.of(sheet).pop(entry.key),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || picked == layout.style) return;
+    onHomeLayoutChanged?.call(layout.copyWith(style: picked));
+  }
+
+  /// ترتيب الأقسام بالسحب. الترتيب بيتحفظ لما «حفظ الترتيب» تتكبس، مش مع
+  /// كل سحبة — عشان السحب الغلط ما يتسجلش.
+  Future<void> _showHomeOrderSheet(BuildContext context) async {
+    List<HomeSection> order = List<HomeSection>.of(homeLayout.order);
+    final List<HomeSection>? result =
+        await showModalBottomSheet<List<HomeSection>>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheet) => StatefulBuilder(
+        builder: (BuildContext sheet, StateSetter setSheetState) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              const Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(16, 0, 16, 6),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text('ترتيب أقسام الرئيسية',
+                      style: TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'اسحب القسم من مكانه، والترتيب بيتحفظ لما تكبس حفظ.',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondaryText(context)),
+                  ),
+                ),
+              ),
+              SizedBox(
+                height: order.length * 56,
+                child: ReorderableListView.builder(
+                  buildDefaultDragHandles: true,
+                  itemCount: order.length,
+                  onReorder: (int oldIndex, int newIndex) {
+                    setSheetState(() {
+                      order = HomeLayout.moveTo(
+                        order,
+                        oldIndex,
+                        newIndex > oldIndex ? newIndex - 1 : newIndex,
+                      );
+                    });
+                  },
+                  itemBuilder: (BuildContext rowContext, int index) =>
+                      ListTile(
+                    key: ValueKey<String>('home-order-${order[index].name}'),
+                    leading: const Icon(AppIcons.arrowsDownUp, size: 18),
+                    title: Text(kHomeSectionTitles[order[index]]!),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    key: const Key('home-order-save'),
+                    onPressed: () => Navigator.of(sheet).pop(order),
+                    child: const Text('حفظ الترتيب'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (result == null) return;
+    onHomeLayoutChanged?.call(homeLayout.copyWith(order: result));
+  }
+
   Widget _sectionTitle(BuildContext context, String title) => Padding(
         padding: const EdgeInsets.only(right: 4, bottom: 8, top: 4),
         child: Text(title,
@@ -519,6 +640,41 @@ class SettingsPage extends StatelessWidget {
                     color: AppColors.secondaryText(context), fontSize: 11)),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: () => _showLanguageSheet(context),
+          ),
+        ]),
+        _sectionTitle(context, 'الرئيسية'),
+        _card(context, <Widget>[
+          ListTile(
+            key: const Key('settings-home-style'),
+            leading: const Icon(AppIcons.squaresFour,
+                color: Color(0xFF10B981)),
+            title: const Text('ستايل الرئيسية'),
+            subtitle: Text(
+              kHomeStyles[homeLayout.style] ?? '',
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            trailing: const Icon(AppIcons.caretLeft),
+            onTap: () => _showHomeStyleSheet(context),
+          ),
+          const Divider(height: 1),
+          ListTile(
+            key: const Key('settings-home-order'),
+            leading: const Icon(AppIcons.listChecks,
+                color: Color(0xFF10B981)),
+            title: const Text('ترتيب أقسام الرئيسية'),
+            subtitle: Text(
+              <String>[
+                for (final HomeSection section in homeLayout.order)
+                  kHomeSectionTitles[section]!,
+              ].join(' ← '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            trailing: const Icon(AppIcons.caretLeft),
+            onTap: () => _showHomeOrderSheet(context),
           ),
         ]),
         _sectionTitle(context, 'بياناتك'),

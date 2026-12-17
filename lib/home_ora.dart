@@ -17,6 +17,7 @@ import 'bank_card_theme.dart';
 import 'bank_directory.dart';
 import 'categories.dart';
 import 'design_variants/variant_kit.dart';
+import 'home_layout.dart';
 import 'money_format.dart';
 
 /// العلم اللي بيبدّل الرئيسية. مقفول: الرئيسية القديمة زي ما هي.
@@ -143,6 +144,7 @@ class OraHomeSurface extends StatelessWidget {
     required this.greeting,
     required this.isDarkMode,
     required this.onOpenAll,
+    this.layout = HomeLayout.defaults,
     this.isSyncing = false,
     this.onImportSms,
     this.onToggleTheme,
@@ -161,6 +163,9 @@ class OraHomeSurface extends StatelessWidget {
   final String greeting;
   final bool isDarkMode;
   final VoidCallback onOpenAll;
+
+  /// ترتيب الأقسام والستايل، اللي بيتغيّروا من الإعدادات.
+  final HomeLayout layout;
   final bool isSyncing;
   final VoidCallback? onImportSms;
   final VoidCallback? onToggleTheme;
@@ -172,7 +177,11 @@ class OraHomeSurface extends StatelessWidget {
   final VoidCallback? onOpenInstalments;
   final VoidCallback? onOpenBudgets;
 
-  VariantPalette get _palette => isDarkMode ? kV1Dark : kV1Light;
+  VariantPalette get _palette {
+    final bool blue = layout.style == kHomeStyleBlue;
+    if (isDarkMode) return blue ? kV2Dark : kV1Dark;
+    return blue ? kV2Light : kV1Light;
+  }
 
   String _accountLine(int? id) {
     if (id == null) return 'من غير حساب';
@@ -209,32 +218,12 @@ class OraHomeSurface extends StatelessWidget {
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.only(bottom: 18),
-                    children: <Widget>[
-                      _hero(p),
-                      const SizedBox(height: 18),
-                      SectionHeader(
-                        title: 'بطاقاتك وحساباتك',
-                        palette: p,
-                        action: rows.isEmpty ? null : 'إدارة',
-                        actionIcon: AppIcons.caretLeft,
-                      ),
-                      _cards(p, rows),
-                      const SizedBox(height: 16),
-                      _quickActions(p),
-                      const SizedBox(height: 18),
-                      SectionHeader(
-                        title: 'آخر العمليات',
-                        palette: p,
-                        action: 'الكل',
-                        actionIcon: AppIcons.caretLeft,
-                      ),
-                      _recent(
-                        context,
-                        p,
-                        recent,
-                        transactions.take(4).toList(),
-                      ),
-                    ],
+                    children: _sections(
+                      context,
+                      p,
+                      rows,
+                      recent,
+                    ),
                   ),
                 ),
               ],
@@ -248,6 +237,46 @@ class OraHomeSurface extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// الأقسام بترتيبها المحفوظ. كل قسم ويدجت لوحده، فالسحب في الإعدادات
+  /// بيغيّر الترتيب هنا من غير ما يتلمس أي شكل.
+  List<Widget> _sections(
+    BuildContext context,
+    VariantPalette p,
+    List<HomeAccount> rows,
+    List<HomeTx> recent,
+  ) {
+    final Map<HomeSection, List<Widget>> bySection = <HomeSection, List<Widget>>{
+      HomeSection.spendToday: <Widget>[_hero(p)],
+      HomeSection.accounts: <Widget>[
+        SectionHeader(
+          title: kHomeSectionTitles[HomeSection.accounts]!,
+          palette: p,
+          action: rows.isEmpty ? null : 'إدارة',
+          actionIcon: AppIcons.caretLeft,
+        ),
+        _cards(p, rows),
+      ],
+      HomeSection.quickActions: <Widget>[_quickActions(p)],
+      HomeSection.recent: <Widget>[
+        SectionHeader(
+          title: kHomeSectionTitles[HomeSection.recent]!,
+          palette: p,
+          action: 'الكل',
+          actionIcon: AppIcons.caretLeft,
+        ),
+        _recent(context, p, recent, transactions.take(4).toList()),
+      ],
+    };
+    final List<Widget> out = <Widget>[];
+    for (final HomeSection section in layout.order) {
+      final List<Widget> part = bySection[section] ?? const <Widget>[];
+      if (part.isEmpty) continue;
+      if (out.isNotEmpty) out.add(const SizedBox(height: 18));
+      out.addAll(part);
+    }
+    return out;
   }
 
   Widget _header(VariantPalette p) {

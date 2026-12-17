@@ -46,6 +46,7 @@ import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
+import 'home_layout.dart';
 import 'home_ora.dart';
 import 'money_format.dart';
 import 'monthly_report_page.dart';
@@ -568,7 +569,11 @@ class EgyptSmsParser {
 }
 
 class DatabaseService
-    implements InboxImportStore, LockKeyValueStore, BackupMetaStore {
+    implements
+        InboxImportStore,
+        LockKeyValueStore,
+        BackupMetaStore,
+        HomeLayoutStore {
   static final DatabaseService instance = DatabaseService._init();
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
@@ -4693,6 +4698,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   int _currentIndex = 0;
   int _cardIndex = 0;
   List<Map<String, dynamic>> accounts = [];
+  /// ترتيب أقسام الرئيسية وستايلها، محفوظين في app_meta.
+  HomeLayout _homeLayout = HomeLayout.defaults;
   // الصفحة اللي على الشاشة. القايمة ما بتحمّلش الجدول كله: التصفية
   // والترتيب والحد في القاعدة.
   List<Map<String, dynamic>> transactions = [];
@@ -4857,6 +4864,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(_loadHomeLayout());
     WidgetsBinding.instance.addObserver(this);
     // القفل بيتحمّل بعد الفتح، وسؤال الإذن مابيطلعش وفوق الشاشة قفل: أول ما
     // القفل يتفك، الفرصة بتبقى موجودة.
@@ -6658,6 +6666,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         isDarkMode: widget.isDarkMode,
         isSyncing: isSyncing,
         onOpenAll: _openAllTransactions,
+        layout: _homeLayout,
         onImportSms: _importOldSmsInbox,
         onToggleTheme: widget.onToggleTheme,
         onAddAccount: _showAddCardDialog,
@@ -6951,6 +6960,20 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// شاشة «كل العمليات»: نفس البيانات، بس بحث وفلاتر وتجميع بالتاريخ وتحيل
   /// أقدم بزرار. القسم اللي في الرئيسية بيفضل معاينة آخر الحركات.
+  /// الترتيب والستايل المحفوظين. القراءة متسامحة: مفتاح غايب أو JSON قديم
+  /// بيرجع للافتراضي، فالرئيسية ما تفتحش ناقصة قسم.
+  Future<void> _loadHomeLayout() async {
+    final HomeLayout layout = await HomeLayout.load(DatabaseService.instance);
+    if (!mounted) return;
+    if (layout.isDefault && _homeLayout.isDefault) return;
+    setState(() => _homeLayout = layout);
+  }
+
+  void _applyHomeLayout(HomeLayout layout) {
+    setState(() => _homeLayout = layout);
+    unawaited(layout.save(DatabaseService.instance));
+  }
+
   /// المدخل الوحيد لرقم «تقدر تصرف النهاردة» في سطح ORA.
   ///
   /// مفيش أي حساب هنا عن قصد: الرقم بيتحسب في مكان واحد بره الشاشة (تعريف
@@ -8476,6 +8499,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// Connects Settings to the dashboard actions.
   Widget _buildSettingsTab() {
     return SettingsPage(
+      homeLayout: _homeLayout,
+      onHomeLayoutChanged: _applyHomeLayout,
       isDarkMode: widget.isDarkMode,
       userName: _userName,
       onEditUserName: _editUserName,
