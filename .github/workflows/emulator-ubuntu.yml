@@ -26,13 +26,10 @@ concurrency:
 
 jobs:
   emulator:
-    # Device evidence belongs on the commits that ship, not on every track push:
-    # a push to main or release/* runs this job, and so does a manual dispatch
-    # that is not building the test menu. A test-menu dispatch skips it, because
-    # the build is gated on the push run for the same head instead.
-    if: >-
-      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')))
-      || (github.event_name == 'workflow_dispatch' && inputs.test_menu != true)
+    # الوظيفة بتشتغل على push زي ما كانت: الفحوصات اللي بتقرر إذا كان الكود
+    # سليم لازمة على فروع الشغل كمان. اللي اتضيّق هو خطوات الجهاز جوّاها،
+    # مش الوظيفة — عشان بوابات الفروع تفضل رخيصة من غير إيميوليتور.
+    if: github.event_name != 'workflow_dispatch' || inputs.test_menu != true
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -148,7 +145,10 @@ jobs:
       # dispatch، والوظيفة نفسها بتشتغل على push بس، فكانت الخطوة مستحيلة
       # إنها تشتغل. من غيرها مفيش دليل جهاز على أي بناء اتنشر.
       - name: Emulator steps
-        if: always()
+        if: >-
+          always() && (github.event_name == 'workflow_dispatch'
+          || github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/heads/release/'))
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -183,7 +183,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Capture final emulator diagnostics
-        if: always()
+        if: >-
+          always() && (github.event_name == 'workflow_dispatch'
+          || github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/heads/release/'))
         timeout-minutes: 10
         run: |
           mkdir -p diagnostics
