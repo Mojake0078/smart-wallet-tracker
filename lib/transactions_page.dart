@@ -15,7 +15,9 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_icons.dart';
 import 'bank_directory.dart';
+import 'bank_logo.dart';
 import 'categories.dart';
+import 'fee_link.dart';
 import 'money_format.dart';
 import 'operation_label.dart';
 
@@ -614,10 +616,26 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
     final List<MapEntry<String, List<Map<String, dynamic>>>> groups =
         _grouped();
+    // رسوم التحويل: الصف اللي اتربط بتحويل بيتعرض جوه بطاقة التحويل،
+    // ومابيفضلش صف لوحده تحتيه. الربط على دليل (fee_link.dart)، واللي مش
+    // متأكدين منه بيفضل صف عادي.
+    final Map<int, int> feeLinks = linkTransferFees(_rows);
+    final Map<int, Map<String, dynamic>> feeForTransfer =
+        <int, Map<String, dynamic>>{};
+    for (final MapEntry<int, int> link in feeLinks.entries) {
+      for (final Map<String, dynamic> row in _rows) {
+        if (row['id'] == link.key) {
+          feeForTransfer[link.value] = row;
+          break;
+        }
+      }
+    }
+    final Set<int> linkedFees = feeLinks.keys.toSet();
     final List<Object> items = <Object>[];
     for (final MapEntry<String, List<Map<String, dynamic>>> group in groups) {
       items.add(group.key);
-      items.addAll(group.value);
+      items.addAll(group.value
+          .where((Map<String, dynamic> row) => !linkedFees.contains(row['id'])));
     }
 
     return ListView.builder(
@@ -631,7 +649,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
           return _dayHeader(item, groups);
         }
         final Map<String, dynamic> row = item as Map<String, dynamic>;
-        return _transactionTile(row);
+        final Map<String, dynamic>? fee = feeForTransfer[row['id']];
+        return fee == null
+            ? _transactionTile(row)
+            : _transactionTileWithFee(row, fee);
       },
     );
   }
@@ -755,6 +776,126 @@ class _TransactionsPageState extends State<TransactionsPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// تحويل إنستاباي ورسومه في بطاقة واحدة: الصفين بيتقروا حركة واحدة،
+  /// والخط بينهم هو اللي بيقول إن الرسوم تابعة للتحويل ده بالتحديد.
+  ///
+  /// المبالغ زي ما هي: -X للتحويل و-Y للرسوم، ومجموعهم هو اللي الإجمالي
+  /// فوق بيعدّه مرة واحدة لكل صف — مفيش صف بيتشال من الحساب هنا.
+  Widget _transactionTileWithFee(
+      Map<String, dynamic> transfer, Map<String, dynamic> fee) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: <Widget>[
+          _pairRow(
+            transfer,
+            key: Key('tx-pair-transfer-${transfer['id']}'),
+            title: 'إنستاباي',
+            // عنوان الصف هو اسم الخدمة، فالسطر اللي تحته بيقول الطرف التاني
+            // (إيميل أو رقم) والحساب — من غير ما يكرر «إنستاباي» تاني.
+            subtitle: <String>[
+              if ('${transfer['title'] ?? ''}'.trim().isNotEmpty &&
+                  '${transfer['title']}'.trim() != 'إنستاباي')
+                '${transfer['title']}',
+              _accountLabel(transfer['account_id'] as int?),
+            ].join(' • '),
+            instapay: true,
+          ),
+          // الخط الرأسي بين الصفين، تحت خانة العلامة بالظبط.
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 12),
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 2,
+                  height: 12,
+                  color: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ],
+            ),
+          ),
+          _pairRow(
+            fee,
+            key: Key('tx-pair-fee-${fee['id']}'),
+            title: 'رسوم التحويل',
+            subtitle:
+                '${categoryFor(fee['category']?.toString()).label} • ${_accountLabel(fee['account_id'] as int?)}',
+            instapay: false,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// صف واحد جوه البطاقة: علامة أو أيقونة، الاسم، سطر تحتيه، والمبلغ.
+  Widget _pairRow(
+    Map<String, dynamic> row, {
+    required Key key,
+    required String title,
+    required String subtitle,
+    required bool instapay,
+  }) {
+    final AppCategory cat = categoryFor(row['category']?.toString());
+    return Padding(
+      key: key,
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: instapay
+                  ? bankLogoPlateColor(105,
+                      dark: Theme.of(context).brightness == Brightness.dark)
+                  : cat.color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: instapay
+                // علامة الخدمة على الصف اللي جاي منها التحويل، زي ما البنك
+                // بياخد علامته في باقي الصفوف — مش ادعاء ارتباط بأي حد.
+                ? const BankLogo(
+                    number: 105, height: 16, fallbackLetters: 'IPN')
+                : Icon(cat.icon, color: cat.color, size: 18),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.bold, fontSize: 13)),
+                const SizedBox(height: 2),
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: AppColors.secondaryText(context), fontSize: 11)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          MoneyText(
+            '-${formatMoney(row['amount'] as num, withCurrency: false)}',
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              color: AppColors.debit(context),
+            ),
+          ),
+        ],
       ),
     );
   }
