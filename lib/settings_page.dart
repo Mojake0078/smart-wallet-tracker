@@ -14,6 +14,7 @@ import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
 import 'ora/track_registry.dart';
 import 'user_name.dart';
+import 'arabic_plural.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -610,7 +611,7 @@ class SettingsPage extends StatelessWidget {
               key: const Key('settings-unlinked-transactions'),
               leading: Icon(AppIcons.linkBreak, color: AppColors.brand(context)),
               title: const Text('معاملات من غير حساب'),
-              subtitle: Text('$unlinkedCount معاملة'),
+              subtitle: Text(arabicTransactionsCount(unlinkedCount)),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onUnlinkedTransactions,
             ),
