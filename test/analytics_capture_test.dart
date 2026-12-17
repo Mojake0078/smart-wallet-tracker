@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/analytics_range.dart';
+import 'package:smart_bank_tracker_egypt/commitments.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'shot_helper.dart';
@@ -100,6 +102,20 @@ void main() {
     await _loadFont(
         '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
         'MaterialIcons');
+  });
+
+
+  // الساعة مثبّتة على يوم توليد اللقطات: صفحة التحليلات بتختار الفترة من
+  // الساعة، وتوقع الرصيد بياخد `forecastClock` لما محدش يبعتله `now`. الاتنين
+  // كانوا بيقروا ساعة الجهاز، فاللقطات كانت بتتحرك مع كل يوم.
+  final DateTime goldenDay = DateTime(2026, 12, 16, 12);
+  setUp(() {
+    debugAnalyticsNow = goldenDay;
+    forecastClock = () => goldenDay;
+  });
+  tearDown(() {
+    debugAnalyticsNow = null;
+    forecastClock = DateTime.now;
   });
 
   testWidgets('analytics ranking, dark and light', (WidgetTester tester) async {

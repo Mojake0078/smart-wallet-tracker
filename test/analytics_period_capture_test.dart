@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/analytics_range.dart';
+import 'package:smart_bank_tracker_egypt/commitments.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:smart_bank_tracker_egypt/app_icons.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -30,6 +31,10 @@ const List<String> _mockedChannels = <String>[
 ];
 
 final DateTime _now = DateTime(2026, 12, 14, 18, 30);
+
+/// اليوم اللي اللقطات اتولّدت فيه. توقع الرصيد بيتحسب من ساعة الجهاز مش من
+/// الساعة المثبّتة، فاللقطة كانت بتتحرك مع كل يوم يعدّي.
+final DateTime _goldenDay = DateTime(2026, 12, 16, 12);
 
 void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
@@ -193,8 +198,16 @@ void main() {
         '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
   });
 
-  setUp(() => debugAnalyticsNow = _now);
-  tearDown(() => debugAnalyticsNow = null);
+  setUp(() {
+    debugAnalyticsNow = _now;
+    // ساعة تانية غير اللي فوق: توقع الرصيد بياخد `forecastClock` لما محدش
+    // يبعتله `now`، وكانت لسه ساعة الجهاز — فاللقطة كانت بتتحرك مع اليوم.
+    forecastClock = () => _goldenDay;
+  });
+  tearDown(() {
+    debugAnalyticsNow = null;
+    forecastClock = DateTime.now;
+  });
 
   testWidgets('period screenshots, dark', (WidgetTester tester) async {
     await _shootTheme(tester, 'dark');
