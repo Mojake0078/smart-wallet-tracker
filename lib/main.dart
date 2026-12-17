@@ -85,6 +85,7 @@ import 'review_queue_page.dart';
 import 'settings_page.dart';
 import 'sms_benchmark_fixtures.dart';
 import 'sms_permission.dart';
+import 'ora/simulator/sms_simulation_results.dart';
 import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
@@ -574,10 +575,13 @@ class DatabaseService
   // Per-instance handle so a test can open an isolated database without
   // touching the singleton the running app uses.
   Database? _database;
-  DatabaseService._init();
+  final bool _isSimulation;
+  DatabaseService._init({bool isSimulation = false})
+      : _isSimulation = isSimulation;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
+    if (_isSimulation) throw StateError('Simulation database is closed');
     final dbPath = await getDatabasesPath();
     _database = await _openAt(p.join(dbPath, 'smart_wallet_egypt_approved.db'));
     return _database!;
@@ -775,6 +779,16 @@ class DatabaseService
           await addKeywordWordColumn(db);
         }
       },
+      // Install the read boundary on existing databases without rewriting any
+      // rows or account balances. All ordinary ledger readers use this view.
+      onOpen: (db) => db.execute('''
+        CREATE VIEW IF NOT EXISTS real_transactions AS
+        SELECT t.* FROM transactions t
+        WHERE COALESCE(t.dedupe_key, '') NOT LIKE 'simulator|%'
+          AND NOT EXISTS (
+            SELECT 1 FROM simulator_transactions s WHERE s.transaction_id = t.id
+          )
+      '''),
   );
 
   /// أعمدة الكارت (الحد، يوم الكشف، يوم السداد) وأعمدة طريقة الفايدة على
@@ -1629,7 +1643,7 @@ class DatabaseService
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
         'SELECT (SELECT COUNT(*) FROM accounts) + '
-        '(SELECT COUNT(*) FROM transactions) AS n');
+        '(SELECT COUNT(*) FROM real_transactions) AS n');
     if (rows.isEmpty) return false;
     final Object? value = rows.first['n'];
     final int count = value is int ? value : int.tryParse('$value') ?? 0;
@@ -1869,14 +1883,14 @@ class DatabaseService
     if (value.isEmpty) return 0;
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-      'SELECT COUNT(*) AS n FROM transactions '
+      'SELECT COUNT(*) AS n FROM real_transactions '
       'WHERE account_id = ? AND account_tail IS NOT NULL',
       <Object?>[accountId],
     );
     final int linked = (rows.first['n'] as num?)?.toInt() ?? 0;
     if (linked == 0) return 0;
     final List<Map<String, Object?>> matched = await db.rawQuery(
-      'SELECT account_tail FROM transactions '
+      'SELECT account_tail FROM real_transactions '
       'WHERE account_id = ? AND account_tail IS NOT NULL',
       <Object?>[accountId],
     );
@@ -2034,7 +2048,7 @@ class DatabaseService
   Future<int> countTransactionsForAccount(int accountId) async {
     final db = await database;
     final rows = await db.rawQuery(
-      'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
+      'SELECT COUNT(*) AS c FROM real_transactions WHERE account_id = ?',
       [accountId],
     );
     return (rows.first['c'] as int?) ?? 0;
@@ -2056,7 +2070,7 @@ class DatabaseService
     final db = await database;
     return db.transaction<int>((txn) async {
       final rows = await txn.rawQuery(
-        'SELECT COUNT(*) AS c FROM transactions WHERE account_id = ?',
+        'SELECT COUNT(*) AS c FROM real_transactions WHERE account_id = ?',
         [accountId],
       );
       final count = (rows.first['c'] as int?) ?? 0;
@@ -2243,9 +2257,58 @@ class DatabaseService
         receivedAt: receivedAt, isHistoricalImport: isHistoricalImport);
   }
 
-  Future<bool> _simulateSms(String sender, String body) async {
+  /// Every simulator button runs against its own empty in-memory SQLite DB.
+  /// It never opens or reads the real DB, even when an account has an identical
+  /// sender and tail. Only the same parser and schema are shared.
+  static Future<({
+    int saved,
+    int rejected,
+    int duplicates,
+    List<Map<String, Object?>> rows,
+  })> runSmsSimulation(Iterable<({String sender, String body})> messages) async {
     if (!kShowTestMenu) throw StateError('SMS simulation is disabled');
-    return await _storeSms(sender, body, simulator: true) == InboxImportOutcome.saved;
+    final DatabaseService sandbox = DatabaseService._init(isSimulation: true);
+    final Database scratch = await _openAt(inMemoryDatabasePath, singleInstance: false);
+    sandbox._database = scratch;
+    try {
+      for (final account in benchmarkAccountSuffixes.entries) {
+        await sandbox.addAccount(
+          bankName: account.key,
+          accountType: switch (account.key) {
+            'CIB' => 'credit_card',
+            'NBE' => 'debit_card',
+            'VF-Cash' => 'wallet',
+            _ => 'bank_account',
+          },
+          last4: account.value,
+          initialBalance: 100000,
+        );
+      }
+      int saved = 0;
+      int rejected = 0;
+      int duplicates = 0;
+      for (final message in messages) {
+        switch (await sandbox._storeSms(message.sender, message.body)) {
+          case InboxImportOutcome.saved:
+            saved++;
+          case InboxImportOutcome.duplicate:
+            duplicates++;
+          case InboxImportOutcome.rejected:
+            rejected++;
+        }
+      }
+      final rows = await scratch.query('transactions',
+          orderBy: 'COALESCE(received_at, created_at) DESC, id DESC');
+      return (
+        saved: saved,
+        rejected: rejected,
+        duplicates: duplicates,
+        rows: List<Map<String, Object?>>.unmodifiable(rows),
+      );
+    } finally {
+      sandbox._database = null;
+      await scratch.close();
+    }
   }
 
   /// بيسجّل شحن المحفظة كحركة واحدة بين حسابين، أو بيرجّع null لو الحسابين
@@ -2306,17 +2369,25 @@ class DatabaseService
       'received_at': eventTime.toIso8601String(),
       'created_at': now,
     };
-    await txn.insert('transactions', <String, Object?>{
+    final int sourceId = await txn.insert('transactions', <String, Object?>{
       ...row,
       'account_id': source['id'],
       'dedupe_key': dedupeKey,
     }, conflictAlgorithm: ConflictAlgorithm.abort);
-    await txn.insert('transactions', <String, Object?>{
+    final int walletId = await txn.insert('transactions', <String, Object?>{
       ...row,
       'account_id': wallet['id'],
       // المفتاح التاني بيقفل التكرار برضه: الرسالة الواحدة ما بتتسجلش مرتين.
       'dedupe_key': '$dedupeKey|wallet',
     }, conflictAlgorithm: ConflictAlgorithm.abort);
+    if (dedupeKey.startsWith('simulator|')) {
+      for (final int id in [sourceId, walletId]) {
+        await txn.insert('simulator_transactions', <String, Object?>{
+          'transaction_id': id,
+          'ever_linked': 1,
+        });
+      }
+    }
 
     if (!historical) {
       await txn.update('accounts',
@@ -2349,8 +2420,8 @@ class DatabaseService
     String rawSms, {
     DateTime? receivedAt,
     bool? isHistoricalImport,
-    bool simulator = false,
   }) async {
+    final bool simulator = _isSimulation;
     final bool historical = isHistoricalImport ?? false;
     final db = await database;
     return db.transaction((txn) async {
@@ -2411,13 +2482,11 @@ class DatabaseService
           '${eventTime.millisecondsSinceEpoch ~/ 60000}';
       final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
       final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
-      final sourceFilter = simulator ? 'IN' : 'NOT IN';
       final existing = await txn.query(
-        'transactions',
+        simulator ? 'transactions' : 'real_transactions',
         columns: ['id'],
         where: 'dedupe_key = ? OR '
-            '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
-            'AND id $sourceFilter (SELECT transaction_id FROM simulator_transactions))',
+            '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?)',
         whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
@@ -2426,7 +2495,7 @@ class DatabaseService
         // Legacy rows have no sender identity. Only suppress a matching body
         // when its preserved creation time is near this SMS.
         final legacy = await txn.query(
-          'transactions',
+          'real_transactions',
           columns: ['id'],
           where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
           whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
@@ -2579,7 +2648,7 @@ class DatabaseService
   /// في «معاملات من غير حساب».
   Future<AccountSyncPreview> _planAccountSync(Transaction db) async {
     final accounts = await accountsWithTails(db, orderBy: 'id');
-    final rows = await db.query('transactions',
+    final rows = await db.query('real_transactions',
         columns: [
           'id',
           'account_id',
@@ -2738,7 +2807,7 @@ class DatabaseService
     final accounts = (await db.query('accounts', orderBy: 'id'))
         .where((a) => ids.contains(a['id']))
         .toList();
-    final rows = (await db.query('transactions', orderBy: 'id'))
+    final rows = (await db.query('real_transactions', orderBy: 'id'))
         .where((row) => ids.contains(row['account_id']))
         .toList();
     return jsonEncode([accounts, rows]);
@@ -2774,7 +2843,7 @@ class DatabaseService
   Future<UnlinkedSnapshot> loadUnlinkedTransactions() async {
     final db = await database;
     return db.transaction((txn) async => UnlinkedSnapshot(
-        await txn.query('transactions',
+        await txn.query('real_transactions',
             where: 'account_id IS NULL',
             orderBy: 'COALESCE(received_at, created_at) DESC, id DESC'),
         await txn.query('accounts',
@@ -2783,7 +2852,8 @@ class DatabaseService
 
   Future<TransactionRow?> _manualAssignmentRow(
       Transaction txn, String table, int id) async {
-    final rows = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+    final rows = await txn.query(table == 'transactions' ? 'real_transactions' : table,
+        where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : rows.single;
   }
 
@@ -2935,7 +3005,7 @@ class DatabaseService
         '${from.month.toString().padLeft(2, '0')}-'
         '${from.day.toString().padLeft(2, '0')}';
     return db.query(
-      'transactions',
+      'real_transactions',
       where: "strftime('%Y-%m-%d', COALESCE(received_at, created_at)) >= ?",
       whereArgs: <Object?>[day],
       orderBy: 'COALESCE(received_at, created_at) DESC, id DESC',
@@ -2947,7 +3017,7 @@ class DatabaseService
     // Historical imports may arrive after newer messages; show event chronology,
     // not insertion order. Legacy rows fall back to their preserved created_at.
     return await db.query(
-      'transactions',
+      'real_transactions',
       orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
     );
   }
@@ -3005,7 +3075,7 @@ class DatabaseService
         accountId: accountId,
         unlinkedOnly: unlinkedOnly);
     return db.rawQuery(
-      'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
+      'SELECT * FROM real_transactions $where ORDER BY ${_txOrder(sort)} '
       'LIMIT ? OFFSET ?',
       <Object?>[...args, limit, offset],
     );
@@ -3025,7 +3095,7 @@ class DatabaseService
         accountId: accountId,
         unlinkedOnly: unlinkedOnly);
     final List<Map<String, Object?>> rows =
-        await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
+        await db.rawQuery('SELECT COUNT(*) AS c FROM real_transactions $where', args);
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -3119,7 +3189,7 @@ class DatabaseService
       accountId: accountId,
     );
     return db.rawQuery(
-      'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
+      'SELECT * FROM real_transactions $where ORDER BY ${_txOrder(sort)} '
       'LIMIT ? OFFSET ?',
       <Object?>[...args, limit, offset],
     );
@@ -3144,7 +3214,7 @@ class DatabaseService
       accountId: accountId,
     );
     final List<Map<String, Object?>> rows =
-        await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
+        await db.rawQuery('SELECT COUNT(*) AS c FROM real_transactions $where', args);
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -3173,7 +3243,7 @@ class DatabaseService
         "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS debit, "
         "COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS credit, "
         "COALESCE(SUM(CASE WHEN type = 'transfer' THEN amount ELSE 0 END), 0) AS transfer "
-        "FROM transactions $where",
+        "FROM real_transactions $where",
         args);
     final Map<String, Object?> row = rows.first;
     return <String, double>{
@@ -3192,7 +3262,7 @@ class DatabaseService
     final List<Map<String, Object?>> rows = await db.rawQuery(
         "SELECT COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS income, "
         "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS expense "
-        "FROM transactions WHERE account_id IS NOT NULL");
+        "FROM real_transactions WHERE account_id IS NOT NULL");
     final Map<String, Object?> row = rows.first;
     return <String, double>{
       'income': (row['income'] as num?)?.toDouble() ?? 0,
@@ -3205,7 +3275,7 @@ class DatabaseService
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
         "SELECT DISTINCT strftime('%Y-%m', COALESCE(received_at, created_at)) AS m "
-        "FROM transactions WHERE m IS NOT NULL AND m >= '2000-01' ORDER BY m DESC");
+        "FROM real_transactions WHERE m IS NOT NULL AND m >= '2000-01' ORDER BY m DESC");
     final List<DateTime> out = <DateTime>[];
     for (final Map<String, Object?> row in rows) {
       final List<String> parts = (row['m'] ?? '').toString().split('-');
@@ -3222,7 +3292,7 @@ class DatabaseService
   Future<int> unlinkedTransactionsCount() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        'SELECT COUNT(*) AS c FROM transactions WHERE account_id IS NULL');
+        'SELECT COUNT(*) AS c FROM real_transactions WHERE account_id IS NULL');
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -3263,7 +3333,7 @@ class DatabaseService
   /// ما يتنفّذ، فالمستخدم بيشوف العدد الأول، والتشغيل التاني بيلاقي صفر تغيير.
   Future<ReparsePlan> planReparseAll() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.query('transactions',
+    final List<Map<String, Object?>> rows = await db.query('real_transactions',
         orderBy: 'id');
     final Map<String, String> rules = <String, String>{};
     for (final Map<String, Object?> rule in await db.query('merchant_rules',
@@ -3339,7 +3409,8 @@ class DatabaseService
       'SELECT t.id, t.source_sender, t.raw_sms, t.received_at, t.created_at, '
       't.title, t.type, t.amount, t.category, t.account_tail, t.counterparty, '
       't.reference, t.category_rule, '
-      'CASE WHEN s.transaction_id IS NULL THEN 0 ELSE 1 END AS simulated '
+      "CASE WHEN s.transaction_id IS NOT NULL OR t.dedupe_key LIKE 'simulator|%' "
+      'THEN 1 ELSE 0 END AS simulated '
       'FROM transactions t '
       'LEFT JOIN simulator_transactions s ON s.transaction_id = t.id '
       'ORDER BY t.id',
@@ -3663,7 +3734,7 @@ class DatabaseService
           where: 'id = ?', whereArgs: <Object?>[subscriptionId], limit: 1);
       if (rows.isEmpty) return 0;
       final Map<String, dynamic> current = Map<String, dynamic>.from(rows.first);
-      final List<Map<String, Object?>> charges = await txn.query('transactions',
+      final List<Map<String, Object?>> charges = await txn.query('real_transactions',
           columns: <String>['id', 'title', 'type', 'amount', 'received_at', 'raw_sms'],
           where: 'type = ?',
           whereArgs: <Object?>['debit'],
@@ -3703,7 +3774,7 @@ class DatabaseService
       SELECT c.id, c.subscription_id, c.transaction_id, c.amount,
              c.expected_amount, c.status, c.charged_at, t.title AS title
       FROM subscription_charges c
-      JOIN transactions t ON t.id = c.transaction_id
+      JOIN real_transactions t ON t.id = c.transaction_id
       ORDER BY c.charged_at DESC, c.id DESC
     ''');
     final Map<int, Map<String, dynamic>> out = <int, Map<String, dynamic>>{};
@@ -3725,12 +3796,11 @@ class DatabaseService
       final int subscriptionId = (rows.first['subscription_id'] as num).toInt();
       await txn.delete('subscription_charges',
           where: 'id = ?', whereArgs: <Object?>[chargeId]);
-      final List<Map<String, Object?>> rest = await txn.query('subscription_charges',
-          columns: <String>['charged_at'],
-          where: 'subscription_id = ?',
-          whereArgs: <Object?>[subscriptionId],
-          orderBy: 'charged_at DESC',
-          limit: 1);
+      final List<Map<String, Object?>> rest = await txn.rawQuery(
+          'SELECT c.charged_at FROM subscription_charges c '
+          'JOIN real_transactions t ON t.id = c.transaction_id '
+          'WHERE c.subscription_id = ? ORDER BY c.charged_at DESC LIMIT 1',
+          <Object?>[subscriptionId]);
       if (rest.isEmpty) return;
       final DateTime? last = DateTime.tryParse('${rest.first['charged_at'] ?? ''}');
       if (last == null) return;
@@ -4096,9 +4166,11 @@ class DatabaseService
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
       'SELECT t.id, t.title, t.type, t.amount, t.account_id, '
-      'a.bank_name, a.last4 FROM simulator_transactions p '
-      'JOIN transactions t ON p.transaction_id = t.id '
-      'LEFT JOIN accounts a ON a.id = t.account_id ORDER BY t.id',
+      'a.bank_name, a.last4 FROM transactions t '
+      'LEFT JOIN simulator_transactions p ON p.transaction_id = t.id '
+      'LEFT JOIN accounts a ON a.id = t.account_id '
+      "WHERE p.transaction_id IS NOT NULL OR t.dedupe_key LIKE 'simulator|%' "
+      'ORDER BY t.id',
     );
     final List<Map<String, Object?>> accounts =
         await db.rawQuery('SELECT * FROM accounts ORDER BY id');
@@ -4143,8 +4215,7 @@ class DatabaseService
   /// عدد الصفوف الحقيقية (اللي مش من المحاكاة) على حساب.
   static Future<int> _realTransactionsOn(DatabaseExecutor db, int accountId) async {
     final List<Map<String, Object?>> real = await db.rawQuery(
-      'SELECT COUNT(*) AS n FROM transactions t WHERE t.account_id = ? '
-      'AND t.id NOT IN (SELECT transaction_id FROM simulator_transactions)',
+      'SELECT COUNT(*) AS n FROM real_transactions t WHERE t.account_id = ?',
       <Object?>[accountId],
     );
     return (real.first['n'] as num?)?.toInt() ?? 0;
@@ -4244,37 +4315,16 @@ class DatabaseService
       throw StateError('Mandatory 1000-message benchmark is debug-only');
     }
     final stopwatch = Stopwatch()..start();
-    const int targetCount = benchmarkMessageCount;
-    int parsedValid = 0;
-    int filteredOut = 0;
-    int savedNew = 0;
-    int duplicatesIgnored = 0;
-
-    for (int i = 1; i <= targetCount; i++) {
-      final (:sender, body: sms) = benchmarkSmsAt(i);
-
-      final parsed = EgyptSmsParser.parse(sender, sms);
-      if (parsed == null) {
-        filteredOut++;
-        continue;
-      }
-      parsedValid++;
-
-      final wasSaved = await _simulateSms(sender, sms);
-      if (wasSaved) {
-        savedNew++;
-      } else {
-        duplicatesIgnored++;
-      }
-    }
-
+    final result = await runSmsSimulation([
+      for (int i = 1; i <= benchmarkMessageCount; i++) benchmarkSmsAt(i),
+    ]);
     stopwatch.stop();
     return {
-      'total_tested': targetCount,
-      'parsed_valid': parsedValid,
-      'filtered_out': filteredOut,
-      'saved_new': savedNew,
-      'duplicates_ignored': duplicatesIgnored,
+      'total_tested': benchmarkMessageCount,
+      'parsed_valid': result.saved + result.duplicates,
+      'filtered_out': result.rejected,
+      'saved_new': result.saved,
+      'duplicates_ignored': result.duplicates,
       'elapsed_ms': stopwatch.elapsedMilliseconds,
     };
   }
@@ -4312,7 +4362,7 @@ class DatabaseService
   Future<void> _writeTransactionFieldsIn(
       Transaction txn, int transactionId, Map<String, Object?> values) async {
     final List<Map<String, Object?>> rows = await txn.query(
-      'transactions',
+      'real_transactions',
       columns: <String>[
         'account_id',
         'type',
@@ -5857,18 +5907,18 @@ class _DashboardScreenState extends State<DashboardScreen>
     setState(() => isRunning1000Test = true);
     try {
       final report = await DatabaseService.instance.runMandatory1000SmsBenchmark();
-      await _refreshData();
       if (mounted) {
         showDialog(
           context: context,
           builder: (context) => Directionality(
             textDirection: TextDirection.rtl,
             child: AlertDialog(
-              title: const Text('تقرير الاختبار الإلزامي (1000 رسالة)'),
+              title: const Text('تقرير المحاكاة (١٠٠٠ رسالة)'),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const Text('المعاملات دي اختبار فقط. حساباتك الحقيقية ما اتغيّرتش.'),
                   Text('إجمالي الرسائل المختبرة: ${report['total_tested']} رسالة'),
                   Text('رسائل صالحة ومحللة: ${report['parsed_valid']}'),
                   Text('رسائل مستبعدة (OTP / مرفوضة): ${report['filtered_out']}'),
@@ -6220,6 +6270,21 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  Future<void> _showSmsSimulationResults(
+      BuildContext sheet, Iterable<({String sender, String body})> messages) async {
+    final result = await DatabaseService.runSmsSimulation(messages);
+    if (!sheet.mounted || !mounted) return;
+    Navigator.of(sheet).pop();
+    await showDialog<void>(
+      context: context,
+      builder: (_) => SmsSimulationResults(
+        rows: result.rows,
+        saved: result.saved,
+        rejected: result.rejected,
+      ),
+    );
+  }
+
   void _showSmsSimulatorModal() {
     // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kShowTestMenu، والده حزام
     // تاني لو حد نادى الدالة من مكان تاني.
@@ -6254,50 +6319,10 @@ class _DashboardScreenState extends State<DashboardScreen>
                           backgroundColor: const Color(0xFF10B981),
                           foregroundColor: Colors.white,
                         ),
-                        onPressed: () async {
-                          // حسابات تجريبية للتطوير بس: ممنوعة تماماً في release.
-                          if (kDebugMode && accounts.isEmpty) {
-                            await DatabaseService.instance.addAccount(
-                              bankName: 'البنك التجاري الدولي - CIB',
-                              accountType: 'credit_card',
-                              last4: '6520',
-                              initialBalance: 47700.00,
-                            );
-                            await DatabaseService.instance.addAccount(
-                              bankName: 'البنك الأهلي المصري - NBE',
-                              accountType: 'debit_card',
-                              last4: benchmarkAccountSuffixes['NBE']!,
-                              initialBalance: 28450.00,
-                            );
-                            await DatabaseService.instance.addAccount(
-                              bankName: 'بنك مصر - Banque Misr',
-                              accountType: 'bank_account',
-                              last4: '3091',
-                              initialBalance: 14200.00,
-                            );
-                            await DatabaseService.instance.addAccount(
-                              bankName: 'فودافون كاش - VF-Cash',
-                              accountType: 'wallet',
-                              last4: '5678',
-                              initialBalance: 1499.00,
-                            );
-                          }
-                          int count = 0;
-                          for (var item in allTestMessages) {
-                            bool ok = await DatabaseService.instance._simulateSms(
-                              item['sender']!,
-                              item['sms']!,
-                            );
-                            if (ok) count++;
-                          }
-                          await _refreshData();
-                          if (mounted) {
-                            Navigator.pop(context);
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text('تم تنفيذ $count معاملة صالحة وتجاهل المرفوضة و OTP!')),
-                            );
-                          }
-                        },
+                        onPressed: () => _showSmsSimulationResults(context, [
+                          for (final item in allTestMessages)
+                            (sender: item['sender']!, body: item['sms']!),
+                        ]),
                         icon: const Icon(Icons.play_arrow),
                         label: const Text('تشغيل الكل دفعة واحدة'),
                       ),
@@ -6326,23 +6351,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontSize: 11)),
                           trailing: const Icon(Icons.send, color: Color(0xFF10B981), size: 20),
-                          onTap: () async {
-                            bool saved = await DatabaseService.instance._simulateSms(
-                              item['sender']!,
-                              item['sms']!,
-                            );
-                            await _refreshData();
-                            if (mounted) {
-                              Navigator.pop(context);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(saved
-                                      ? 'تم تسجيل العملية وتحديث الرصيد بنجاح!'
-                                      : 'تم تجاهل الرسالة (مرفوضة أو OTP أو مكررة).'),
-                                ),
-                              );
-                            }
-                          },
+                          onTap: () => _showSmsSimulationResults(context, [
+                            (sender: item['sender']!, body: item['sms']!),
+                          ]),
                         ),
                       );
                     },
