@@ -1,5 +1,6 @@
 // لقطات شاشة مسار الميزانيات، بتتولد من الرندر نفسه (مش صور مرسومة بإيد)
-// وبتتسلّم مع اليد: الصور في test/ora/shots، ومش جزء من الـsuite المرجعي.
+// وبتتسلّم مع اليد: الصور في test/failures/ora-shots (مستثناة من git)، ومش
+// جزء من الـsuite المرجعي.
 import 'dart:io';
 
 import 'dart:typed_data';
@@ -82,14 +83,17 @@ Future<void> settle(WidgetTester tester, {int rounds = 16}) async {
 }
 
 Future<void> shot(WidgetTester tester, String name) async {
-  final Directory dir = Directory('test/ora/shots')..createSync(recursive: true);
+  // نفس مسار مخرجات اللقطات الفاشلة، وهو مستثنى من git: اللقطات دليل
+  // بيتسلّم مع اليد، مش ملف بيتكومّت.
+  final Directory dir = Directory('../failures/ora-shots')
+    ..createSync(recursive: true);
   expect(dir.existsSync(), isTrue);
   final bool previous = autoUpdateGoldenFiles;
   autoUpdateGoldenFiles = true;
   try {
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('shots/$name.png'),
+      matchesGoldenFile('../failures/ora-shots/$name.png'),
     );
   } finally {
     autoUpdateGoldenFiles = previous;
