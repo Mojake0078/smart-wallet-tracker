@@ -87,6 +87,9 @@ say "- $(shot 2 home-after-onboarding)"
 grep -m12 . "$UI/home1.txt" | sed 's/^/    /' >> "$OUT/index.md"
 
 # ---- the walk, recorded
+dismiss_anr || true
+ensure_app
+say "- foreground before recording: $(foreground)"
 adb shell screenrecord --time-limit 240 --bit-rate 6000000 --size 720x1560 /sdcard/walk.mp4 > "$LOGS/screenrecord.log" 2>&1 &
 REC=$!
 sleep 3
@@ -114,7 +117,7 @@ say "- opening the first row on the home screen: $FIRST_ROW"
 x=$(echo "$FIRST_ROW" | awk -F'@' '{print $2}' | cut -d, -f1)
 y=$(echo "$FIRST_ROW" | awk -F'@' '{print $2}' | cut -d, -f2)
 if [ -n "${x:-}" ] && [ -n "${y:-}" ]; then
-  tap_xy "$x" "$y"; sleep 4
+  tap_xy "$x" "$y"; sleep 4; dismiss_anr || true
   say "- $(shot $step card-detail)"; step=$((step+1))
   adb shell input swipe 540 1800 540 900 400 > /dev/null 2>&1; sleep 3
   say "- $(shot $step sheet-scrolled)"; step=$((step+1))
