@@ -328,8 +328,11 @@ class EgyptSmsParser {
     // number (01098765432) were read as a card suffix, which then blocked the
     // wallet match and left the transaction attached to no account.
     //
-    // A message that masks the account is decided by the mask alone: the digits
-    // after the LAST mask run, and only when there are exactly four of them.
+    // A message that masks the account is decided by the mask alone: the tail
+    // is the last four characters of the masked number itself, with the mask
+    // kept as X — «878XXX86XXX07» is «XX07». The digits after the mask alone
+    // were not enough: two visible digits there gave no tail at all, and a real
+    // CIB remittance was saved with no account.
     // The prefixes below are loose on purpose (they read «من» and «على» plus up
     // to twelve non-digits), so on «من حسابك 1234XXXXXXX3091» they returned the
     // leading 1234 while the account's real tail is 3091 — the transaction then
