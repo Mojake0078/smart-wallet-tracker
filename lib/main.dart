@@ -85,6 +85,7 @@ import 'settings_page.dart';
 import 'sms_benchmark_fixtures.dart';
 import 'sms_permission.dart';
 import 'simulated_transactions_page.dart';
+import 'ora/statement/statement_entry.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
 import 'transactions_page.dart';
@@ -9860,81 +9861,87 @@ class _DashboardScreenState extends State<DashboardScreen>
             final String name = acc['bank_name'].toString();
             final String display = bankDisplayName(name);
             final String last4 = acc['last4'].toString();
-            return Container(
-              key: Key('account-row-${acc['id']}'),
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
-                children: [
-                  _bankLogoTile(name),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(display,
+            // الضغط على صف الحساب بيفتح كشف حسابه (البند 62). زراير التعديل
+            // والحذف جوّه بيفضلوا بيدوسوا عليهم لوحدهم.
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openAccountStatement(context, acc),
+              child: Container(
+                key: Key('account-row-${acc['id']}'),
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  children: [
+                    _bankLogoTile(name),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(display,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 14)),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${_accountKindLabel(acc['account_type'])} •••• $last4',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 14)),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${_accountKindLabel(acc['account_type'])} •••• $last4',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: AppColors.secondaryText(context),
-                              fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      MoneyText(
-                        formatMoney(acc['balance'] as num),
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            key: Key('account-edit-${acc['id']}'),
-                            tooltip: 'تعديل الحساب',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints.tightFor(
-                                width: 30, height: 30),
-                            icon: Icon(Icons.edit_outlined,
-                                size: 18,
-                                color: AppColors.secondaryText(context)),
-                            onPressed: () => _showEditAccountDialog(acc),
-                          ),
-                          IconButton(
-                            key: Key('account-delete-${acc['id']}'),
-                            tooltip: 'حذف الحساب',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints.tightFor(
-                                width: 30, height: 30),
-                            icon: Icon(Icons.delete_outline,
-                                size: 18, color: AppColors.debit(context)),
-                            onPressed: () => _confirmDeleteAccount(acc),
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11),
                           ),
                         ],
                       ),
-                    ],
-                  ),
-                ],
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        MoneyText(
+                          formatMoney(acc['balance'] as num),
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              key: Key('account-edit-${acc['id']}'),
+                              tooltip: 'تعديل الحساب',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 30, height: 30),
+                              icon: Icon(Icons.edit_outlined,
+                                  size: 18,
+                                  color: AppColors.secondaryText(context)),
+                              onPressed: () => _showEditAccountDialog(acc),
+                            ),
+                            IconButton(
+                              key: Key('account-delete-${acc['id']}'),
+                              tooltip: 'حذف الحساب',
+                              padding: EdgeInsets.zero,
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints.tightFor(
+                                  width: 30, height: 30),
+                              icon: Icon(Icons.delete_outline,
+                                  size: 18, color: AppColors.debit(context)),
+                              onPressed: () => _confirmDeleteAccount(acc),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             );
           }),
@@ -10321,6 +10328,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                   child: GestureDetector(
                     key: const Key('home-card-front'),
                     behavior: HitTestBehavior.opaque,
+                    // الضغط بيفتح كشف حساب الكارت (البند 62)، والضغط المطوّل
+                    // بيفضل على الحذف زي ما التلميح اللي تحت بيقول.
+                    onTap: () => openAccountStatement(context, card),
                     onLongPress: () => _confirmDeleteAccount(card),
                     child: _buildCardSurface(card, _cardThemeFor(card)),
                   ),
