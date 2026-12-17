@@ -33,10 +33,11 @@ void main() {
     const MonthlyReport report = MonthlyReport(
       year: 2026,
       month: 12,
-      income: 12000,
+      // مبلغ كبير عشان نجرّب أوسع رقم ممكن في العمود.
+      income: 1234567.89,
       expense: 2780.50,
       refund: 120,
-      net: 9339.50,
+      net: 1231907.39,
       transactionCount: 8,
       top: <MonthlyReportLine>[
         // أطول اسم تاجر في البيانات + أكبر مبلغ: الحالة اللي بتكسر السطر.

@@ -344,23 +344,26 @@ class MonthlyReportCard extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                fontSize: big ? 14 : 13,
-                color: AppColors.secondaryText(context))),
-        const SizedBox(width: 8),
+        // الاسم هو اللي بيتقصّر لو المساحة ضاقت. المبلغ ما يتقصّش أبداً:
+        // رقم مقطوع في تقرير بيتشارك أسوأ من اسم مقطوع.
         Flexible(
-          child: Text(
-            reportMoney(value, arabic: arabic),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              fontFamily: kMoneyFontFamily,
-              fontSize: big ? 22 : 15,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: big ? 14 : 13,
+                  color: AppColors.secondaryText(context))),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          reportMoney(value, arabic: arabic),
+          softWrap: false,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontFamily: kMoneyFontFamily,
+            fontSize: big ? 22 : 15,
+            fontWeight: FontWeight.w700,
+            color: color,
           ),
         ),
       ],
