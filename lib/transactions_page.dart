@@ -18,6 +18,7 @@ import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'categories.dart';
 import 'fee_link.dart';
+import 'luxury_badge.dart';
 import 'money_format.dart';
 import 'operation_label.dart';
 
@@ -95,6 +96,7 @@ class TransactionsPage extends StatefulWidget {
     required this.months,
     required this.accounts,
     required this.onOpen,
+    this.isLuxury,
   });
 
   final Future<List<Map<String, dynamic>>> Function(
@@ -104,6 +106,10 @@ class TransactionsPage extends StatefulWidget {
   final Future<List<DateTime>> Function() months;
   final List<Map<String, dynamic>> accounts;
   final void Function(Map<String, dynamic> transaction) onOpen;
+
+  /// «الحركة دي فئة فخمة؟» من صاحب بيانات الميزانيات. null يعني مفيش
+  /// بيانات، والشارة مابتظهرش خالص.
+  final LuxuryLookup? isLuxury;
 
   @override
   State<TransactionsPage> createState() => _TransactionsPageState();
@@ -468,11 +474,21 @@ class _TransactionsPageState extends State<TransactionsPage> {
               : AppColors.secondaryText(context),
         ),
       ),
+      // على ٣٢٠ «مصروفات» كانت بتتقسم سطرين جوه الزرار. FittedBox بيصغّر
+      // النص شوية بدل ما يكسر الكلمة، والكلمة تفضل مقروءة على أضيق عرض.
       segments: const <ButtonSegment<String>>[
-        ButtonSegment<String>(value: 'all', label: Text('الكل')),
-        ButtonSegment<String>(value: 'debit', label: Text('مصروفات')),
-        ButtonSegment<String>(value: 'credit', label: Text('دخل')),
-        ButtonSegment<String>(value: 'transfer', label: Text('تحويلات')),
+        ButtonSegment<String>(
+            value: 'all',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('الكل'))),
+        ButtonSegment<String>(
+            value: 'debit',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('مصروفات'))),
+        ButtonSegment<String>(
+            value: 'credit',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('دخل'))),
+        ButtonSegment<String>(
+            value: 'transfer',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('تحويلات'))),
       ],
       selected: <String>{_filter.type},
       onSelectionChanged: (Set<String> selection) => _applyFilter(
@@ -731,8 +747,14 @@ class _TransactionsPageState extends State<TransactionsPage> {
     required bool isIncome,
     required Widget child,
   }) {
-    final Color line = Theme.of(context).colorScheme.outlineVariant;
-    final Color dot = isIncome ? AppColors.credit(context) : line;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color line = scheme.outlineVariant;
+    // الخط نفسه زخرفة، لكن النقطة هي اللي بتقول «فيه حركة هنا»، فبنديها
+    // تباين أوضح: نفس لون الخط ممزوج شوية بنص الشاشة (في الكحلي ده بيرفع
+    // النقطة من 1.59:1 لـ3.2:1 على الكارت).
+    final Color ring = isIncome
+        ? AppColors.credit(context)
+        : Color.alphaBlend(scheme.onSurface.withOpacity(0.30), line);
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -754,7 +776,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   height: 11,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: dot, width: 2),
+                    border: Border.all(color: ring, width: 2),
                   ),
                 ),
                 Expanded(
@@ -773,6 +795,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
       ),
     );
   }
+
+  /// الاسم لاتيني بحت (مفيش حرف عربي)؟
+  static bool _isLatin(String text) =>
+      text.isNotEmpty && !RegExp(r'[\u0600-\u06FF]').hasMatch(text);
 
   Widget _transactionTile(
     Map<String, dynamic> row, {
@@ -804,14 +830,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ),
         child: Row(
           children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: cat.color.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(cat.icon, color: cat.color, size: 20),
-            ),
+            _iconWithLuxuryBadge(row, cat),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -821,6 +840,13 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    // اسم لاتيني بحت جوه سطر RTL بيتقص من أول الاسم
+                    // («...CARREFOUR»). بنخلي اتجاهه LTR وبنسنده على اليمين،
+                    // فالنقط تيجي في آخر الاسم زي أي اسم تاني.
+                    textDirection: _isLatin(title)
+                        ? TextDirection.ltr
+                        : TextDirection.rtl,
+                    textAlign: TextAlign.start,
                     style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 14),
                   ),
@@ -850,6 +876,35 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ),
       ),
       ),
+    );
+  }
+
+  /// أيقونة الفئة، وفوق ركنها شارة «فخم» لو الحركة متعلمة كده.
+  ///
+  /// الشارة جوه الـStack بنفس مقاس الأيقونة، فمابتاخدش مساحة ومابتحركش
+  /// اسم المتجر ولا المبلغ — الشرط اللي الطلب بيتكلم عنه. ولو `isLuxury`
+  /// مش موجودة أو رجّعت false، الشجرة بترجع الأيقونة لوحدها بالحرف.
+  Widget _iconWithLuxuryBadge(Map<String, dynamic> row, AppCategory cat) {
+    final Widget icon = Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cat.color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(cat.icon, color: cat.color, size: 20),
+    );
+    final bool luxury = widget.isLuxury?.call(row) ?? false;
+    if (!luxury) return icon;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        icon,
+        PositionedDirectional(
+          top: -3,
+          start: -3,
+          child: const LuxuryBadge(),
+        ),
+      ],
     );
   }
 
