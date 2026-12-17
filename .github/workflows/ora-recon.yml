@@ -36,6 +36,9 @@ jobs:
       - name: Download the ORA bundle
         run: bash .github/scripts/ora-download.sh
 
+      - name: ffmpeg for frame analysis
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
       - name: Emulator recon
         uses: reactivecircus/android-emulator-runner@v2
         with:
