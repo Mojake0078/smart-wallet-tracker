@@ -28,7 +28,7 @@ import io.flutter.plugin.common.MethodChannel
  *   1. `android/app/src/main/AndroidManifest.xml`:
  *        <uses-permission android:name="android.permission.RECORD_AUDIO"/>
  *   2. `MainActivity.configureFlutterEngine` بعد باقي القنوات:
- *        OraIngestBVoice.attach(flutterEngine)
+ *        OraIngestBVoice.attach(flutterEngine, this)
  *
  * الاتنين سطر واحد لكل واحد، ومفيش أي تعديل على كود موجود غيرهم.
  */
@@ -39,11 +39,19 @@ object OraIngestBVoice {
     private var pending: MethodChannel.Result? = null
     private var recognizer: SpeechRecognizer? = null
 
-    fun attach(engine: FlutterEngine) {
+    fun attach(engine: FlutterEngine, context: Context) {
+        // الـContext بييجي من الـActivity اللي بتنادي attach. مش بنقراه من
+        // الـengine: `applicationContext` على FlutterEngine مش موجودة في
+        // النسخة اللي بنتبني عليها، والبناء فشل عليها.
+        val appContext = context.applicationContext ?: context
         MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "recognize" -> recognize(engine.applicationContext, call.argument<String>("locale"), result)
+                    "recognize" -> recognize(
+                        appContext,
+                        call.argument<String>("locale"),
+                        result,
+                    )
                     else -> result.notImplemented()
                 }
             }
