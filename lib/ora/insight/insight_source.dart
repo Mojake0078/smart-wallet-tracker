@@ -13,6 +13,7 @@ import '../../instalments.dart';
 import '../../main.dart' show DatabaseService;
 import '../../review_queue.dart';
 import 'insight_day_close.dart';
+import 'insight_pending.dart';
 import 'insight_snapshot.dart';
 
 /// مفتاح الأيام المقفولة في `app_meta`. جدول مفتاح/قيمة موجود من الأول،
@@ -73,6 +74,57 @@ Future<InsightSnapshot> loadInsightSnapshot({DateTime? now}) async {
     subscriptionCount: subscriptions.length,
     instalmentPlanCount: plans.length,
     pendingMessages: pending,
+  );
+}
+
+/// حكم على مصدر رسالة واصلة، من دوال تحميل بتتوصّل من برّه.
+///
+/// ده اللي التطبيق بينادي عليه وقت الاستيراد قبل ما يسجّل العملية: لو الحكم
+/// `isPending`، الرسالة بتروح لقايمة المراجعة بسببها بدل ما تتسجل.
+Future<InsightSourceVerdict> classifyIncomingSmsWith({
+  required String sender,
+  required String body,
+  required Future<List<InsightAccount>> Function() accounts,
+  required Future<List<Map<String, dynamic>>> Function() transactions,
+}) async {
+  final List<Object?> loaded = await Future.wait<Object?>(<Future<Object?>>[
+    accounts(),
+    transactions(),
+  ]);
+  final List<InsightAccount> accountRows =
+      (loaded[0] as List<InsightAccount>?) ?? <InsightAccount>[];
+  final List<Map<String, dynamic>> transactionRows =
+      (loaded[1] as List<Map<String, dynamic>>?) ?? <Map<String, dynamic>>[];
+  final ReviewPrefill prefill = prefillFromReviewMessage(body);
+  return classifyIncomingSource(
+    sender: sender,
+    tail: prefill.last4,
+    known: knownSourcesFrom(
+      accounts: accountRows,
+      transactions: transactionRows,
+    ),
+  );
+}
+
+/// نفس الحكم، على قاعدة بيانات التطبيق.
+///
+/// السطر الواحد اللي بيتضاف في مسار الاستيراد:
+/// ```dart
+/// if ((await classifyIncomingSms(sender: sender, body: body)).isPending) { ... }
+/// ```
+Future<InsightSourceVerdict> classifyIncomingSms({
+  required String sender,
+  required String body,
+}) async {
+  final DatabaseService db = DatabaseService.instance;
+  return classifyIncomingSmsWith(
+    sender: sender,
+    body: body,
+    accounts: () async => <InsightAccount>[
+      for (final Map<String, dynamic> row in await db.getAccounts())
+        InsightAccount.fromRow(row),
+    ],
+    transactions: db.getTransactions,
   );
 }
 

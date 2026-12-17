@@ -17,6 +17,7 @@ import 'package:smart_bank_tracker_egypt/ora/insight/insight_pending_screen.dart
 import 'package:smart_bank_tracker_egypt/ora/insight/insight_period_report.dart';
 import 'package:smart_bank_tracker_egypt/ora/insight/insight_period_screen.dart';
 import 'package:smart_bank_tracker_egypt/ora/insight/insight_snapshot.dart';
+import 'package:smart_bank_tracker_egypt/ora/insight/insight_source.dart';
 import 'package:smart_bank_tracker_egypt/ora/insight/insight_track.dart';
 
 int _nextId = 1;
@@ -672,6 +673,32 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
       expect(confirmed?.id, 7);
       expect(find.byKey(const Key('insight-pending-item-0')), findsNothing);
+    });
+
+    test('الحكم الجاهز للاستيراد بياخد الذيل من نص الرسالة', () async {
+      final InsightSourceVerdict known = await classifyIncomingSmsWith(
+        sender: 'CIB',
+        body: 'تم خصم مبلغ 250.00 جم من بطاقة تنتهي بـ 1234',
+        accounts: () async => const <InsightAccount>[
+          InsightAccount(
+            id: 1,
+            bankName: 'CIB',
+            last4: '1234',
+            balance: 0,
+            accountType: 'bank_current',
+          ),
+        ],
+        transactions: () async => <Map<String, dynamic>>[],
+      );
+      expect(known.isPending, isFalse);
+
+      final InsightSourceVerdict unknown = await classifyIncomingSmsWith(
+        sender: '01099998888',
+        body: 'تم خصم مبلغ 250.00 جم من بطاقة تنتهي بـ 9999',
+        accounts: () async => const <InsightAccount>[],
+        transactions: () async => <Map<String, dynamic>>[],
+      );
+      expect(unknown.reason, InsightPendingReason.unknownSenderAndCard);
     });
 
     testWidgets('الشاشة: مفيش رسايل معلّقة من مصدر مجهول', (WidgetTester tester) async {
