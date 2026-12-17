@@ -44,6 +44,24 @@ Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   }
 }
 
+Future<void> _tapFilter(WidgetTester tester) async {
+  final Finder button = find.byKey(const Key('tx-filter-button'));
+  // القايمة بتبني اللي حوالين الشاشة بس، والزرار تحت البلوك الجديد في أول
+  // الرئيسية. بننزل له الأول — نفس اللي المستخدم بيعمله — وبعدين بندوس.
+  await tester.scrollUntilVisible(
+    button,
+    240,
+    scrollable: find
+        .descendant(
+            of: find.byType(ListView).first,
+            matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+}
+
 Future<void> _scrollToTransactions(WidgetTester tester) async {
   final Finder homeList = find.byType(ListView).first;
   for (var i = 0; i < 4; i++) {
@@ -130,8 +148,7 @@ void main() {
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await _settle(tester, frames: 8);
 
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester);
     await tester.tap(find.byKey(Key('tx-account-$cibId')));
     await tester.pumpAndSettle();
     await captureShot(tester, 'shots/tx-filter-account-dark.png');
@@ -147,8 +164,7 @@ void main() {
     await _scrollToTransactions(tester);
     await captureShot(tester, 'shots/tx-list-account-light.png');
 
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester);
     await tester.tap(find.byKey(Key('tx-account-$cibId')));
     await tester.pumpAndSettle();
     await captureShot(tester, 'shots/tx-filter-account-light.png');
@@ -195,8 +211,7 @@ void main() {
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await _settle(tester, frames: 8);
 
-    await tester.tap(find.byKey(const Key('tx-filter-button')));
-    await tester.pumpAndSettle();
+    await _tapFilter(tester);
     final Finder unlinked = find.byKey(const Key('tx-account-unlinked'));
     await tester.ensureVisible(unlinked);
     await tester.pumpAndSettle();

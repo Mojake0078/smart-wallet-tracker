@@ -125,8 +125,17 @@ void main() {
     // لما الخط يبقى أطول، والتاب على حتة بره الـviewport مابيوصلش للصف —
     // الورقة ما بتتفتحش والاختبار يعدّي لأن «CARREFOUR EGYPT» موجود كمان في
     // قائمة التحليلات، فتتسجّل لقطة لشاشة تانية باسم الورقة.
-    await tester.ensureVisible(
-        find.text('CARREFOUR EGYPT', skipOffstage: false).first);
+    // بننزل لحد ما الصف يتبني ويبان: القايمة lazy، و`ensureVisible` على صف
+    // لسه ما اتبناش بيرمي «No element» بدل ما يودّي له.
+    await tester.scrollUntilVisible(
+      find.text('CARREFOUR EGYPT'),
+      240,
+      scrollable: find
+          .descendant(
+              of: find.byType(ListView).first,
+              matching: find.byType(Scrollable))
+          .first,
+    );
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(find.text('CARREFOUR EGYPT').first);
     await _settle(tester, frames: 16);
