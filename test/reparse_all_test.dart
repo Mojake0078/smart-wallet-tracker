@@ -1,5 +1,6 @@
 // «إعادة قراءة كل الرسائل»: بتعيد تحليل النص الخام المحفوظ بالبارسر الحالي،
 // بتصلّح الصف، مابتكررش ومابتيمسحش ومابتحركش رصيد، وآمنة لو اتشغلت مرتين.
+import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,7 +36,7 @@ Future<int> _insertLegacyRow(
   int? accountId,
 }) async {
   final Database raw0 = await db.database;
-  return raw0.insert('transactions', <String, Object?>{
+  return raw0.insertPounds('transactions', <String, Object?>{
     'account_id': accountId,
     'title': title,
     'type': type,
