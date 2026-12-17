@@ -107,9 +107,12 @@ class PendingQuickSave {
       if (id is! String || id.isEmpty || type is! String || amount is! num) {
         return null;
       }
-      final DateTime? at =
+      final DateTime? parsed =
           createdAt is String ? DateTime.tryParse(createdAt) : null;
-      if (at == null) return null;
+      if (parsed == null) return null;
+      // الودجت بيكتب الوقت المحلي زي باقي التطبيق، وأي وقت جاي بمنطقة
+      // زمنية بيتحوّل محلي عشان الشهر واليوم يتحسبوا بتوقيت المستخدم.
+      final DateTime at = parsed.toLocal();
       final Object? accountId = decoded['account_id'];
       return PendingQuickSave(
         id: id,
