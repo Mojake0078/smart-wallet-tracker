@@ -670,6 +670,10 @@ class DatabaseService
         await _createSimulationProvenance(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
+        // A derived view may exist in a restored or partially upgraded file.
+        // SQLite validates views on ALTER, even if a dependency does not exist
+        // yet. Recreate this one after the schema upgrade, never during it.
+        await db.execute('DROP VIEW IF EXISTS real_transactions');
         if (oldVersion < 2) {
           await migrateV1ToV2(db);
         }
@@ -780,16 +784,22 @@ class DatabaseService
           await addKeywordWordColumn(db);
         }
       },
-      // Install the read boundary on existing databases without rewriting any
-      // rows or account balances. All ordinary ledger readers use this view.
-      onOpen: (db) => db.execute('''
-        CREATE VIEW IF NOT EXISTS real_transactions AS
-        SELECT t.* FROM transactions t
-        WHERE COALESCE(t.dedupe_key, '') NOT LIKE 'simulator|%'
-          AND NOT EXISTS (
-            SELECT 1 FROM simulator_transactions s WHERE s.transaction_id = t.id
-          )
-      '''),
+      // onOpen is called after onCreate/onUpgrade, including v9's creation of
+      // simulator_transactions. This also covers existing v19 files that were
+      // created before the view was added, without a schema version bump.
+      onOpen: (db) async {
+        await db.execute('''
+          CREATE VIEW IF NOT EXISTS real_transactions AS
+          SELECT t.* FROM transactions t
+          WHERE COALESCE(t.dedupe_key, '') NOT LIKE 'simulator|%'
+            AND NOT EXISTS (
+              SELECT 1 FROM simulator_transactions s WHERE s.transaction_id = t.id
+            )
+        ''');
+        // SQLite permits a CREATE VIEW with missing dependencies. Resolve it
+        // here before we hand out a DB handle for any ledger reader.
+        await db.rawQuery('SELECT id FROM real_transactions LIMIT 0');
+      },
   );
 
   /// أعمدة الكارت (الحد، يوم الكشف، يوم السداد) وأعمدة طريقة الفايدة على

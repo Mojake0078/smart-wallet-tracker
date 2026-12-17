@@ -1,180 +1,209 @@
-// الترقية من 7 لـ8 على قاعدة موجودة، مش على جهاز نضيف.
-//
-// `CREATE TABLE IF NOT EXISTS` بيتنفّذ في الحالتين، فاختبار التثبيت الجديد
-// ما بيثبتش إن قاعدة محمد اللي فيها صفوف وأرصدة بتعدي الترقية زي ما هي.
-// الاختبار ده بيعمل ملف نسخة 7 حقيقي (نفس السكيما من غير جدول المراجعة،
-// و`user_version` مساوية 7)، بيحط فيه حسابات ومعاملات بأرصدة معروفة، بيقفل
-// الاتصال، وبيفتحه تاني بالكود الجديد — ساعتها `onUpgrade` هي اللي بتشتغل.
+// Exercises a real file beginning with the v7 schema, not a current database
+// altered backwards. The schema below matches cf53756:lib/main.dart at v7.
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'db_isolation.dart';
+Future<Database> _createV7(String path) => openDatabase(
+  path,
+  version: 7,
+  onCreate: (db, _) async {
+    await db.execute('''
+      CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bank_name TEXT NOT NULL,
+        account_type TEXT NOT NULL,
+        last4 TEXT NOT NULL,
+        balance REAL NOT NULL,
+        closed_at TEXT
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE custom_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        icon_code INTEGER,
+        parent TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)
+    ''');
+    await db.execute('''
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER,
+        title TEXT NOT NULL,
+        type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        raw_sms TEXT NOT NULL,
+        source_sender TEXT,
+        received_at TEXT,
+        dedupe_key TEXT UNIQUE,
+        created_at TEXT NOT NULL,
+        manual_account_choice INTEGER NOT NULL DEFAULT 0,
+        sync_balance_excluded INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+  },
+);
+
+Future<void> _seedV7(Database db) async {
+  final credit = await db.insert('accounts', {
+    'bank_name': 'CIB',
+    'account_type': 'credit_card',
+    'last4': '6520',
+    'balance': 48759.50,
+  });
+  final debit = await db.insert('accounts', {
+    'bank_name': 'NBE الأهلي',
+    'account_type': 'debit_card',
+    'last4': '4512',
+    'balance': 15950.0,
+  });
+  for (final row in [
+    (account: credit, title: 'CARREFOUR', amount: 1240.50, sender: 'cib'),
+    (account: debit, title: 'سحب ATM', amount: 2500.0, sender: 'nbe'),
+  ]) {
+    await db.insert('transactions', {
+      'account_id': row.account,
+      'title': row.title,
+      'type': 'debit',
+      'amount': row.amount,
+      'category': 'مصاريف عامة',
+      'raw_sms': 'synthetic v7 transaction ${row.title}',
+      'source_sender': row.sender,
+      'received_at': '2026-12-10T18:20:00.000',
+      'dedupe_key': 'v7-${row.sender}',
+      'created_at': '2026-12-10T18:21:00.000',
+    });
+  }
+}
+
+Future<List<String>> _columns(Database db, String table) async =>
+    (await db.rawQuery(
+      'PRAGMA table_info($table)',
+    )).map((row) => row['name']! as String).toList();
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
-  setUpAll(isolateTestDatabases);
 
-  setUp(() async {
-    await DatabaseService.closeSingletonForTesting();
-  });
+  for (final hasStaleView in [false, true]) {
+    test(
+      hasStaleView
+          ? 'v7 upgrade replaces a stale view before any ALTER'
+          : 'genuine v7 file upgrades to current with balances and a working real ledger',
+      () async {
+        final folder = await Directory.systemTemp.createTemp('wallet_v7_');
+        addTearDown(() => folder.delete(recursive: true));
+        final path = '${folder.path}/old-wallet.sqlite';
+        final old = await _createV7(path);
+        await _seedV7(old);
+        expect(await old.getVersion(), 7);
+        expect(
+          await old
+              .query(
+                'sqlite_master',
+                columns: ['name'],
+                where: 'type = ? AND name NOT LIKE ?',
+                whereArgs: ['table', 'sqlite_%'],
+              )
+              .then((rows) => rows.map((r) => r['name'])),
+          unorderedEquals([
+            'accounts',
+            'custom_categories',
+            'app_meta',
+            'transactions',
+          ]),
+        );
+        expect(
+          await old.query(
+            'sqlite_master',
+            where: 'type = ?',
+            whereArgs: ['view'],
+          ),
+          isEmpty,
+        );
+        final expectedRows = await old.query(
+          'transactions',
+          orderBy: 'id DESC',
+        );
+        final accountColumns = await _columns(old, 'accounts');
+        if (hasStaleView) {
+          // A restored schema can retain a dangling derived view. It is stale
+          // because v7 has neither simulator provenance nor the category rule.
+          await old.execute('''
+            CREATE VIEW real_transactions AS
+            SELECT t.category_rule FROM transactions t
+            JOIN simulator_transactions s ON s.transaction_id = t.id
+          ''');
+          await expectLater(
+            old.query('real_transactions'),
+            throwsA(isA<DatabaseException>()),
+          );
+        }
+        await old.close();
 
-  List<String> columnsOf(List<Map<String, Object?>> pragma) =>
-      pragma.map((Map<String, Object?> row) => row['name'] as String).toList()
-        ..sort();
+        final app = await DatabaseService.openForTesting(path: path);
+        addTearDown(app.closeForTesting);
+        final upgraded = await app.database;
+        expect(await upgraded.getVersion(), 19);
+        expect(await upgraded.query('sms_review_queue'), isEmpty);
+        expect(await app.pendingReviewCount(), 0);
+        expect(await upgraded.query('simulator_transactions'), isEmpty);
+        expect((await app.previewSimulatorCleanup()).ids, isEmpty);
+        expect(
+          await _columns(upgraded, 'accounts'),
+          containsAll([...accountColumns, 'wallet_number']),
+        );
+        expect(
+          await _columns(upgraded, 'transactions'),
+          containsAll([
+            'category_rule',
+            'account_tail',
+            'counterparty',
+            'reference',
+            'keyword_word',
+          ]),
+        );
+        expect(
+          await _columns(upgraded, 'subscriptions'),
+          containsAll(['reminder_enabled', 'reminder_days_before']),
+        );
+        expect(await upgraded.query('subscription_charges'), isEmpty);
+        expect(
+          (await app.getAccounts()).map((r) => r['balance']),
+          unorderedEquals([48759.50, 15950.0]),
+        );
 
-  /// الصف كامل الأعمدة اللي كانت موجودة في 7 بس.
-  ///
-  /// الملف بيتقرّد لسكيما 7 قبل الترقية، فأي عمود اتضاف بعد كده بيرجع NULL
-  /// بعد الترقية (البيانات بتاعته اتشالت مع العمود نفسه في الملف، وده بالظبط
-  /// اللي بيحصل في ملف 7 حقيقي). المقارنة لازم تكون على أعمدة 7.
-  List<Map<String, Object?>> project(
-          List<Map<String, dynamic>> rows, List<String> columns) =>
-      rows
-          .map((Map<String, dynamic> row) => <String, Object?>{
-                for (final String column in columns) column: row[column],
-              })
-          .toList();
-
-  test('قاعدة 7 بتتفتح على الإصدار الحالي: الصفوف والأرصدة زي ما هي، والجدول الجديد فاضي', () async {
-    final DatabaseService svc = DatabaseService.instance;
-
-    // 1) ملف نسخة 7 حقيقي: سكيما 7 بالظبط، يعني من غير كل حاجة اتضافت بعدها.
-    //
-    // الفرق مهم: لو سبت أعمدة 10 و11 و12 في الملف وسألت الترقية تشتغل من 7،
-    // هتحاول تضيف category_rule وهو موجود، والاختبار بيموت بـ duplicate column
-    // قبل ما يقيس أي حاجة. النسخة 7 الحقيقية مش فيها الأعمدة دي.
-    final Database db = await svc.database;
-    expect(await db.getVersion(), 19);
-
-    // 2) صفوف وأرصدة معروفة قبل الترقية، مكتوبة من مسار التطبيق نفسه.
-    await svc.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '6520',
-      initialBalance: 48759.50,
+        final ledger = await upgraded.query(
+          'real_transactions',
+          orderBy: 'id DESC',
+        );
+        expect(
+          ledger.map(
+            (r) => {for (final key in expectedRows.first.keys) key: r[key]},
+          ),
+          expectedRows,
+        );
+        expect(await app.getTransactions(), ledger);
+        // Confirm we did not merely recreate a readable but unfiltered view.
+        final id = ledger.first['id'];
+        await upgraded.insert('simulator_transactions', {
+          'transaction_id': id,
+          'ever_linked': 1,
+        });
+        expect((await app.getTransactions()).single['id'], isNot(id));
+        expect((await app.reviewSimulatedTransactions()).rows.single.id, id);
+        expect(await upgraded.query('transactions'), hasLength(2));
+      },
     );
-    await svc.addAccount(
-      bankName: 'NBE الأهلي',
-      accountType: 'debit_card',
-      last4: '4512',
-      initialBalance: 18450.00,
-    );
-    expect(
-      await svc.processIncomingSms('CIB',
-          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.'),
-      isTrue,
-    );
-    expect(
-      await svc.processIncomingSms('NBE',
-          'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.'),
-      isTrue,
-    );
-
-    // 3) الصفوف والأرصدة اللي المفروض تعدّي الترقية زي ما هي، مقروءة من
-    // مسار التطبيق نفسه وهو لسه على السكيما الكاملة.
-    final List<Map<String, dynamic>> accountsBefore = await svc.getAccounts();
-    final List<Map<String, dynamic>> txsBefore = await svc.getTransactions();
-    expect(accountsBefore, hasLength(2));
-    expect(txsBefore, hasLength(2));
-    final Map<int, double> balancesBefore = <int, double>{
-      for (final Map<String, dynamic> a in accountsBefore)
-        a['id'] as int: (a['balance'] as num).toDouble(),
-    };
-    // الرصيد اتحرك فعلًا بالمعاملتين، فالمقارنة بعد الترقية ليها معنى.
-    // 18,450.00 − 2,500.00: الخصم بينقص الرصيد (نفس اللي بيحصل على الشاشة).
-    expect(balancesBefore.values, contains(15950.0));
-
-    // 4) الملف يتقرّد لسكيما 7 قبل ما يتقفل: نشيل الجداول والأعمدة اللي
-    // اتضافت بعد 7. لازم يحصل بعد ما الصفوف اتكتبت، لأن مسار الكتابة في
-    // التطبيق بيكتب wallet_number وهو لسه مش موجود في ملف 7.
-    await db.execute('DROP TABLE sms_review_queue');
-    await db.execute('DROP TRIGGER simulator_transaction_linked');
-    await db.execute('DROP TRIGGER simulator_transaction_deleted');
-    await db.execute('DROP TABLE simulator_transactions');
-    await db.execute('DROP TABLE merchant_rules');
-    // جداول ١٣ و١٤ كمان: الملف المفروض يبقى نسخة ٧، مش نسخة النهاردة ناقصة
-    // شوية جداول.
-    for (final String table in <String>[
-      'category_budgets',
-      'subscription_dismissals',
-      'instalment_payments',
-      'instalment_plans',
-      'subscriptions',
-    ]) {
-      await db.execute('DROP TABLE IF EXISTS $table');
-    }
-    for (final String column in <String>[
-      'category_rule',
-      'account_tail',
-      'counterparty',
-      'reference',
-    ]) {
-      await db.execute('ALTER TABLE transactions DROP COLUMN $column');
-    }
-    await db.execute('ALTER TABLE accounts DROP COLUMN wallet_number');
-    await db.rawQuery('PRAGMA user_version = 7');
-    expect(await db.getVersion(), 7,
-        reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل');
-    final List<String> txColumnsBefore =
-        columnsOf(await db.rawQuery('PRAGMA table_info(transactions)'));
-    final List<String> accountColumnsBefore =
-        columnsOf(await db.rawQuery('PRAGMA table_info(accounts)'));
-
-    // 5) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
-    await svc.closeForTesting();
-    final Database upgraded = await svc.database;
-    expect(await upgraded.getVersion(), 19);
-
-    // جدول خصومات الاشتراكات وعمودين التذكير بيتولدوا في الترقية كمان، مش
-    // في التثبيت الجديد بس.
-    final List<Map<String, Object?>> chargeTable = await upgraded.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscription_charges'");
-    expect(chargeTable, hasLength(1));
-    final List<String> subscriptionColumns = columnsOf(
-        await upgraded.rawQuery('PRAGMA table_info(subscriptions)'));
-    expect(subscriptionColumns, containsAll(<String>['reminder_enabled', 'reminder_days_before']));
-
-    // الصفوف والأرصدة زي ما هي، صف صف.
-    final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
-    final List<Map<String, dynamic>> txsAfter = await svc.getTransactions();
-    expect(accountsAfter, hasLength(2));
-    expect(txsAfter, hasLength(2));
-    for (final Map<String, dynamic> a in accountsAfter) {
-      expect(balancesBefore[a['id'] as int], (a['balance'] as num).toDouble(),
-          reason: 'رصيد الحساب ${a['last4']} اتغيّر في الترقية');
-    }
-    expect(project(txsAfter, txColumnsBefore), project(txsBefore, txColumnsBefore),
-        reason: 'صفوف المعاملات لازم تفضل بنفس القيم بعد الترقية');
-    final List<String> txColumnsAfter =
-        columnsOf(await upgraded.rawQuery('PRAGMA table_info(transactions)'));
-    expect(txColumnsAfter, containsAll(txColumnsBefore),
-        reason: 'الترقية مش بتشيل عمود كان في 7 من transactions');
-    expect(txColumnsAfter,
-        containsAll(<String>[
-          'category_rule',
-          'account_tail',
-          'counterparty',
-          'reference'
-        ]),
-        reason: 'أعمدة 10 و11 و12 لازم تتضاف على ملف 7');
-    final List<String> accountColumnsAfter =
-        columnsOf(await upgraded.rawQuery('PRAGMA table_info(accounts)'));
-    expect(accountColumnsAfter, containsAll(accountColumnsBefore),
-        reason: 'الترقية مش بتشيل عمود كان في 7 من accounts');
-    expect(accountColumnsAfter, contains('wallet_number'),
-        reason: 'رقم المحفظة اتضاف في 12');
-
-    // الجدول الجديد موجود، فاضي، وقابل للكتابة.
-    final List<Map<String, Object?>> table = await upgraded.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sms_review_queue'");
-    expect(table, hasLength(1), reason: 'جدول المراجعة مش موجود بعد الترقية');
-    expect(await upgraded.query('sms_review_queue'), isEmpty);
-    expect(await svc.pendingReviewCount(), 0);
-    expect(await upgraded.query('simulator_transactions'), isEmpty);
-    expect((await svc.previewSimulatorCleanup()).ids, isEmpty);
-  });
+  }
 }
