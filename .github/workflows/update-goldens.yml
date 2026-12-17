@@ -1,0 +1,35 @@
+name: update-goldens
+# مؤقت: بيولّد اللقطات المرجعية في CI نفسه، على الـhead اللي عليه الفروع.
+# السبب إن اللقطات اللي اتولدت على جهاز المطوّر مش بتطابق رندر CI (الخطوط)،
+# فمينفعش تتاخد مرجع. الملف ده على فرع بوابة مؤقت، ومش داخل main.
+on:
+  workflow_dispatch:
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Install test fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-dejavu-core
+      - name: Flutter version and dependencies
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+      - name: Regenerate goldens
+        run: flutter test --update-goldens || true
+      - name: Upload regenerated goldens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-goldens
+          path: test/**/*.png
+          if-no-files-found: error
+          retention-days: 3
