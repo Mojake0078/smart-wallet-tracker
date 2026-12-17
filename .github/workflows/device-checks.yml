@@ -5,6 +5,10 @@ name: device-checks
 # عليه ما بيتغيّرش. الرن ده بيدوّر على الـemulator، بيحط 1.10.0 الأول، بيدخل
 # بيانات، وبعدين بيحط 1.11.0 فوقه ويتأكد إن البيانات عاشت.
 on:
+  # GitHub won't dispatch a workflow that isn't on the default branch yet, so
+  # this branch triggers itself on push. main is never touched.
+  push:
+    branches: [work/device-checks]
   workflow_dispatch:
     inputs:
       note:
