@@ -14,4 +14,6 @@ The conversion uses the shortest decimal representation of each v19 SQLite value
 - Existing presentation, CSV and portable JSON backup contracts use pounds. Use explicit `queryPounds`/`rawQueryPounds` and `insertPounds`/`updatePounds` at those boundaries. Do not convert an already-piastres integer with a pounds writer.
 - Use `formatPiastres` for integers. Existing pound callers retain `formatMoney`. Ledger balance changes, exact totals, transfer pairing and budget comparisons use piastre arithmetic before presentation. Presentation-only ratios and projections can still use fractions.
 
+ORA offline entry drafts and reconciliation snapshots write integers under explicit `_piastres` keys. Existing pounds records remain readable and are normalized when used; reconciliation JSON is rewritten in the new form on its next save. Portable exports are unchanged.
+
 The first fixture is schema 19 from the `test-menu-1.12.0-1012000` tag (`4a4a2c3`). Its core DDL matches the ORA port base (`0dd9660`); the extra fixture covers the lazy obligations schema shipped on that base. Release should still run the full CI gate and an in-place Android upgrade on a synthetic copy before putting an APK on a device with real data.

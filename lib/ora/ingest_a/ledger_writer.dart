@@ -50,7 +50,7 @@ class LedgerEntry {
   Map<String, Object?> toJson() => <String, Object?>{
         'title': title,
         'type': type,
-        'amount': amount,
+        'amount_piastres': piastresFromPounds(amount),
         'category': categoryId,
         'date': date.toIso8601String(),
         'accountId': accountId,
@@ -63,10 +63,25 @@ class LedgerEntry {
   static LedgerEntry? fromJson(Map<String, Object?> json) {
     final Object? title = json['title'];
     final Object? type = json['type'];
-    final Object? amount = json['amount'];
+    final Object? cents = json['amount_piastres'];
+    final Object? oldAmount = json['amount'];
     final Object? category = json['category'];
     final Object? date = json['date'];
-    if (title is! String || type is! String || amount is! num) return null;
+    if (title is! String || type is! String) return null;
+    final int amount;
+    if (json.containsKey('amount_piastres')) {
+      if (cents is! int || cents.abs() > maxStoredPiastres) return null;
+      amount = cents;
+    } else {
+      if (oldAmount is! num) return null;
+      try {
+        amount = piastresFromPounds(oldAmount);
+      } on FormatException {
+        return null;
+      } on RangeError {
+        return null;
+      }
+    }
     if (category is! String || date is! String) return null;
     final DateTime? parsed = DateTime.tryParse(date);
     if (parsed == null) return null;
@@ -74,7 +89,7 @@ class LedgerEntry {
     return LedgerEntry(
       title: title,
       type: type,
-      amount: amount.toDouble(),
+      amount: poundsFromPiastres(amount),
       categoryId: category,
       date: parsed,
       accountId: accountId is num ? accountId.toInt() : null,
