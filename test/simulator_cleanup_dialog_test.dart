@@ -47,7 +47,7 @@ void main() {
     await open();
     expect(find.textContaining('هيفضل 2'), findsOneWidget);
     expect(find.textContaining('الأرصدة مش هتتغيّر'), findsOneWidget);
-    expect(find.text('احذف 3 معاملة'), findsOneWidget);
+    expect(find.text('احذف 3 معاملات'), findsOneWidget);
     expect(applied, 0);
     if (Platform.environment['SIMULATOR_CLEANUP_CAPTURE'] == '1') {
       final boundary =
@@ -64,7 +64,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(applied, 0);
     await open();
-    await tester.tap(find.text('احذف 3 معاملة'));
+    await tester.tap(find.text('احذف 3 معاملات'));
     await tester.pumpAndSettle();
     expect(applied, 1);
     preview = SimulatorCleanupPreview([], 5);
