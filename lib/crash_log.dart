@@ -254,7 +254,7 @@ Future<String?> _saveViaSystemPicker({
   required String fileName,
   required Uint8List bytes,
 }) {
-  return FilePicker.saveFile(
+  return FilePicker.platform.saveFile(
     dialogTitle: 'احفظ سجل الأعطال',
     fileName: fileName,
     type: FileType.any,
