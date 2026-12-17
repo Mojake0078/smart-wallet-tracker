@@ -36,14 +36,20 @@ Future<void> _settle(WidgetTester tester, {int frames = 8}) async {
 }
 
 Future<void> _scrollToTransactions(WidgetTester tester) async {
-  final Finder homeList = find.byType(ListView).first;
-  for (var i = 0; i < 4; i++) {
-    await tester.drag(homeList, const Offset(0, -260));
-    await tester.pump(const Duration(milliseconds: 200));
-    if (find.textContaining('sara.m@instapay').evaluate().isNotEmpty) return;
-  }
+  // الرئيسية قايمة بتبني اللي حوالين الشاشة بس، وسحب بعدد محسوب بقى بيتوقف
+  // على طول اللي فوق المعاملات — والبلوك الجديد في أول الشاشة غيّره. بنسحب
+  // لحد ما الهدف يبان فعلًا، مش لحد ما يتبني.
+  await tester.scrollUntilVisible(
+    find.textContaining('sara.m@instapay'),
+    240,
+    scrollable: find
+        .descendant(
+            of: find.byType(ListView).first,
+            matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pump(const Duration(milliseconds: 200));
 }
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
