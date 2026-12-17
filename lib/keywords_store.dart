@@ -149,7 +149,7 @@ class KeywordsStore {
   /// عدد الرسايل اللي الكلمة دي قبلتها. بيتقال للمستخدم قبل ما يشيلها.
   Future<int> acceptedCount(String word) async {
     final List<Map<String, Object?>> rows = await db.rawQuery(
-      'SELECT COUNT(*) AS c FROM transactions WHERE keyword_word = ?',
+      'SELECT COUNT(*) AS c FROM real_transactions WHERE keyword_word = ?',
       <Object?>[word],
     );
     return (rows.first['c'] as num?)?.toInt() ?? 0;
@@ -169,7 +169,7 @@ class KeywordsStore {
         .map((KeywordEntry entry) => foldKeyword(entry.word))
         .toSet();
     final List<Map<String, Object?>> rows = await db.query(
-      'transactions',
+      'real_transactions',
       columns: <String>[
         'id',
         'title',
