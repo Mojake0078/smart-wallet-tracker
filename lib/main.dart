@@ -4596,7 +4596,11 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    // الثيم الكحلي ثيم تالت: بيتقري من القيمة اللي الإعدادات بتكتبها، ومش
+    // بيلمس الغامق ولا الفاتح — ولما يتقفل، التطبيق بيرجع للاتنين زي ما هما.
+    return ValueListenableBuilder<bool>(
+      valueListenable: kNavySkin,
+      builder: (BuildContext context, bool navy, Widget? _) => MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'محفظتي الذكية',
       // من غير كده نصوص النظام جوه التطبيق (قائمة النسخ واللصق، وتسميات
@@ -4610,7 +4614,7 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      darkTheme: navy ? AppTheme.navy() : AppTheme.dark(),
       // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
       // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
       builder: (BuildContext context, Widget? child) => AppLockGate(
@@ -4622,22 +4626,45 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         child: DashboardScreen(
           isDarkMode: isDarkMode,
           onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
+          navySkin: navy,
+          onToggleNavySkin: _toggleNavySkin,
           lock: lock,
         ),
       ),
+      ),
     );
+  }
+
+  /// تبديل الثيم الكحلي: بيتحفظ في القاعدة عشان يفضل بعد إعادة الفتح.
+  ///
+  /// الكحلي غامق، فتشغيله بيودّي الوضع الليلي معاه لو كان فاتح — من غير
+  /// كده السويتش بيقول شغال والشاشة فاتحة.
+  Future<void> _toggleNavySkin() async {
+    final bool next = !kNavySkin.value;
+    kNavySkin.value = next;
+    setState(() {
+      if (next) isDarkMode = true;
+    });
+    await DatabaseService.instance
+        .writeMeta(kNavySkinMetaKey, next ? '1' : '0');
   }
 }
 
 class DashboardScreen extends StatefulWidget {
   final bool isDarkMode;
   final VoidCallback onToggleTheme;
+
+  /// الثيم الكحلي شغال، وتبديله من الإعدادات.
+  final bool navySkin;
+  final Future<void> Function() onToggleNavySkin;
   final AppLockController lock;
 
   const DashboardScreen({
     super.key,
     required this.isDarkMode,
     required this.onToggleTheme,
+    this.navySkin = false,
+    required this.onToggleNavySkin,
     required this.lock,
   });
 
@@ -5685,6 +5712,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.savedSubscriptions(),
         DatabaseService.instance.transactionsSince(_moneyWindowStart()),
         DatabaseService.instance.readMeta(kPaydayMetaKey),
+        DatabaseService.instance.readMeta(kNavySkinMetaKey),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -5707,6 +5735,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       final List<Map<String, dynamic>> moneyTxsNow =
           loaded[11]! as List<Map<String, dynamic>>;
       final int? paydayNow = parsePaydayDay(loaded[12] as String?);
+      // الثيم الكحلي محفوظ في app_meta، والقراءة بتحصل مرة واحدة مع باقي
+      // الإعدادات عشان الشاشة تفتح بالثيم اللي اختاره من غير وميض.
+      final bool navyNow = (loaded[13] as String?) == '1';
+      if (kNavySkin.value != navyNow) kNavySkin.value = navyNow;
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -8578,6 +8610,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildSettingsTab() {
     return SettingsPage(
       isDarkMode: widget.isDarkMode,
+      navySkin: widget.navySkin,
+      onToggleNavySkin: widget.onToggleNavySkin,
       userName: _userName,
       onEditUserName: _editUserName,
       paydayDay: _paydayDay,

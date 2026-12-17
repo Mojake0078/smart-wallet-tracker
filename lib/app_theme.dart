@@ -14,6 +14,61 @@ import 'package:flutter/material.dart';
 /// أخضر الهوية اللي محمد اختاره. البذرة اللي الثيمين بيتولّدوا منها.
 const Color kBrandGreen = Color(0xFF10B981);
 
+/// الثيم الكحلي اللي محمد عجبه في صور أورا.
+///
+/// كل لون هنا مأخوذ بالبكسل من الصور الأربعة اللي بعتها (سجل المحادثة
+/// 17 ديسمبر)، مش مقدّر بالعين: التعليق جنب كل لون بيقول اسمه واسم اللون
+/// اللي في أورا لو موجود. الألوان اللي مالهاش أصل في الصور مكتوب عليها
+/// «مخترع» — دي حاجة أورا مش بتوريها.
+class NavyPalette {
+  NavyPalette._();
+
+  /// خلفية الصفحة: #121B2A — لون المساحة اللي بين الكروت في شاشة
+  /// «آخر المعاملات».
+  static const Color page = Color(0xFF121B2A);
+
+  /// سطح الكارت/الشيت: #1A293C — لون كارت «آخر المعاملات» نفسه.
+  static const Color surface = Color(0xFF1A293C);
+
+  /// سطح أعلى درجة: #1C2E44 — كروت شاشة الخطة.
+  static const Color surfaceHigh = Color(0xFF1C2E44);
+
+  /// شريط محايد: #263240 — شريط «وضع تجريبي» فوق الشاشات.
+  static const Color banner = Color(0xFF263240);
+
+  /// الخطوط والفواصل: #334962 — الخط الواصل بين نقط التايم لاين.
+  static const Color line = Color(0xFF334962);
+
+  /// النص الأساسي: #EEF3F9 — عناوين الصفوف والمبالغ.
+  static const Color onSurface = Color(0xFFEEF3F9);
+
+  /// النص الثانوي: #99B1D7 — سطر «بقالة» تحت اسم المتجر.
+  static const Color muted = Color(0xFF99B1D7);
+
+  /// لون الحركة: #ECC448 — زرار الإضافة الدايري في شاشة الخطة، ونقطة
+  /// «أنت هنا» على شريط الأيام.
+  static const Color accent = Color(0xFFECC448);
+
+  /// لون نقطة المرتب في التايم لاين: #73D094 — حلقة النقطة الخضرا جنب
+  /// «الراتب» في صورة آخر المعاملات.
+  static const Color incomeDot = Color(0xFF73D094);
+
+  /// على اللون: #121B2A — مخترع. أورا مابتوضّحش لون نص فوق الأصفر،
+  /// وأغمق لون عندها هو خلفية الصفحة، فده اللي بيقرا.
+  static const Color onAccent = Color(0xFF121B2A);
+
+  /// خطأ: #F87171 — مخترع. مفيش حالة خطأ في الصور، فاللون ده هو الأحمر
+  /// اللي التطبيق بيستخدمه أصلاً في الوضع الغامق.
+  static const Color error = Color(0xFFF87171);
+}
+
+/// الثيم الكحلي شغال ولا لأ. التطبيق بيقرا القيمة دي وقت الرسم،
+/// والإعدادات بتكتبها في قاعدة البيانات.
+final ValueNotifier<bool> kNavySkin = ValueNotifier<bool>(false);
+
+/// مفتاح الثيم الكحلي في app_meta.
+const String kNavySkinMetaKey = 'theme_navy';
+
 /// ألوان الثيم: خلفية الصفحة، ولون الكروت، والهوية.
 class AppTheme {
   AppTheme._();
@@ -40,6 +95,36 @@ class AppTheme {
         background: darkBackground,
         card: darkCard,
       );
+
+  /// الثيم الكحلي: غامق زي الغامق الحالي، بس بألوان أورا اللي في
+  /// [NavyPalette]. ثيم تالت، ومش بديل للاتنين اللي فوق.
+  static ThemeData navy() {
+    final ColorScheme seeded = ColorScheme.fromSeed(
+        seedColor: NavyPalette.accent, brightness: Brightness.dark);
+    final ColorScheme colors = seeded.copyWith(
+      primary: NavyPalette.accent,
+      onPrimary: NavyPalette.onAccent,
+      surface: NavyPalette.page,
+      surfaceContainerLow: NavyPalette.surface,
+      surfaceContainerHigh: NavyPalette.surfaceHigh,
+      surfaceContainerHighest: NavyPalette.banner,
+      onSurface: NavyPalette.onSurface,
+      onSurfaceVariant: NavyPalette.muted,
+      outlineVariant: NavyPalette.line,
+      error: NavyPalette.error,
+    );
+    final ThemeData base = ThemeData(
+      fontFamily: fontFamily,
+      brightness: Brightness.dark,
+      colorScheme: colors,
+      scaffoldBackgroundColor: NavyPalette.page,
+    );
+    return base.copyWith(
+      textTheme: base.textTheme.apply(fontFamilyFallback: fontFallback),
+      primaryTextTheme:
+          base.primaryTextTheme.apply(fontFamilyFallback: fontFallback),
+    );
+  }
 
   /// سكيم كامل لكل وضع، والبذرة أخضر الهوية.
   static ColorScheme scheme({
