@@ -6660,6 +6660,11 @@ class _DashboardScreenState extends State<DashboardScreen>
         onOpenAll: _openAllTransactions,
         onImportSms: _importOldSmsInbox,
         onToggleTheme: widget.onToggleTheme,
+        onAddAccount: _showAddCardDialog,
+        onOpenTransaction: _showTransactionDetail,
+        onOpenAccount: (Map<String, dynamic> account) =>
+            _showEditAccountDialog(account),
+        onLongPressAccount: _confirmDeleteAccount,
         onOpenBills: _openBills,
         onOpenInstalments: _openInstalments,
         onOpenBudgets: _openBudgets,
@@ -6948,14 +6953,14 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// أقدم بزرار. القسم اللي في الرئيسية بيفضل معاينة آخر الحركات.
   /// المدخل الوحيد لرقم «تقدر تصرف النهاردة» في سطح ORA.
   ///
-  /// مفيش أي حساب هنا عن قصد: الرقم ملك track 1 (`lib/money_truth.dart`) —
-  /// تعريف المتاح، وإعداد يوم القبض، والأسباب لما البيانات ناقصة. لحد ما
-  /// ينزل، بنعرض «—» والسبب، بدل ما الشاشة تطلّع رقم من عندها.
+  /// مفيش أي حساب هنا عن قصد: الرقم بيتحسب في مكان واحد بره الشاشة (تعريف
+  /// المتاح، ويوم القبض، وأسباب النقص لما البيانات ما تكفيش). لحد ما يوصل،
+  /// بنعرض «—» والسبب بكلام عادي — من غير أسماء داخلية على الشاشة.
   AvailableToday _availableTodayForHome() {
     return const AvailableToday(
       amountText: '—',
       reasons: <String>[
-        'الرقم ده بيتحسب من money_truth (track 1) ولسه مش موصول بالشاشة.',
+        'الرقم ده بيتحسب من حركاتك اللي في التطبيق، ولسه مش موصول بالشاشة.',
       ],
     );
   }

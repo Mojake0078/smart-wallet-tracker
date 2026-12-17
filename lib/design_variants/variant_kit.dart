@@ -309,10 +309,14 @@ class RaisedCenterBar extends StatelessWidget {
     super.key,
     required this.palette,
     required this.selected,
+    this.onAdd,
   });
 
   final VariantPalette palette;
   final int selected;
+
+  /// الفعل المرتفع في النص. null يعني الشريط للعرض بس.
+  final VoidCallback? onAdd;
 
   @override
   Widget build(BuildContext context) {
@@ -353,21 +357,24 @@ class RaisedCenterBar extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              Container(
-                width: 52,
-                height: 52,
-                decoration: BoxDecoration(
-                  color: palette.primary,
-                  shape: BoxShape.circle,
-                  boxShadow: <BoxShadow>[
-                    BoxShadow(
-                      color: palette.primary.withOpacity(0.34),
-                      blurRadius: 14,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
+              GestureDetector(
+                onTap: onAdd,
+                child: Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: palette.primary,
+                    shape: BoxShape.circle,
+                    boxShadow: <BoxShadow>[
+                      BoxShadow(
+                        color: palette.primary.withOpacity(0.34),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Icon(Icons.add, size: 26, color: palette.onPrimary),
                 ),
-                child: Icon(Icons.add, size: 26, color: palette.onPrimary),
               ),
             ],
           ),

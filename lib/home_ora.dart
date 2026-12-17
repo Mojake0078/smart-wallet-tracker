@@ -148,6 +148,8 @@ class OraHomeSurface extends StatelessWidget {
     this.onToggleTheme,
     this.onAddAccount,
     this.onOpenTransaction,
+    this.onOpenAccount,
+    this.onLongPressAccount,
     this.onOpenBills,
     this.onOpenInstalments,
     this.onOpenBudgets,
@@ -164,6 +166,8 @@ class OraHomeSurface extends StatelessWidget {
   final VoidCallback? onToggleTheme;
   final VoidCallback? onAddAccount;
   final void Function(Map<String, dynamic> row)? onOpenTransaction;
+  final void Function(Map<String, dynamic> row)? onOpenAccount;
+  final void Function(Map<String, dynamic> row)? onLongPressAccount;
   final VoidCallback? onOpenBills;
   final VoidCallback? onOpenInstalments;
   final VoidCallback? onOpenBudgets;
@@ -224,14 +228,23 @@ class OraHomeSurface extends StatelessWidget {
                         action: 'الكل',
                         actionIcon: AppIcons.caretLeft,
                       ),
-                      _recent(context, p, recent),
+                      _recent(
+                        context,
+                        p,
+                        recent,
+                        transactions.take(4).toList(),
+                      ),
                     ],
                   ),
                 ),
               ],
             ),
           ),
-          bottomNavigationBar: RaisedCenterBar(palette: p, selected: 0),
+          bottomNavigationBar: RaisedCenterBar(
+            palette: p,
+            selected: 0,
+            onAdd: onAddAccount,
+          ),
         ),
       ),
     );
@@ -484,7 +497,16 @@ class OraHomeSurface extends StatelessWidget {
               Positioned(top: 0, left: 24, right: 24, child: _stackEdge(p)),
             if (extra >= 1)
               Positioned(top: 8, left: 12, right: 12, child: _stackEdge(p)),
-            _bankCard(p, rows.first),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: accounts.isEmpty || onOpenAccount == null
+                  ? null
+                  : () => onOpenAccount!(accounts.first),
+              onLongPress: accounts.isEmpty || onLongPressAccount == null
+                  ? null
+                  : () => onLongPressAccount!(accounts.first),
+              child: _bankCard(p, rows.first),
+            ),
           ],
         ),
       ),
@@ -654,6 +676,7 @@ class OraHomeSurface extends StatelessWidget {
     BuildContext context,
     VariantPalette p,
     List<HomeTx> rows,
+    List<Map<String, dynamic>> raw,
   ) {
     if (rows.isEmpty) {
       return Padding(
@@ -675,9 +698,15 @@ class OraHomeSurface extends StatelessWidget {
         children: <Widget>[
           for (int i = 0; i < rows.length; i++) ...<Widget>[
             if (i > 0) Hairline(color: p.line, indent: 46),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: _txRow(context, p, rows[i]),
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: i < raw.length && onOpenTransaction != null
+                  ? () => onOpenTransaction!(raw[i])
+                  : null,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: _txRow(context, p, rows[i]),
+              ),
             ),
           ],
         ],
