@@ -9,6 +9,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
+import 'money_truth.dart';
 import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
 import 'user_name.dart';
@@ -19,6 +20,8 @@ class SettingsPage extends StatelessWidget {
     required this.isDarkMode,
     this.userName = '',
     this.onEditUserName,
+    this.paydayDay,
+    this.onEditPayday,
     required this.onToggleTheme,
     required this.onBackupRestore,
     required this.onImportOldSms,
@@ -55,6 +58,11 @@ class SettingsPage extends StatelessWidget {
   /// الاسم المحفوظ، فاضي لو مفيش. الصف بيعرضه، والحوار بيفتح منه.
   final String userName;
   final VoidCallback? onEditUserName;
+
+  /// يوم المرتب اللي المستخدم كتبه، أو null لو مش محدد. الرقم في الرئيسية
+  /// بيعتمد عليه، والصف ده مكانه الوحيد.
+  final int? paydayDay;
+  final VoidCallback? onEditPayday;
   final VoidCallback onToggleTheme;
   final VoidCallback onBackupRestore;
   final VoidCallback onImportOldSms;
@@ -523,6 +531,22 @@ class SettingsPage extends StatelessWidget {
         ]),
         _sectionTitle(context, 'بياناتك'),
         _card(context, <Widget>[
+          ListTile(
+            key: const Key('settings-payday'),
+            leading: const Icon(AppIcons.calendarDots, color: Color(0xFF10B981)),
+            title: const Text('يوم المرتب'),
+            subtitle: Text(
+              paydayDay == null
+                  ? 'مش محدد — الرقم بيتحسب على الشهر'
+                  : '${paydayText(paydayDay)} من كل شهر',
+              key: const Key('settings-payday-value'),
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            trailing: const Icon(AppIcons.caretLeft),
+            onTap: onEditPayday,
+          ),
+          const Divider(height: 1),
           ListTile(
             key: const Key('settings-backup'),
             leading: const Icon(AppIcons.cloudArrowUp,
