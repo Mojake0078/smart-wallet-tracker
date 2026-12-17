@@ -11,6 +11,7 @@
 //    تقول «التصنيف ده جاي من قاعدة» وتمسحها، والإعدادات فيها قايمة القواعد
 //    كلها بزرار مسح لكل واحدة.
 import 'merchant_alias.dart';
+import 'operation_label.dart';
 
 /// قاعدة واحدة كما هي محفوظة.
 class MerchantRule {
@@ -45,8 +46,14 @@ class MerchantRule {
 ///
 /// بيستخدم نفس `merchantKey` اللي التحليلات بتجمّع بيه، فالاسم اللي بيتجمّع
 /// في التحليلات هو نفسه اللي القاعدة بتشتغل عليه.
+///
+/// اسم نوع العملية («خصم من الحساب»، «إيداع»، «سحب ATM») مش اسم متجر: القاعدة
+/// عليه بتمسك كل رسالة بالعنوان ده من أي بنك، مش رسايل متجر واحد. علّمنا قاعدة
+/// من صف CIB «خصم من الحساب» فنزلت على رسالة NBE بنص مختلف، فبقى مفيش مفتاح
+/// لنوع العملية: مفيش تعلّم منه، ومفيش قاعدة قديمة عليه بتتطبّق.
 String? ruleKeyFor(String? merchant) {
   if (merchant == null) return null;
+  if (isOperationTitle(merchant)) return null;
   final String key = merchantKey(merchant);
   return key.isEmpty ? null : key;
 }
