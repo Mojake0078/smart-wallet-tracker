@@ -137,6 +137,10 @@ Future<Map<String, double>> showBudgetSuggestionsSheet(
                   const Divider(height: 1),
                   Flexible(
                     child: ListView(
+                      // الورقة بتاخد قد المحتوى: الشهور اللي فيها اقتراح
+                      // خمسة سطور، وسَيب الـListView يتمدّد كان بيسيب فراغ
+                      // كبير تحتهم.
+                      shrinkWrap: true,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       children: <Widget>[
                         if (set.blockedReason != null)
@@ -649,6 +653,7 @@ Future<void> showGoalDetailSheet(
             const Divider(height: 1),
             Flexible(
               child: ListView(
+                shrinkWrap: true,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: <Widget>[
                   if (ordered.isEmpty)
