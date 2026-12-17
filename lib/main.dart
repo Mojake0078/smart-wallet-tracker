@@ -1392,6 +1392,56 @@ class DatabaseService
     });
   }
 
+  /// بتحفظ الرسايل اللي المحلّل رفضها، وبترجّع عدد الرسايل اللي بقى ليها صف
+  /// في القاعدة (اللي اتكتب دلوقتي + اللي كان ليها صف من فتحة سابقة).
+  ///
+  /// الفرق عن [recordRejectedMessages] مقصود:
+  /// - الرسالة اللي قايمة الكلمات شايفاها «مش فلوس» بتتسجل هنا كمان، بحالة
+  ///   `ignored`: مابنعرضهاش في قايمة المراجعة (مش معقولة يشيل ٤٦ كود تحقق
+  ///   بإيده)، بس نسخة منها بتفضل موجودة. الرسالة اللي مش مقروءة ولسه ممكن
+  ///   تكون فلوس بتتسجل `pending` زي الأول.
+  /// - العدّاد هنا معناه «النسخة موجودة»، مش «اتضاف صف جديد». ده اللي بيخلي
+  ///   إعادة المحاولة بعد فشل التأكيد تنفع: الصفوف موجودة، فالعدّاد بيساوي
+  ///   العدد اللي اتبعت، والدفعة تتفك.
+  ///
+  /// الطابور بيعتمد على الرقم ده: ما بيفكش الدفعة غير لما كل رسالة فيها تبقى
+  /// ليها نسخة، لأن ملف الانتظار هو النسخة الوحيدة.
+  Future<int> quarantineRejectedMessages(List<InboxSms> messages) async {
+    if (messages.isEmpty) return 0;
+    final db = await database;
+    return db.transaction<int>((Transaction txn) async {
+      final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
+      var stored = 0;
+      for (final InboxSms message in messages) {
+        final List<Map<String, Object?>> existing = await txn.query(
+          'sms_review_queue',
+          columns: <String>['id'],
+          where: 'message_key = ?',
+          whereArgs: <Object?>[message.id],
+          limit: 1,
+        );
+        if (existing.isNotEmpty) {
+          // ليها صف بالفعل (حتى لو المستخدم شاله): النسخة موجودة.
+          stored++;
+          continue;
+        }
+        final KeywordVerdict verdict =
+            decideByKeywords(message.body, keywords, hasAmount: true);
+        final bool ignored = verdict.entry != null && !verdict.isMovement;
+        await txn.insert('sms_review_queue', <String, Object?>{
+          'message_key': message.id,
+          'sender': message.sender,
+          'body': message.body,
+          'received_at': message.receivedAt,
+          'created_at': DateTime.now().toIso8601String(),
+          'status': ignored ? 'ignored' : 'pending',
+        });
+        stored++;
+      }
+      return stored;
+    });
+  }
+
   /// الرسايل اللي لسه محتاجة مراجعة، الأحدث الأول.
   Future<List<ReviewMessage>> pendingReviewMessages() async {
     final db = await database;
@@ -5425,28 +5475,31 @@ class _DashboardScreenState extends State<DashboardScreen>
         message.body,
         receivedAt: DateTime.tryParse(message.receivedAt),
       ),
-      // رسالة المحلّل رفضها بتتحفظ في قايمة المراجعة قبل ما الدفعة تتفك: من
-      // غير كده الرسالة الواحدة اللي مش مقروءة بتحبس الطابور كله، لأن الملف
-      // المنتظر هو النسخة الوحيدة وكل فتح بياخده تاني، والرسايل اللي بتوصل
-      // بعده عمرها ما تتاخد أصلاً.
+      // رسالة المحلّل رفضها بتتحفظ قبل ما الدفعة تتفك: من غير كده الرسالة
+      // الواحدة اللي مش مقروءة بتحبس الطابور كله، لأن الملف المنتظر هو
+      // النسخة الوحيدة وكل فتح بياخده تاني، والرسايل اللي بتوصل بعده عمرها
+      // ما تتاخد أصلاً. والرقم اللي بيرجع من المعالج هو اللي بيقرر: لو رسالة
+      // واحدة مالهاش نسخة، الدفعة بتفضل على الجهاز.
       quarantine: (List<InboxSms> rejected) =>
-          DatabaseService.instance.recordRejectedMessages(rejected),
+          DatabaseService.instance.quarantineRejectedMessages(rejected),
     );
-    if (result.error != null) {
-      // Keep the pending batch on disk so it can be retried next launch.
-      debugPrint('Native SMS inbox sync failed: ${result.error}');
-    } else if (result.hasRejected) {
-      // The rejected messages are in the review queue in full (sender, body,
-      // time), so the batch could be released and the queue keeps moving. He
-      // acts on them there instead of the app only logging a count.
-      debugPrint('SMS inbox moved ${result.rejected.length} unreadable '
-          'message(s) to review: '
+    final bool batchKept = result.error != null || result.stoppedOnAckFailure;
+    if (result.hasRejected) {
+      // اللي بيتطبع هو اللي اتخزن فعلاً، والجملة التانية بتقول الدفعة فين.
+      // السطر القديم كان بيقول «اتنقلت للمراجعة» حتى لما مفيش حاجة اتخزنت.
+      debugPrint('SMS inbox stored ${result.quarantined} of '
+          '${result.rejected.length} unreadable message(s) for review; '
+          '${batchKept ? 'batch stays on disk for the next pass' : 'batch released'}: '
           '${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
-      if (mounted) {
+      if (result.quarantined > 0 && mounted) {
         final int pending = await DatabaseService.instance.pendingReviewCount();
         if (mounted) setState(() => reviewCount = pending);
       }
-    } else if (result.stoppedOnAckFailure) {
+    }
+    if (result.error != null) {
+      // Keep the pending batch on disk so it can be retried next launch.
+      debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (!result.hasRejected && result.stoppedOnAckFailure) {
       debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
     return result.saved;

@@ -108,7 +108,7 @@ class InboxDrainResult {
     this.error,
     this.stoppedOnAckFailure = false,
     this.rejected = const <InboxSms>[],
-    this.quarantined = false,
+    this.quarantined = 0,
   });
 
   /// Records the importer reported as new.
@@ -129,9 +129,12 @@ class InboxDrainResult {
   /// released.
   final List<InboxSms> rejected;
 
-  /// True when every rejected record in this pass was handed to the quarantine
-  /// handler and its batch was acknowledged.
-  final bool quarantined;
+  /// How many rejected records this pass left durably outside the queue.
+  ///
+  /// It counts what the quarantine handler reports it now holds, so it is 0
+  /// when nothing was stored, and it stays equal to [rejected] when the same
+  /// batch is quarantined again after an acknowledgement failure.
+  final int quarantined;
 
   /// True when a record in the batch could not be imported.
   bool get hasRejected => rejected.isNotEmpty;
@@ -144,6 +147,22 @@ class InboxDrainResult {
       'InboxDrainResult(saved: $saved, batches: $batches, error: $error, '
       'stoppedOnAckFailure: $stoppedOnAckFailure, '
       'rejected: ${rejected.length}, quarantined: $quarantined)';
+}
+
+/// A quarantine handler that kept fewer records than it was handed.
+///
+/// The batch stays on disk, because the records it did not keep exist nowhere
+/// else. This is an error on purpose: acknowledging the batch would delete
+/// them, and the caller has to see that the message was not saved.
+class InboxQuarantineIncomplete implements Exception {
+  const InboxQuarantineIncomplete({required this.stored, required this.given});
+
+  final int stored;
+  final int given;
+
+  @override
+  String toString() =>
+      'InboxQuarantineIncomplete(stored $stored of $given; batch retained)';
 }
 
 /// Drains the native SMS queue until it is empty.
@@ -159,15 +178,24 @@ class InboxDrainResult {
 /// The pending file is the queue's only copy, so without a handler one
 /// unreadable message keeps its batch on disk forever: every later pass takes
 /// the same batch again, and the messages that arrived after it are never taken
-/// at all. A handler takes those records somewhere durable (the review queue),
-/// the batch is acknowledged once it has them, and the queue keeps moving.
+/// at all. A handler takes those records somewhere durable, and the batch is
+/// acknowledged only once it reports that it now holds every one of them.
+///
+/// The handler returns how many of the records it was given it now holds
+/// durably, counting records it already had. Returning less than it was given
+/// is treated as a failure and the batch stays on disk: releasing it would
+/// delete the only copy of the records that were not kept. Counting the ones
+/// already stored is what lets a batch whose acknowledgement failed be retried
+/// without getting stuck: the records are there, so the count is whole again
+/// and the batch can be released.
+///
 /// Nothing is imported twice on the way: the readable records were already
 /// stored, and the next pass sees them as duplicates.
 Future<InboxDrainResult> drainInbox({
   required Future<String?> Function() take,
   required Future<bool> Function() acknowledge,
   required Future<InboxImportOutcome> Function(InboxSms sms) importSms,
-  Future<void> Function(List<InboxSms> rejected)? quarantine,
+  Future<int> Function(List<InboxSms> rejected)? quarantine,
   int maxBatches = 100,
 }) async {
   var saved = 0;
@@ -185,7 +213,7 @@ Future<InboxDrainResult> drainInbox({
         saved: saved,
         batches: batches,
         rejected: quarantined,
-        quarantined: quarantined.isNotEmpty,
+        quarantined: quarantined.length,
       );
     }
     final List<InboxSms> messages;
@@ -215,7 +243,7 @@ Future<InboxDrainResult> drainInbox({
       }
     }
     if (rejected.isNotEmpty) {
-      final Future<void> Function(List<InboxSms> rejected)? handler = quarantine;
+      final Future<int> Function(List<InboxSms> rejected)? handler = quarantine;
       if (handler == null) {
         // Keep the whole batch: acknowledging it would delete the only copy of
         // a message the importer could not read.
@@ -225,8 +253,9 @@ Future<InboxDrainResult> drainInbox({
           rejected: rejected,
         );
       }
+      final int stored;
       try {
-        await handler(rejected);
+        stored = await handler(rejected);
       } catch (error) {
         // Nowhere durable to put it, so the batch stays the copy of record.
         return InboxDrainResult(
@@ -234,6 +263,20 @@ Future<InboxDrainResult> drainInbox({
           batches: batches,
           error: error,
           rejected: rejected,
+        );
+      }
+      if (stored < rejected.length) {
+        // A handler that kept fewer records than it was given does not make the
+        // rest safe to delete, and a handler that keeps none is not a success.
+        return InboxDrainResult(
+          saved: saved,
+          batches: batches,
+          error: InboxQuarantineIncomplete(
+            stored: stored,
+            given: rejected.length,
+          ),
+          rejected: rejected,
+          quarantined: stored,
         );
       }
       final bool released;
@@ -246,6 +289,7 @@ Future<InboxDrainResult> drainInbox({
           error: error,
           stoppedOnAckFailure: true,
           rejected: rejected,
+          quarantined: stored,
         );
       }
       if (!released) {
@@ -254,6 +298,7 @@ Future<InboxDrainResult> drainInbox({
           batches: batches,
           stoppedOnAckFailure: true,
           rejected: rejected,
+          quarantined: stored,
         );
       }
       quarantined.addAll(rejected);
@@ -282,6 +327,6 @@ Future<InboxDrainResult> drainInbox({
     saved: saved,
     batches: batches,
     rejected: quarantined,
-    quarantined: quarantined.isNotEmpty,
+    quarantined: quarantined.length,
   );
 }
