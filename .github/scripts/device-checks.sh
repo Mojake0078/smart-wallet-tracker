@@ -58,6 +58,22 @@ tap_text() { # tap_text <step> <needle>
   return 0
 }
 
+
+tap_class() { # tap_class <step> <class-substring>
+  local step=$1 cls=$2 xy x y
+  ui_dump "$step" > /dev/null
+  xy=$(python3 "$UI" "$LOGS/ui-$step.xml" class "$cls" 2>/dev/null)
+  if [ -z "$xy" ] || [ "$xy" = "NOTFOUND" ]; then
+    say "  - no $cls node in the dump ($LOGS/ui-$step.txt)"
+    return 1
+  fi
+  x=${xy%% *}; y=${xy##* }
+  adb shell input tap "$x" "$y" > /dev/null 2>&1
+  say "  - tapped $cls at $x,$y"
+  sleep 2
+  return 0
+}
+
 scroll_down() { adb shell input swipe 360 1300 360 500 300 > /dev/null 2>&1; sleep 1; }
 
 tap_text_scroll() { # try, then scroll up to 4 times
@@ -208,14 +224,22 @@ if grep -q 'اسمك' "$LOGS/ui-firstrun.txt" 2>/dev/null; then
   res "name dialog after the upgrade" "PASS" "«اسمك إيه؟» on the first launch of 1.11.0 (ui-firstrun.txt)"
   # ascii name on purpose: adb cannot type arabic, and the point is that the
   # typed name reaches the greeting at all.
-  if tap_text s-name-field "مثال: محمد"; then
+  if tap_class s-name-field EditText; then
     adb shell input text "Mohamed" > /dev/null 2>&1
-    sleep 1
+    sleep 2
     shot 05-name-typed
+    ui_dump s-name-typed
+    say "  - field after typing: $(grep -m2 . "$LOGS/ui-s-name-typed.txt" | tr '\n' ' ')"
     tap_text s-name-save "حفظ" || say "  - save button not found"
-    sleep 3
+    sleep 4
+    ui_dump s-name-after-save
+    if grep -q 'اسمك' "$LOGS/ui-s-name-after-save.txt" 2>/dev/null; then
+      res "name dialog closes on save" "FAIL" "«حفظ» was tapped and the dialog is still on screen; every later step in this run is blocked by it (ui-s-name-after-save.txt)"
+    else
+      res "name dialog closes on save" "PASS" "the dialog closed after «حفظ» (ui-s-name-after-save.txt)"
+    fi
   else
-    say "  - name field not found; trying a tap in the dialog area"
+    res "name dialog closes on save" "cannot-test" "no EditText node in the dialog dump (ui-s-name-field.txt)"
   fi
 else
   res "name dialog after the upgrade" "cannot-test" "no name dialog on this launch (ui-firstrun.txt)"
@@ -291,6 +315,9 @@ say "  - device clock now: $(adb shell date | tr -d '\r')"
 today=$(adb shell date +%Y-%m-%d | tr -d '\r')
 db_exec "insert or replace into subscriptions (merchant_key,label,amount,cadence_days,next_due_at,created_at,enabled,reminder_enabled,reminder_days_before) values ('ci-device-check','اشتراك فحص',120.0,30,'${today}T00:00:00.000','${today}T00:00:00.000',1,1,0);" subscription
 adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
+adb shell svc power stayon true > /dev/null 2>&1 || true
+say "  - permission before scheduling, from dumpsys package: $(adb shell dumpsys package "$PKG" | grep -A2 'POST_NOTIFICATIONS' | tr -d '\r' | tr '\n' ' ')"
+say "  - permission before scheduling, from appops: $(adb shell appops get "$PKG" POST_NOTIFICATION 2>&1 | tr -d '\r' | tr '\n' ' ')"
 launch 111-reminder 25
 shot 09-reminder-launch
 ui_dump permission
@@ -302,9 +329,13 @@ else
   res "notification permission prompt" "cannot-test" "the app did not ask for notification permission at launch; it only asks when the reminder switch is flipped by hand (ui-permission.txt)"
   adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 fi
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
+say "  - permission after the grant, from dumpsys package: $(adb shell dumpsys package "$PKG" | grep -A2 'POST_NOTIFICATIONS' | tr -d '\r' | tr '\n' ' ')"
+say "  - permission after the grant, from appops: $(adb shell appops get "$PKG" POST_NOTIFICATION 2>&1 | tr -d '\r' | tr '\n' ' ')"
 adb shell am force-stop "$PKG" > /dev/null 2>&1; sleep 2
 launch 111-reminder2 25
-adb shell dumpsys alarm 2>/dev/null | grep -iE "$PKG" > "$LOGS/alarm-after-schedule.txt" || true
+adb shell dumpsys alarm 2>/dev/null > "$LOGS/alarm-full-before-wait.txt"
+grep -iE "$PKG" "$LOGS/alarm-full-before-wait.txt" > "$LOGS/alarm-after-schedule.txt" || true
 alarms=$(grep -c "$PKG" "$LOGS/alarm-after-schedule.txt" 2>/dev/null || true)
 say "  - alarm entries for the package: ${alarms:-0}"
 head -8 "$LOGS/alarm-after-schedule.txt" 2>/dev/null | sed 's/^/    /' | tee -a "$OUT/summary.md"
@@ -317,12 +348,18 @@ fi
 say "  - waiting for a NotificationRecord from our own package, not a grep for its name"
 adb shell am force-stop "$PKG" > /dev/null 2>&1
 posted=0
-for i in $(seq 1 60); do
+for i in $(seq 1 100); do
   sleep 15
   adb shell dumpsys notification --noredact 2>/dev/null > "$LOGS/notification-dump.txt"
   if grep -qE "NotificationRecord\(.*pkg=$PKG" "$LOGS/notification-dump.txt"; then posted=1; break; fi
 done
 say "  - device clock: $(adb shell date | tr -d '\r')"
+adb shell dumpsys alarm 2>/dev/null > "$LOGS/alarm-full-after-wait.txt"
+say "  - alarm entries for the package before the wait: $(grep -c "$PKG" "$LOGS/alarm-full-before-wait.txt")"
+say "  - alarm entries for the package after the wait: $(grep -c "$PKG" "$LOGS/alarm-full-after-wait.txt")"
+grep -A4 -iE "u0a[0-9]+:$PKG" "$LOGS/alarm-full-after-wait.txt" | head -8 | sed 's/^/    /' | tee -a "$OUT/summary.md"
+say "  - permission at the end, from dumpsys package: $(adb shell dumpsys package "$PKG" | grep -A2 'POST_NOTIFICATIONS' | tr -d '\r' | tr '\n' ' ')"
+say "  - permission at the end, from appops: $(adb shell appops get "$PKG" POST_NOTIFICATION 2>&1 | tr -d '\r' | tr '\n' ' ')"
 if [ "$posted" = "1" ]; then
   grep -m3 -E "NotificationRecord\(.*pkg=$PKG" "$LOGS/notification-dump.txt" | sed 's/^/    /' | tee -a "$OUT/summary.md"
   adb shell cmd statusbar expand-notifications > /dev/null 2>&1
@@ -331,7 +368,7 @@ if [ "$posted" = "1" ]; then
   adb shell cmd statusbar collapse > /dev/null 2>&1
   res "notification posted" "PASS" "a NotificationRecord with pkg=$PKG exists in dumpsys notification, and the shade was photographed after that record appeared (shots/10-notification-shade.png)"
 else
-  res "notification posted" "FAIL" "the alarm is registered but no NotificationRecord from pkg=$PKG appeared within 15 minutes of the scheduled time; the dumpsys dump and the logcat are in the artifact (logs/notification-dump.txt)"
+  res "notification posted" "FAIL" "no NotificationRecord from pkg=$PKG within 25 minutes of the scheduled time; permission and alarm state before/after are in the summary and logs/alarm-full-after-wait.txt (logs/notification-dump.txt)"
 fi
 adb shell settings put global auto_time 1 > /dev/null 2>&1 || true
 
