@@ -80,6 +80,13 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
   // بيروح للشريط. بنلف شوية كمان عشان يطلع فوقه.
   await tester.drag(homeList, const Offset(0, -220));
   await tester.pump(const Duration(milliseconds: 300));
+  // السحب بيسيب سرعة، والسكرول بيكمل حركة بعد ما الصباع يتشال، فاللقطة بتقع
+  // في نص الحركة دي: أي تغيير في تكلفة الفريم بيزحزحها ١-٢px من غير أي تغيير
+  // في الشكل. الوقفة دي بتلغي الحركة، فاللقطة على موضع واحد دايمًا.
+  final ScrollableState settle = tester.state<ScrollableState>(
+      find.descendant(of: homeList, matching: find.byType(Scrollable)).first);
+  settle.position.jumpTo(settle.position.pixels);
+  await tester.pumpAndSettle();
 }
 
 /// ورق التفاصيل ← صف التصنيف ← المنتقي بكل أيقونات التصنيفات.
