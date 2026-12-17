@@ -3,6 +3,10 @@ name: update-goldens
 # السبب إن اللقطات اللي اتولدت على جهاز المطوّر مش بتطابق رندر CI (الخطوط)،
 # فمينفعش تتاخد مرجع. الملف ده على فرع بوابة مؤقت، ومش داخل main.
 on:
+  # GitHub مابيديش dispatch لوركفلو لسه مش على الفرع الافتراضي، فالفرع ده
+  # بيشغّله على push لنفسه (زي device-checks). main مش بيتلمس.
+  push:
+    branches: [work/gate-polish-1.13]
   workflow_dispatch:
 jobs:
   goldens:
