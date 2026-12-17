@@ -471,6 +471,21 @@ void main() {
       expect(await db.pendingReviewCount(), 0);
     });
 
+    test('an ignored row maps as ignored, not as pending work', () async {
+      await account();
+      final _NativeQueue queue = _NativeQueue('${_record(_nbe, otpWithAmount)}\n');
+      await drain(queue, quarantine: db.quarantineRejectedMessages);
+
+      final Database raw = await db.database;
+      final ReviewMessage mapped =
+          ReviewMessage.fromRow((await raw.query('sms_review_queue')).single);
+      expect(mapped.status, ReviewStatus.ignored);
+      expect(mapped.status, isNot(ReviewStatus.pending),
+          reason: 'a kept copy must not read as work waiting for him');
+      expect(mapped.body, otpWithAmount);
+      expect(await db.pendingReviewCount(), 0);
+    });
+
     test('a handler that stores nothing does not release the batch', () async {
       await account();
       final _NativeQueue queue = _NativeQueue(
