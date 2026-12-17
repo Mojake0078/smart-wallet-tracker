@@ -26,6 +26,16 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.11.1] - 2026-12-17
+
+<!-- lang:ar -->
+### أرقام الحساب المقنّعة
+- الحساب المكتوب بالقناع بقى بيتطابق بآخر أربع خانات من رقمه زي ما هو، والقناع بيتكتب X: «878XXX86XXX07» بقت «XX07». رسالة تحويل داخلة على الحساب ده بتنزل على الحساب بدل ما تقعد من غير حساب.
+
+<!-- lang:en -->
+### Masked account numbers
+- An account written with a mask now matches by the last four characters of its number as they are, with the X kept: «878XXX86XXX07» is «XX07». An inward remittance to that account reaches the account instead of staying unassigned.
+
 ## [1.11.0] - 2026-12-16
 
 <!-- lang:ar -->

@@ -112,11 +112,15 @@ void main() {
       expect(maskedTailLast4('**8765 من CIB'), '8765');
     });
 
-    test('not exactly four digits after the last mask is null, not a guess', () {
-      expect(maskedTailLast4('101XX58XXX01'), isNull,
-          reason: 'آخر قناع وراه رقمين: الرقم مش معروف، ومانخمّنش');
-      expect(maskedTailLast4('667XXX67XXX07'), isNull);
-      expect(maskedTailLast4('987XXX76XXX06'), isNull);
+    test('two visible digits after the mask still give a known tail', () {
+      // ١٧ ديسمبر ٢٠٢٦: رسالة تحويل داخلة حقيقية على حساب آخره «XX07» كانت
+      // بتتسجل من غير حساب، لأن الذيل كان بيرجع null لما اللي بعد القناع
+      // أقل من تلات أرقام. الذيل بقى آخر أربع حروف من الرقم المقنّع نفسه.
+      expect(maskedTailLast4('101XX58XXX01'), 'XX01');
+      expect(maskedTailLast4('667XXX67XXX07'), 'XX07');
+      expect(maskedTailLast4('987XXX76XXX06'), 'XX06');
+      expect(maskedTailLast4('878XXX86XXX07'), 'XX07',
+          reason: 'آخر أربع خانات في الرقم: قناع، قناع، ٠، ٧');
       // تلات أرقام ظاهرة = أول خانة من الأربع نفسها مقنّعة، فالذيل «X005».
       // ده قرار متفق عليه مع صاحب التطبيق: القناع بيفضل ظاهر بدل ما نخمّن رقم.
       expect(maskedTailLast4('XXX005'), 'X005');
@@ -152,10 +156,11 @@ void main() {
       expect(p.last4, '3091');
     });
 
-    test('a mask with only two digits after it pre-fills nothing', () {
+    test('a mask with two digits after it pre-fills the visible four', () {
+      // نفس قاعدة الذيل: آخر أربع خانات من الرقم المقنّع، والقناع بيتكتب X.
       final ReviewPrefill p = prefillFromReviewMessage(
           'تم خصم مبلغ 250.00 جم من حسابك 101XX58XXX01 بتاريخ 10/12/2026');
-      expect(p.last4, isNull);
+      expect(p.last4, 'XX01');
     });
 
     test('an unmasked tail still comes from its keyword', () {

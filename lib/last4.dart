@@ -58,36 +58,62 @@ bool isValidLast4(String raw) => normalizeLast4(raw).length == 4;
 final RegExp _maskRun =
     RegExp(r'(?:[Xx*•]{2,}|(?<![A-Za-z0-9])[Xx*•](?=\d)|\.{3,})');
 
-/// هل في النص قناع؟ لو فيه، الأرقام اللي بعد القناع هي اللي بتحكم، مش أي أرقام
-/// تانية في الرسالة.
+/// هل في النص قناع؟ لو فيه، الرقم المقنّع هو اللي بيحكم، مش أي أرقام تانية في
+/// الرسالة.
 bool hasMaskedTail(String text) => _maskRun.hasMatch(text);
 
-/// آخر 4 من نص فيه قناع: الأرقام اللي بعد **آخر** قناع، وأربعة بالظبط.
+/// آخر أربع خانات من الرقم المقنّع نفسه.
 ///
-/// «1234XXXXXXX3091» → 3091: الرقم المهم هو اللي بعد القناع، مش أول أربعة أرقام
-/// في الرسالة. و«101XX58XXX01» → null: آخر قناع وراه رقمين مش أربعة، فالإجابة
-/// الصح إننا ما نعرفش الرقم، مش إننا نخمّن. ونفس الحكم لو ورا القناع أربعة
-/// أرقام وبعدهم رقم خامس: ده مش آخر أربعة.
+/// الرقم المقنّع هو اللي حوالين **آخر** قناع: الأرقام الملزوقة قبله، والقناع،
+/// والأرقام اللي بعده (مسافة أو شرطة واحدة بينهم مقبولة، لأن البنوك بتكتب
+/// «XXX-4456»). والذيل هو آخر أربع حروف من الرقم ده زي ما هو، والقناع بيتكتب
+/// X: الخانة المقنّعة بتفضل ظاهرة بدل ما نخمّن رقمها.
 ///
-/// المسافة والشرطة بين القناع والأرقام مقبولين، لأن البنوك بتكتب «XXX-4456».
+/// «1234XXXXXXX3091» → 3091، و«XXX005» → X005، و«878XXX86XXX07» → XX07:
+/// رقم الحساب آخره رقمين ظاهرين والقناع قبلهم، وده بالظبط اللي صاحب الحساب
+/// بيكتبه في خانة آخر الأرقام. قبل كده كان الذيل بيرجع null لما اللي بعد
+/// القناع أقل من تلات أرقام، فالرسالة كانت بتتسجل من غير حساب.
+///
+/// ولو اللي بعد القناع خمس أرقام أو أكتر، ده رقم تاني مش آخر أربعة:
+/// «XXX 12345» مالهاش آخر أربع معروف، والجواب null مش تخمين.
 String? maskedTailLast4(String text) {
   final List<RegExpMatch> runs = _maskRun.allMatches(text).toList();
   if (runs.isEmpty) return null;
   // من الآخر للأول: القناع اللي وراه أرقام هو المقصود. قناع زيادة في آخر
   // الرسالة («... 4456 x») ما بيلغيش الرقم اللي قبله.
   for (final RegExpMatch run in runs.reversed) {
-    final String after = text.substring(run.end);
-    final RegExpMatch? tail =
-        RegExp(r'^\s*[-–—]?\s*(\d{3,4})(?!\d)').firstMatch(after);
-    if (tail == null) continue;
-    final String digits = tail.group(1)!;
-    // تلات أرقام ورا القناع معناها إن أول خانة من الأربع نفسها مقنّعة:
-    // «XXX675» آخر أربع خانات فيها هي «X675». الخانة المقنّعة بتفضل ظاهرة
-    // في العرض، والمطابقة بتستخدم الأرقام الظاهرة بس.
-    return digits.length == 4 ? digits : 'X$digits';
+    // الأرقام الملزوقة قبل القناع.
+    int start = run.start;
+    while (start > 0 && _isAsciiDigit(text.codeUnitAt(start - 1))) {
+      start--;
+    }
+    // اللي بعد القناع: مسافات أو شرطة اختيارية، وبعدها أرقام.
+    int end = run.end;
+    while (end < text.length && _isTailSeparator(text[end])) {
+      end++;
+    }
+    final int digitsStart = end;
+    while (end < text.length && _isAsciiDigit(text.codeUnitAt(end))) {
+      end++;
+    }
+    final int digitCount = end - digitsStart;
+    if (digitCount == 0 || digitCount > 4) continue;
+    final String number = text
+        .substring(start, end)
+        .replaceAll(RegExp(r'[\s\-–—]'), '')
+        .replaceAll(RegExp(r'\.{3,}'), '')
+        .replaceAll(RegExp(r'[x*•]'), 'X');
+    if (number.length < 3) continue;
+    if (!RegExp(r'\d').hasMatch(number)) continue;
+    return number.length <= 4 ? number : number.substring(number.length - 4);
   }
   return null;
 }
+
+bool _isAsciiDigit(int codeUnit) => codeUnit >= 0x30 && codeUnit <= 0x39;
+
+bool _isTailSeparator(String ch) =>
+    ch == ' ' || ch == '-' || ch == '–' || ch == '—';
 
 /// آخر أربع خانات من اللي المستخدم كتبه.
 ///
