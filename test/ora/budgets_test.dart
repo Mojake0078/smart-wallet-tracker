@@ -7,6 +7,7 @@ import 'package:smart_bank_tracker_egypt/ora/budgets/budget_notifier.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_store.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_sync.dart';
+import 'package:smart_bank_tracker_egypt/ora/budgets/budget_wiring.dart';
 import 'package:smart_bank_tracker_egypt/piastres.dart';
 
 /// معاملة بسيطة بالشكل اللي قاعدة البيانات بترجّعه.
@@ -558,6 +559,69 @@ void main() {
         now: now,
       );
       expect(average, 1500, reason: '(1000 + 2000) ÷ 2، والكمالي بره الحساب');
+    });
+  });
+
+  group('التوصيل: تنبيه بعد الاستيراد', () {
+    test('رسالة بنك عدّت الحد بتطلّع تنبيه بعد الاستيراد', () async {
+      final Database db = await memoryDb();
+      final BudgetStore store = BudgetStore(open: () async => db);
+      await store.setLimit('food', 1000);
+      await insertTx(db, tx(id: 1, amount: 700, type: 'debit', category: 'food', at: DateTime(2026, 12, 2)));
+      final _FakeNotifier notifier = _FakeNotifier();
+
+      // قبل الاستيراد: ٧٠٪ في آخر الشهر، فالمعدل نفسه مابيوعدش بتعدية،
+      // ومفيش تنبيه.
+      final BudgetAlertResult before = await onBudgetsAfterImport(
+        store: store,
+        now: DateTime(2026, 12, 28, 12),
+        notifier: notifier,
+      );
+      expect(before.sent, isEmpty);
+      expect(notifier.shown, isEmpty);
+
+      // الاستيراد: رسالة ١٥٠ جنيه نزّلت المصروف على ٨٥٪ من الحد.
+      await insertTx(db, tx(id: 2, amount: 150, type: 'debit', category: 'food', at: DateTime(2026, 12, 21)));
+      final BudgetAlertResult after = await onBudgetsAfterImport(
+        store: store,
+        now: DateTime(2026, 12, 29, 12),
+        notifier: notifier,
+      );
+      expect(after.sent.length, 1);
+      expect(after.sent.single.kind, BudgetAlertKind.near);
+      expect(notifier.shown.single.title, contains('أكل'));
+    });
+
+    test('نفس التعدية مابتطلّعش تنبيه تاني', () async {
+      final Database db = await memoryDb();
+      final BudgetStore store = BudgetStore(open: () async => db);
+      await store.setLimit('food', 1000);
+      await insertTx(db, tx(id: 1, amount: 900, type: 'debit', category: 'food', at: DateTime(2026, 12, 20)));
+      final _FakeNotifier notifier = _FakeNotifier();
+
+      final BudgetAlertResult first = await onBudgetsAfterImport(
+        store: store,
+        now: DateTime(2026, 12, 28, 12),
+        notifier: notifier,
+      );
+      expect(first.sent.length, 1);
+
+      // رسالة تانية في نفس الشهر بنفس النوع: مفيش إشعار تاني.
+      await insertTx(db, tx(id: 2, amount: 10, type: 'debit', category: 'food', at: DateTime(2026, 12, 22)));
+      final BudgetAlertResult second = await onBudgetsAfterImport(
+        store: store,
+        now: DateTime(2026, 12, 29, 12),
+        notifier: notifier,
+      );
+      expect(second.sent, isEmpty);
+      // ونداء الفتح كمان مابيكررش.
+      final BudgetAlertResult atStart = await onBudgetsAtStart(
+        store: store,
+        now: DateTime(2026, 12, 30, 12),
+        notifier: notifier,
+      );
+      expect(atStart.sent, isEmpty);
+      expect(notifier.shown.length, 1);
     });
   });
 

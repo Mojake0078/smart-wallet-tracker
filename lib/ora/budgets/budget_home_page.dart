@@ -67,6 +67,15 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
       now: _now,
       threshold: settings.threshold,
     );
+    // فتح الشاشة فرصة كمان: اللي لسه مابعتش في الشهر ده بيتبعت هنا كمان،
+    // بنفس المفتاح، فمفيش إشعار مكرر لو الاستيراد بعته قبل كده.
+    if (widget.notifier != null) {
+      await refreshBudgetAlerts(
+        store: _store,
+        now: _now,
+        notifier: widget.notifier,
+      );
+    }
     final double? essential = essentialMonthlyAverage(
       transactions,
       now: _now,
