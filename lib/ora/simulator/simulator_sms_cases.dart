@@ -143,7 +143,7 @@ const simulatorSmsCases = <Map<String, String>>[
   },
   {
     'id': 'instapay-debit-masked-tail',
-    'label': '20. خصم إنستاباي من مرسل البنك بذيل مقنّع (CIB)',
+    'label': '20. خصم إنستاباي من مرسل البنك بذيل مقنّع (البنك التجاري الدولي)',
     'sender': 'CIB',
     'sms':
         'Transfer of EGP 1,240.50 has been instantly debited from your account '
@@ -151,7 +151,7 @@ const simulatorSmsCases = <Map<String, String>>[
   },
   {
     'id': 'credit-card-full-tail',
-    'label': '21. نفس الكارت مكتوب بالأربع أرقام كاملة (CIB)',
+    'label': '21. نفس الكارت مكتوب بالأربع أرقام كاملة (البنك التجاري الدولي)',
     'sender': 'CIB',
     'sms':
         'Your Credit Card ending with 6520 was used for EGP 3,399.00 at '
@@ -160,7 +160,7 @@ const simulatorSmsCases = <Map<String, String>>[
   },
   {
     'id': 'own-account-transfer',
-    'label': '22. تحويل بين حساباتك (NBE)',
+    'label': '22. تحويل بين حساباتك (البنك الأهلي)',
     'sender': 'NBE',
     'sms':
         'تم تحويل مبلغ 700.00 جم من حسابك رقم ***4512 إلى حسابك الآخر '
@@ -184,7 +184,7 @@ const simulatorSmsCases = <Map<String, String>>[
   },
   {
     'id': 'card-instalment',
-    'label': '25. قسط على بطاقة ائتمان (CIB)',
+    'label': '25. قسط على بطاقة ائتمان (البنك التجاري الدولي)',
     'sender': 'CIB',
     'sms':
         'تم خصم قسط بمبلغ 1,875.00 جم من بطاقتكم الائتمانية المنتهية بـ 6520 '
@@ -193,7 +193,7 @@ const simulatorSmsCases = <Map<String, String>>[
   },
   {
     'id': 'unreadable-account-transfer',
-    'label': '26. تحويل برقم مقنّع نصّه، لا يُربط بحساب (NBE)',
+    'label': '26. تحويل برقم مقنّع نصّه، لا يُربط بحساب (البنك الأهلي)',
     'sender': 'NBE',
     'sms':
         'Your Transfer of EGP 9,750.00 has been deducted from your account '

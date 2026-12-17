@@ -21,10 +21,18 @@ void main() {
       for (final item in simulatorSmsCases)
         (sender: item['sender']!, body: item['sms']!),
     ]);
-    expect(result.saved, 17);
+    expect(result.saved, simulatorSmsCases.length - 2);
     expect(result.rejected, 2);
-    expect(result.rows, hasLength(17));
+    expect(result.rows, hasLength(result.saved));
     expect(result.duplicates, 0);
+    final unreadable = simulatorSmsCases.singleWhere(
+      (item) => item['id'] == 'unreadable-account-transfer',
+    );
+    final unlinked = result.rows.singleWhere(
+      (r) => r['raw_sms'] == unreadable['sms'],
+    );
+    expect(unlinked['account_id'], isNull);
+    expect(unlinked['account_tail'], isNull);
     expect(
       result.rows.every((r) => '${r['dedupe_key']}'.startsWith('simulator|')),
       isTrue,
