@@ -87,14 +87,20 @@ void main() {
 
     test('نفس الرسالة بتتسجل مرة واحدة مهما اتقرت', () async {
       final InboxSms message = _sms('رسالة مش مفهومة تماماً');
-      expect(await db.recordRejectedMessages(<InboxSms>[message]), 1);
-      expect(await db.recordRejectedMessages(<InboxSms>[message]), 0);
+      expect(await db.quarantineRejectedMessages(<InboxSms>[message]), 1);
+      // الحفظ التاني بيرجّع 1 كمان: الصف موجود، فالنسخة محفوظة. الرقم ده
+      // معناه «النسخة موجودة» مش «اتضاف صف جديد»، وهو اللي بيسمح للطابور
+      // يفك الدفعة بعد فشل التأكيد من غير ما يعلّق.
+      expect(await db.quarantineRejectedMessages(<InboxSms>[message]), 1);
       expect(await db.pendingReviewCount(), 1);
+      final List<Map<String, Object?>> rows =
+          await (await db.database).query('sms_review_queue');
+      expect(rows, hasLength(1), reason: 'صف واحد بس للرسالة');
     });
 
     test('الرسالة بتتحفظ بنصها زي ما وصل، من غير أي تعديل', () async {
       const String body = '  رسالة   فيها مسافات  وأرقام 12345\nوسطر تاني  ';
-      await db.recordRejectedMessages(<InboxSms>[_sms(body)]);
+      await db.quarantineRejectedMessages(<InboxSms>[_sms(body)]);
       final List<ReviewMessage> messages = await db.pendingReviewMessages();
       expect(messages.single.body, body);
       expect(messages.single.sender, 'CIB');
@@ -102,7 +108,7 @@ void main() {
     });
 
     test('الترتيب: الأحدث الأول', () async {
-      await db.recordRejectedMessages(<InboxSms>[
+      await db.quarantineRejectedMessages(<InboxSms>[
         _sms('قديمة', at: '2026-12-01T10:00:00.000'),
         _sms('جديدة', at: '2026-12-09T10:00:00.000'),
       ]);
@@ -113,7 +119,7 @@ void main() {
 
     test('الإهمال بيشيلها من القايمة وبيسجّل السبب، وما ترجعش', () async {
       final InboxSms message = _sms('رسالة دعائية');
-      await db.recordRejectedMessages(<InboxSms>[message]);
+      await db.quarantineRejectedMessages(<InboxSms>[message]);
       final ReviewMessage row = (await db.pendingReviewMessages()).single;
       await db.dismissReviewMessage(row.id, 'مش رسالة بنكية');
 
@@ -122,7 +128,8 @@ void main() {
 
       // نفس الرسالة بتوصل تاني من الصندوق (الباتش بيفضل على القرص) —
       // ما بترجعش للقايمة.
-      expect(await db.recordRejectedMessages(<InboxSms>[message]), 0);
+      // الصف موجود (متشال)، فالنسخة محفوظة، والرسالة مابتترجعش للقايمة.
+      expect(await db.quarantineRejectedMessages(<InboxSms>[message]), 1);
       expect(await db.pendingReviewMessages(), isEmpty);
     });
 
@@ -134,7 +141,7 @@ void main() {
           initialBalance: 1000);
       final Map<String, dynamic> account = (await db.getAccounts()).single;
       const String body = 'Your card ending with 6520 was charged EGP 250.00 at NOON on 10/12/2026';
-      await db.recordRejectedMessages(<InboxSms>[_sms(body)]);
+      await db.quarantineRejectedMessages(<InboxSms>[_sms(body)]);
       final ReviewMessage row = (await db.pendingReviewMessages()).single;
 
       final int txId = await db.createTransactionFromReviewMessage(
@@ -165,7 +172,7 @@ void main() {
     });
 
     test('نفس الرسالة ما تتسجلش مرتين', () async {
-      await db.recordRejectedMessages(<InboxSms>[_sms('عملية 100 جم')]);
+      await db.quarantineRejectedMessages(<InboxSms>[_sms('عملية 100 جم')]);
       final ReviewMessage row = (await db.pendingReviewMessages()).single;
       await db.createTransactionFromReviewMessage(
         reviewId: row.id,
@@ -194,10 +201,10 @@ void main() {
           Directory.systemTemp.createTempSync('swt_review_').path, 'review.db');
       final app.DatabaseService first =
           await app.DatabaseService.openForTesting(path: path);
-      await first.recordRejectedMessages(<InboxSms>[_sms('رسالة قبل الإغلاق')]);
+      await first.quarantineRejectedMessages(<InboxSms>[_sms('رسالة قبل الإغلاق')]);
       final ReviewMessage row = (await first.pendingReviewMessages()).single;
       await first.dismissReviewMessage(row.id, 'مش مهمة');
-      await first.recordRejectedMessages(<InboxSms>[_sms('رسالة لسه مفتوحة')]);
+      await first.quarantineRejectedMessages(<InboxSms>[_sms('رسالة لسه مفتوحة')]);
       await first.closeForTesting();
 
       final app.DatabaseService second =
