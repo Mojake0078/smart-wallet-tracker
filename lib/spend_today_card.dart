@@ -12,6 +12,7 @@ import 'commitments.dart';
 import 'money_format.dart';
 import 'money_truth.dart';
 import 'month_compare.dart';
+import 'arabic_plural.dart';
 
 /// بلوك الرقم: العنوان، والرقم، وشريط اللي اتصرف من المعتاد، وسطر آخر الشهر.
 ///
@@ -139,6 +140,15 @@ class SpendTodayCard extends StatelessWidget {
 }
 
 /// «باقي ١٢ يوم»، أو «باقي ١٢ يوم لآخر الشهر» لما يوم المرتب مش محدد.
+///
+/// العربي بيميّز: «باقي يوم واحد»، «باقي يومين»، «باقي ٨ أيام»، و«باقي ١٢ يوم».
+String _daysLeftText(int days) => arabicPlural(
+      days,
+      one: 'يوم واحد',
+      two: 'يومين',
+      few: '$days أيام',
+      many: '$days يوم',
+    );
 class _DaysLeftPill extends StatelessWidget {
   const _DaysLeftPill({required this.data});
 
@@ -147,8 +157,8 @@ class _DaysLeftPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String text = data.period.paydayKnown
-        ? 'باقي ${data.period.daysLeft} يوم'
-        : 'باقي ${data.period.daysLeft} يوم لآخر الشهر';
+        ? 'باقي ${_daysLeftText(data.period.daysLeft)}'
+        : 'باقي ${_daysLeftText(data.period.daysLeft)} لآخر الشهر';
     return Container(
       key: const Key('spend-today-days'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

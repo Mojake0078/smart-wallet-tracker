@@ -13,6 +13,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'money_format.dart';
 import 'monthly_report.dart';
+import 'arabic_plural.dart';
 
 class MonthlyReportPage extends StatefulWidget {
   const MonthlyReportPage({
@@ -315,7 +316,7 @@ class MonthlyReportCard extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             Text(
-              _t('${report.transactionCount} معاملة — من رسايل البنك على تليفونك.',
+              _t('${arabicTransactionsCount(report.transactionCount)} — من رسايل البنك على تليفونك.',
                   '${report.transactionCount} transactions — from your bank '
                       'messages on your phone.'),
               key: const Key('report-count'),
@@ -368,8 +369,12 @@ class MonthlyReportCard extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Text('${index + 1}. ',
+            // الرقم بترتيبه اللاتيني: في سطر عربي النقطة بتقف شمال الرقم
+            // فتتقري «.1» بدل «1.» — ودي كانت في صورة بتتشارك.
+            Text('${index + 1}.',
+                textDirection: TextDirection.ltr,
                 style: TextStyle(fontSize: 12, color: secondary)),
+            const SizedBox(width: 6),
             Expanded(
               child: Text(
                 line.label,

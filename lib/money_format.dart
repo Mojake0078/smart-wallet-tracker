@@ -32,7 +32,9 @@ String formatMoney(
     }
     grouped.write(whole[i]);
   }
-  final String sign = v < 0 ? '-' : (showPlus ? '+' : '');
+  // الصفر مابيتعلامش بعلامة: «+0 ج.م» و«-0 ج.م» بيقروا كأن فيه حركة وهي
+  // مفيش.
+  final String sign = v < 0 ? '-' : (showPlus && v > 0 ? '+' : '');
   final String number =
       parts.length > 1 ? '$grouped.${parts[1]}' : grouped.toString();
   return withCurrency ? '$sign$number ج.م' : '$sign$number';
