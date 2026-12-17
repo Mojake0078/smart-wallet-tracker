@@ -31,6 +31,7 @@ import 'bank_logo.dart';
 import 'bank_picker.dart';
 import 'budgets.dart';
 import 'budgets_page.dart';
+import 'ora/budgets/budget_wiring.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
@@ -5458,6 +5459,14 @@ class _DashboardScreenState extends State<DashboardScreen>
     } else if (result.stoppedOnAckFailure) {
       debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
+    if (result.saved > 0) {
+      // رسالة بنك عدّت حد فئة: التنبيه بيطلع من غير ما المستخدم يفتح شاشة
+      // الميزانيات. مش مستنية: الاستيراد بيكمّل، والتنبيه بيطلع في طريقه.
+      unawaited(onBudgetsAfterImport().then<void>((_) {},
+          onError: (Object error) {
+        debugPrint('BUDGET_ALERT_IMPORT_FAILED >>> $error');
+      }));
+    }
     return result.saved;
   }
 
@@ -5497,6 +5506,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           'imported ${summary.saved}, duplicates ${summary.duplicates}, '
           'not bank ${summary.notBank}, older than last import '
           '${summary.skippedOld}');
+      if (summary.saved > 0) {
+        unawaited(onBudgetsAfterImport().then<void>((_) {},
+            onError: (Object error) {
+          debugPrint('BUDGET_ALERT_IMPORT_FAILED >>> $error');
+        }));
+      }
     } catch (error) {
       debugPrint('Startup inbox catch-up failed: $error');
     }
