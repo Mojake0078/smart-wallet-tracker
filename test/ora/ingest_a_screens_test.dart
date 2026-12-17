@@ -292,8 +292,8 @@ void main() {
       await tester.tap(find.byKey(const Key('ora-import-pick')));
       await _settle(tester, frames: 8);
 
-      expect(find.text('4 سطر'), findsOneWidget);
-      expect(find.text('1 سطر'), findsOneWidget);
+      expect(find.text('4 سطور'), findsOneWidget);
+      expect(find.text('سطر واحد'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('ora-import-save')),

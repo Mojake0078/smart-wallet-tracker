@@ -238,10 +238,10 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
               ),
             ),
             OraSectionTitle('الأرقام دي إيه'),
+            // اختيار واحد من تلاتة، مش تلات أزرار جنب بعض: صف واحد لكل
+            // خيار جوه كارت واحد، والعلامة بتقول المختار فين.
             OraCard(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Column(
                 children: <Widget>[
                   for (final MapEntry<String, String> option
                       in const <String, String>{
@@ -249,11 +249,19 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                     'debit': 'كل الأرقام مصاريف',
                     'credit': 'كل الأرقام دخل',
                   }.entries)
-                    ChoiceChip(
+                    RadioListTile<String>(
                       key: Key('ora-import-direction-${option.key}'),
-                      label: Text(option.value),
-                      selected: _direction == option.key,
-                      onSelected: (_) => _setDirection(option.key),
+                      value: option.key,
+                      groupValue: _direction,
+                      onChanged: _busy
+                          ? null
+                          : (String? picked) {
+                              if (picked != null) _setDirection(picked);
+                            },
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(option.value,
+                          style: const TextStyle(fontSize: 13)),
                     ),
                 ],
               ),
