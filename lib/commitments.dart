@@ -12,6 +12,7 @@
 //     بيعتبر قديم ومش جزء من الحساب.
 //   • مفيش رقم بيتخمّن: التوقع بيقول كل رقم استخدمه من فين، والشاشة بتعرض
 //     الافتراضات مع الأرقام نفسها.
+import 'account_cash.dart';
 import 'instalments.dart';
 import 'merchant_rules.dart';
 import 'spending.dart';
@@ -335,7 +336,7 @@ class BalanceForecast {
   final DateTime to;
   final int horizonDays;
 
-  /// مجموع أرصدة الحسابات المفتوحة زي ما التطبيق مسجّلها دلوقتي.
+  /// الكاش اللي في الحسابات المفتوحة (من غير بطاقات الائتمان).
   final double startBalance;
   final int openAccounts;
 
@@ -366,6 +367,32 @@ class BalanceForecast {
 /// عدد أيام العيّنة اللي متوسط الصرف بيتحسب عليها.
 const int kForecastSampleDays = 30;
 
+/// مفاتيح الاشتراكات المثبتة: الحركة اللي جاية منهم هي الاشتراك نفسه،
+/// ومابتدخلش في متوسط الصرف المتغيّر — الاشتراك بيتحسب في الالتزامات.
+Set<String> committedMerchantKeys(List<Map<String, dynamic>> subscriptions) =>
+    <String>{
+      for (final Map<String, dynamic> row in subscriptions)
+        if ('${row['merchant_key'] ?? ''}'.isNotEmpty)
+          '${row['merchant_key']}',
+    };
+
+/// هل الحركة دي داخلة في متوسط الصرف المتغيّر؟
+///
+/// خصم، مش حركة محايدة (تحويل بين حساباتك)، ومش اشتراك مثبّت. القاعدة دي
+/// كانت جوّه [forecastBalance]، وبقت هنا لأن «تقدر تصرف النهاردة» بيحسب
+/// صرف الدورة بنفس القاعدة — ولو اتكتبت مرتين، رقمين في نفس الشاشة يختلفوا
+/// أول ما حد يعدّل واحد منهم.
+bool countsAsVariableSpend(
+  Map<String, dynamic> tx,
+  Set<String> committedKeys,
+) {
+  if (tx['type'] != 'debit') return false;
+  if (isNeutralMovement(tx)) return false;
+  final String? key = ruleKeyFor((tx['title'] ?? '').toString());
+  if (key != null && committedKeys.contains(key)) return false;
+  return true;
+}
+
 /// الساعة اللي التوقع بيقرا منها «النهاردة».
 ///
 /// الافتراضي ساعة الجهاز. الاختبارات اللي بتصوّر الشاشة بتثبّتها، لأن رقم
@@ -394,13 +421,11 @@ BalanceForecast forecastBalance({
   final DateTime from = dayStart(now ?? forecastClock());
   final DateTime to = from.add(Duration(days: horizonDays));
 
-  double startBalance = 0;
-  int openAccounts = 0;
-  for (final Map<String, dynamic> account in accounts) {
-    if (account['closed_at'] != null) continue;
-    openAccounts++;
-    startBalance += (account['balance'] as num?)?.toDouble() ?? 0;
-  }
+  // نفس رقم إجمالي الرئيسية و«تقدر تصرف النهاردة»: الكاش بس، من غير حدود
+  // الائتمان. التوقع اللي بيبدأ من رقم مختلف عن اللي في الشاشة بيبقى توقع
+  // لحساب تاني.
+  final double startBalance = cashInAccounts(accounts);
+  final int openAccounts = cashAccountCount(accounts);
 
   final List<Commitment> commitments = upcomingCommitments(
     plans: plans,
@@ -411,27 +436,18 @@ BalanceForecast forecastBalance({
   final double committed =
       commitments.fold<double>(0, (double sum, Commitment c) => sum + c.amount);
 
-  // مفاتيح الاشتراكات المثبتة: الحركة اللي جاية منهم هي الاشتراك نفسه،
-  // ومابتدخلش في متوسط الصرف المتغيّر.
-  final Set<String> committedKeys = <String>{
-    for (final Map<String, dynamic> row in subscriptions)
-      if ('${row['merchant_key'] ?? ''}'.isNotEmpty)
-        '${row['merchant_key']}',
-  };
+  final Set<String> committedKeys = committedMerchantKeys(subscriptions);
 
   final DateTime windowStart = from.subtract(const Duration(days: kForecastSampleDays));
   double spendSum = 0;
   DateTime? earliest;
   for (final Map<String, dynamic> tx in transactions) {
-    if (tx['type'] != 'debit') continue;
-    if (isNeutralMovement(tx)) continue;
+    if (!countsAsVariableSpend(tx, committedKeys)) continue;
     final DateTime? when =
         DateTime.tryParse('${tx['received_at'] ?? tx['created_at'] ?? ''}');
     if (when == null) continue;
     final DateTime day = dayStart(when);
     if (day.isBefore(windowStart) || day.isAfter(from)) continue;
-    final String? key = ruleKeyFor((tx['title'] ?? '').toString());
-    if (key != null && committedKeys.contains(key)) continue;
     spendSum += (tx['amount'] as num?)?.toDouble() ?? 0;
     if (earliest == null || day.isBefore(earliest)) earliest = day;
   }
