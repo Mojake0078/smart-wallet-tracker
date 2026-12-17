@@ -4,6 +4,18 @@ import 'bank_directory.dart';
 import 'money_format.dart';
 import 'unlinked_transactions.dart';
 
+/// اتجاه اسم المعاملة: لاتيني = LTR عشان علامة القطع تقع في آخر الاسم،
+/// وعربي = زي ما هو (RTL).
+TextDirection _titleDirection(String title) {
+  for (final int code in title.trim().runes) {
+    if (code >= 0x41 && code <= 0x5A || code >= 0x61 && code <= 0x7A) {
+      return TextDirection.ltr;
+    }
+    if (code >= 0x0600 && code <= 0x06FF) return TextDirection.rtl;
+  }
+  return TextDirection.rtl;
+}
+
 class UnlinkedTransactionsPage extends StatefulWidget {
   const UnlinkedTransactionsPage(
       {super.key,
@@ -220,7 +232,10 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
                                             _selected.remove(id);
                                           }
                                         })),
+                            // اسم لاتيني في سطر عربي بيتقصّ من الشمال،
+                            // فبيتقري كأنه اسمين. الاتجاه بيتحدد من أول حرف.
                             title: Text('${row['title']}',
+                                textDirection: _titleDirection('${row['title']}'),
                                 maxLines: 2, overflow: TextOverflow.ellipsis),
                             subtitle: Text(
                                 '${_date(row)}\nالمرسل: ${sender.isEmpty ? 'غير معروف' : sender}',
