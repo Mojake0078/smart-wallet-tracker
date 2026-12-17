@@ -25,6 +25,10 @@ const List<String> _mockedChannels = <String>[
 const String _carrefourSms =
     'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
     'CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.';
+// رسالة ما سمّتش متجر: عنوان الصف بيبقى نوع العملية، فمفيش قاعدة تتعلّم منه.
+const String _withdrawalSms =
+    'تم خصم مبلغ 500.00 ج.م من حسابك 878XXX86XXX07 بتاريخ 10/12/2026 '
+    'الساعة 14:20. الرصيد المتاح 12,300.00 ج.م';
 
 void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
@@ -46,6 +50,15 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
   }
 }
 
+
+Future<void> _scrollTo(WidgetTester tester, String needle) async {
+  final Finder homeList = find.byType(ListView).first;
+  for (var i = 0; i < 6; i++) {
+    await tester.drag(homeList, const Offset(0, -260));
+    await tester.pump(const Duration(milliseconds: 200));
+    if (find.textContaining(needle).evaluate().isNotEmpty) return;
+  }
+}
 
 /// قراءات القاعدة بتمشي بعد الرسم على قاعدة حقيقية؛ بنسيبها تخلص قبل أي
 /// استعلام جديد، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال بعد ما الشجرة تتقفل.
@@ -130,6 +143,64 @@ void main() {
     // سيب أي مؤقت (شريط تنبيه) يخلص قبل نهاية الاختبار.
     await tester.pump(const Duration(seconds: 5));
     // وقراءة إعادة الرسم اللي بدأت بعد الحفظ خلصت على القاعدة الحقيقية.
+    await _settleDb(tester);
+  });
+
+  testWidgets('صف عنوانه نوع عملية: الورقة بتقول إن التصنيف مش هيتعلم',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.625;
+    addTearDown(tester.view.reset);
+
+    final db = app.DatabaseService.instance;
+    await tester.runAsync(() async {
+      await db.clearAllForTesting();
+      // clearAllForTesting مابيمسحش جدول القواعد، والقواعد بتفضل من التست اللي
+      // قبله على نفس القاعدة، فبنبدأ من صفر هنا.
+      for (final MerchantRule rule in await db.merchantRules()) {
+        await db.deleteMerchantRule(rule.key);
+      }
+      await db.addAccount(
+          bankName: 'CIB',
+          accountType: 'current',
+          last4: 'XX07',
+          initialBalance: 12000);
+      await db.importSms('CIB', _withdrawalSms,
+          receivedAt: DateTime(2026, 12, 10, 14, 20));
+    });
+
+    await tester.pumpWidget(const app.SmartBankTrackerApp());
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await _settle(tester, frames: 8);
+    await _scrollTo(tester, 'خصم من الحساب');
+
+    await tester.tap(find.textContaining('خصم من الحساب').first);
+    await tester.pumpAndSettle();
+    await _settleDb(tester);
+    expect(find.text('تفاصيل المعاملة'), findsOneWidget);
+    expect(find.byKey(const Key('tx-category-not-learned')), findsOneWidget);
+
+    // يغيّر التصنيف برضه: الصف بيتغيّر، ومفيش قاعدة بتتكتب.
+    await tester.tap(find.byKey(const Key('tx-category-row')));
+    await tester.pumpAndSettle();
+    await _settleDb(tester);
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('tx-category-health')), 200,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    await _settleDb(tester);
+    await tester.tap(find.byKey(const Key('tx-category-health')));
+    await tester.pumpAndSettle();
+    await _settleDb(tester);
+
+    expect((await tester.runAsync(() => db.merchantRules()))!, isEmpty,
+        reason: 'نوع العملية مش متجر، فمفيش قاعدة');
+    final Map<String, dynamic> row =
+        (await tester.runAsync(() => db.getTransactions()))!.single;
+    expect(row['category'], 'health',
+        reason: 'التصنيف بيتحفظ على المعاملة نفسها');
+    await tester.pump(const Duration(seconds: 5));
     await _settleDb(tester);
   });
 

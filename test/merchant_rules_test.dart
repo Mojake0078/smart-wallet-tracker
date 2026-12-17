@@ -16,6 +16,13 @@ const String _carrefourSms =
 const String _talabatSms =
     'Purchase of EGP 350.00 on card ***6520 at TALABAT EGYPT on 10/12/2026 '
     '21:05. Avl Bal: EGP 11,010.00.';
+// رسالتين ما بيسمّوش متجر: العنوان بيبقى نوع العملية، والبنك مختلف والنص مختلف.
+const String _cibWithdrawalSms =
+    'تم خصم مبلغ 500.00 ج.م من حسابك 878XXX86XXX07 بتاريخ 10/12/2026 '
+    'الساعة 14:20. الرصيد المتاح 12,300.00 ج.م';
+const String _nbeWithdrawalSms =
+    'Dear Customer, EGP 200.00 has been debited from your account ending 1234 '
+    'on 11/12/2026. Available balance EGP 5,000.00';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -166,6 +173,79 @@ void main() {
         'CIB', 'عزيزنا العميل، تم تحديث شروط الحساب.');
     expect(outcome, InboxImportOutcome.rejected);
     expect(await db.merchantRuleCount(), 0);
+    await db.closeForTesting();
+  });
+
+  test('قاعدة على نوع عملية مش بتتعلّم ومش بتوصل لبنك تاني', () async {
+    final app.DatabaseService db = await app.DatabaseService.openForTesting();
+    await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'current',
+        last4: 'XX07',
+        initialBalance: 0);
+    await db.importSms('CIB', _cibWithdrawalSms,
+        receivedAt: DateTime(2026, 12, 10, 14, 20));
+    final Map<String, dynamic> cib = (await db.getTransactions()).single;
+    expect(cib['title'], 'خصم من الحساب',
+        reason: 'الرسالة ما سمّتش متجر، فالعنوان نوع العملية');
+
+    // ده اللي الورقة بتعمله لما يغيّر التصنيف على الصف ده.
+    final String? previous = await db.learnMerchantRule(
+        merchant: cib['title'].toString(), category: 'health');
+    expect(previous, isNull);
+    expect(await db.merchantRuleCount(), 0,
+        reason: 'نوع العملية مش متجر، فمفيش قاعدة تتعلم منه');
+
+    await db.importSms('NBE', _nbeWithdrawalSms,
+        receivedAt: DateTime(2026, 12, 11, 9, 0));
+    final Map<String, dynamic> nbe = (await db.getTransactions()).firstWhere(
+        (Map<String, dynamic> t) => t['source_sender'] == 'nbe');
+    expect(nbe['category'], isNot('health'),
+        reason: 'قاعدة اتعلّمت من صف CIB ما وصلتش لرسالة NBE');
+    expect(nbe['category_rule'], isNull);
+    await db.closeForTesting();
+  });
+
+  test('التصنيف من قايمة المراجعة بيكتب قاعدة بتوصل للرسالة اللي بعدها',
+      () async {
+    final app.DatabaseService db = await app.DatabaseService.openForTesting();
+    await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 50000);
+    await db.recordRejectedMessages(<InboxSms>[
+      InboxSms(
+        sender: 'CIB',
+        body: 'عزيزنا العميل، تم تحديث شروط الحساب. للاستفسار 19666.',
+        receivedAt: '2026-12-10T18:20:00.000',
+        parts: 1,
+        source: 'sms_receiver',
+      ),
+    ]);
+    final int reviewId = (await db.pendingReviewMessages()).single.id;
+
+    // ده اللي بيحصل لما يقبل الرسالة من قايمة المراجعة ويختار التصنيف.
+    await db.createTransactionFromReviewMessage(
+      reviewId: reviewId,
+      title: 'CARREFOUR EGYPT',
+      type: 'debit',
+      amount: 1240.50,
+      category: 'health',
+      date: DateTime(2026, 12, 10),
+    );
+
+    final MerchantRule rule = (await db.merchantRules()).single;
+    expect(rule.key, 'كارفور');
+    expect(rule.category, 'health');
+
+    await db.importSms('CIB', _carrefourSms,
+        receivedAt: DateTime(2026, 12, 12, 9, 30));
+    final Map<String, dynamic> learned = (await db.getTransactions())
+        .firstWhere((Map<String, dynamic> t) => t['category_rule'] != null);
+    expect(learned['category'], 'health',
+        reason: 'رسالة تانية من نفس المتجر جت بالتصنيف اللي اختاره في المراجعة');
+    expect(learned['category_rule'], 'كارفور');
     await db.closeForTesting();
   });
 }
