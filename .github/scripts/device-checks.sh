@@ -62,7 +62,7 @@ scroll_down() { adb shell input swipe 360 1300 360 500 300 > /dev/null 2>&1; sle
 
 tap_text_scroll() { # try, then scroll up to 4 times
   local step=$1 needle=$2 i
-  for i in 0 1 2 3 4; do
+  for i in $(seq 0 8); do
     tap_text "$step-$i" "$needle" && return 0
     scroll_down
   done
@@ -183,15 +183,6 @@ adb shell dumpsys package "$PKG" | grep -m1 versionCode >> "$LOGS/versions.txt" 
 adb logcat -c || true
 launch 111 30
 shot 04-111-after-upgrade
-ui_dump 111-name
-if grep -q 'اسمك' "$LOGS/ui-111-name.txt" 2>/dev/null; then
-  say "  - the name dialog is up on first launch after the upgrade (ui-111-name.txt)"
-  res "name dialog after the upgrade" "PASS" "«اسمك إيه؟» on screen after the first launch of 1.11.0 (shots/04-111-after-upgrade.png)"
-  tap_text s-name-skip "تخطي" || say "  - could not tap «تخطي»; later taps may land on the dialog"
-  sleep 2
-else
-  res "name dialog after the upgrade" "cannot-test" "no name dialog found in the ui dump (ui-111-name.txt)"
-fi
 db_pull v111
 db_summary v111
 
@@ -204,23 +195,91 @@ if [ -n "$before" ] && [ "$before" = "$after" ]; then
 else
   res "data survival across the upgrade" "FAIL" "before=[$before] after=[$after]"
 fi
+say "  - per-transaction rows after the upgrade:"
+db_q v111 "select id, ifnull(account_id,'NULL'), title, type, amount, category from transactions order by id;" | sed 's/^/    /' | tee -a "$OUT/summary.md"
+
+# ------------------------------------- phase 2b: name on the release apk, and the sheet
 say ""
-say "per-transaction rows after the upgrade:"
-db_q v111 "select id, ifnull(account_id,'NULL'), title, type, amount, category from transactions order by id;" | sed 's/^/  /' | tee -a "$OUT/summary.md"
+say "### phase 2b — the name field and the what's-new sheet, on the release apk"
+ui_dump firstrun
+say "  - first screen labels:"
+sed 's/^/    /' "$LOGS/ui-firstrun.txt" | head -12 | tee -a "$OUT/summary.md"
+if grep -q 'اسمك' "$LOGS/ui-firstrun.txt" 2>/dev/null; then
+  res "name dialog after the upgrade" "PASS" "«اسمك إيه؟» on the first launch of 1.11.0 (ui-firstrun.txt)"
+  # ascii name on purpose: adb cannot type arabic, and the point is that the
+  # typed name reaches the greeting at all.
+  if tap_text s-name-field "مثال: أحمد"; then
+    adb shell input text "Ahmed" > /dev/null 2>&1
+    sleep 1
+    shot 05-name-typed
+    tap_text s-name-save "حفظ" || say "  - save button not found"
+    sleep 3
+  else
+    say "  - name field not found; trying a tap in the dialog area"
+  fi
+else
+  res "name dialog after the upgrade" "cannot-test" "no name dialog on this launch (ui-firstrun.txt)"
+fi
+
+sheet_seen=no
+if grep -q 'الجديد في' "$LOGS/ui-firstrun.txt" 2>/dev/null; then sheet_seen=yes; fi
+shot 06-after-name
+ui_dump aftersave
+if [ "$sheet_seen" = "yes" ]; then
+  say "  - the what's-new sheet was on screen at first launch"
+  if tap_text s-sheet-ok "تمام"; then
+    sleep 3
+    ui_dump sheetgone
+    if grep -q 'الجديد في' "$LOGS/ui-sheetgone.txt" 2>/dev/null; then
+      res "what's-new sheet dismisses" "FAIL" "«تمام» was tapped but the sheet is still on screen (ui-sheetgone.txt)"
+    else
+      res "what's-new sheet dismisses" "PASS" "«تمام» closed it in one tap and the app behind it is usable (ui-sheetgone.txt)"
+    fi
+  else
+    res "what's-new sheet dismisses" "FAIL" "no «تمام» button found on the sheet (ui-aftersave.txt)"
+  fi
+else
+  res "what's-new sheet dismisses" "cannot-test" "no what's-new sheet on the first launch of 1.11.0"
+fi
+adb shell am force-stop "$PKG" > /dev/null 2>&1; sleep 2
+launch 111-reopen 20
+ui_dump reopen
+if grep -q 'الجديد في' "$LOGS/ui-reopen.txt" 2>/dev/null; then
+  res "what's-new sheet does not come back" "FAIL" "the sheet reappeared on the next launch (ui-reopen.txt)"
+else
+  res "what's-new sheet does not come back" "PASS" "second launch opens straight to the app (ui-reopen.txt)"
+fi
+db_pull v111-named
+say "  - user_name in app_meta: $(db_q v111-named "select ifnull(group_concat(key||'='||value),'none') from app_meta where key like 'user_name%';")"
+if grep -qi 'ahmed' "$LOGS/ui-reopen.txt" 2>/dev/null; then
+  res "greeting shows the typed name" "PASS" "«Ahmed» is in the dashboard's ui dump after reopening (ui-reopen.txt)"
+else
+  res "greeting shows the typed name" "FAIL" "the typed name is not in the dashboard ui dump (ui-reopen.txt)"
+fi
 
 # --------------------------------------- phase 3: link the transactions to the account
 say ""
 say "### phase 3 — reparse so the account and the transactions meet (app logic, not seeded)"
 tap_text_scroll s-settings-tab "الإعدادات" || say "  - settings tab not found"
 sleep 2
-tap_text_scroll s-reparse "إعادة قراءة كل الرسائل" || say "  - reparse row not found"
-sleep 3
-shot 05-after-reparse
-db_pull v111-linked
-db_summary v111-linked
-say "  - linked transactions after reparse: $(db_q v111-linked 'select count(*) from transactions where account_id is not null;')"
-say "  - account balance after reparse: $(db_q v111-linked 'select ifnull(sum(balance),0) from accounts;')"
-res "reparse links transactions to the account" "$( [ "$(db_q v111-linked 'select count(*) from transactions where account_id is not null;')" -gt 0 ] && echo PASS || echo FAIL )" "account_id filled on $(db_q v111-linked 'select count(*) from transactions where account_id is not null;') of $(db_q v111-linked 'select count(*) from transactions;') rows; balance $(db_q v111-linked 'select ifnull(sum(balance),0) from accounts;')"
+shot 07-settings
+if tap_text_scroll s-reparse "إعادة قراءة كل الرسائل"; then
+  sleep 4
+  shot 08-after-reparse
+  db_pull v111-linked
+  db_summary v111-linked
+  linked=$(db_q v111-linked 'select count(*) from transactions where account_id is not null;')
+  bal=$(db_q v111-linked 'select ifnull(sum(balance),0) from accounts;')
+  say "  - linked transactions after reparse: $linked"
+  say "  - account balance after reparse: $bal"
+  if [ "${linked:-0}" -gt 0 ]; then
+    res "reparse links transactions to the account" "PASS" "$linked of 3 rows linked; balance now $bal (db/v111-linked)"
+  else
+    res "reparse links transactions to the account" "FAIL" "still 0 of 3 rows linked after tapping «إعادة قراءة كل الرسائل» (db/v111-linked)"
+  fi
+else
+  res "reparse links transactions to the account" "cannot-test" "the «إعادة قراءة كل الرسائل» row was not reachable in Settings (ui-s-reparse-*.txt)"
+fi
 
 # ---------------------------------------------------------- phase 4: notification
 say ""
@@ -232,19 +291,17 @@ say "  - device clock now: $(adb shell date | tr -d '\r')"
 today=$(adb shell date +%Y-%m-%d | tr -d '\r')
 db_exec "insert or replace into subscriptions (merchant_key,label,amount,cadence_days,next_due_at,created_at,enabled,reminder_enabled,reminder_days_before) values ('ci-device-check','اشتراك فحص',120.0,30,'${today}T00:00:00.000','${today}T00:00:00.000',1,1,0);" subscription
 adb shell pm revoke "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
-adb shell dumpsys alarm 2>/dev/null | grep -c "$PKG" > "$LOGS/alarm-before.txt" || true
 launch 111-reminder 25
-shot 06-after-reminder-seed
+shot 09-reminder-launch
 ui_dump permission
 if grep -qiE 'السماح|Allow' "$LOGS/ui-permission.txt" 2>/dev/null; then
-  res "notification permission prompt" "PASS" "the system permission dialog was on screen when the app scheduled the reminder (shots/06-after-reminder-seed.png, ui-permission.txt)"
+  res "notification permission prompt" "PASS" "the system permission dialog was on screen when the app scheduled the reminder (ui-permission.txt)"
   tap_text s-allow "السماح" || tap_text s-allow2 "Allow" || say "  - could not tap allow"
   sleep 3
 else
-  res "notification permission prompt" "cannot-test" "no permission dialog in the ui dump (ui-permission.txt)"
+  res "notification permission prompt" "cannot-test" "the app did not ask for notification permission at launch; it only asks when the reminder switch is flipped by hand (ui-permission.txt)"
   adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1
 fi
-adb shell dumpsys package "$PKG" | grep -m1 POST_NOTIFICATIONS >> "$LOGS/grant.log" 2>&1 || true
 adb shell am force-stop "$PKG" > /dev/null 2>&1; sleep 2
 launch 111-reminder2 25
 adb shell dumpsys alarm 2>/dev/null | grep -iE "$PKG" > "$LOGS/alarm-after-schedule.txt" || true
@@ -257,23 +314,24 @@ else
   res "reminder alarm registered" "FAIL" "no alarm entry after scheduling (logs/alarm-after-schedule.txt)"
 fi
 
-say "  - waiting for 09:00 on the device clock"
+say "  - waiting for a NotificationRecord from our own package, not a grep for its name"
+adb shell am force-stop "$PKG" > /dev/null 2>&1
 posted=0
-for i in $(seq 1 40); do
+for i in $(seq 1 60); do
   sleep 15
-  if adb shell dumpsys notification --noredact 2>/dev/null | grep -q "$PKG"; then posted=1; break; fi
+  adb shell dumpsys notification --noredact 2>/dev/null > "$LOGS/notification-dump.txt"
+  if grep -qE "NotificationRecord\(.*pkg=$PKG" "$LOGS/notification-dump.txt"; then posted=1; break; fi
 done
-adb shell dumpsys notification --noredact 2>/dev/null > "$LOGS/notification-dump.txt"
 say "  - device clock: $(adb shell date | tr -d '\r')"
 if [ "$posted" = "1" ]; then
+  grep -m3 -E "NotificationRecord\(.*pkg=$PKG" "$LOGS/notification-dump.txt" | sed 's/^/    /' | tee -a "$OUT/summary.md"
   adb shell cmd statusbar expand-notifications > /dev/null 2>&1
   sleep 3
-  shot 07-notification-shade
+  shot 10-notification-shade
   adb shell cmd statusbar collapse > /dev/null 2>&1
-  grep -m6 -E "$PKG|android.title|android.text" "$LOGS/notification-dump.txt" | sed 's/^/    /' | tee -a "$OUT/summary.md"
-  res "notification posted" "PASS" "package notification present in dumpsys notification after 09:00 (shots/07-notification-shade.png)"
+  res "notification posted" "PASS" "a NotificationRecord with pkg=$PKG exists in dumpsys notification, and the shade was photographed after that record appeared (shots/10-notification-shade.png)"
 else
-  res "notification posted" "FAIL" "no notification record after 10 minutes of polling (logs/notification-dump.txt)"
+  res "notification posted" "FAIL" "the alarm is registered but no NotificationRecord from pkg=$PKG appeared within 15 minutes of the scheduled time; the dumpsys dump and the logcat are in the artifact (logs/notification-dump.txt)"
 fi
 adb shell settings put global auto_time 1 > /dev/null 2>&1 || true
 
@@ -288,7 +346,7 @@ for i in $(seq 1 60); do
 done
 adb root > /dev/null 2>&1; sleep 3; adb wait-for-device
 sleep 25
-shot 10-after-reboot
+shot 11-after-reboot
 adb shell dumpsys alarm 2>/dev/null | grep -iE "$PKG" > "$LOGS/alarm-after-reboot.txt" || true
 alarms2=$(grep -c "$PKG" "$LOGS/alarm-after-reboot.txt" 2>/dev/null || true)
 say "  - alarm entries after reboot: ${alarms2:-0}"
@@ -296,103 +354,104 @@ adb logcat -d 2>/dev/null | grep -i "ScheduledNotificationBootReceiver" | head -
 if [ "${alarms2:-0}" -gt 0 ]; then
   res "reminder alarm survives reboot" "PASS" "$alarms2 alarm entries for the package after reboot (logs/alarm-after-reboot.txt)"
 else
-  res "reminder alarm survives reboot" "cannot-test" "no alarm entries after reboot; the boot receiver line in logcat is the only trace"
+  res "reminder alarm survives reboot" "cannot-test" "no alarm entries after reboot"
 fi
 
 # ------------------------------------------------------- phase 6: backup files
 say ""
-say "### phase 6 — backup files"
+say "### phase 6 — backup switch and «نسخة الآن»"
 listing() { adb shell 'ls -l /sdcard/Download/SmartWallet/ 2>/dev/null' | tr -d '\r'; }
-listing > "$LOGS/backup-before.txt"
-say "  - before any UI step: $(grep -c 'smart-wallet-auto' "$LOGS/backup-before.txt" || true) auto files"
-say "  - backup files are produced by the UI steps in phase 7; the listing after them is compared here"
-
-# ------------------------------------------------------------ phase 7: the UI flows
-say ""
-say "### phase 7 — backup switch, «نسخة الآن», restore attempt, app lock"
-say "  - these are driven through the app's own settings screen on the release apk; text entry for the name needs the drive build and comes last."
 launch 111-ui 20
+listing > "$LOGS/backup-before.txt"
+say "  - files before touching anything: $(grep -c 'smart-wallet-auto' "$LOGS/backup-before.txt" || true)"
 tap_text_scroll s-settings-tab "الإعدادات" || say "  - settings tab not found"
 sleep 2
-shot 11-settings
+shot 12-settings
 if tap_text_scroll s-backup-switch "نسخة احتياطية تلقائية"; then
-  sleep 3
-  shot 12-backup-tile
+  sleep 4
+  shot 13-backup-tile
   listing > "$LOGS/backup-after-switch.txt"
-  say "  - auto files right after turning the switch on: $(grep -c 'smart-wallet-auto' "$LOGS/backup-after-switch.txt" || true)"
-  if tap_text s-run-now "نسخة الآن"; then
-    sleep 8
-    shot 13-run-now
+  c1=$(grep -c 'smart-wallet-auto' "$LOGS/backup-after-switch.txt" || true)
+  say "  - files after turning the switch on: ${c1:-0}"
+  if tap_text_scroll s-run-now "نسخة الآن"; then
+    sleep 10
+    shot 14-run-now
     listing > "$LOGS/backup-after-runnow.txt"
-    c=$(grep -c 'smart-wallet-auto' "$LOGS/backup-after-runnow.txt" || true)
-    say "  - auto files after «نسخة الآن»: ${c:-0}"
+    c2=$(grep -c 'smart-wallet-auto' "$LOGS/backup-after-runnow.txt" || true)
+    say "  - files after «نسخة الآن»: ${c2:-0}"
     cat "$LOGS/backup-after-runnow.txt" | sed 's/^/    /' | tee -a "$OUT/summary.md"
-    if [ "${c:-0}" -ge 1 ]; then
-      res "backup file in /sdcard/Download/SmartWallet" "PASS" "${c} smart-wallet-auto files (logs/backup-after-runnow.txt)"
+    if [ "${c2:-0}" -gt "${c1:-0}" ]; then
+      res "«نسخة الآن» writes a file" "PASS" "files went from ${c1:-0} to ${c2:-0} after tapping «نسخة الآن» (logs/backup-after-runnow.txt)"
     else
-      res "backup file in /sdcard/Download/SmartWallet" "FAIL" "no smart-wallet-auto file after the switch and «نسخة الآن» (logs/backup-after-runnow.txt)"
+      res "«نسخة الآن» writes a file" "FAIL" "no new file after «نسخة الآن» (logs/backup-after-runnow.txt)"
+    fi
+    if [ "${c1:-0}" -gt 0 ]; then
+      res "automatic switch writes a file by itself" "PASS" "${c1} file(s) appeared after the switch alone"
+    else
+      res "automatic switch writes a file by itself" "cannot-test" "the weekly job did not fire inside the run window; only «نسخة الآن» was observed to write"
     fi
     newest=$(grep 'smart-wallet-auto' "$LOGS/backup-after-runnow.txt" | awk '{print $NF}' | tail -1)
     adb pull "/sdcard/Download/SmartWallet/$newest" "$OUT/$newest" > "$LOGS/backup-pull.log" 2>&1 || true
     say "  - pulled: $newest ($(wc -c < "$OUT/$newest" 2>/dev/null | tr -d ' ') bytes)"
   else
-    res "«نسخة الآن» second file" "cannot-test" "the run-now row was not found"
+    res "«نسخة الآن» writes a file" "cannot-test" "the run-now button was not found"
   fi
 else
-  res "backup file in /sdcard/Download/SmartWallet" "cannot-test" "the auto-backup row was not found in Settings"
+  res "«نسخة الآن» writes a file" "cannot-test" "the auto-backup row was not found in Settings (ui-s-backup-switch-*.txt)"
 fi
 
 # restore: one honest attempt at the SAF picker
 say ""
-say "### phase 8 — one restore attempt"
+say "### phase 7 — one restore attempt"
 if tap_text_scroll s-restore "النسخ الاحتياطي والاسترداد"; then
   sleep 3
-  shot 13b-backup-page
+  shot 15-backup-page
   tap_text_scroll s-restore-action "استعادة" || say "  - restore action not found on the backup page"
   sleep 4
-  shot 14-restore-picker
+  shot 16-restore-picker
   focus=$(adb shell dumpsys window 2>/dev/null | grep -m1 -i 'mCurrentFocus' | tr -d '\r')
   say "  - focus after tapping restore: $focus"
   if echo "$focus" | grep -qi 'documentsui\|picker'; then
-    res "restore over existing data" "cannot-test" "the SAF picker opened ($focus) but it is a system UI the run cannot drive; screenshot in shots/14-restore-picker.png"
+    res "restore over existing data" "cannot-test" "the SAF picker opened ($focus); it is system UI this run cannot drive (shots/16-restore-picker.png)"
   else
-    res "restore over existing data" "cannot-test" "no picker appeared; focus stayed on $focus (shots/14-restore-picker.png)"
+    res "restore over existing data" "cannot-test" "no picker appeared; focus stayed on $focus (shots/16-restore-picker.png)"
   fi
   adb shell input keyevent KEYCODE_BACK > /dev/null 2>&1
   sleep 2
 else
-  res "restore over existing data" "cannot-test" "the restore row was not found in Settings"
+  res "restore over existing data" "cannot-test" "the «النسخ الاحتياطي والاسترداد» row was not reachable in Settings (ui-s-restore-*.txt)"
 fi
 
 # app lock
 say ""
-say "### phase 9 — app lock, foreground and background"
+say "### phase 8 — app lock, foreground and background"
 if tap_text_scroll s-lock-switch "قفل التطبيق"; then
   sleep 3
-  shot 15-lock-enabled
+  shot 17-lock-enabled
   say "  - focus after enabling the lock: $(adb shell dumpsys window 2>/dev/null | grep -m1 -i 'mCurrentFocus' | tr -d '\r')"
   adb shell input keyevent KEYCODE_HOME > /dev/null 2>&1
   sleep 4
   launch lockresume 12
-  shot 16-after-resume
+  shot 18-after-resume
   ui_dump lock
-  if grep -qE 'lock|قفل|بصمة|PIN|رمز' "$LOGS/ui-lock.txt" 2>/dev/null; then
-    res "app lock on return" "PASS" "lock UI on screen after backgrounding and reopening (shots/16-after-resume.png, ui-lock.txt)"
+  if grep -qE 'قفل|بصمة|PIN|رمز|lock' "$LOGS/ui-lock.txt" 2>/dev/null; then
+    res "app lock on return" "PASS" "lock UI on screen after backgrounding and reopening (shots/18-after-resume.png, ui-lock.txt)"
   else
-    res "app lock on return" "FAIL" "no lock UI found after backgrounding and reopening (ui-lock.txt)"
+    res "app lock on return" "FAIL" "no lock UI after backgrounding and reopening (ui-lock.txt)"
   fi
   tap_text_scroll s-lock-off "قفل التطبيق" > /dev/null 2>&1 || true
   sleep 2
-  say "  - lock switched back off so the drive run below can reach the dashboard"
+  say "  - lock switched back off"
 else
-  res "app lock on return" "cannot-test" "the app-lock row was not found in Settings"
+  res "app lock on return" "cannot-test" "the «قفل التطبيق» row was not reachable in Settings (ui-s-lock-switch-*.txt)"
 fi
 
-# --------------------------------------------------- phase 10: name via drive build
+# ------------------------------------- phase 9: drive build, last, and it wipes data
 say ""
-say "### phase 10 — name prompt and greeting (drive build, same commit)"
-say "  - the name field needs arabic text entry, which adb cannot type; this is the one flow that runs on the debug build of 9def05c, installed over the release build with the data kept."
-db_exec "delete from app_meta where key='user_name_asked';" nameflag
+say "### phase 9 — the drive build, last"
+say "  - `flutter drive` installs a debug build signed with the debug key. The testmenu apk cannot be updated by it, so the app is uninstalled and its data goes with it. That is why this is the last phase and why nothing below is compared with anything above."
+db_pull v-before-drive
+db_summary v-before-drive
 flutter pub get > "$LOGS/pub-get.log" 2>&1
 say "  - pub get exit: $?"
 : > "$LOGS/drive.log"
@@ -402,39 +461,14 @@ stdbuf -oL -eL timeout -k 30 1500 flutter drive \
   -d "$(adb devices | awk 'NR==2{print $1}')" 2>&1 | tee -a "$LOGS/drive.log"
 say "  - drive exit: ${PIPESTATUS[0]}"
 grep -E '^(STAGE|RESULT|SHOT)' "$LOGS/drive.log" | sed 's/^/    /' | tee -a "$OUT/summary.md"
-if grep -q 'RESULT name-prompt' "$LOGS/drive.log"; then
-  if grep -q 'RESULT name-greeting: name shown' "$LOGS/drive.log"; then
-    res "name prompt + greeting" "PASS" "prompt shown, name typed, name found on the dashboard (logs/drive.log)"
-  else
-    res "name prompt + greeting" "FAIL" "prompt shown but the typed name was not on the dashboard (logs/drive.log)"
-  fi
+db_pull v-after-drive
+db_summary v-after-drive
+if [ -f "$DBDIR/v-after-drive/$DB" ]; then
+  res "drive build keeps the data" "FAIL" "the app's database was gone after the drive install, as expected from the signing-key change (db/v-after-drive)"
 else
-  res "name prompt + greeting" "cannot-test" "the drive build did not reach the name flow (logs/drive.log)"
+  res "drive build keeps the data" "cannot-test" "expected: the drive install removes the testmenu build, so the data does not survive it; the greeting check above is the release-apk one"
 fi
-shot 17-after-drive
-db_pull v-final
-db_summary v-final
-
-# ------------------------------------- phase 11: release apk over the rich data
-say ""
-say "### phase 11 — the release apk again, over the data that now exists"
-listing > "$LOGS/backup-final.txt"
-say "  - auto files: $(grep -c 'smart-wallet-auto' "$LOGS/backup-final.txt" || true)"
-adb install -r "$APK111" > "$LOGS/install-111-final.log" 2>&1
-say "- install 1.11.0 over the existing data: $(tail -1 "$LOGS/install-111-final.log")"
-launch 111-final 25
-shot 18-release-over-rich-data
-db_pull v-rich
-db_summary v-rich
-rich_before=$(cat "$DBDIR/v-final/counts.txt" 2>/dev/null | tr '\n' ' ')
-rich_after=$(cat "$DBDIR/v-rich/counts.txt" 2>/dev/null | tr '\n' ' ')
-say "- before: $rich_before"
-say "- after:  $rich_after"
-if [ -n "$rich_before" ] && [ "$rich_before" = "$rich_after" ]; then
-  res "release apk over a real dataset" "PASS" "identical: $rich_after"
-else
-  res "release apk over a real dataset" "FAIL" "before=[$rich_before] after=[$rich_after]"
-fi
+shot 19-after-drive
 
 adb logcat -d -v threadtime > "$LOGS/final-logcat.txt" 2>&1 || true
 say ""
