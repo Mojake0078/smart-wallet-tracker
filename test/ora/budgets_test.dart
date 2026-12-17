@@ -2,10 +2,12 @@
 // مصدره (معاملة أو شهر كامل أو إيداع)، والسبب اللي الشاشة بتقوله.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_notifier.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_store.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_sync.dart';
+import 'package:smart_bank_tracker_egypt/piastres.dart';
 
 /// معاملة بسيطة بالشكل اللي قاعدة البيانات بترجّعه.
 Map<String, dynamic> tx({
@@ -29,6 +31,10 @@ Map<String, dynamic> tx({
     };
 
 /// قاعدة بيانات في الذاكرة فيها جدول المعاملات اللي المخزن بيقرا منه.
+///
+/// العمود `amount` عدد صحيح بالقروش زي schema 20 بالظبط: المخزن بيقرا بـ
+/// `queryPounds` وبيحوّل مرة واحدة، فلو العمود REAL الاختبار كان هيمشي على
+/// شكل مش موجود في التطبيق.
 Future<Database> memoryDb() async {
   sqfliteFfiInit();
   final Database db = await databaseFactoryFfi.openDatabase(
@@ -44,7 +50,7 @@ Future<Database> memoryDb() async {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             type TEXT NOT NULL,
-            amount REAL NOT NULL,
+            amount INTEGER NOT NULL,
             category TEXT NOT NULL,
             counterparty TEXT,
             raw_sms TEXT,
@@ -62,7 +68,7 @@ Future<void> insertTx(Database db, Map<String, dynamic> row) async {
   await db.insert('transactions', <String, Object?>{
     'title': row['title'],
     'type': row['type'],
-    'amount': row['amount'],
+    'amount': piastresFromPounds(row['amount'] as num),
     'category': row['category'],
     'counterparty': row['counterparty'],
     'received_at': row['received_at'],
@@ -290,7 +296,7 @@ void main() {
     test('نسبة التنبيه بتتغيّر، والتنبيه مابيتكررش في نفس الشهر', () async {
       final Database db = await memoryDb();
       await insertTx(db, tx(id: 1, amount: 850, type: 'debit', category: 'food', at: DateTime(2026, 12, 3)));
-      final BudgetStore store = BudgetStore(database: () async => db);
+      final BudgetStore store = BudgetStore(open: () async => db);
       await store.setLimit('food', 1000);
       // آخر الشهر: المعدل مابيعدّيش الحد، فالتنبيه الوحيد الممكن هو «قرّبت».
       final DateTime late = DateTime(2026, 12, 28, 12);
@@ -325,7 +331,7 @@ void main() {
     test('من غير إذن إشعارات، التنبيه بيتحسب ومابيتقال إنه اتبعت', () async {
       final Database db = await memoryDb();
       await insertTx(db, tx(id: 1, amount: 900, type: 'debit', category: 'food', at: DateTime(2026, 12, 3)));
-      final BudgetStore store = BudgetStore(database: () async => db);
+      final BudgetStore store = BudgetStore(open: () async => db);
       await store.setLimit('food', 1000);
       final _FakeNotifier notifier = _FakeNotifier()..permission = false;
       final BudgetAlertResult result = await refreshBudgetAlerts(
@@ -558,7 +564,7 @@ void main() {
   group('المخزن', () {
     test('الحدود والأولويات والتنبيهات والأهداف بتتحفظ وتترجع', () async {
       final Database db = await memoryDb();
-      final BudgetStore store = BudgetStore(database: () async => db);
+      final BudgetStore store = BudgetStore(open: () async => db);
       await store.setLimit('food', 1500);
       await store.setLimit('coffee', 200);
       await store.setLimit('coffee', 0);
@@ -566,6 +572,10 @@ void main() {
       expect(limits.length, 1);
       expect(limits.single.categoryId, 'food');
       expect(limits.single.monthlyLimit, 1500);
+      // التخزين قروش بعدد صحيح: ١٥٠٠ جنيه = ١٥٠٠٠٠ قرش.
+      final List<Map<String, Object?>> raw = await db.query('category_budgets');
+      expect(raw.single['monthly_limit'], 150000);
+      expect(raw.single['monthly_limit'], isA<int>());
 
       await store.setPriority('travel', SpendingPriority.essential);
       final Map<String, SpendingPriority> priorities = await store.priorities();
@@ -588,6 +598,10 @@ void main() {
       final List<SavingsGoal> goals = await store.goals();
       expect(goals.single.name, 'لابتوب');
       expect(goals.single.depositDay, 5);
+      final List<Map<String, Object?>> rawGoal =
+          await db.query('savings_goals');
+      expect(rawGoal.single['target'], 4000000);
+      expect(rawGoal.single['monthly_deposit'], 200000);
 
       await store.addDeposit(GoalDeposit(
         goalId: id,
@@ -603,9 +617,119 @@ void main() {
       expect(deposits.length, 1, reason: 'نفس الإيداع مابيتكررش');
     });
 
+    test('ميزانية وهدف اتحددوا قبل الترقية بيقروا نفس الرقم بعدها', () async {
+      // قاعدة بشكل schema 19: أعمدة الفلوس REAL وبالجنيه، زي أي جهاز قبل
+      // الترقية. المطلوب إن الرقم اللي المستخدم حطّه يفضل هو هو بعد
+      // migrateLedgerToPiastres، والتخزين يبقى قروش.
+      sqfliteFfiInit();
+      final Database old = await databaseFactoryFfi.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: 19,
+          singleInstance: false,
+          onCreate: (Database db, int version) async {
+            await db.execute('''
+              CREATE TABLE category_budgets (
+                category_id TEXT PRIMARY KEY,
+                monthly_limit REAL NOT NULL,
+                updated_at TEXT
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE savings_goals (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                target REAL NOT NULL,
+                monthly_deposit REAL NOT NULL,
+                deposit_day INTEGER NOT NULL,
+                target_date TEXT,
+                opening_balance REAL NOT NULL DEFAULT 0,
+                archived INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE savings_deposits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                goal_id INTEGER NOT NULL,
+                due_at TEXT NOT NULL,
+                amount REAL NOT NULL,
+                status TEXT NOT NULL,
+                matched_transaction_id INTEGER,
+                matched_at TEXT,
+                note TEXT,
+                UNIQUE(goal_id, due_at)
+              )
+            ''');
+            await db.execute('''
+              CREATE TABLE transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                type TEXT NOT NULL,
+                amount REAL NOT NULL,
+                category TEXT NOT NULL,
+                counterparty TEXT,
+                raw_sms TEXT,
+                received_at TEXT,
+                created_at TEXT NOT NULL
+              )
+            ''');
+          },
+        ),
+      );
+      await old.insert('category_budgets', <String, Object?>{
+        'category_id': 'food',
+        'monthly_limit': 1500.0,
+      });
+      await old.insert('savings_goals', <String, Object?>{
+        'name': 'سفرة',
+        'kind': 'savings',
+        'target': 6000.0,
+        'monthly_deposit': 500.0,
+        'deposit_day': 15,
+        'opening_balance': 250.0,
+        'created_at': DateTime(2026, 11, 1).toIso8601String(),
+      });
+      await old.insert('transactions', <String, Object?>{
+        'title': 'سوبر ماركت',
+        'type': 'debit',
+        'amount': 850.5,
+        'category': 'food',
+        'received_at': DateTime(2026, 12, 3).toIso8601String(),
+        'created_at': DateTime(2026, 12, 3).toIso8601String(),
+      });
+
+      await old.transaction(
+          (Transaction txn) => migrateLedgerToPiastres(txn));
+
+      final List<Map<String, Object?>> rawBudget =
+          await old.query('category_budgets');
+      expect(rawBudget.single['monthly_limit'], 150000,
+          reason: 'التخزين بقى قروش بعدد صحيح');
+      expect(rawBudget.single['monthly_limit'], isA<int>());
+      expect((await old.query('savings_goals')).single['target'], 600000);
+
+      final BudgetStore store = BudgetStore(open: () async => old);
+      final List<BudgetLimit> limits = await store.limits();
+      expect(limits.single.monthlyLimit, 1500,
+          reason: 'نفس الرقم اللي المستخدم حطّه قبل الترقية');
+      final List<SavingsGoal> goals = await store.goals();
+      expect(goals.single.target, 6000);
+      expect(goals.single.monthlyDeposit, 500);
+      expect(goals.single.openingBalance, 250);
+
+      // والحد لسه بيغطي مصروفه بعد الترقية: ٨٥٠٫٥٠ من ١٥٠٠.
+      final List<BudgetRow> rows =
+          budgetRows(limits, await store.transactions(), now: now);
+      expect(rows.single.spentTotal, 850.5);
+      expect(rows.single.over, isFalse);
+      expect(rows.single.remaining, 649.5);
+    });
+
     test('التحديث بيولّد الإيداعات ويطابقها مع المعاملات', () async {
       final Database db = await memoryDb();
-      final BudgetStore store = BudgetStore(database: () async => db);
+      final BudgetStore store = BudgetStore(open: () async => db);
       final int id = await store.saveGoal(SavingsGoal(
         name: 'سفرة',
         kind: GoalKind.savings,

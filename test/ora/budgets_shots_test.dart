@@ -12,6 +12,7 @@ import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_home_page.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_store.dart';
+import 'package:smart_bank_tracker_egypt/piastres.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../shot_helper.dart';
@@ -29,7 +30,7 @@ Future<Database> shotDb() async {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             type TEXT NOT NULL,
-            amount REAL NOT NULL,
+            amount INTEGER NOT NULL,
             category TEXT NOT NULL,
             counterparty TEXT,
             raw_sms TEXT,
@@ -45,7 +46,7 @@ Future<Database> shotDb() async {
     await db.insert('transactions', <String, Object?>{
       'title': title,
       'type': type,
-      'amount': amount,
+      'amount': piastresFromPounds(amount),
       'category': category,
       'counterparty': counterparty,
       'received_at': at.toIso8601String(),
@@ -116,7 +117,7 @@ void main() {
 
   Future<BudgetStore> seed() async {
     final Database db = await shotDb();
-    final BudgetStore store = BudgetStore(database: () async => db);
+    final BudgetStore store = BudgetStore(open: () async => db);
     await store.setLimit('food', 4000);
     await store.setLimit('restaurants', 1000);
     await store.setLimit('transport', 700);

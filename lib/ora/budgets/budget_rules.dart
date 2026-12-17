@@ -16,6 +16,7 @@ import '../../categories.dart';
 import '../../instalments.dart' show kArabicMonths;
 import '../../merchant_alias.dart';
 import '../../money_format.dart';
+import '../../piastres.dart';
 import '../../spending.dart';
 
 // ---------------------------------------------------------------------------
@@ -115,11 +116,21 @@ class PrioritySplit {
 
   double get total => essential + luxury;
 
-  /// نسبة الكمالي من المصروف، بالنص المئوي من غير تقريب (الشاشة بتقرّب).
-  double get luxuryShare => total <= 0 ? 0 : luxury / total;
+  /// المصروف بالقروش، عشان الجمع والمقارنة ما يعدّوش على كسر عشري.
+  int get essentialPiastres => piastresFromPounds(essential);
+  int get luxuryPiastres => piastresFromPounds(luxury);
 
-  /// «كنت هتوفّر كام لو قلّلت الكمالي للنص» — نص الكمالي، من غير أي رقم جديد.
-  double get halfLuxurySaving => luxury / 2;
+  /// نسبة الكمالي من المصروف، بالنص المئوي من غير تقريب (الشاشة بتقرّب).
+  /// دي نسبة مش مبلغ، فبتفضل كسر عادي.
+  double get luxuryShare {
+    final int totalPiastres = essentialPiastres + luxuryPiastres;
+    return totalPiastres <= 0 ? 0 : luxuryPiastres / totalPiastres;
+  }
+
+  /// «كنت هتوفّر كام لو قلّلت الكمالي للنص» — نص الكمالي بالقروش، من غير أي
+  /// رقم جديد. النص بيتقرّب لقرش واحد لما الكمالي عدد فردي من القروش.
+  double get halfLuxurySaving =>
+      poundsFromPiastres((luxuryPiastres / 2).round());
 }
 
 /// صف واحد في تقسيم الأولوية: تصنيف ومصروفه وأولويته.
@@ -144,12 +155,16 @@ PrioritySplit prioritySplit(
   required DateTime now,
   Map<String, SpendingPriority> overrides = const <String, SpendingPriority>{},
 }) {
-  final Map<String, double> byCategory =
-      spendingByCategoryIn(transactions, monthDateRange(now));
-  double essential = 0;
-  double luxury = 0;
+  final Map<String, int> byCategory = <String, int>{};
+  for (final Map<String, dynamic> tx
+      in spendingTransactionsIn(transactions, monthDateRange(now))) {
+    final String id = categoryFor(tx['category']?.toString()).id;
+    byCategory[id] = (byCategory[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
+  }
+  int essential = 0;
+  int luxury = 0;
   final List<PrioritySpendRow> rows = <PrioritySpendRow>[];
-  for (final MapEntry<String, double> entry in byCategory.entries) {
+  for (final MapEntry<String, int> entry in byCategory.entries) {
     if (entry.value <= 0) continue;
     final AppCategory category = categoryById(entry.key);
     final SpendingPriority priority = priorityOf(category.id, overrides);
@@ -161,11 +176,15 @@ PrioritySplit prioritySplit(
     rows.add(PrioritySpendRow(
       category: category,
       priority: priority,
-      spent: entry.value,
+      spent: poundsFromPiastres(entry.value),
     ));
   }
   rows.sort((PrioritySpendRow a, PrioritySpendRow b) => b.spent.compareTo(a.spent));
-  return PrioritySplit(essential: essential, luxury: luxury, rows: rows);
+  return PrioritySplit(
+    essential: poundsFromPiastres(essential),
+    luxury: poundsFromPiastres(luxury),
+    rows: rows,
+  );
 }
 
 /// آخر عمليات الكماليات في الشهر، الأحدث الأول.
@@ -241,33 +260,43 @@ class BudgetRow {
 
   final List<BudgetRow> children;
 
-  /// الحد الشامل: حد التصنيف لو موجود، وإلا مجموع حدود الفروع.
-  double get effectiveLimit {
-    if (limit > 0) return limit;
-    double sum = 0;
+  /// الحد الشامل بالقروش: حد التصنيف لو موجود، وإلا مجموع حدود الفروع.
+  int get effectiveLimitPiastres {
+    if (limit > 0) return piastresFromPounds(limit);
+    int sum = 0;
     for (final BudgetRow child in children) {
-      sum += child.limit;
+      sum += piastresFromPounds(child.limit);
     }
     return sum;
   }
 
-  /// المصروف الشامل: التصنيف نفسه + فروعه.
-  double get spentTotal {
-    double sum = spentOwn;
+  /// المصروف الشامل بالقروش: التصنيف نفسه + فروعه.
+  int get spentTotalPiastres {
+    int sum = piastresFromPounds(spentOwn);
     for (final BudgetRow child in children) {
-      sum += child.spentOwn;
+      sum += piastresFromPounds(child.spentOwn);
     }
     return sum;
   }
 
-  /// الحد الشامل بيغطي الفروع، فالمقارنة بتحصل على المصروف الشامل.
-  double get remaining => effectiveLimit - spentTotal;
+  /// الحد الشامل بالجنيه، للعرض.
+  double get effectiveLimit => poundsFromPiastres(effectiveLimitPiastres);
 
-  bool get over => effectiveLimit > 0 && spentTotal > effectiveLimit;
+  /// المصروف الشامل بالجنيه، للعرض.
+  double get spentTotal => poundsFromPiastres(spentTotalPiastres);
+
+  /// الحد الشامل بيغطي الفروع، فالمقارنة بتحصل بالقروش على المصروف الشامل.
+  double get remaining => poundsFromPiastres(remainingPiastres);
+
+  int get remainingPiastres => effectiveLimitPiastres - spentTotalPiastres;
+
+  bool get over => effectiveLimitPiastres > 0 && remainingPiastres < 0;
 
   /// نسبة الاستهلاك للسطر الملون، مقصوصة عند 1 عشان الشريط ما يطلعش بره.
-  double get ratio =>
-      effectiveLimit <= 0 ? 0 : (spentTotal / effectiveLimit).clamp(0.0, 1.0);
+  /// نسبة مش مبلغ، فبتتحسب من القروش بكسر عادي.
+  double get ratio => effectiveLimitPiastres <= 0
+      ? 0
+      : (spentTotalPiastres / effectiveLimitPiastres).clamp(0.0, 1.0);
 
   /// فروع ليه حد أو مصروف. الفروع الفاضية مش بتزحم الشاشة.
   bool get hasChildren => children.isNotEmpty;
@@ -432,14 +461,14 @@ List<CompleteMonth> completeMonths(
     final List<Map<String, dynamic>> rows =
         spendingTransactionsIn(transactions, range);
     if (rows.isNotEmpty) {
-      double total = 0;
+      int total = 0;
       for (final Map<String, dynamic> tx in rows) {
-        total += (tx['amount'] as num).toDouble();
+        total += rowPoundsToPiastres(tx['amount']);
       }
       out.add(CompleteMonth(
         month: cursor,
         spendingCount: rows.length,
-        total: total,
+        total: poundsFromPiastres(total),
       ));
     }
     cursor = DateTime(cursor.year, cursor.month - 1, 1);
@@ -470,20 +499,21 @@ SuggestionSet suggestBudgetLimits(
           'عشان الرقم ما يطلعش من شهر واحد ناقص.',
     );
   }
-  final Map<String, double> totals = <String, double>{};
+  final Map<String, int> totals = <String, int>{};
   for (final CompleteMonth month in months) {
-    final Map<String, double> byCategory =
-        spendingByCategoryIn(transactions, DateRange(month.month, monthAfter(month.month)));
-    for (final MapEntry<String, double> entry in byCategory.entries) {
-      totals[entry.key] = (totals[entry.key] ?? 0) + entry.value;
+    for (final Map<String, dynamic> tx in spendingTransactionsIn(
+        transactions, DateRange(month.month, monthAfter(month.month)))) {
+      final String id = categoryFor(tx['category']?.toString()).id;
+      totals[id] = (totals[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
     }
   }
   final List<BudgetSuggestion> rows = <BudgetSuggestion>[];
   for (final AppCategory category in kAllCategories) {
     if (category.kind != CategoryKind.expense) continue;
-    final double? total = totals[category.id];
+    final int? total = totals[category.id];
     if (total == null || total <= 0) continue;
-    final double average = total / months.length;
+    // المتوسط نسبة مش مبلغ مخزّن: إجمالي القروش ÷ عدد الشهور.
+    final double average = total / months.length / 100;
     if (average < 50) {
       rows.add(BudgetSuggestion(
         categoryId: category.id,
@@ -977,10 +1007,12 @@ List<DepositMatch> matchDeposits({
     final DateTime windowEnd = i + 1 < ordered.length
         ? ordered[i + 1].dueAt
         : DateTime(clock.year, clock.month, clock.day + 1);
-    final double tolerance =
-        (deposit.amount * toleranceRatio) > toleranceAbs
-            ? deposit.amount * toleranceRatio
-            : toleranceAbs;
+    final int depositPiastres = piastresFromPounds(deposit.amount);
+    final int ratioTolerance =
+        (depositPiastres * toleranceRatio).round();
+    final int absTolerance = piastresFromPounds(toleranceAbs);
+    final int tolerance =
+        ratioTolerance > absTolerance ? ratioTolerance : absTolerance;
     final List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> tx in transactions) {
       final int? id = (tx['id'] as num?)?.toInt();
@@ -989,26 +1021,26 @@ List<DepositMatch> matchDeposits({
       final DateTime? when = _whenOf(tx);
       if (when == null) continue;
       if (when.isBefore(windowStart) || !when.isBefore(windowEnd)) continue;
-      final double amount = (tx['amount'] as num?)?.toDouble() ?? 0;
-      if ((amount - deposit.amount).abs() > tolerance) continue;
+      final int amount = rowPoundsToPiastres(tx['amount']);
+      if ((amount - depositPiastres).abs() > tolerance) continue;
       candidates.add(tx);
     }
     if (candidates.isEmpty) continue;
     candidates.sort((Map<String, dynamic> a, Map<String, dynamic> b) {
-      final double da =
-          ((a['amount'] as num).toDouble() - deposit.amount).abs();
-      final double db =
-          ((b['amount'] as num).toDouble() - deposit.amount).abs();
+      final int da =
+          (rowPoundsToPiastres(a['amount']) - depositPiastres).abs();
+      final int db =
+          (rowPoundsToPiastres(b['amount']) - depositPiastres).abs();
       final int byAmount = da.compareTo(db);
       if (byAmount != 0) return byAmount;
       return _whenOf(a)!.compareTo(_whenOf(b)!);
     });
     if (candidates.length > 1) {
-      final double first =
-          ((candidates[0]['amount'] as num).toDouble() - deposit.amount).abs();
-      final double second =
-          ((candidates[1]['amount'] as num).toDouble() - deposit.amount).abs();
-      if ((first - second).abs() < 0.01) continue;
+      final int first =
+          (rowPoundsToPiastres(candidates[0]['amount']) - depositPiastres).abs();
+      final int second =
+          (rowPoundsToPiastres(candidates[1]['amount']) - depositPiastres).abs();
+      if (first == second) continue;
     }
     final Map<String, dynamic> chosen = candidates.first;
     final int id = (chosen['id'] as num).toInt();
@@ -1030,7 +1062,7 @@ List<DepositMatch> matchDeposits({
 class GoalProgress {
   const GoalProgress({
     required this.goal,
-    required this.saved,
+    required this.savedPiastres,
     required this.matchedCount,
     required this.dueCount,
     this.monthsToTarget,
@@ -1041,7 +1073,12 @@ class GoalProgress {
   });
 
   final SavingsGoal goal;
-  final double saved;
+
+  /// اللي اتجمّع، بالقروش. ده الرقم اللي بيتقارن ويتجمع؛ اللي بيتعرض بالجنيه.
+  final int savedPiastres;
+
+  double get saved => poundsFromPiastres(savedPiastres);
+
   final int matchedCount;
   final int dueCount;
 
@@ -1061,15 +1098,20 @@ class GoalProgress {
 
   double get target => goal.target;
 
-  double get remaining {
-    final double left = goal.target - saved;
+  int get targetPiastres => piastresFromPounds(goal.target);
+
+  int get remainingPiastres {
+    final int left = targetPiastres - savedPiastres;
     return left > 0 ? left : 0;
   }
 
-  double get ratio =>
-      goal.target <= 0 ? 0 : (saved / goal.target).clamp(0.0, 1.0);
+  double get remaining => poundsFromPiastres(remainingPiastres);
 
-  bool get reached => goal.target > 0 && saved >= goal.target;
+  double get ratio => targetPiastres <= 0
+      ? 0
+      : (savedPiastres / targetPiastres).clamp(0.0, 1.0);
+
+  bool get reached => targetPiastres > 0 && savedPiastres >= targetPiastres;
 }
 
 /// تقدّم هدف واحد من إيداعاته.
@@ -1083,27 +1125,30 @@ GoalProgress goalProgress(
   required DateTime now,
   double? essentialMonthlyAverage,
 }) {
-  double saved = goal.openingBalance;
+  int savedPiastres = piastresFromPounds(goal.openingBalance);
   int matched = 0;
   int due = 0;
   for (final GoalDeposit deposit in deposits) {
     if (deposit.goalId != (goal.id ?? -1)) continue;
     if (deposit.status == DepositStatus.matched) {
-      saved += deposit.amount;
+      savedPiastres += piastresFromPounds(deposit.amount);
       matched++;
     } else {
       due++;
     }
   }
+  final int targetPiastres = piastresFromPounds(goal.target);
   int? months;
   DateTime? projected;
-  if (goal.monthlyDeposit > 0) {
-    final double left = goal.target - saved;
+  final int depositPiastres = piastresFromPounds(goal.monthlyDeposit);
+  if (depositPiastres > 0) {
+    final int left = targetPiastres - savedPiastres;
     if (left <= 0) {
       months = 0;
       projected = now;
     } else {
-      months = (left / goal.monthlyDeposit).ceil();
+      // عدد الشهور نسبة بين مبلغين، والطرفين قروش.
+      months = (left / depositPiastres).ceil();
       projected = DateTime(now.year, now.month + months, 1);
     }
   }
@@ -1112,18 +1157,21 @@ GoalProgress goalProgress(
     final DateTime target = goal.targetDate!;
     int monthsLeft = (target.year - now.year) * 12 + (target.month - now.month);
     if (monthsLeft <= 0) monthsLeft = 1;
-    final double left = goal.target - saved;
-    required = left <= 0 ? 0 : left / monthsLeft;
+    final int left = targetPiastres - savedPiastres;
+    required = left <= 0
+        ? 0
+        : poundsFromPiastres((left / monthsLeft).round());
   }
   double? coverage;
   if (goal.kind == GoalKind.emergency &&
       essentialMonthlyAverage != null &&
       essentialMonthlyAverage > 0) {
-    coverage = saved / essentialMonthlyAverage;
+    // تغطية بالأشهر: رصيد بالقروش ÷ متوسط شهري بالجنيه = نسبة، مش مبلغ.
+    coverage = poundsFromPiastres(savedPiastres) / essentialMonthlyAverage;
   }
   return GoalProgress(
     goal: goal,
-    saved: saved,
+    savedPiastres: savedPiastres,
     matchedCount: matched,
     dueCount: due,
     monthsToTarget: months,
@@ -1197,13 +1245,15 @@ List<SavingsRateRow> savingsRates(
     final DateTime month = DateTime(now.year, now.month - i, 1);
     final PeriodTotals totals =
         periodTotals(transactions, DateRange(month, monthAfter(month)));
+    final int income = piastresFromPounds(totals.income);
+    final int net = piastresFromPounds(totals.net);
     out.add(SavingsRateRow(
       month: month,
       income: totals.income,
       expense: totals.expenseGross,
       refund: totals.refund,
       net: totals.net,
-      rate: totals.income > 0 ? totals.net / totals.income : null,
+      rate: income > 0 ? net / income : null,
     ));
   }
   return out;
