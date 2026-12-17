@@ -18,8 +18,6 @@
 // حركتين منفصلتين على إنها تجمع حاجتين مش متأكدين منهم.
 import 'package:flutter/foundation.dart';
 
-import 'piastres.dart';
-
 /// أقصى فرق وقت بين التحويل ورسومه.
 const Duration kFeeLinkWindow = Duration(minutes: 15);
 
@@ -64,11 +62,11 @@ bool feeCanBelongToTransfer(
   if (feeAt == null || transferAt == null) return false;
   if (feeAt.difference(transferAt).abs() > kFeeLinkWindow) return false;
 
-  final int feeAmount = rowPoundsToPiastres(fee['amount']);
-  final int transferAmount = rowPoundsToPiastres(transfer['amount']);
+  final double feeAmount = (fee['amount'] as num?)?.toDouble() ?? 0;
+  final double transferAmount = (transfer['amount'] as num?)?.toDouble() ?? 0;
   if (feeAmount <= 0 || transferAmount <= 0) return false;
-  if (feeAmount > 5000) return false;
-  if (feeAmount > transferAmount ~/ 20) return false;
+  if (feeAmount > kFeeLinkMaxAmount) return false;
+  if (feeAmount > transferAmount * kFeeLinkMaxRatio) return false;
 
   final int? feeAccount = fee['account_id'] as int?;
   final int? transferAccount = transfer['account_id'] as int?;

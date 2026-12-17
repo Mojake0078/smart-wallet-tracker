@@ -3,7 +3,6 @@
 // Every test names the checklist item it proves. Tests that cannot run here
 // (a real Android device, an emulator) are not faked: they are listed in
 // docs/REPAIR_PROGRESS-finance.md as still open.
-import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -1121,7 +1120,7 @@ void main() {
       addTearDown(db.closeForTesting);
       const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
       final database = await db.database;
-      await database.insertPounds('transactions', <String, dynamic>{
+      await database.insert('transactions', <String, dynamic>{
         'title': 'CARREFOUR',
         'type': 'debit',
         'amount': 100.0,
@@ -1137,7 +1136,7 @@ void main() {
       );
 
       final eventTime = DateTime.utc(2026, 12, 12, 12);
-      await database.insertPounds('transactions', <String, dynamic>{
+      await database.insert('transactions', <String, dynamic>{
         'title': 'CARREFOUR',
         'type': 'debit',
         'amount': 100.0,

@@ -3,7 +3,6 @@
 //
 // الأسماء: shots/tx-all-dark.png، tx-all-search-dark.png، tx-all-filter-dark.png،
 // tx-all-search-light.png، tx-all-filter-light.png، tx-all-load-more-dark.png.
-import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -57,7 +56,7 @@ Future<void> _insertTx(
   String sender = 'CIB',
 }) async {
   final Database raw = await db.database;
-  await raw.insertPounds('transactions', <String, Object?>{
+  await raw.insert('transactions', <String, Object?>{
     'account_id': accountId,
     'title': title,
     'type': type,
