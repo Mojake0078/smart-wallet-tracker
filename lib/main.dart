@@ -5702,7 +5702,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     try {
       if (file.parts.length == 1) {
         final String name = rawMessagesFileName(1, 1, now);
-        final String? savedPath = await FilePicker.saveFile(
+        final String? savedPath = await FilePicker.platform.saveFile(
           dialogTitle: 'احفظ ملف الرسايل',
           fileName: name,
           type: FileType.any,
@@ -5755,7 +5755,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       String two(int v) => v.toString().padLeft(2, '0');
       final String fileName =
           'smart-wallet-backup-${now.year}-${two(now.month)}-${two(now.day)}.json';
-      final String? savedPath = await FilePicker.saveFile(
+      final String? savedPath = await FilePicker.platform.saveFile(
         dialogTitle: 'احفظ النسخة الاحتياطية',
         fileName: fileName,
         type: FileType.any,
@@ -5781,7 +5781,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// استعادة النسخة الاحتياطية من ملف اختاره المستخدم.
   Future<void> _restoreBackupFromFile() async {
     try {
-      final FilePickerResult? result = await FilePicker.pickFiles(
+      final FilePickerResult? result = await FilePicker.platform.pickFiles(
         dialogTitle: 'اختار ملف النسخة الاحتياطية',
         type: FileType.any,
         withData: true,
