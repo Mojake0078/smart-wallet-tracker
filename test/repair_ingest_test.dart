@@ -133,6 +133,9 @@ void main() {
 
       expect(await db.getTransactions(), hasLength(1));
       expect(await balanceOf(id), 900.0);
+      // نفس السجل بالظبط (نفس المفتاح) إعادة قراءة، مش حركة تانية: مفيش صف
+      // «ممكن تكون مكررة»، وإلا كل إعادة محاولة لدفعة كانت هتزوّد القايمة.
+      expect(await db.possibleDuplicateReviewMessages(), isEmpty);
     });
 
     test('the same body inside the window but across a minute boundary is one message',
@@ -151,8 +154,16 @@ void main() {
               receivedAt: DateTime(2026, 12, 14, 15, 1, 15)),
           InboxImportOutcome.duplicate);
 
+      // المعاملة واحدة، بس الرسالة التانية مابتتشالش: بتتحفظ «ممكن تكون
+      // مكررة» ومستنية قراره، ومش داخلة في أي مجموع.
       expect(await db.getTransactions(), hasLength(1));
       expect(await balanceOf(id), 900.0);
+      final List<ReviewMessage> possible =
+          await db.possibleDuplicateReviewMessages();
+      expect(possible, hasLength(1));
+      expect(possible.single.status, ReviewStatus.possibleDuplicate);
+      expect(await db.pendingReviewCount(), 0,
+          reason: 'it is not ordinary work waiting in the queue');
     });
 
     test('the same body two minutes later is a second purchase', () async {
@@ -199,6 +210,102 @@ void main() {
       expect(await db.importSms(_cib, sms, receivedAt: at),
           InboxImportOutcome.saved);
       expect(await db.getTransactions(), hasLength(2));
+    });
+  });
+
+  group('a possible duplicate is his decision, never money', () {
+    const String body = 'تم خصم مبلغ 40.00 جم من بطاقتك ***4512 لدى COSTA';
+
+    Future<int> seedWindowDuplicate() async {
+      final int id = await account();
+      expect(
+          await db.importSms(_nbe, body,
+              receivedAt: DateTime(2026, 12, 14, 15, 0, 45)),
+          InboxImportOutcome.saved);
+      // ٣٠ ثانية بعدها: جوّه النافذة، فمكررة محتملة.
+      expect(
+          await db.importSms(_nbe, body,
+              receivedAt: DateTime(2026, 12, 14, 15, 1, 15)),
+          InboxImportOutcome.duplicate);
+      return id;
+    }
+
+    test('it is stored, and it is not counted anywhere until he decides',
+        () async {
+      final int id = await seedWindowDuplicate();
+
+      final List<Map<String, dynamic>> rows = await db.getTransactions();
+      expect(rows, hasLength(1), reason: 'a transaction total cannot see it');
+      expect(await balanceOf(id), 960.0,
+          reason: 'one charge moved the balance, not two');
+      final List<ReviewMessage> possible =
+          await db.possibleDuplicateReviewMessages();
+      expect(possible.single.body, contains('COSTA'));
+      expect(possible.single.sender, _nbe.toLowerCase());
+    });
+
+    test('confirming adds exactly its amount once and leaves the queue',
+        () async {
+      final int id = await seedWindowDuplicate();
+      final ReviewMessage row = (await db.possibleDuplicateReviewMessages()).single;
+
+      final int txId = await db.createTransactionFromReviewMessage(
+        reviewId: row.id,
+        title: 'COSTA',
+        type: 'debit',
+        amount: 40,
+        category: 'مصاريف عامة',
+        date: DateTime(2026, 12, 14),
+        accountId: id,
+      );
+
+      expect(txId, greaterThan(0));
+      expect(await db.getTransactions(), hasLength(2));
+      expect(await balanceOf(id), 920.0, reason: 'exactly one more 40');
+      expect(await db.possibleDuplicateReviewMessages(), isEmpty);
+      expect(await db.pendingReviewCount(), 0);
+    });
+
+    test('rejecting it leaves the total and the balance untouched', () async {
+      final int id = await seedWindowDuplicate();
+      final ReviewMessage row = (await db.possibleDuplicateReviewMessages()).single;
+
+      await db.dismissReviewMessage(row.id, 'رسالة مكررة');
+
+      expect(await db.getTransactions(), hasLength(1));
+      expect(await balanceOf(id), 960.0);
+      expect(await db.possibleDuplicateReviewMessages(), isEmpty);
+      final List<Map<String, Object?>> all =
+          await (await db.database).query('sms_review_queue');
+      expect(all.single['status'], 'dismissed',
+          reason: 'archived, never deleted');
+    });
+
+    test('a second decision on the same row is refused', () async {
+      final int id = await seedWindowDuplicate();
+      final ReviewMessage row = (await db.possibleDuplicateReviewMessages()).single;
+      await db.createTransactionFromReviewMessage(
+        reviewId: row.id,
+        title: 'COSTA',
+        type: 'debit',
+        amount: 40,
+        category: 'مصاريف عامة',
+        date: DateTime(2026, 12, 14),
+        accountId: id,
+      );
+      await expectLater(
+        db.createTransactionFromReviewMessage(
+          reviewId: row.id,
+          title: 'COSTA',
+          type: 'debit',
+          amount: 40,
+          category: 'مصاريف عامة',
+          date: DateTime(2026, 12, 14),
+          accountId: id,
+        ),
+        throwsA(isA<StateError>()),
+      );
+      expect(await balanceOf(id), 920.0);
     });
   });
 
