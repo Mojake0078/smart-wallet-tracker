@@ -37,19 +37,28 @@ Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
 /// قايمة الرئيسية بتبني الصفوف اللي على الشاشة بس، وقسم المعاملات تحت
 /// المحفظة والحسابات. فبننزل له قبل ما نتأكد من الصفوف.
 Future<void> _scrollToTransactions(WidgetTester tester) async {
-  final Finder homeList = find.byType(ListView).first;
-  for (var i = 0; i < 4; i++) {
-    await tester.drag(homeList, const Offset(0, -260));
-    await tester.pump(const Duration(milliseconds: 200));
-    if (find.textContaining('CARREFOUR').evaluate().isNotEmpty) return;
-  }
+  // الرئيسية قايمة بتبني اللي حوالين الشاشة بس، وسحب بعدد محسوب بقى بيتوقف
+  // على طول اللي فوق المعاملات — والبلوك الجديد في أول الشاشة غيّره. بنسحب
+  // لحد ما الهدف يبان فعلًا، مش لحد ما يتبني.
+  await tester.scrollUntilVisible(
+    find.byKey(const Key('tx-filter-button')),
+    240,
+    scrollable: find
+        .descendant(
+            of: find.byType(ListView).first,
+            matching: find.byType(Scrollable))
+        .first,
+  );
+  await tester.pump(const Duration(milliseconds: 200));
 }
-
 /// زرار التصفية قاعد تحت «أحدث المعاملات»، وممكن يقع تحت شريط التبويبات لما
 /// ارتفاع الشاشة يختلف (الخطوط على CI مش نفسها اللي على الجهاز اللي كتب
 /// الاختبار)، فالدوس على مكانه بيصيب الشريط مش الزرار. بنجيبه في الشاشة الأول.
 Future<void> _tapFilter(WidgetTester tester, Key key) async {
   final Finder button = find.byKey(key);
+  // الزرار تحت المعاملات، ومش بيتبني غير لما يقرّب من الشاشة. الأول بننزل
+  // له، وبعدين بنجيبه في الشاشة — نفس اللي المستخدم بيعمله.
+  if (button.evaluate().isEmpty) await _scrollToTransactions(tester);
   await tester.ensureVisible(button);
   await tester.pumpAndSettle();
   await tester.tap(button);

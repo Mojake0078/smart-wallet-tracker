@@ -108,6 +108,8 @@ void main() {
     expect(frontCard(), findsOneWidget,
         reason: 'البطاقة اللي قدام المفروض تكون CIB 6520');
 
+    await tester.ensureVisible(frontCard());
+    await _settle(tester);
     await tester.longPress(frontCard());
     await _settle(tester);
 
@@ -134,6 +136,8 @@ void main() {
   testWidgets('cancel leaves the account alone', (WidgetTester tester) async {
     await openHome(tester);
 
+    await tester.ensureVisible(frontCard());
+    await _settle(tester);
     await tester.longPress(frontCard());
     await _settle(tester);
     await tester.tap(find.text('إلغاء'));
@@ -151,6 +155,8 @@ void main() {
       (WidgetTester tester) async {
     await openHome(tester);
 
+    await tester.ensureVisible(frontCard());
+    await _settle(tester);
     await tester.longPress(frontCard());
     await _settle(tester);
     await tester.tap(find.text('حذف'));
@@ -171,6 +177,8 @@ void main() {
   testWidgets('swiping still moves to the next card', (WidgetTester tester) async {
     await openHome(tester);
 
+    await tester.ensureVisible(frontCard());
+    await _settle(tester);
     await tester.fling(frontCard(), const Offset(-260, 0), 1200);
     await _settle(tester);
 
