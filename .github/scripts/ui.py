@@ -38,6 +38,19 @@ if mode == 'list':
         print(line)
     sys.exit(0)
 
+needle_class = sys.argv[3] if len(sys.argv) > 3 else ''
+
+if mode == 'class':
+    # find the first node whose class contains the needle (e.g. EditText)
+    for node in nodes:
+        if needle_class in attr(node, 'class'):
+            point = bounds(node)
+            if point:
+                print('%d %d' % point)
+                sys.exit(0)
+    print('NOTFOUND')
+    sys.exit(1)
+
 needle = mode
 for node in nodes:
     label = attr(node, 'text') + ' ' + attr(node, 'content-desc')
