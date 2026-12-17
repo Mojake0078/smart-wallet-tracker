@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- كل نص هنا عربي وأرقامه لاتينية. مفيش أي اسم داخلي بيظهر للمستخدم. -->
+    <string name="ora_summary_title">ملخص الشهر</string>
+    <string name="ora_summary_expense_label">المصروف</string>
+    <string name="ora_summary_income_label">الدخل</string>
+    <string name="ora_summary_net_label">الصافي</string>
+    <string name="ora_summary_never">لسه مافيش أرقام. افتح التطبيق مرة واحدة، والأرقام تظهر هنا.</string>
+    <string name="ora_summary_open_app">افتح التطبيق عشان الأرقام تتحسب</string>
+    <string name="ora_summary_pending">في %1$d إدخال مستني التطبيق يفتح</string>
+    <string name="ora_summary_description">أرقام الشهر اللي التطبيق حسبها</string>
+    <string name="ora_summary_widget_label">ملخص الشهر</string>
+
+    <string name="ora_quick_expense">مصروف</string>
+    <string name="ora_quick_income">دخل</string>
+    <string name="ora_quick_pending">في %1$d إدخال مستني التطبيق يفتح</string>
+    <string name="ora_quick_never">افتح التطبيق مرة، وأرقام الشهر تظهر هنا</string>
+    <string name="ora_quick_no_data">مفيش حركات الشهر ده لسه</string>
+    <string name="ora_quick_month">%1$s: %2$s مصروف</string>
+    <string name="ora_quick_description">أضف مصروف أو دخل من غير ما تفتح التطبيق</string>
+    <string name="ora_quick_widget_label">إضافة سريعة</string>
+
+    <string name="ora_save_amount_hint">المبلغ</string>
+    <string name="ora_save_note_hint">على إيه؟ (اختياري)</string>
+    <string name="ora_save_no_account">من غير حساب</string>
+    <string name="ora_save_confirm">حفظ</string>
+    <string name="ora_save_cancel">إلغاء</string>
+    <string name="ora_save_bad_amount">اكتب مبلغ أكبر من صفر، زي 50</string>
+    <string name="ora_save_failed">الإدخال ما اتحفظش. جرّب تاني.</string>
+    <string name="ora_save_ok">الإدخال اتحفظ. هيتسجل لما تفتح التطبيق.</string>
+    <string name="ora_save_no_lock">الجهاز مفيهوش بصمة ولا رقم سر، فالإدخال اتحفظ من غير تأكيد.</string>
+    <string name="ora_save_not_confirmed">مفيش تأكيد، والإدخال ما اتحفظش.</string>
+    <string name="ora_save_confirm_title">إنت إنت؟</string>
+    <string name="ora_save_confirm_subtitle">تأكيد قبل ما الإدخال يتسجل</string>
+
+    <color name="ora_surface_card">#FFFFFFFF</color>
+    <color name="ora_surface_text">#FF0F172A</color>
+    <color name="ora_surface_secondary">#FF64748B</color>
+    <color name="ora_surface_accent">#FF10B981</color>
+    <color name="ora_surface_income">#FF22C55E</color>
+    <color name="ora_surface_on_accent">#FFFFFFFF</color>
+    <color name="ora_surface_button_quiet">#FFF1F5F9</color>
+    <color name="ora_surface_error">#FFDC2626</color>
+
+    <style name="OraSurfaceDialog" parent="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+    </style>
+</resources>
