@@ -49,6 +49,8 @@ import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
 import 'money_format.dart';
+import 'money_storage.dart';
+import 'piastres.dart';
 import 'money_truth.dart';
 import 'payday_dialog.dart';
 import 'spend_today_card.dart';
@@ -140,9 +142,13 @@ double? parseMoneyInput(String text) {
       .replaceAll(RegExp(r'[,،\s]'), '')
       .trim();
   if (normalized.isEmpty) return null;
-  final double? value = double.tryParse(normalized);
-  if (value == null || value.isNaN || value.isInfinite) return null;
-  return value;
+  try {
+    return poundsFromPiastres(parsePoundPiastres(normalized));
+  } on FormatException {
+    return null;
+  } on RangeError {
+    return null;
+  }
 }
 
 class ParsedSmsResult {
@@ -318,8 +324,8 @@ class EgyptSmsParser {
         RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|ج\.م|EGP)', caseSensitive: false).firstMatch(sms)?.group(1);
 
     if (amountText == null) return null;
-    final amount = double.tryParse(amountText.replaceAll(',', '')) ?? 0.0;
-    if (amount <= 0) return null;
+    final double? amount = parseMoneyInput(amountText);
+    if (amount == null || amount <= 0) return null;
 
     // رسالة بتقول الرصيد وبس مش حركة: من غير الحارس ده «رصيدك الحالي 125.50»
     // بتتسجّل عملية بـ125.50.
@@ -383,10 +389,10 @@ class EgyptSmsParser {
     ).firstMatch(sms);
     final newBalance = cashBalanceMatch == null
         ? null
-        : double.tryParse(cashBalanceMatch.group(1)!.replaceAll(',', ''));
+        : parseMoneyInput(cashBalanceMatch.group(1)!);
     final newAvailableCredit = creditLimitMatch == null
         ? null
-        : double.tryParse(creditLimitMatch.group(1)!.replaceAll(',', ''));
+        : parseMoneyInput(creditLimitMatch.group(1)!);
 
     // الاسم اللي الرسالة نفسها سمّته. المرسل مش مرشح هنا خالص: اسم البنك بيقول
     // البنك، ومش اسم تاجر. ده اللي كان بيخلي الصف يكتب «NBE» مكان اسم المحل.
@@ -585,7 +591,7 @@ class DatabaseService
 
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
-      version: 19,
+      version: 20,
       // Tests open the same in-memory path more than once and must get a
       // separate database each time; the app keeps one cached handle.
       singleInstance: singleInstance,
@@ -663,6 +669,7 @@ class DatabaseService
           )
         ''');
         await _createSimulationProvenance(db);
+        await migrateLedgerToPiastres(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -774,6 +781,7 @@ class DatabaseService
           await createKeywordsTable(db);
           await addKeywordWordColumn(db);
         }
+        if (oldVersion < 20) await migrateLedgerToPiastres(db);
       },
   );
 
@@ -839,6 +847,13 @@ class DatabaseService
   /// ومش داخل في أي إجمالي.
   @visibleForTesting
   static Future<void> convertCardBalancesToDebt(DatabaseExecutor db) async {
+    // القاعدة دي بتشتغل على الجنيه: بتحسب «الحد − الرصيد» وتكتب الناتج.
+    // على قاعدة schema 20 العمودين قرش، والطرح نفسه هيطلع صح بالقرش بس
+    // المعنى مقلوب — والمكتوب double في عمود integer. عشان كده بترفض تشتغل
+    // أصلاً على قاعدة اتصلحت، بدل ما تعتمد على ترتيب onUpgrade (بلوك ١٨
+    // قبل بلوك ٢٠) للأبد: لو حد ناداها بعد الترقية أو غيّر الترتيب، الوقفة
+    // دي بتمنع تلف الأرصدة بدل ما تسيبه يحصل بالصمت.
+    await _refuseOnPiastreLedger(db, 'accounts', 'balance');
     final List<Map<String, Object?>> cards = await db.query(
       'accounts',
       columns: <String>['id', 'balance', 'credit_limit'],
@@ -862,6 +877,24 @@ class DatabaseService
           whereArgs: <Object?>[card['id']],
         );
       }
+    }
+  }
+
+  /// بترمي لو الجدول اللي هيتم تحويله بقى بالقرش (schema 20). بتقرا نوع
+  /// العمود من `PRAGMA table_info` — نفس الطريقة اللي `migrateLedgerToPiastres`
+  /// بتعرف بيها إنها اشتغلت قبل كده.
+  static Future<void> _refuseOnPiastreLedger(
+      DatabaseExecutor db, String table, String column) async {
+    final List<Map<String, Object?>> info =
+        await db.rawQuery('PRAGMA table_info("$table")');
+    for (final Map<String, Object?> field in info) {
+      if (field['name'] != column) continue;
+      if ('${field['type']}'.toUpperCase() == 'INTEGER') {
+        throw StateError(
+            'Refusing to convert $table.$column: the ledger is already stored '
+            'in piastres');
+      }
+      return;
     }
   }
 
@@ -1479,7 +1512,10 @@ class DatabaseService
     for (final Map<String, Object?> row in rows) {
       final DateTime? at =
           DateTime.tryParse((row['received_at'] ?? '').toString());
-      final List<Map<String, Object?>> match = await db.query(
+      // القاعدة بتحمل المبلغ بالقرش، واللي بيتعرض هنا جنيه — فالقراءة
+      // بتعدّي على حدود الجنيه زي باقي الشاشات (`queryPounds`). قراءة خام
+      // هنا كانت هتطبع المبلغ ١٠٠ ضعف في «ممكن تكون مكررة».
+      final List<Map<String, Object?>> match = await db.queryPounds(
         'transactions',
         columns: <String>['title', 'amount', 'received_at'],
         where: at == null
@@ -1589,7 +1625,7 @@ class DatabaseService
       }
       final String messageKey = (row['message_key'] ?? '').toString();
       final String dedupeKey = 'review|$messageKey';
-      final List<Map<String, Object?>> duplicate = await txn.query(
+      final List<Map<String, Object?>> duplicate = await txn.queryPounds(
         'transactions',
         columns: <String>['id'],
         where: 'dedupe_key = ?',
@@ -1607,7 +1643,7 @@ class DatabaseService
       final DateTime eventTime = DateTime(date.year, date.month, date.day,
           received?.hour ?? 12, received?.minute ?? 0);
 
-      final int txId = await txn.insert('transactions', <String, Object?>{
+      final int txId = await txn.insertPounds('transactions', <String, Object?>{
         'account_id': accountId,
         'title': title.trim(),
         'type': type,
@@ -1675,7 +1711,7 @@ class DatabaseService
       final List<int> created = <int>[];
       for (final int accountId in accountIds) {
         final String dedupeKey = 'review|$messageKey|$accountId';
-        final List<Map<String, Object?>> duplicate = await txn.query(
+        final List<Map<String, Object?>> duplicate = await txn.queryPounds(
           'transactions',
           columns: <String>['id'],
           where: 'dedupe_key = ?',
@@ -1683,7 +1719,7 @@ class DatabaseService
           limit: 1,
         );
         if (duplicate.isNotEmpty) continue;
-        final int txId = await txn.insert('transactions', <String, Object?>{
+        final int txId = await txn.insertPounds('transactions', <String, Object?>{
           'account_id': accountId,
           'title': title.trim(),
           'type': type,
@@ -1916,7 +1952,7 @@ class DatabaseService
       normalizedLast4,
       if (tails != null) ...tails,
     ];
-    final existing = await db.query(
+    final existing = await db.queryPounds(
       'accounts',
       columns: ['id'],
       where: 'bank_name = ? AND account_type = ? AND last4 = ?',
@@ -1925,7 +1961,7 @@ class DatabaseService
     );
     if (existing.isNotEmpty) {
       final int id = existing.first['id'] as int;
-      await db.update(
+      await db.updatePounds(
           'accounts',
           <String, Object?>{
             'balance': initialBalance,
@@ -1946,7 +1982,7 @@ class DatabaseService
         ...writings,
       ]);
     } else {
-      final int id = await db.insert('accounts', {
+      final int id = await db.insertPounds('accounts', {
         'bank_name': bankName.trim(),
         'account_type': accountType,
         'last4': normalizedLast4,
@@ -1966,7 +2002,7 @@ class DatabaseService
         where: 'account_id = ?',
         whereArgs: <Object?>[accountId],
         orderBy: 'id');
-    final List<Map<String, Object?>> account = await db.query('accounts',
+    final List<Map<String, Object?>> account = await db.queryPounds('accounts',
         columns: <String>['last4'],
         where: 'id = ?',
         whereArgs: <Object?>[accountId],
@@ -2016,7 +2052,7 @@ class DatabaseService
   /// مربوطة بالحساب زي ما هي.
   Future<void> saveAccountWritings(int accountId, List<String> writings) async {
     final db = await database;
-    final List<Map<String, Object?>> account = await db.query('accounts',
+    final List<Map<String, Object?>> account = await db.queryPounds('accounts',
         columns: <String>['last4'],
         where: 'id = ?',
         whereArgs: <Object?>[accountId],
@@ -2038,7 +2074,7 @@ class DatabaseService
     // كارت جاي من 1.7.1 ورصيده لسه «حد متاح»: أول ما الحد يتسجل، المديونية =
     // الحد − المتاح، والعلامة بتتشال. من غير كده الرقم كان هيتقرا بالمعنى
     // الجديد وهو مكتوب بالقديم.
-    final List<Map<String, Object?>> rows = await db.query(
+    final List<Map<String, Object?>> rows = await db.queryPounds(
       'accounts',
       columns: <String>['balance', 'legacy_available'],
       where: 'id = ?',
@@ -2051,10 +2087,10 @@ class DatabaseService
     final Map<String, Object?> values = <String, Object?>{'credit_limit': limit};
     if (limit != null && limit > 0 && legacy) {
       final double stored = (row?['balance'] as num?)?.toDouble() ?? 0;
-      values['balance'] = limit - stored;
+      values['balance'] = poundsFromPiastres(piastresFromPounds(limit) - piastresFromPounds(stored));
       values['legacy_available'] = 0;
     }
-    await db.update(
+    await db.updatePounds(
       'accounts',
       values,
       where: 'id = ?',
@@ -2068,7 +2104,7 @@ class DatabaseService
   Future<void> saveAccountWalletNumber(int accountId, String? walletNumber) async {
     final db = await database;
     final String trimmed = (walletNumber ?? '').trim();
-    await db.update(
+    await db.updatePounds(
       'accounts',
       <String, Object?>{'wallet_number': trimmed.isEmpty ? null : trimmed},
       where: 'id = ?',
@@ -2082,7 +2118,7 @@ class DatabaseService
     required double balance,
   }) async {
     final db = await database;
-    await db.update(
+    await db.updatePounds(
       'accounts',
       {'bank_name': bankName.trim(), 'balance': balance},
       where: 'id = ?',
@@ -2109,7 +2145,7 @@ class DatabaseService
           columns: <String>['tail'],
           where: 'account_id = ?',
           whereArgs: <Object?>[accountId]);
-      final Map<String, Object?> oldRow = (await txn.query('accounts',
+      final Map<String, Object?> oldRow = (await txn.queryPounds('accounts',
           columns: <String>['last4', 'legacy_available'],
           where: 'id = ?',
           whereArgs: <Object?>[accountId],
@@ -2122,14 +2158,16 @@ class DatabaseService
       final bool legacy =
           ((oldRow['legacy_available'] as num?)?.toInt() ?? 0) == 1;
       final bool converts = legacy && creditLimit != null && creditLimit > 0;
-      final double newBalance = converts ? creditLimit - balance : balance;
-      await txn.update(
+      final double newBalance = converts
+          ? poundsFromPiastres(piastresFromPounds(creditLimit) - piastresFromPounds(balance))
+          : balance;
+      await txn.updatePounds(
         'accounts',
         {'closed_at': DateTime.now().toIso8601String()},
         where: 'id = ? AND closed_at IS NULL',
         whereArgs: [accountId],
       );
-      final int newId = await txn.insert('accounts', {
+      final int newId = await txn.insertPounds('accounts', {
         'bank_name': bankName.trim(),
         'account_type': accountType,
         'last4': newTail,
@@ -2182,7 +2220,7 @@ class DatabaseService
         [accountId],
       );
       final count = (rows.first['c'] as int?) ?? 0;
-      await txn.update(
+      await txn.updatePounds(
         'transactions',
         <String, Object?>{
           'account_id': null,
@@ -2428,12 +2466,12 @@ class DatabaseService
       'received_at': eventTime.toIso8601String(),
       'created_at': now,
     };
-    await txn.insert('transactions', <String, Object?>{
+    await txn.insertPounds('transactions', <String, Object?>{
       ...row,
       'account_id': source['id'],
       'dedupe_key': dedupeKey,
     }, conflictAlgorithm: ConflictAlgorithm.abort);
-    await txn.insert('transactions', <String, Object?>{
+    await txn.insertPounds('transactions', <String, Object?>{
       ...row,
       'account_id': wallet['id'],
       // المفتاح التاني بيقفل التكرار برضه: الرسالة الواحدة ما بتتسجلش مرتين.
@@ -2441,12 +2479,9 @@ class DatabaseService
     }, conflictAlgorithm: ConflictAlgorithm.abort);
 
     if (!historical) {
-      await txn.update('accounts',
-          {'balance': (source['balance'] as num).toDouble() - parsed.amount},
-          where: 'id = ?', whereArgs: <Object?>[source['id']]);
-      await txn.update('accounts',
-          {'balance': (wallet['balance'] as num).toDouble() + parsed.amount},
-          where: 'id = ?', whereArgs: <Object?>[wallet['id']]);
+      final int amount = piastresFromPounds(parsed.amount);
+      await shiftBalancePiastres(txn, source['id'] as int, -amount);
+      await shiftBalancePiastres(txn, wallet['id'] as int, amount);
     }
     return InboxImportOutcome.saved;
   }
@@ -2457,7 +2492,7 @@ class DatabaseService
   /// والحركة بتفضل من غير حساب وبتظهر في «معاملات من غير حساب».
   static Future<Map<String, Object?>?> _openAccountById(
       DatabaseExecutor db, int id) async {
-    final List<Map<String, Object?>> rows = await db.query(
+    final List<Map<String, Object?>> rows = await db.queryPounds(
       'accounts',
       where: 'id = ? AND closed_at IS NULL',
       whereArgs: <Object?>[id],
@@ -2547,7 +2582,7 @@ class DatabaseService
       // شبه مكررة: نفس المرسل والنص جوّه ±٩٠ ثانية بس مش نفس الدقيقة.
       // دي الحالة اللي بيقررها المستخدم: ممكن تكون حركة تانية، وممكن تكون
       // إشعار مكرر.
-      final existing = await txn.query(
+      final existing = await txn.queryPounds(
         'transactions',
         columns: ['id'],
         where: '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
@@ -2573,7 +2608,7 @@ class DatabaseService
       if (!simulator) {
         // Legacy rows have no sender identity. Only suppress a matching body
         // when its preserved creation time is near this SMS.
-        final legacy = await txn.query(
+        final legacy = await txn.queryPounds(
           'transactions',
           columns: ['id'],
           where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
@@ -2623,7 +2658,7 @@ class DatabaseService
         matchedAccount = await _openAccountById(txn, deciding!.accountId!);
       }
 
-      final txId = await txn.insert('transactions', {
+      final txId = await txn.insertPounds('transactions', {
         'account_id': matchedAccount?['id'],
         'keyword_word': deciding != null && !deciding.builtIn ? deciding.word : null,
         'title': parsed.merchant,
@@ -2665,16 +2700,16 @@ class DatabaseService
       // whether its effect is already reflected in the current balance.
       if (matchedAccount != null && !historical) {
         final accountId = matchedAccount['id'] as int;
-        final current = (matchedAccount['balance'] as num).toDouble();
+        final int current = rowPoundsToPiastres(matchedAccount['balance']);
+        final int amount = piastresFromPounds(parsed.amount);
+        final int? smsBalance = nullablePiastresFromPounds(parsed.newBalance);
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
-        double? updated =
-            current + (type == 'credit' ? parsed.amount : -parsed.amount);
+        int? updated = current + (type == 'credit' ? amount : -amount);
         if (isCreditCard) {
           // رصيد الكارت هو اللي عليه (مديونية)، مش المتاح. الرسالة اللي
           // بتقول «المتاح» مابقتش تتكتب في الرصيد زي ما هي.
-          final double? available = parsed.newAvailableCredit;
-          final double? limit =
-              (matchedAccount['credit_limit'] as num?)?.toDouble();
+          final int? available = nullablePiastresFromPounds(parsed.newAvailableCredit);
+          final int? limit = nullablePiastresFromPounds(matchedAccount['credit_limit'] as num?);
           // كارت لسه بمعنى 1.7.1: رصيده «حد متاح» ومافيش حد مسجّل، فالرسالة
           // بنفس المعنى القديم — المتاح بيتكتب زي ما هو، والشراء بيقلله
           // والسداد بيزيده. أول ما الحد يتسجل بيتحول لمديونية.
@@ -2684,7 +2719,7 @@ class DatabaseService
             updated = available != null && available >= 0
                 ? available
                 : current +
-                    (type == 'debit' ? -parsed.amount : parsed.amount);
+                    (type == 'debit' ? -amount : amount);
           } else if (available != null && available >= 0 && limit != null && limit > 0) {
             // الحد والمتاح معلومين: المديونية = الحد − المتاح.
             updated = limit - available;
@@ -2696,22 +2731,21 @@ class DatabaseService
           } else {
             // من غير رقم متاح: الشراء بيزوّد المديونية، والسداد بيقلّلها.
             updated =
-                current + (type == 'debit' ? parsed.amount : -parsed.amount);
+                current + (type == 'debit' ? amount : -amount);
           }
         } else if (matchedAccount['account_type'] == 'wallet' &&
-            parsed.newBalance != null &&
-            parsed.newBalance! >= 0) {
+            smsBalance != null && smsBalance >= 0) {
           // المحفظة بتقول رصيدها هي في نفس الرسالة («رصيدك الحالي في فودافون
           // كاش هو 1,499»)، وده مرجع مباشر مش استنتاج: بياخده زي ما هو، زي
           // لقطة رصيد البطاقة. شرط الاتفاق (±5) للبنوك بس، لأن رصيد البنك في
           // الرسالة ممكن يكون قديم لو الرسالة اتأخرت.
-          updated = parsed.newBalance!;
-        } else if (parsed.newBalance != null && parsed.newBalance! >= 0) {
+          updated = smsBalance;
+        } else if (smsBalance != null && smsBalance >= 0) {
           // Accept the SMS balance only when it closely agrees with the
           // balance derived from this transaction. A broad amount-based
           // tolerance can silently import stale balances from old messages.
-          final diff = (parsed.newBalance! - updated).abs();
-          if (diff <= 5.0) updated = parsed.newBalance!;
+          final diff = (smsBalance - updated).abs();
+          if (diff <= 500) updated = smsBalance;
         }
         if (updated != null) {
           await txn.update('accounts', {'balance': updated},
@@ -2749,8 +2783,8 @@ class DatabaseService
         ],
         orderBy: 'id');
     final links = <int, int>{};
-    final totals = <int, double>{};
-    final deltas = <int, double>{};
+    final totals = <int, int>{};
+    final deltas = <int, int>{};
     final counts = <int, int>{};
     final skipped = <AccountSyncSkip, int>{};
     // مفتاح المجموعة «البنك|آخر الأرقام» بعدد رسايلها، عشان الشاشة تقول
@@ -2759,8 +2793,7 @@ class DatabaseService
     final unmatchedLabel = <String, List<String>>{};
     var linkedMessages = 0;
     for (final row in rows) {
-      final effect = balanceEffectOf(
-          row['type'] as String, (row['amount'] as num).toDouble());
+      final effect = balanceEffectPiastres(row['type'] as String, row['amount'] as int);
       final existingId = row['account_id'] as int?;
       if (existingId != null) {
         linkedMessages++;
@@ -2843,8 +2876,8 @@ class DatabaseService
                   : <String>['${account['last4']}'],
               isCreditCard: account['account_type'] == 'credit_card',
               balance: (account['balance'] as num).toDouble(),
-              delta: deltas[account['id']] ?? 0,
-              transactionNet: totals[account['id']] ?? 0,
+              delta: poundsFromPiastres(deltas[account['id']] ?? 0),
+              transactionNet: poundsFromPiastres(totals[account['id']] ?? 0),
               links: counts[account['id']] ?? 0,
             ),
       ],
@@ -2866,7 +2899,7 @@ class DatabaseService
       }
       final oldBalances = <int, double>{};
       for (final link in current.links.entries) {
-        await txn.update(
+        await txn.updatePounds(
             'transactions',
             {
               'account_id': link.value,
@@ -2892,10 +2925,10 @@ class DatabaseService
 
   Future<String> _accountSyncState(Transaction db, Set<int> ids) async {
     // Filter in memory rather than hitting SQLite's parameter limit.
-    final accounts = (await db.query('accounts', orderBy: 'id'))
+    final accounts = (await db.queryPounds('accounts', orderBy: 'id'))
         .where((a) => ids.contains(a['id']))
         .toList();
-    final rows = (await db.query('transactions', orderBy: 'id'))
+    final rows = (await db.queryPounds('transactions', orderBy: 'id'))
         .where((row) => ids.contains(row['account_id']))
         .toList();
     return jsonEncode([accounts, rows]);
@@ -2911,7 +2944,7 @@ class DatabaseService
         return false;
       }
       for (final id in receipt.preview.links.keys) {
-        await txn.update(
+        await txn.updatePounds(
             'transactions',
             {
               'account_id': null,
@@ -2921,7 +2954,7 @@ class DatabaseService
             whereArgs: [id]);
       }
       for (final balance in receipt.oldBalances.entries) {
-        await txn.update('accounts', {'balance': balance.value},
+        await txn.updatePounds('accounts', {'balance': balance.value},
             where: 'id = ?', whereArgs: [balance.key]);
       }
       return true;
@@ -2931,16 +2964,16 @@ class DatabaseService
   Future<UnlinkedSnapshot> loadUnlinkedTransactions() async {
     final db = await database;
     return db.transaction((txn) async => UnlinkedSnapshot(
-        await txn.query('transactions',
+        await txn.queryPounds('transactions',
             where: 'account_id IS NULL',
             orderBy: 'COALESCE(received_at, created_at) DESC, id DESC'),
-        await txn.query('accounts',
+        await txn.queryPounds('accounts',
             where: 'closed_at IS NULL', orderBy: 'id')));
   }
 
   Future<TransactionRow?> _manualAssignmentRow(
       Transaction txn, String table, int id) async {
-    final rows = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+    final rows = await txn.queryPounds(table, where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : rows.single;
   }
 
@@ -3002,7 +3035,7 @@ class DatabaseService
         return false;
       }
       for (final row in receipt.rowsBefore) {
-        await txn.update(
+        await txn.updatePounds(
             'transactions',
             {
               'account_id': null,
@@ -3013,7 +3046,7 @@ class DatabaseService
             whereArgs: [row['id']]);
       }
       if (accountId != null) {
-        await txn.update(
+        await txn.updatePounds(
             'accounts', {'balance': receipt.accountBefore!['balance']},
             where: 'id = ?', whereArgs: [accountId]);
       }
@@ -3023,7 +3056,7 @@ class DatabaseService
 
   Future<List<Map<String, dynamic>>> getAccounts() async {
     final db = await database;
-    return await db.query('accounts');
+    return await db.queryPounds('accounts');
   }
 
   /// الحسابات ومعاها كتاباتها. المطابقة بتحتاج كل الكتابات، مش `last4` بس،
@@ -3033,7 +3066,7 @@ class DatabaseService
     String? orderBy,
   }) async {
     final List<Map<String, Object?>> accounts =
-        await db.query('accounts', orderBy: orderBy);
+        await db.queryPounds('accounts', orderBy: orderBy);
     final List<Map<String, Object?>> tails = await db.query('account_tails');
     final Map<int, List<String>> byAccount = <int, List<String>>{};
     for (final Map<String, Object?> row in tails) {
@@ -3091,7 +3124,7 @@ class DatabaseService
     final String day = '${from.year.toString().padLeft(4, '0')}-'
         '${from.month.toString().padLeft(2, '0')}-'
         '${from.day.toString().padLeft(2, '0')}';
-    return db.query(
+    return db.queryPounds(
       'transactions',
       where: "strftime('%Y-%m-%d', COALESCE(received_at, created_at)) >= ?",
       whereArgs: <Object?>[day],
@@ -3103,7 +3136,7 @@ class DatabaseService
     final db = await database;
     // Historical imports may arrive after newer messages; show event chronology,
     // not insertion order. Legacy rows fall back to their preserved created_at.
-    return await db.query(
+    return await db.queryPounds(
       'transactions',
       orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
     );
@@ -3161,9 +3194,10 @@ class DatabaseService
         month: month,
         accountId: accountId,
         unlinkedOnly: unlinkedOnly);
-    return db.rawQuery(
+    return db.rawQueryPounds(
       'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
       'LIMIT ? OFFSET ?',
+      const {'amount'},
       <Object?>[...args, limit, offset],
     );
   }
@@ -3227,7 +3261,7 @@ class DatabaseService
       // «24667» و«24,667» و«24667.00» كلهم بيلاقوا نفس الصف.
       final String numeric = q.replaceAll(',', '').replaceAll(' ', '');
       if (RegExp(r'^\d+(\.\d+)?$').hasMatch(numeric)) {
-        parts.add("printf('%.2f', amount) LIKE ?");
+        parts.add("printf('%.2f', amount / 100.0) LIKE ?");
         args.add('%$numeric%');
       }
       clauses.add('(${parts.join(' OR ')})');
@@ -3275,9 +3309,10 @@ class DatabaseService
       unlinkedOnly: unlinkedOnly,
       accountId: accountId,
     );
-    return db.rawQuery(
+    return db.rawQueryPounds(
       'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
       'LIMIT ? OFFSET ?',
+      const {'amount'},
       <Object?>[...args, limit, offset],
     );
   }
@@ -3325,12 +3360,13 @@ class DatabaseService
       unlinkedOnly: unlinkedOnly,
       accountId: accountId,
     );
-    final List<Map<String, Object?>> rows = await db.rawQuery(
+    final List<Map<String, Object?>> rows = await db.rawQueryPounds(
         "SELECT "
         "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS debit, "
         "COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS credit, "
         "COALESCE(SUM(CASE WHEN type = 'transfer' THEN amount ELSE 0 END), 0) AS transfer "
         "FROM transactions $where",
+        const {'debit', 'credit', 'transfer'},
         args);
     final Map<String, Object?> row = rows.first;
     return <String, double>{
@@ -3346,10 +3382,11 @@ class DatabaseService
   /// المستخدم واقف عليها.
   Future<Map<String, double>> linkedTotals() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.rawQuery(
+    final List<Map<String, Object?>> rows = await db.rawQueryPounds(
         "SELECT COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS income, "
         "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS expense "
-        "FROM transactions WHERE account_id IS NOT NULL");
+        "FROM transactions WHERE account_id IS NOT NULL",
+        const {'income', 'expense'});
     final Map<String, Object?> row = rows.first;
     return <String, double>{
       'income': (row['income'] as num?)?.toDouble() ?? 0,
@@ -3392,7 +3429,7 @@ class DatabaseService
     await db.transaction((Transaction txn) async {
       for (var i = 0; i < count; i++) {
         final DateTime at = base.subtract(Duration(minutes: i * 7));
-        await txn.insert('transactions', <String, Object?>{
+        await txn.insertPounds('transactions', <String, Object?>{
           'account_id': null,
           'title': 'متجر ${i % 40}',
           'type': i % 5 == 0 ? 'credit' : 'debit',
@@ -3420,7 +3457,7 @@ class DatabaseService
   /// ما يتنفّذ، فالمستخدم بيشوف العدد الأول، والتشغيل التاني بيلاقي صفر تغيير.
   Future<ReparsePlan> planReparseAll() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.query('transactions',
+    final List<Map<String, Object?>> rows = await db.queryPounds('transactions',
         orderBy: 'id');
     final Map<String, String> rules = <String, String>{};
     for (final Map<String, Object?> rule in await db.query('merchant_rules',
@@ -3478,7 +3515,7 @@ class DatabaseService
     final db = await database;
     await db.transaction((Transaction txn) async {
       for (final ReparseChange change in plan.changes) {
-        await txn.update('transactions', change.fields,
+        await txn.updatePounds('transactions', change.fields,
             where: 'id = ?', whereArgs: <Object?>[change.id]);
       }
     });
@@ -3492,7 +3529,7 @@ class DatabaseService
   /// أهم اللي في الملف، لأنها اللي بتقول إيه اللي التطبيق مش فاهمه.
   Future<List<RawMessage>> rawMessagesForExport() async {
     final db = await database;
-    final List<Map<String, Object?>> txRows = await db.rawQuery(
+    final List<Map<String, Object?>> txRows = await db.rawQueryPounds(
       'SELECT t.id, t.source_sender, t.raw_sms, t.received_at, t.created_at, '
       't.title, t.type, t.amount, t.category, t.account_tail, t.counterparty, '
       't.reference, t.category_rule, '
@@ -3500,6 +3537,7 @@ class DatabaseService
       'FROM transactions t '
       'LEFT JOIN simulator_transactions s ON s.transaction_id = t.id '
       'ORDER BY t.id',
+      const {'amount'},
     );
     final List<Map<String, Object?>> reviewRows =
         await db.query('sms_review_queue', orderBy: 'id');
@@ -3543,7 +3581,7 @@ class DatabaseService
   Future<List<CategoryBudget>> getCategoryBudgets() async {
     final db = await database;
     final List<Map<String, Object?>> rows =
-        await db.query('category_budgets', orderBy: 'category_id');
+        await db.queryPounds('category_budgets', orderBy: 'category_id');
     return <CategoryBudget>[
       for (final Map<String, Object?> row in rows)
         CategoryBudget(
@@ -3561,7 +3599,7 @@ class DatabaseService
           where: 'category_id = ?', whereArgs: <Object?>[categoryId]);
       return;
     }
-    await db.insert(
+    await db.insertPounds(
       'category_budgets',
       <String, Object?>{
         'category_id': categoryId,
@@ -3577,7 +3615,7 @@ class DatabaseService
   Future<List<InstalmentPlan>> getInstalmentPlans() async {
     final db = await database;
     final List<Map<String, Object?>> rows =
-        await db.query('instalment_plans', orderBy: 'id');
+        await db.queryPounds('instalment_plans', orderBy: 'id');
     return <InstalmentPlan>[
       for (final Map<String, Object?> row in rows)
         InstalmentPlan(
@@ -3621,7 +3659,7 @@ class DatabaseService
     int colorIndex = 0,
   }) async {
     final db = await database;
-    return db.insert('instalment_plans', <String, Object?>{
+    return db.insertPounds('instalment_plans', <String, Object?>{
       'provider_name': providerName,
       'provider_mark': providerMark,
       'monthly_amount': monthlyAmount,
@@ -3644,7 +3682,7 @@ class DatabaseService
   /// دفعات خطة واحدة، الأحدث الأول.
   Future<List<Map<String, Object?>>> instalmentPayments(int planId) async {
     final db = await database;
-    return db.query('instalment_payments',
+    return db.queryPounds('instalment_payments',
         where: 'plan_id = ?',
         whereArgs: <Object?>[planId],
         orderBy: 'instalment_index DESC');
@@ -3660,7 +3698,7 @@ class DatabaseService
     final db = await database;
     bool recorded = false;
     await db.transaction((Transaction txn) async {
-      final List<Map<String, Object?>> rows = await txn.query('instalment_plans',
+      final List<Map<String, Object?>> rows = await txn.queryPounds('instalment_plans',
           where: 'id = ?', whereArgs: <Object?>[planId], limit: 1);
       if (rows.isEmpty) return;
       final Map<String, Object?> row = rows.first;
@@ -3669,13 +3707,13 @@ class DatabaseService
       if (count <= 0 || paid >= count) return;
       final double monthly =
           (row['monthly_amount'] as num?)?.toDouble() ?? 0;
-      await txn.insert('instalment_payments', <String, Object?>{
+      await txn.insertPounds('instalment_payments', <String, Object?>{
         'plan_id': planId,
         'instalment_index': paid + 1,
         'paid_at': (paidAt ?? DateTime.now()).toIso8601String(),
         'amount': amount ?? monthly,
       });
-      await txn.update('instalment_plans', <String, Object?>{'paid_count': paid + 1},
+      await txn.updatePounds('instalment_plans', <String, Object?>{'paid_count': paid + 1},
           where: 'id = ?', whereArgs: <Object?>[planId]);
       recorded = true;
     });
@@ -3685,7 +3723,7 @@ class DatabaseService
   /// تذكير الخطة: تشغيل/إيقاف. الوقت نفسه لسه مفتوح (٨.١٣)، فبيتخزن الطلب بس.
   Future<void> setPlanReminder(int planId, bool enabled) async {
     final db = await database;
-    await db.update('instalment_plans', <String, Object?>{'reminder_enabled': enabled ? 1 : 0},
+    await db.updatePounds('instalment_plans', <String, Object?>{'reminder_enabled': enabled ? 1 : 0},
         where: 'id = ?', whereArgs: <Object?>[planId]);
   }
 
@@ -3693,7 +3731,7 @@ class DatabaseService
   /// في الإجمالي، زي ما الشاشة ٢ بتعرض.
   Future<void> setSubscriptionEnabled(int id, bool enabled) async {
     final db = await database;
-    await db.update('subscriptions', <String, Object?>{'enabled': enabled ? 1 : 0},
+    await db.updatePounds('subscriptions', <String, Object?>{'enabled': enabled ? 1 : 0},
         where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
@@ -3708,7 +3746,7 @@ class DatabaseService
   /// الاشتراكات اللي المستخدم ثبّتها.
   Future<List<Map<String, dynamic>>> savedSubscriptions() async {
     final db = await database;
-    return db.query('subscriptions', orderBy: 'next_due_at');
+    return db.queryPounds('subscriptions', orderBy: 'next_due_at');
   }
 
   /// تثبيت اقتراح: بيكتب الاشتراك، وبيضيف عليه الخصومات اللي في السجل اللي
@@ -3719,7 +3757,7 @@ class DatabaseService
   Future<void> saveSubscription(SubscriptionSuggestion suggestion) async {
     final db = await database;
     final int subscriptionId = await db.transaction<int>((txn) async {
-      final List<Map<String, Object?>> existing = await txn.query('subscriptions',
+      final List<Map<String, Object?>> existing = await txn.queryPounds('subscriptions',
           columns: <String>['id', 'next_due_at'],
           where: 'merchant_key = ?',
           whereArgs: <Object?>[suggestion.merchantKey],
@@ -3740,11 +3778,11 @@ class DatabaseService
       }
       if (existing.isNotEmpty) {
         final int id = (existing.first['id'] as num).toInt();
-        await txn.update('subscriptions', values,
+        await txn.updatePounds('subscriptions', values,
             where: 'id = ?', whereArgs: <Object?>[id]);
         return id;
       }
-      return txn.insert('subscriptions', <String, Object?>{
+      return txn.insertPounds('subscriptions', <String, Object?>{
         ...values,
         'merchant_key': suggestion.merchantKey,
         'created_at': DateTime.now().toIso8601String(),
@@ -3761,7 +3799,7 @@ class DatabaseService
     int transactionId,
     Map<String, dynamic> transaction,
   ) async {
-    final List<Map<String, Object?>> rows = await txn.query('subscriptions');
+    final List<Map<String, Object?>> rows = await txn.queryPounds('subscriptions');
     final SubscriptionChargeMatch? match = matchChargeToSubscription(
       transaction,
       <Map<String, dynamic>>[
@@ -3783,7 +3821,7 @@ class DatabaseService
     final DateTime? chargedAt =
         DateTime.tryParse('${transaction['received_at'] ?? ''}');
     if (chargedAt == null) return null;
-    final int id = await txn.insert(
+    final int id = await txn.insertPounds(
       'subscription_charges',
       <String, Object?>{
         'subscription_id': match.subscriptionId,
@@ -3803,7 +3841,7 @@ class DatabaseService
       cadenceDays: match.cadenceDays,
     );
     if (advanced != null) {
-      await txn.update('subscriptions', <String, Object?>{'next_due_at': advanced.toIso8601String()},
+      await txn.updatePounds('subscriptions', <String, Object?>{'next_due_at': advanced.toIso8601String()},
           where: 'id = ?', whereArgs: <Object?>[match.subscriptionId]);
     }
     return id;
@@ -3816,11 +3854,11 @@ class DatabaseService
   Future<int> _linkExistingCharges(int subscriptionId) async {
     final db = await database;
     return db.transaction<int>((txn) async {
-      final List<Map<String, Object?>> rows = await txn.query('subscriptions',
+      final List<Map<String, Object?>> rows = await txn.queryPounds('subscriptions',
           where: 'id = ?', whereArgs: <Object?>[subscriptionId], limit: 1);
       if (rows.isEmpty) return 0;
       final Map<String, dynamic> current = Map<String, dynamic>.from(rows.first);
-      final List<Map<String, Object?>> charges = await txn.query('transactions',
+      final List<Map<String, Object?>> charges = await txn.queryPounds('transactions',
           columns: <String>['id', 'title', 'type', 'amount', 'received_at', 'raw_sms'],
           where: 'type = ?',
           whereArgs: <Object?>['debit'],
@@ -3856,13 +3894,13 @@ class DatabaseService
   /// الـJOIN مقصود: صف خصم معاملته اتحذفت مش بيتعرض ولا بيتحسب.
   Future<Map<int, Map<String, dynamic>>> lastSubscriptionCharges() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.rawQuery('''
+    final List<Map<String, Object?>> rows = await db.rawQueryPounds('''
       SELECT c.id, c.subscription_id, c.transaction_id, c.amount,
              c.expected_amount, c.status, c.charged_at, t.title AS title
       FROM subscription_charges c
       JOIN transactions t ON t.id = c.transaction_id
       ORDER BY c.charged_at DESC, c.id DESC
-    ''');
+    ''', const {'amount', 'expected_amount'});
     final Map<int, Map<String, dynamic>> out = <int, Map<String, dynamic>>{};
     for (final Map<String, Object?> row in rows) {
       final int id = (row['subscription_id'] as num).toInt();
@@ -3876,13 +3914,13 @@ class DatabaseService
   Future<void> unlinkSubscriptionCharge(int chargeId) async {
     final db = await database;
     await db.transaction((txn) async {
-      final List<Map<String, Object?>> rows = await txn.query('subscription_charges',
+      final List<Map<String, Object?>> rows = await txn.queryPounds('subscription_charges',
           where: 'id = ?', whereArgs: <Object?>[chargeId], limit: 1);
       if (rows.isEmpty) return;
       final int subscriptionId = (rows.first['subscription_id'] as num).toInt();
       await txn.delete('subscription_charges',
           where: 'id = ?', whereArgs: <Object?>[chargeId]);
-      final List<Map<String, Object?>> rest = await txn.query('subscription_charges',
+      final List<Map<String, Object?>> rest = await txn.queryPounds('subscription_charges',
           columns: <String>['charged_at'],
           where: 'subscription_id = ?',
           whereArgs: <Object?>[subscriptionId],
@@ -3891,7 +3929,7 @@ class DatabaseService
       if (rest.isEmpty) return;
       final DateTime? last = DateTime.tryParse('${rest.first['charged_at'] ?? ''}');
       if (last == null) return;
-      final List<Map<String, Object?>> subs = await txn.query('subscriptions',
+      final List<Map<String, Object?>> subs = await txn.queryPounds('subscriptions',
           columns: <String>['cadence_days'],
           where: 'id = ?',
           whereArgs: <Object?>[subscriptionId],
@@ -3899,7 +3937,7 @@ class DatabaseService
       final int cadence = subs.isEmpty
           ? 30
           : (subs.first['cadence_days'] as num?)?.toInt() ?? 30;
-      await txn.update(
+      await txn.updatePounds(
           'subscriptions',
           <String, Object?>{
             'next_due_at': last.add(Duration(days: cadence > 0 ? cadence : 30)).toIso8601String(),
@@ -3917,7 +3955,7 @@ class DatabaseService
       if (daysBefore != null) 'reminder_days_before': daysBefore,
     };
     if (values.isEmpty) return;
-    await db.update('subscriptions', values,
+    await db.updatePounds('subscriptions', values,
         where: 'id = ?', whereArgs: <Object?>[id]);
   }
 
@@ -3998,7 +4036,7 @@ class DatabaseService
           int legacy = (acc['legacy_available'] as num?)?.toInt() ?? 0;
           if (!debtBalances && accountType == 'credit_card') {
             if (limit != null && limit > 0) {
-              balance = limit - balance;
+              balance = poundsFromPiastres(piastresFromPounds(limit) - piastresFromPounds(balance));
               legacy = 0;
             } else {
               legacy = 1;
@@ -4009,7 +4047,7 @@ class DatabaseService
             'legacy_available': legacy,
             if (acc.containsKey('credit_limit')) 'credit_limit': limit,
           };
-          final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
+          final existing = await txn.queryPounds('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
             // الحساب موجود: بنربطه بالمعاملة وبنلمسهش. رصيده هو الحقيقة الحية
             // (رسايل اتستوردت بعد النسخة)، والاستعادة اللي بترجّع رصيد قديم
@@ -4019,7 +4057,7 @@ class DatabaseService
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
           } else {
-            final newAccountId = await txn.insert('accounts', <String, Object?>{
+            final newAccountId = await txn.insertPounds('accounts', <String, Object?>{
               'bank_name': bankName,
               'account_type': accountType,
               'last4': last4,
@@ -4046,7 +4084,7 @@ class DatabaseService
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
           final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
-          final dup = await txn.query(
+          final dup = await txn.queryPounds(
             'transactions',
             columns: ['id'],
             where: backupDedupeKey.isNotEmpty
@@ -4068,7 +4106,7 @@ class DatabaseService
                     ? null
                     : '$senderFromBackup|$normSms|'
                         '${(DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000}';
-            final id = await txn.insert(
+            final id = await txn.insertPounds(
               'transactions',
               {
                 'account_id': tx['account_id'] is num
@@ -4251,14 +4289,15 @@ class DatabaseService
   /// بيتساب زي ما هو وبيتعرض في القايمة بسببه.
   Future<SimulatedCleanupReview> reviewSimulatedTransactions() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.rawQuery(
+    final List<Map<String, Object?>> rows = await db.rawQueryPounds(
       'SELECT t.id, t.title, t.type, t.amount, t.account_id, '
       'a.bank_name, a.last4 FROM simulator_transactions p '
       'JOIN transactions t ON p.transaction_id = t.id '
       'LEFT JOIN accounts a ON a.id = t.account_id ORDER BY t.id',
+      const {'amount'},
     );
     final List<Map<String, Object?>> accounts =
-        await db.rawQuery('SELECT * FROM accounts ORDER BY id');
+        await db.queryPounds('accounts', orderBy: 'id');
     final List<SeededAccountRow> seeded = <SeededAccountRow>[];
     for (final Map<String, Object?> account in accounts) {
       final String tail = normalizeLast4('${account['last4'] ?? ''}');
@@ -4334,9 +4373,9 @@ class DatabaseService
       for (final Map<String, Object?> row in rows) {
         final int? accountId = row['account_id'] as int?;
         if (accountId == null) continue;
-        final double effect = balanceEffectOf(
-            '${row['type'] ?? 'debit'}', (row['amount'] as num?)?.toDouble() ?? 0);
-        await _shiftBalance(txn, accountId, -effect);
+        final int effect = balanceEffectPiastres(
+            '${row['type'] ?? 'debit'}', row['amount'] as int);
+        await shiftBalancePiastres(txn, accountId, -effect);
       }
       var removed = 0;
       for (final int id in reviewed) {
@@ -4346,7 +4385,7 @@ class DatabaseService
 
       final List<SeededAccountRow> outcomes = <SeededAccountRow>[];
       for (final SeededAccountRow account in review.seededAccounts) {
-        final List<Map<String, Object?>> still = await txn.query('accounts',
+        final List<Map<String, Object?>> still = await txn.queryPounds('accounts',
             columns: <String>['id', 'bank_name', 'last4', 'account_type'],
             where: 'id = ?',
             whereArgs: <Object?>[account.id]);
@@ -4439,14 +4478,21 @@ class DatabaseService
   /// أثر المعاملة على رصيد الحساب اللي هي متسجلة عليه: الداخل بيزوّد،
   /// والمصروف بينقص. والحركة اللي المستخدم عاملها «تحويل» بين حساباته مش
   /// معروف منها ناحية الحساب ده لوحده، فبتتساب زي ما هي بدل ما تتخمّن.
-  static double balanceEffectOf(String type, double amount) {
+  static int balanceEffectPiastres(String type, int amount) {
     if (type == 'credit') return amount;
-    if (type == 'transfer') return 0.0;
+    if (type == 'transfer') return 0;
     return -amount;
   }
 
+  static double balanceEffectOf(String type, double amount) => poundsFromPiastres(
+      balanceEffectPiastres(type, piastresFromPounds(amount)));
+
   static Future<void> _shiftBalance(
-      DatabaseExecutor db, int accountId, double delta) async {
+      DatabaseExecutor db, int accountId, double delta) =>
+      shiftBalancePiastres(db, accountId, piastresFromPounds(delta));
+
+  static Future<void> shiftBalancePiastres(
+      DatabaseExecutor db, int accountId, int delta) async {
     if (delta == 0) return;
     await db.rawUpdate('UPDATE accounts SET balance = balance + ? WHERE id = ?',
         <Object?>[delta, accountId]);
@@ -4484,14 +4530,14 @@ class DatabaseService
     final Map<String, Object?> row = rows.first;
     final int? oldAccount = row['account_id'] as int?;
     final String oldType = (row['type'] ?? 'debit').toString();
-    final double amount = (row['amount'] as num?)?.toDouble() ?? 0.0;
+    final int amount = row['amount'] as int;
     final int? newAccount = values.containsKey('account_id')
         ? values['account_id'] as int?
         : oldAccount;
     final String newType =
         values['type'] == null ? oldType : values['type'].toString();
 
-    await txn.update('transactions', values,
+    await txn.updatePounds('transactions', values,
         where: 'id = ?', whereArgs: <Object?>[transactionId]);
 
     final oldExcluded = row['sync_balance_excluded'] == 1;
@@ -4501,10 +4547,10 @@ class DatabaseService
     final bool typeMoved = newType != oldType;
     if (!accountMoved && !typeMoved && oldExcluded == newExcluded) return;
     if (oldAccount != null && !oldExcluded) {
-      await _shiftBalance(txn, oldAccount, -balanceEffectOf(oldType, amount));
+      await shiftBalancePiastres(txn, oldAccount, -balanceEffectPiastres(oldType, amount));
     }
     if (newAccount != null && !newExcluded) {
-      await _shiftBalance(txn, newAccount, balanceEffectOf(newType, amount));
+      await shiftBalancePiastres(txn, newAccount, balanceEffectPiastres(newType, amount));
     }
   }
 

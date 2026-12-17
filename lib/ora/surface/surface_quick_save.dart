@@ -9,6 +9,8 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../categories.dart';
+import '../../money_storage.dart';
+import '../../piastres.dart';
 import 'surface_store.dart';
 
 /// تصنيف الإدخال السريع: مالوش متجر يتصنّف بيه، فبيروح على التصنيف العام.
@@ -134,7 +136,10 @@ class QuickSaveDrainer {
         );
         if (rows.isEmpty) accountId = null;
       }
-      await txn.insert(
+      // المبلغ اللي جاي من الودجت بالجنيه، والخزنة بالقرش: التحويل بيحصل
+      // هنا مرة واحدة على حدود الخزنة (`insertPounds`)، مش في الشاشة ولا في
+      // الودجت. الرصيد تحت بيتحرك بالقرش زي `shiftBalancePiastres` في main.
+      await txn.insertPounds(
         'transactions',
         <String, Object?>{
           'account_id': accountId,
@@ -153,8 +158,10 @@ class QuickSaveDrainer {
         conflictAlgorithm: ConflictAlgorithm.abort,
       );
       if (accountId != null) {
-        final double effect =
-            quickSaveBalanceEffect(entry.type, entry.amount);
+        // نفس قاعدة أثر الرصيد، بس بالقرش: العمود integer piastres، فإضافة
+        // جنيه عليه كانت بتنقص المبلغ ١٠٠ مرة.
+        final int effect = piastresFromPounds(
+            quickSaveBalanceEffect(entry.type, entry.amount));
         if (effect != 0) {
           await txn.rawUpdate(
             'UPDATE accounts SET balance = balance + ? WHERE id = ?',
@@ -174,7 +181,25 @@ class QuickSaveDrainer {
     if (!entry.amount.isFinite || entry.amount <= 0) {
       return 'إدخال بمبلغ مش صالح اتشال';
     }
+    // الخزنة بالقرش: مبلغ أقل من قرش بيتحوّل لصفر، ومعاملة صفر مش حركة —
+    // بتتشال بدل ما تتسجل. ونفس الشيء للمبلغ اللي برّه حدود الخزنة: لو
+    // اتساب كان التحويل بيرمي في كل دورة، والإدخال يفضل في الطابور للأبد.
+    if (_amountPiastres(entry.amount) == null) {
+      return 'إدخال بمبلغ مش صالح اتشال';
+    }
     return null;
+  }
+
+  /// مبلغ الإدخال بالقرش، أو `null` لو صفر أو برّه حدود الخزنة.
+  int? _amountPiastres(double pounds) {
+    try {
+      final int piastres = piastresFromPounds(pounds);
+      return piastres <= 0 ? null : piastres;
+    } on FormatException {
+      return null;
+    } on RangeError {
+      return null;
+    }
   }
 }
 
