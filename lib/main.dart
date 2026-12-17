@@ -847,6 +847,13 @@ class DatabaseService
   /// ومش داخل في أي إجمالي.
   @visibleForTesting
   static Future<void> convertCardBalancesToDebt(DatabaseExecutor db) async {
+    // القاعدة دي بتشتغل على الجنيه: بتحسب «الحد − الرصيد» وتكتب الناتج.
+    // على قاعدة schema 20 العمودين قرش، والطرح نفسه هيطلع صح بالقرش بس
+    // المعنى مقلوب — والمكتوب double في عمود integer. عشان كده بترفض تشتغل
+    // أصلاً على قاعدة اتصلحت، بدل ما تعتمد على ترتيب onUpgrade (بلوك ١٨
+    // قبل بلوك ٢٠) للأبد: لو حد ناداها بعد الترقية أو غيّر الترتيب، الوقفة
+    // دي بتمنع تلف الأرصدة بدل ما تسيبه يحصل بالصمت.
+    await _refuseOnPiastreLedger(db, 'accounts', 'balance');
     final List<Map<String, Object?>> cards = await db.query(
       'accounts',
       columns: <String>['id', 'balance', 'credit_limit'],
@@ -870,6 +877,24 @@ class DatabaseService
           whereArgs: <Object?>[card['id']],
         );
       }
+    }
+  }
+
+  /// بترمي لو الجدول اللي هيتم تحويله بقى بالقرش (schema 20). بتقرا نوع
+  /// العمود من `PRAGMA table_info` — نفس الطريقة اللي `migrateLedgerToPiastres`
+  /// بتعرف بيها إنها اشتغلت قبل كده.
+  static Future<void> _refuseOnPiastreLedger(
+      DatabaseExecutor db, String table, String column) async {
+    final List<Map<String, Object?>> info =
+        await db.rawQuery('PRAGMA table_info("$table")');
+    for (final Map<String, Object?> field in info) {
+      if (field['name'] != column) continue;
+      if ('${field['type']}'.toUpperCase() == 'INTEGER') {
+        throw StateError(
+            'Refusing to convert $table.$column: the ledger is already stored '
+            'in piastres');
+      }
+      return;
     }
   }
 
