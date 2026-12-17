@@ -112,7 +112,7 @@ TypedDay parseTypedDay(String input) {
   final DateTime? monthFirst = build(numbers[1], numbers[0], numbers[2]);
   if (monthFirst != null) {
     return TypedDay.problem(
-        'مش واضح: ${numbers[0]}/${numbers[1]} ينفع شهر/يوم — اكتب يوم/شهر/سنة');
+        'مش واضح: ${numbers[0]}/${numbers[1]} — اكتب يوم/شهر/سنة');
   }
   return const TypedDay.problem('التاريخ ده مش موجود في التقويم');
 }
