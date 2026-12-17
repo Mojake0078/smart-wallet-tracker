@@ -52,9 +52,15 @@ class SettingsPage extends StatelessWidget {
     this.autoBackup,
     this.onRunAutoBackup,
     this.autoBackupScheduler,
+    this.navySkin = false,
+    this.onToggleNavySkin,
   });
 
   final bool isDarkMode;
+
+  /// الثيم الكحلي شغال، وتبديله.
+  final bool navySkin;
+  final Future<void> Function()? onToggleNavySkin;
 
   /// الاسم المحفوظ، فاضي لو مفيش. الصف بيعرضه، والحوار بيفتح منه.
   final String userName;
@@ -517,6 +523,23 @@ class SettingsPage extends StatelessWidget {
                   color: AppColors.secondaryText(context), fontSize: 11),
             ),
             onChanged: (_) => onToggleTheme(),
+          ),
+          const Divider(height: 1),
+          // ثيم تالت، مش بديل: الفاتح والغامق زي ما هما، والكحلي بيتشغّل
+          // لوحده. الكحلي غامق، فتشغيله بيودّي الوضع الليلي معاه.
+          SwitchListTile(
+            key: const Key('settings-navy-skin'),
+            value: navySkin,
+            activeColor: const Color(0xFFECC448),
+            title: const Text('الثيم الكحلي'),
+            subtitle: Text(
+              navySkin ? 'شغال دلوقتي' : 'ألوان أورا الكحلية، غامق',
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            onChanged: onToggleNavySkin == null
+                ? null
+                : (_) => onToggleNavySkin!(),
           ),
           const Divider(height: 1),
           ListTile(
