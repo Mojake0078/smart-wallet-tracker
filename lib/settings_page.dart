@@ -11,6 +11,7 @@ import 'app_info.dart';
 import 'app_lock.dart';
 import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
+import 'ora/track_registry.dart';
 import 'user_name.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -766,6 +767,8 @@ class SettingsPage extends StatelessWidget {
             trailing: const Icon(AppIcons.caretLeft),
             onTap: () => _showChangelog(context),
           ),
+          // نقطة التسجيل: صفوف المسارات بتتحط هنا، ومحدش بيعدّل السطر ده غيره.
+          ...oraSettingsRows(context),
         ]),
         if (showTestTools) ...<Widget>[
           _sectionTitle(context, 'الاختبار'),
