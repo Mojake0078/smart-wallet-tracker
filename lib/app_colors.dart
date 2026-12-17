@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme.dart';
+
 /// ألوان النصوص الدلالية حسب الثيم.
 ///
 /// الهوية خضرا فاتحة (#10B981) وأحمر (#EF4444). نسبة تباينهم على الخلفية
@@ -19,7 +21,28 @@ class AppColors {
   static Color debit(BuildContext context) =>
       _isDark(context) ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
 
+  /// خلفية العنصر المختار. في الثيمين التانيين تينت من primary؛ في الكحلي
+  /// سطح أعلى درجة، لأن تينت الأصفر على الكحلي بيطلع زيتوني مش أصفر.
+  static Color selectedFill(BuildContext context) => kNavySkin.value
+      ? Theme.of(context).colorScheme.surfaceContainerHigh
+      : Theme.of(context).colorScheme.primary.withOpacity(0.16);
+
+  /// لون نص العنصر المختار (سيجمنت/شريحة) فوق خلفية primary@16%.
+  ///
+  /// في الثيم الكحلي النص بيبقى الأصفر نفسه: الأخضر فوق الأصفر الغامق
+  /// بيطلع طيني ومش مقروء. في الثيمين التانيين الأخضر زي ما هو.
+  static Color selectedLabel(BuildContext context) => kNavySkin.value
+      ? Theme.of(context).colorScheme.primary
+      : credit(context);
+
   /// النص الثانوي. كان `Colors.grey` ورمادي ماتيريال تباينه 2.6:1 على الفاتح.
-  static Color secondaryText(BuildContext context) =>
-      _isDark(context) ? const Color(0xFF9CA3AF) : const Color(0xFF52606D);
+  ///
+  /// الثيم الكحلي بياخد رمادي أورا (#99B1D7) بدل الرمادي العادي، عشان
+  /// يفضل نفس اللون اللي اتاخد من صورهم ومش لون تالت مخترع.
+  static Color secondaryText(BuildContext context) {
+    if (_isDark(context) && kNavySkin.value) return NavyPalette.muted;
+    return _isDark(context)
+        ? const Color(0xFF9CA3AF)
+        : const Color(0xFF52606D);
+  }
 }

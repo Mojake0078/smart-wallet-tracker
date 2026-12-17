@@ -459,12 +459,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
         visualDensity: VisualDensity.compact,
         backgroundColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? Theme.of(context).colorScheme.primary.withOpacity(0.16)
+              ? AppColors.selectedFill(context)
               : null,
         ),
         foregroundColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? AppColors.credit(context)
+              ? AppColors.selectedLabel(context)
               : AppColors.secondaryText(context),
         ),
       ),
@@ -650,9 +650,15 @@ class _TransactionsPageState extends State<TransactionsPage> {
         }
         final Map<String, dynamic> row = item as Map<String, dynamic>;
         final Map<String, dynamic>? fee = feeForTransfer[row['id']];
+        // أول وآخر صف في اليوم بيفرّقوا في التايم لاين: اليوم اللي فيه حركة
+        // واحدة بيبان نقطة لوحدها، مش خط مقطوع فوق وتحت.
+        final bool isFirst = index == 0 || items[index - 1] is String;
+        final bool isLast =
+            index == items.length - 1 || items[index + 1] is String;
         return fee == null
-            ? _transactionTile(row)
-            : _transactionTileWithFee(row, fee);
+            ? _transactionTile(row, isFirst: isFirst, isLast: isLast)
+            : _transactionTileWithFee(row, fee,
+                isFirst: isFirst, isLast: isLast);
       },
     );
   }
@@ -710,7 +716,69 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
-  Widget _transactionTile(Map<String, dynamic> row) {
+  /// عمود التايم لاين: نقطة لكل حركة، وخط واصل بينهم جوه اليوم.
+  ///
+  /// الخط بيتشال من فوق أول صف ومن تحت آخر صف، فاليوم بحركة واحدة بيطلع
+  /// نقطة لوحدها. الترتيب في الـRow هو اللي بيحدد الناحية، ففي RTL العمود
+  /// بيقع على يمين الكارت زي صور أورا، وفي LTR على الشمال — من غير أي
+  /// شرط على الاتجاه.
+  ///
+  /// النقطة الخضرا للدخل (زي المرتب في شاشتهم)؛ المصروف نقطة رمادية زي
+  /// خط اليوم، عشان اللون يفضل معناه: أخضر دخل، أحمر مصروف.
+  Widget _timelineEntry({
+    required bool isFirst,
+    required bool isLast,
+    required bool isIncome,
+    required Widget child,
+  }) {
+    final Color line = Theme.of(context).colorScheme.outlineVariant;
+    final Color dot = isIncome ? AppColors.credit(context) : line;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            width: 22,
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: Container(
+                    key: Key(isFirst ? 'tx-line-top-off' : 'tx-line-top-on'),
+                    width: 2,
+                    color: isFirst ? Colors.transparent : line,
+                  ),
+                ),
+                Container(
+                  key: Key(isIncome ? 'tx-dot-income' : 'tx-dot-out'),
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: dot, width: 2),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    key: Key(isLast ? 'tx-line-bottom-off' : 'tx-line-bottom-on'),
+                    width: 2,
+                    color: isLast ? Colors.transparent : line,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+
+  Widget _transactionTile(
+    Map<String, dynamic> row, {
+    bool isFirst = false,
+    bool isLast = false,
+  }) {
     final bool isCredit = row['type'] == 'credit';
     final bool isTransfer = row['type'] == 'transfer';
     final AppCategory cat = categoryFor(row['category']?.toString());
@@ -721,7 +789,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final String subtitle =
         isOperationTitle(title) ? _accountLabel(row['account_id'] as int?) : '${cat.label} • ${_accountLabel(row['account_id'] as int?)}';
 
-    return GestureDetector(
+    return _timelineEntry(
+      isFirst: isFirst,
+      isLast: isLast,
+      isIncome: isCredit,
+      child: GestureDetector(
       onTap: () => widget.onOpen(row),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -777,6 +849,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ],
         ),
       ),
+      ),
     );
   }
 
@@ -786,8 +859,15 @@ class _TransactionsPageState extends State<TransactionsPage> {
   /// المبالغ زي ما هي: -X للتحويل و-Y للرسوم، ومجموعهم هو اللي الإجمالي
   /// فوق بيعدّه مرة واحدة لكل صف — مفيش صف بيتشال من الحساب هنا.
   Widget _transactionTileWithFee(
-      Map<String, dynamic> transfer, Map<String, dynamic> fee) {
-    return Container(
+      Map<String, dynamic> transfer, Map<String, dynamic> fee,
+      {bool isFirst = false, bool isLast = false}) {
+    // التحويل ورسومه حركة واحدة في التايم لاين: نقطة واحدة، والخط الداخلي
+    // بين الصفين هو اللي بيقول إنهم مربوطين.
+    return _timelineEntry(
+      isFirst: isFirst,
+      isLast: isLast,
+      isIncome: false,
+      child: Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -832,6 +912,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             instapay: false,
           ),
         ],
+      ),
       ),
     );
   }
