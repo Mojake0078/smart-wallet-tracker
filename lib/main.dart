@@ -10,6 +10,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'account_cash.dart';
 import 'account_types.dart';
 import 'account_variants.dart';
 import 'account_sync.dart';
@@ -42,11 +43,15 @@ import 'message_text.dart';
 import 'inbox_poll.dart';
 import 'last4.dart';
 import 'legacy_title.dart';
+import 'balance_path_page.dart';
 import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
 import 'money_format.dart';
+import 'money_truth.dart';
+import 'payday_dialog.dart';
+import 'spend_today_card.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
 import 'raw_messages_export.dart';
@@ -116,16 +121,11 @@ void main() async {
 
 /// Cash-like funds shown in the home total. Available credit is a borrowing
 /// limit, not money held in a bank account or wallet, so it is excluded.
-double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) {
-  return accounts
-      // الحساب المقفول رصيده اتنقل للحساب الجديد، فلو اتحسب تاني الرصيد يتضاعف.
-      .where((account) => account['closed_at'] == null)
-      .where((account) => account['account_type'] != 'credit_card')
-      .fold<double>(0.0, (sum, account) {
-        final balance = account['balance'];
-        return sum + (balance is num ? balance.toDouble() : 0.0);
-      });
-}
+/// القاعدة نفسها بقت في `account_cash.dart` (`cashInAccounts`) لأن «تقدر تصرف
+/// النهاردة» بيبدأ من نفس الرقم. الدالة دي بتفضل هنا لأن كل الاختبارات
+/// والنداءات القديمة بتستعملها بالاسم ده.
+double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) =>
+    cashInAccounts(accounts);
 
 /// المبلغ اللي المستخدم كتبه في خانة رصيد أو حد ائتماني.
 ///
@@ -2922,6 +2922,24 @@ class DatabaseService
     }
   }
 
+  /// حركات آخر ٦٠ يوم بس. «تقدر تصرف النهاردة» بيقرا منها صرفك المعتاد،
+  /// ومش محتاج الجدول كله: حساب عمره سنتين معندوش سبب يتحمّل مع أول رسم.
+  ///
+  /// المقارنة على اليوم نفسه مش على النص الكامل: `received_at` جاي من صيغ
+  /// رسايل مختلفة، والتاريخ لوحده هو اللي بيتقارن.
+  Future<List<Map<String, dynamic>>> transactionsSince(DateTime from) async {
+    final db = await database;
+    final String day = '${from.year.toString().padLeft(4, '0')}-'
+        '${from.month.toString().padLeft(2, '0')}-'
+        '${from.day.toString().padLeft(2, '0')}';
+    return db.query(
+      'transactions',
+      where: "strftime('%Y-%m-%d', COALESCE(received_at, created_at)) >= ?",
+      whereArgs: <Object?>[day],
+      orderBy: 'COALESCE(received_at, created_at) DESC, id DESC',
+    );
+  }
+
   Future<List<Map<String, dynamic>>> getTransactions() async {
     final db = await database;
     // Historical imports may arrive after newer messages; show event chronology,
@@ -4723,6 +4741,19 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Map<String, dynamic>> _savedSubs = <Map<String, dynamic>>[];
   List<InstalmentPlan> _plans = <InstalmentPlan>[];
   bool _analyticsLoaded = false;
+
+  // «تقدر تصرف النهاردة» ومسار الرصيد: الاشتراكات المثبتة وحركات آخر ٦٠ يوم،
+  // ويوم المرتب. بيتحمّلوا مع فتح الشاشة مش مع تبويب التحليلات، لأن الرقم
+  // اللي في أول الرئيسية لازم يبقى صح من أول رسم.
+  List<Map<String, dynamic>> _moneySubs = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _moneyTxs = <Map<String, dynamic>>[];
+  /// يوم المرتب اللي المستخدم كتبه. null = مش محدد، والرقم بيتحسب على الشهر.
+  int? _paydayDay;
+  // الحسابات التلاتة محسوبة مرة مع كل تحميل، مش مع كل رسم: كل واحدة بتلف على
+  // الحركات، ورسمة زي تغيير التبويب مش سبب كافي لإعادة الحساب.
+  SpendToday? _spendToday;
+  MonthEndProjection? _monthEnd;
+  BalancePath? _balancePath;
   bool _analyticsLoading = false;
 
   // أرقام شرائح الرئيسية من القاعدة، عشان تفضل صح مهما كانت الصفحة.
@@ -5531,6 +5562,87 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.dispose();
   }
 
+  /// أول يوم في نافذة الحركات اللي الرقم بيتحسب منها: ٦٠ يوم ورا، أطول من
+  /// عيّنة المعدل (٣٠) ومن أطول دورة مرتب (٣١) بهامش.
+  static DateTime _moneyWindowStart() {
+    final DateTime now = moneyTruthNow();
+    return DateTime(now.year, now.month, now.day)
+        .subtract(const Duration(days: 60));
+  }
+
+  /// بيعيد حساب «تقدر تصرف النهاردة» وتوقع آخر الشهر والمسار من الحالة.
+  ///
+  /// بيتنادى جوّه `setState` عن قصد: الشاشة بترسم القيم الجديدة في نفس
+  /// الدورة، ومفيش لحظة بتعرض فيها رقم قديم مع بيانات جديدة.
+  void _recomputeMoneyTruth() {
+    final DateTime now = moneyTruthNow();
+    _spendToday = spendToday(
+      accounts: accounts,
+      transactions: _moneyTxs,
+      plans: _plans,
+      subscriptions: _moneySubs,
+      paydayDay: _paydayDay,
+      now: now,
+    );
+    _monthEnd = monthEndProjection(
+      accounts: accounts,
+      transactions: _moneyTxs,
+      plans: _plans,
+      subscriptions: _moneySubs,
+      now: now,
+    );
+    _balancePath = balancePath(
+      accounts: accounts,
+      transactions: _moneyTxs,
+      plans: _plans,
+      subscriptions: _moneySubs,
+      now: now,
+    );
+  }
+
+  /// شيت «الرقم ده جاي منين»، ومنه لمسار الرصيد.
+  Future<void> _explainSpendToday() async {
+    final SpendToday? data = _spendToday;
+    if (data == null) return;
+    await showSpendTodaySheet(
+      context,
+      data: data,
+      monthEnd: _monthEnd,
+      onOpenPath: _openBalancePath,
+    );
+  }
+
+  /// مسار الرصيد ٤٥ يوم. لو المسار لسه ما اتحسبش (أول فتحة قبل التحميل)،
+  /// مابنفتحش صفحة فاضية.
+  void _openBalancePath() {
+    final BalancePath? path = _balancePath;
+    final MonthEndProjection? end = _monthEnd;
+    if (path == null || end == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => BalancePathPage(path: path, monthEnd: end),
+    ));
+  }
+
+  /// تعديل يوم المرتب من الإعدادات.
+  ///
+  /// الافتراضي «مش محدد» مش ١ ولا ٢٥: التطبيق مش عنده طريقة يعرف يوم مرتب
+  /// حد، ويوم مخمّن بيخلي العدّاد كدب طول الشهر. المستخدم هو اللي يقوله.
+  Future<void> _editPayday() async {
+    final int? day = await showDialog<int>(
+      context: context,
+      builder: (BuildContext context) =>
+          PaydayDialog(initialDay: _paydayDay),
+    );
+    if (day == null) return;
+    await DatabaseService.instance
+        .writeMeta(kPaydayMetaKey, day <= 0 ? '' : '$day');
+    if (!mounted) return;
+    setState(() {
+      _paydayDay = day <= 0 ? null : day;
+      _recomputeMoneyTruth();
+    });
+  }
+
   Future<void> _refreshData() async {
     try {
       final loadedAccounts = await DatabaseService.instance.getAccounts();
@@ -5565,6 +5677,9 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.reviewSimulatedTransactions(),
         DatabaseService.instance.getInstalmentPlans(),
         DatabaseService.instance.keywordCount(),
+        DatabaseService.instance.savedSubscriptions(),
+        DatabaseService.instance.transactionsSince(_moneyWindowStart()),
+        DatabaseService.instance.readMeta(kPaydayMetaKey),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -5582,6 +5697,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       final List<InstalmentPlan> plansNow =
           loaded[8]! as List<InstalmentPlan>;
       final int keywordsNow = loaded[9]! as int;
+      final List<Map<String, dynamic>> subsNow =
+          loaded[10]! as List<Map<String, dynamic>>;
+      final List<Map<String, dynamic>> moneyTxsNow =
+          loaded[11]! as List<Map<String, dynamic>>;
+      final int? paydayNow = parsePaydayDay(loaded[12] as String?);
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -5604,6 +5724,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           _unlinkedCount = unlinkedCountNow;
           _simulatedCount = simulatedNow;
           _plans = plansNow;
+          _moneySubs = subsNow;
+          _moneyTxs = moneyTxsNow;
+          _paydayDay = paydayNow;
+          _recomputeMoneyTruth();
           _txMonths = monthsNow;
           loadErrorMessage = null;
         });
@@ -7249,6 +7373,16 @@ class _DashboardScreenState extends State<DashboardScreen>
       controller: _homeScroll,
       padding: const EdgeInsets.all(16),
       children: [
+        // الرقم الأول في الشاشة: تقدر تصرف كام النهاردة. إجمالي الرصيد تحته
+        // لأنه الحقيقة اللي الرقم مبني عليها، مش السؤال اللي المستخدم بيسأله.
+        if (_spendToday != null) ...<Widget>[
+          SpendTodayCard(
+            data: _spendToday!,
+            monthEnd: _monthEnd,
+            onExplain: _explainSpendToday,
+          ),
+          const SizedBox(height: 14),
+        ],
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
@@ -8441,6 +8575,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       isDarkMode: widget.isDarkMode,
       userName: _userName,
       onEditUserName: _editUserName,
+      paydayDay: _paydayDay,
+      onEditPayday: _editPayday,
       onToggleTheme: widget.onToggleTheme,
       onBackupRestore: _showBackupRestoreModal,
       onImportOldSms: _importOldSmsInbox,

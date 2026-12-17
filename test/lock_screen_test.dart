@@ -242,13 +242,22 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await tester.pumpAndSettle();
 
-    final Finder settingsList = find.byType(ListView).last;
-    for (var i = 0;
-        i < 8 && find.byKey(const Key('settings-app-lock')).evaluate().isEmpty;
-        i++) {
-      await tester.drag(settingsList, const Offset(0, -240));
-      await tester.pumpAndSettle();
-    }
+    // بنسحب لحد ما الصف يبان: القايمة بتطول مع كل صف جديد، وعدد السحبات
+    // المحسوب بيبقى غلط أول ما حد يزوّد صف فوقه.
+    // القايمة معلمة بمفتاح، والScrollable جواها هو اللي بيتسحب. بنسحب لحد ما
+    // الصف يبان فعلًا: القايمة بتطول مع كل صف جديد، فعدد سحبات محسوب بيبقى
+    // غلط أول ما حد يزوّد صف فوقه.
+    final Finder settingsScroll = find
+        .descendant(
+            of: find.byKey(const Key('settings-list')),
+            matching: find.byType(Scrollable))
+        .first;
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('settings-app-lock')),
+      200,
+      scrollable: settingsScroll,
+    );
+    await tester.pumpAndSettle();
 
     // صف النسخة الاحتياطية تحت القفل بيقرا القاعدة أول ما يتبني. لو الشجرة
     // اتقفلت والقراءة لسه شغّالة، sqflite بيسيب مؤقّت ١٠ ثواني شغّال،
@@ -270,8 +279,13 @@ void main() {
     // تتمسح. المؤقّت بتاع البوّابة بيتقفل في dispose، لكن قراءة القاعدة اللي
     // شغّالة ساعتها بتحمل مؤقّت مهلة بتاعها، وflutter_test بيعدّه تسريب.
     // فبنستنى الشغل اللي بدأ يخلص قبل ما الاختبار يقفل، زي ما _boot بيعمل.
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 800)));
-    await tester.pump();
+    // السحب لحد الصف بيدخّل صفوف جديدة في الشجرة (النسخة الاحتياطية وغيرها)،
+    // وكل صف بيقرا القاعدة أول ما يتبني. بنستنى القراءة تخلص قبل ما الشجرة
+    // تتمسح، وإلا sqflite بيسيب مؤقّت مهلة وflutter_test بيعدّه تسريب.
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   });
 }
