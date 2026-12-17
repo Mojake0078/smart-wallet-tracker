@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_icons.dart';
+import 'package:smart_bank_tracker_egypt/home_layout.dart';
 import 'package:smart_bank_tracker_egypt/home_ora.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -166,6 +167,9 @@ void main() {
     await tester.runAsync(() async {
       await _seed(db);
       await pinRowDates(db);
+      // الترتيب الافتراضي صريح: المفتاح بيتخزن في نفس قاعدة الاختبارات،
+      // وملف تاني في نفس العملية بيحفظ ترتيب مخصّص.
+      await HomeLayout.defaults.save(db);
     });
 
     kOraHomeEnabled = true;
