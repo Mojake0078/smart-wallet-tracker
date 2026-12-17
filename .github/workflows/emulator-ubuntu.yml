@@ -103,6 +103,8 @@ jobs:
 
       - name: Android SMS inbox unit tests
         working-directory: android
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
         run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build release APK
