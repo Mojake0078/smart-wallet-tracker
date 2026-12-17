@@ -40,6 +40,7 @@ import 'crash_log_screen.dart';
 import 'crash_log.dart';
 import 'inbox_backlog.dart';
 import 'message_text.dart';
+import 'notification_sources.dart';
 import 'inbox_poll.dart';
 import 'last4.dart';
 import 'legacy_title.dart';
@@ -4407,21 +4408,6 @@ class DatabaseService
 }
 
 class NotificationTrackerService {
-  static const List<String> _allowedApps = [
-    'com.google.android.apps.messaging',
-    'com.samsung.android.messaging',
-    'com.android.mms',
-    'com.egyptianbanks.instapay',
-  ];
-
-  /// تطبيقات الرسايل: إشعاراتها نسخة تانية من الرسالة نفسها اللي التطبيق
-  /// بيقراها من صندوق النظام.
-  static const List<String> _messageApps = [
-    'com.google.android.apps.messaging',
-    'com.samsung.android.messaging',
-    'com.android.mms',
-  ];
-
   /// هل الإشعار ده مصدر تاني لنفس الرسالة، ولا مصدر وحيد؟
   ///
   /// إشعار تطبيق رسايل هو الرسالة نفسها: لو التطبيق قادر يقرا صندوق النظام،
@@ -4430,16 +4416,56 @@ class NotificationTrackerService {
   /// لنفس العملية. فإشعار الرسايل بيتساب للصندوق، والصندوق هو اللي بيستوردها
   /// (حتى لو التطبيق كان مقفول وقت وصولها).
   ///
-  /// إنستاباي مش تطبيق رسايل: إشعاره هو المصدر الوحيد، فبيفضل يتقرا.
+  /// البنوك مش قايمة في الملف ده: كل تطبيق بنك وبنكه في
+  /// `notification_sources.dart`، والمسار هنا بيقرا منها. إشعار من حزمة مش
+  /// مكتوبة هناك (ولا تطبيق رسايل) مايتقراش — القراءة مش على كل حزمة على
+  /// الموبايل.
   @visibleForTesting
   static bool shouldReadNotification(
     String packageName, {
     required bool smsPermissionGranted,
   }) {
-    if (!_allowedApps.contains(packageName)) return false;
-    if (smsPermissionGranted && _messageApps.contains(packageName)) return false;
+    final bool messageApp = isMessageNotificationPackage(packageName);
+    if (!messageApp && bankNotificationSource(packageName) == null) {
+      return false;
+    }
+    if (smsPermissionGranted && messageApp) return false;
     return true;
   }
+
+  /// إشعار واحد وصل من حزمة: بيتحوّل لمعاملة ولا بيتساب؟
+  ///
+  /// ده المسار كله في مكان واحد — الفلترة، ومين المُرسل، والتسجيل — عشان
+  /// الاختبار يمشي نفس الطريق اللي الإشعار بيمشيه في التطبيق، مش نسخة تانية
+  /// منه. [save] بيتساب للاختبار يقيس التسجيل من غير ما يفتح قاعدة بيانات؛
+  /// الافتراضي هو اللي الإشعار بيعمله فعلاً.
+  @visibleForTesting
+  static Future<bool> handleNotification(
+    String packageName, {
+    String? title,
+    String? content,
+    required bool smsPermissionGranted,
+    Future<bool> Function(String sender, String body)? save,
+  }) async {
+    if (!shouldReadNotification(packageName,
+        smsPermissionGranted: smsPermissionGranted)) {
+      return false;
+    }
+    final BankNotificationSource? source = bankNotificationSource(packageName);
+    // تطبيق رسايل: المُرسل هو اللي التطبيق بيقراه من صندوق النظام، زي ما هو.
+    // تطبيق بنك: الحزمة بتقول البنك، فالمُرسل مايفضلش جملة زي «تنبيه».
+    final String sender = source == null
+        ? (title ?? 'Unknown')
+        : notificationSenderName(source, title);
+    final String body = content ?? '';
+    final bool isSaved = await (save ?? DatabaseService.instance.processIncomingSms)(
+      sender,
+      body,
+    );
+    if (isSaved) _onNewTransactionCallback?.call();
+    return isSaved;
+  }
+
   static Function? _onNewTransactionCallback;
   static StreamSubscription<dynamic>? _notificationSubscription;
 
@@ -4487,14 +4513,12 @@ class NotificationTrackerService {
       } catch (error) {
         debugPrint('SMS permission check failed: $error');
       }
-      if (!shouldReadNotification(packageName,
-          smsPermissionGranted: smsGranted)) {
-        return;
-      }
-      final sender = event.title ?? 'Unknown';
-      final body = event.content ?? '';
-      final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
-      if (isSaved) _onNewTransactionCallback?.call();
+      await handleNotification(
+        packageName,
+        title: event.title,
+        content: event.content,
+        smsPermissionGranted: smsGranted,
+      );
     }, onError: (Object error, StackTrace stackTrace) {
       // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
       // بتتكتب ومحدش بيقراها.
