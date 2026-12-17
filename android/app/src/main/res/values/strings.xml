@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- اسم التطبيق على الجهاز: واحد لللانشر ولخدمة قراءة الإشعارات.
+     ده المكافئ الأندرويدي لـ`kAppName` في lib/app_name.dart، وأي تغيير
+     للاسم لازم يتعمل في الاتنين. -->
+<resources>
+    <string name="app_name">محفظتي الذكية</string>
+</resources>

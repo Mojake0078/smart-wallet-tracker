@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 import 'app_info.dart' as info;
+import 'app_name.dart';
 
 /// إصدار التطبيق اللي بيتكتب في كل سطر: نفس اللي شاشة الإعدادات بتعرضه،
 /// ومصدره الحزمة نفسها زي المانيفست.
@@ -310,7 +311,7 @@ class ShareSheetCrashLogTransport extends CrashLogTransport {
     final Future<void> Function(List<XFile>, String) doShare =
         share ?? _shareViaSystem;
     await doShare(<XFile>[XFile(file.path, mimeType: 'text/plain')],
-        'سجل أعطال محفظتي الذكية');
+        'سجل أعطال $kAppName');
     return true;
   }
 }

@@ -94,7 +94,7 @@ void main() {
   test('النص الإنجليزي بنفس الأرقام وبEGP', () {
     final String text = monthlyReportText(
         buildMonthlyReport(rows, month: december), arabic: false);
-    expect(text, contains('December 2026 report — Smart Wallet'));
+    expect(text, contains('December 2026 report — My Smart Wallet'));
     expect(text, contains('Income: EGP 12,000.00'));
     expect(text, contains('Spent: EGP 2,880.50'));
     expect(text, contains('Net: EGP 9,239.50'));

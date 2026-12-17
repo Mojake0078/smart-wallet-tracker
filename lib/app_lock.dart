@@ -14,6 +14,7 @@
 // المحايدة فوق التطبيق من غير ما يهدّ شجرة الويدجت، فالحالة والاستيراد عايشين.
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
+import 'app_name.dart';
 
 /// بعد قد إيه التطبيق يقفل لما المستخدم يسيب الشاشة.
 enum LockTimeout {
@@ -262,7 +263,7 @@ class AppLockController extends ChangeNotifier {
     bool ok = false;
     try {
       ok = await authenticator.authenticate(
-          reason: 'افتح محفظتي الذكية');
+          reason: 'افتح $kAppName');
     } catch (_) {
       ok = false;
     }
@@ -387,7 +388,7 @@ class LockScreen extends StatelessWidget {
               children: <Widget>[
                 Icon(Icons.lock_outline, size: 56, color: primary),
                 const SizedBox(height: 18),
-                const Text('محفظتي الذكية',
+                const Text(kAppName,
                     style:
                         TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
                 const SizedBox(height: 8),
