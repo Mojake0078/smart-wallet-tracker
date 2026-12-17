@@ -31,6 +31,8 @@ void main() {
   });
 
   test('سالب مقبول ومش بيتقص', () {
-    expect(parseMoneyInput('−250.75'), -250.75);
+    expect(parseMoneyInput('-250.75'), -250.75);
+    // والعلامة المطبعية كمان، لأنها بتتلزق من نصوص تانية.
+    expect(parseMoneyInput('\u2212250.75'), -250.75);
   });
 }

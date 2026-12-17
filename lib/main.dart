@@ -136,7 +136,10 @@ double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) =>
 /// بـ`?? 0.0` كانت بتكتب صفر على أي مدخل مش مفهوم، والمستخدم يشوف الرصيد
 /// زي ما هو ويفتكر إن الحفظ مش شغال.
 double? parseMoneyInput(String text) {
+  // علامة السالب المطبعية (U+2212) بتتلزق في الخانات زي الشَرطة العادية،
+  // فلازم تتقري رقم سالب مش تتترمي.
   final String normalized = EgyptSmsParser.normalizeTo123(text)
+      .replaceAll('\u2212', '-')
       .replaceAll(RegExp(r'[,،\s]'), '')
       .trim();
   if (normalized.isEmpty) return null;
