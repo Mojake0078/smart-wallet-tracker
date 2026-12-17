@@ -2116,6 +2116,12 @@ class DatabaseService
     Iterable<Map<String, Object?>> accounts,
   ) {
     final open = accounts.where((account) => account['closed_at'] == null);
+    // الشبكات المعروفة مش بنوك: لو الرسالة طبعت ذيل، هو اللي بيحدد الحساب.
+    // غير كده، مسار البنك/المحفظة يفضل بنفس الترتيب والقواعد.
+    final String? printedTail = parsed.last4Digits;
+    if (printedTail != null && isTailLinkingNetworkSender(sender)) {
+      return _accountsMatchingTail(open, printedTail).toList();
+    }
     // هوية المرسل من نفس السجل اللي البادچ بيتحسب منه. الجدول واحد، فمستحيل
     // الصف يعرض «NBE» والقاعدة ترفض الربط لأنه مش عارف إن المرسل هو نفسه.
     final BankEntry? senderBank = bankEntryFor(sender);
@@ -2150,20 +2156,8 @@ class DatabaseService
       // (اللي حوّل أو اللي اتحوّل له) بشكل عادي، والرقم ده مش هوية حسابنا.
     }
 
-    if (parsed.last4Digits != null) {
-      // المطابقة بأي كتابة من كتابات الحساب، مش بـ`last4` لوحده: رسالة مكتوب
-      // فيها «X520» بتنفع للحساب اللي فيه كتابة «520» أو «6520».
-      final String tail = normalizeAccountTail(parsed.last4Digits!);
-      final matches = open.where((a) {
-        final List<String> tails = a['tails'] is List
-            ? (a['tails']! as List).map((Object? t) => '$t').toList()
-            : <String>[normalizeLast4('${a['last4'] ?? ''}')];
-        for (final String stored in tails) {
-          if (tailMatchesVariant(stored, tail)) return true;
-        }
-        return false;
-      }).where(sameBank).toList();
-      return matches;
+    if (printedTail != null) {
+      return _accountsMatchingTail(open, printedTail).where(sameBank).toList();
     }
     // محفظة: المرسل محفظة على السجل، والحساب اللي عليها محفظة من نفس المحفظة.
     if (senderBank != null && senderBank.number >= 101) {
@@ -2192,6 +2186,20 @@ class DatabaseService
       return wallets;
     }
     return const <Map<String, Object?>>[];
+  }
+
+  /// كل حساب بيتحسب مرة، حتى لو أكتر من كتابة من كتاباته طابقت.
+  static Iterable<Map<String, Object?>> _accountsMatchingTail(
+    Iterable<Map<String, Object?>> accounts,
+    String printedTail,
+  ) {
+    final String tail = normalizeAccountTail(printedTail);
+    return accounts.where((account) {
+      final List<String> tails = account['tails'] is List
+          ? (account['tails']! as List).map((Object? t) => '$t').toList()
+          : <String>[normalizeLast4('${account['last4'] ?? ''}')];
+      return tails.any((stored) => tailMatchesVariant(stored, tail));
+    });
   }
 
   /// اسم البنك اللي بيتقال في شاشة المزامنة لمُرسل مش لاقي حساب.
@@ -2462,7 +2470,11 @@ class DatabaseService
       // غير حساب».
       Map<String, Object?>? matchedAccount =
           _resolveSmsAccount(sender, parsed, await accountsWithTails(txn));
-      if (matchedAccount == null && deciding?.accountId != null) {
+      // ذيل مطبوع من شبكة معروفة: مفيش ربط بالكلمة لو الذيل ما طابقش
+      // حساب واحد بس. الحركة تفضل من غير حساب لحد اختيار المستخدم.
+      if (matchedAccount == null &&
+          deciding?.accountId != null &&
+          !(parsed.last4Digits != null && isTailLinkingNetworkSender(sender))) {
         matchedAccount = await _openAccountById(txn, deciding!.accountId!);
       }
 

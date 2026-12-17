@@ -292,6 +292,20 @@ BankEntry? bankEntryFor(String raw) {
   return null;
 }
 
+/// Names allowed to resolve a printed tail across banks. Unlike the directory's
+/// display lookup, this must not match a fragment of an unknown sender name.
+bool isTailLinkingNetworkSender(String raw) {
+  final String sender = _normalizeArabic(raw).toUpperCase();
+  if (sender == 'IPN') return true;
+  for (final BankEntry entry in kEgyptWallets) {
+    if (entry.number != 105 && entry.number != 106) continue; // InstaPay, Meeza.
+    if (entry.codes.contains(sender) || sender == _normalizeArabic(entry.nameAr)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /// أول حرف من أول كلمتين في المرسل.
 ///
 /// المرسل اللي مالوش بنك في السجل («MOB-WALLET»، «PAY-SERVICE») كان بياخد أول
