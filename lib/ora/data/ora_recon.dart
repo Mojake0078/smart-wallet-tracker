@@ -14,7 +14,6 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable;
 
-import '../../piastres.dart';
 import 'ora_labels.dart';
 import 'ora_period.dart' show oraDateAr;
 
@@ -99,13 +98,12 @@ class OraReconEntry {
 
   /// الفرق = كشف الحساب − رصيد التطبيق. سالب يعني التطبيق شايف فلوس أكتر.
   double? get difference =>
-      statementBalance == null ? null : poundsFromPiastres(
-          piastresFromPounds(statementBalance!) - piastresFromPounds(appBalance));
+      statementBalance == null ? null : statementBalance! - appBalance;
 
   OraReconVerdict get verdict {
     final double? diff = difference;
     if (diff == null) return OraReconVerdict.unknown;
-    return diff == 0 ? OraReconVerdict.matched : OraReconVerdict.difference;
+    return diff.abs() < 0.005 ? OraReconVerdict.matched : OraReconVerdict.difference;
   }
 
   /// سطر واحد للقايمة.
@@ -125,8 +123,8 @@ class OraReconEntry {
         'at': at.toIso8601String(),
         'account_id': accountId,
         'account_label': accountLabel,
-        'app_balance_piastres': piastresFromPounds(appBalance),
-        'statement_balance_piastres': nullablePiastresFromPounds(statementBalance),
+        'app_balance': appBalance,
+        'statement_balance': statementBalance,
         'transaction_count': transactionCount,
         'first_at': firstAt?.toIso8601String(),
         'last_at': lastAt?.toIso8601String(),
@@ -143,30 +141,13 @@ class OraReconEntry {
     if (when == null) return null;
     final Object? first = raw['first_at'];
     final Object? last = raw['last_at'];
-    double? balance(String key) {
-      final String piastreKey = '${key}_piastres';
-      if (raw.containsKey(piastreKey)) {
-        final Object? cents = raw[piastreKey];
-        return cents is int && cents.abs() <= maxStoredPiastres
-            ? poundsFromPiastres(cents) : null;
-      }
-      final Object? pounds = raw[key];
-      if (pounds is! num) return null;
-      try {
-        return poundsFromPiastres(piastresFromPounds(pounds));
-      } on FormatException {
-        return null;
-      } on RangeError {
-        return null;
-      }
-    }
     return OraReconEntry(
       id: '${raw['id'] ?? '${accountId.toInt()}-${when.millisecondsSinceEpoch}'}',
       at: when,
       accountId: accountId.toInt(),
       accountLabel: '${raw['account_label'] ?? 'حساب'}',
-      appBalance: balance('app_balance') ?? 0,
-      statementBalance: balance('statement_balance'),
+      appBalance: (raw['app_balance'] as num?)?.toDouble() ?? 0,
+      statementBalance: (raw['statement_balance'] as num?)?.toDouble(),
       transactionCount: (raw['transaction_count'] as num?)?.toInt() ?? 0,
       firstAt: first is String ? DateTime.tryParse(first) : null,
       lastAt: last is String ? DateTime.tryParse(last) : null,
@@ -233,7 +214,7 @@ class OraReconJournal {
       );
 
   String toJson() => jsonEncode(<String, Object?>{
-        'version': 2,
+        'version': 1,
         'cadence': cadence.name,
         'entries': <Object?>[for (final OraReconEntry entry in entries) entry.toJson()],
       });
@@ -290,8 +271,7 @@ OraReconEntry buildOraReconEntry({
   }
 
   final double? difference =
-      statementBalance == null ? null : poundsFromPiastres(
-          piastresFromPounds(statementBalance) - piastresFromPounds(appBalance));
+      statementBalance == null ? null : statementBalance - appBalance;
   final List<String> unknowns = <String>[
     if (statementBalance == null)
       'مفيش رصيد كشف مكتوب، فالصورة دي بتسجّل رصيد التطبيق بس، ومفيش مقارنة '
@@ -301,12 +281,12 @@ OraReconEntry buildOraReconEntry({
     if (count == 0)
       'مفيش حركات مسجّلة على الحساب ده، فرصيد التطبيق هو الرقم اللي اتكتب وقت '
           'ما الحساب اتضاف.',
-    if (difference != null && difference != 0)
+    if (difference != null && difference.abs() >= 0.005)
       'الفرق ${oraMoney(difference.abs())} مش متفسّر في الجرد ده. الجرد '
           'مابيعدّلش الرصيد ومابيدّعيش إنه عرف السبب: ممكن حركة مش مسجّلة، رسوم '
           'ما وصلتش رسالة، رصيد افتتاحي قبل أول رسالة محفوظة، أو حركة اتسجلت '
           'مرتين.',
-    if (difference != null && difference == 0)
+    if (difference != null && difference.abs() < 0.005)
       'الرصيدين متفقين في اللحظة دي. ده مش إثبات إن كل حركة اتسجّلت: رسالة '
           'ضايعة بعد الجرد مابتغيّرش الرقم.',
     if (first != null && last != null)

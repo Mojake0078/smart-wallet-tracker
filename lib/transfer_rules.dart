@@ -6,8 +6,6 @@
 // all. A move between his own accounts is neither.
 import 'package:flutter/foundation.dart';
 
-import 'piastres.dart';
-
 /// True when the message names one of the user's accounts on both ends, as in
 /// «تم تحويل مبلغ 700 جم من حسابك رقم ***4512 إلى حسابك الآخر».
 ///
@@ -39,7 +37,7 @@ bool isNeutralTransfer(Map<String, dynamic> tx) {
 /// Income for the dashboard: credits that are not refunds and not neutral
 /// transfers.
 double sumIncome(List<Map<String, dynamic>> transactions) {
-  var total = 0;
+  var total = 0.0;
   for (final tx in transactions) {
     if (tx['type'] != 'credit') continue;
     if (isNeutralTransfer(tx)) continue;
@@ -50,18 +48,18 @@ double sumIncome(List<Map<String, dynamic>> transactions) {
     ).hasMatch(text)) {
       continue;
     }
-    total += rowPoundsToPiastres(tx['amount']);
+    total += (tx['amount'] as num?)?.toDouble() ?? 0;
   }
-  return poundsFromPiastres(total);
+  return total;
 }
 
 /// Spending for the dashboard: debits minus refunds, with neutral transfers
 /// left out entirely.
 double sumExpense(List<Map<String, dynamic>> transactions) {
-  var debits = 0;
-  var refunds = 0;
+  var debits = 0.0;
+  var refunds = 0.0;
   for (final tx in transactions) {
-    final amount = rowPoundsToPiastres(tx['amount']);
+    final amount = (tx['amount'] as num?)?.toDouble() ?? 0;
     if (isNeutralTransfer(tx)) continue;
     if (tx['type'] == 'debit') {
       debits += amount;
@@ -75,7 +73,7 @@ double sumExpense(List<Map<String, dynamic>> transactions) {
       }
     }
   }
-  return debits < refunds ? 0 : poundsFromPiastres(debits - refunds);
+  return debits - refunds < 0 ? 0 : debits - refunds;
 }
 
 @visibleForTesting

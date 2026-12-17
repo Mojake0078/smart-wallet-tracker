@@ -29,7 +29,6 @@ import 'dart:math' as math;
 import 'account_cash.dart';
 import 'commitments.dart';
 import 'instalments.dart';
-import 'piastres.dart';
 import 'recurring_income.dart';
 
 // ---------------------------------------------------------------------------
@@ -166,16 +165,16 @@ double variableSpendBetween(
 }) {
   final DateTime from = dayStart(start);
   final DateTime to = dayStart(end);
-  int sum = 0;
+  double sum = 0;
   for (final Map<String, dynamic> tx in transactions) {
     if (!countsAsVariableSpend(tx, committedKeys)) continue;
     final DateTime? when = _txDay(tx);
     if (when == null) continue;
     final DateTime day = dayStart(when);
     if (day.isBefore(from) || day.isAfter(to)) continue;
-    sum += rowPoundsToPiastres(tx['amount']);
+    sum += (tx['amount'] as num?)?.toDouble() ?? 0;
   }
-  return poundsFromPiastres(sum);
+  return sum;
 }
 
 /// الرقم اللي في أول الرئيسية: تقدر تصرف كام النهاردة، ومعاه كل حاجة اتجمعت
@@ -242,7 +241,8 @@ class SpendToday {
   }
 
   /// مجموع الالتزامات.
-  double get commitmentsTotal => sumPounds(commitments.map((commitment) => commitment.amount));
+  double get commitmentsTotal => commitments.fold<double>(
+      0, (double sum, Commitment commitment) => sum + commitment.amount);
 }
 
 /// «تقدر تصرف كام النهاردة» من البيانات اللي مع التطبيق.
@@ -290,7 +290,8 @@ SpendToday spendToday({
     // آخر يوم قبل المرتب. يوم المرتب نفسه بيبدأ دورة جديدة.
     to: period.end.subtract(const Duration(days: 1)),
   );
-  final double committed = sumPounds(due.map((commitment) => commitment.amount));
+  final double committed = due.fold<double>(
+      0, (double sum, Commitment commitment) => sum + commitment.amount);
 
   final double usual = pace.averageDailySpend * period.lengthDays;
   final double remaining = math.max(0, usual - spent);
@@ -380,7 +381,8 @@ class BalancePath {
   /// أول نقطة هي النهاردة، وآخر نقطة هي آخر يوم في المسار.
   final List<BalancePoint> points;
 
-  double get committedTotal => sumPounds(commitments.map((commitment) => commitment.amount));
+  double get committedTotal => commitments.fold<double>(
+      0, (double sum, Commitment commitment) => sum + commitment.amount);
 
   /// رصيد آخر يوم في المسار.
   double get endBalance => points.isEmpty ? startBalance : points.last.balance;

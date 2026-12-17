@@ -20,7 +20,6 @@
 
 import 'analytics_range.dart';
 import 'categories.dart';
-import 'piastres.dart';
 import 'transfer_rules.dart';
 
 /// حركة محايدة: تحويل بين حساباتك إنت، مش دخل ومش مصروف.
@@ -148,8 +147,7 @@ class PeriodTotals {
   final double refund;
 
   /// الصافي = الدخل − المصروف + الاسترداد. الاسترداد مش دخل، هو مصروف رجع.
-  double get net => poundsFromPiastres(piastresFromPounds(income) -
-      piastresFromPounds(expenseGross) + piastresFromPounds(refund));
+  double get net => income - expenseGross + refund;
 
   /// فترة مفيهاش أي رقم. دي مش زي «صافي صفر»: صفر هنا معناه مفيش دخل ولا
   /// مصروف ولا استرداد، والشاشة بتقول كده بدل ما تسيب أصفار من غير تفسير.
@@ -164,12 +162,12 @@ PeriodTotals periodTotals(
   List<Map<String, dynamic>> transactions,
   DateRange range,
 ) {
-  int income = 0;
-  int expense = 0;
-  int refund = 0;
+  double income = 0;
+  double expense = 0;
+  double refund = 0;
   for (final Map<String, dynamic> tx in transactions) {
     if (!_inRange(tx, range)) continue;
-    final int amount = rowPoundsToPiastres(tx['amount']);
+    final double amount = (tx['amount'] as num?)?.toDouble() ?? 0;
     if (_isSpendingRow(tx)) {
       expense += amount;
     } else if (_isIncomeRow(tx)) {
@@ -178,8 +176,7 @@ PeriodTotals periodTotals(
       refund += amount;
     }
   }
-  return PeriodTotals(income: poundsFromPiastres(income),
-      expenseGross: poundsFromPiastres(expense), refund: poundsFromPiastres(refund));
+  return PeriodTotals(income: income, expenseGross: expense, refund: refund);
 }
 
 /// عدد الحركات اللي في الفترة، بأي نوع.
@@ -207,12 +204,12 @@ Map<String, double> spendingByCategoryIn(
   List<Map<String, dynamic>> transactions,
   DateRange range,
 ) {
-  final Map<String, int> totals = <String, int>{};
+  final Map<String, double> totals = <String, double>{};
   for (final Map<String, dynamic> tx in spendingTransactionsIn(transactions, range)) {
     final String id = categoryFor(tx['category']?.toString()).id;
-    totals[id] = (totals[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
+    totals[id] = (totals[id] ?? 0) + (tx['amount'] as num).toDouble();
   }
-  return totals.map((id, total) => MapEntry(id, poundsFromPiastres(total)));
+  return totals;
 }
 
 /// الأرقام اللي بتتعرض في هيدر الفترة: أعداد صحيحة، والأربعة بتجمع لبعضها.

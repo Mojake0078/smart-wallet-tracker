@@ -1,5 +1,4 @@
 // قياس وقت أول شاشة مع 1000 معاملة. الأرقام دي على الهارنس مش على موبايله.
-import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -26,7 +25,7 @@ Future<void> _seed(int count) async {
   await db.transaction((Transaction txn) async {
     for (var i = 0; i < count; i++) {
       final DateTime at = base.subtract(Duration(minutes: i * 7));
-      await txn.insertPounds('transactions', <String, Object?>{
+      await txn.insert('transactions', <String, Object?>{
         'account_id': null,
         'title': 'متجر ${i % 40}',
         'type': i % 5 == 0 ? 'credit' : 'debit',

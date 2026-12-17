@@ -46,15 +46,15 @@ void main() {
     final rows = await raw.query('transactions', orderBy: 'id');
     expect(rows.length, 2, reason: 'حركة واحدة بين حسابين = صفين');
     expect(rows.every((r) => r['type'] == 'transfer'), isTrue);
-    expect(rows.map((r) => r['amount']).toSet(), {50000});
+    expect(rows.map((r) => (r['amount'] as num).toDouble()).toSet(), {500.0});
 
     final accounts = await raw.query('accounts', orderBy: 'id');
     final cib = accounts.firstWhere((a) => a['last4'] == '7788');
     final wallet = accounts.firstWhere((a) => a['last4'] == '5678');
-    expect(cib['balance'], 950000, reason: 'ناقص ٥٠٠ من المصدر');
+    expect((cib['balance'] as num).toDouble(), 9500.0, reason: 'ناقص ٥٠٠ من المصدر');
 
     // ولا صف واحد بيتحسب مصروف.
-    final txs = await db.getTransactions();
+    final txs = rows.map((r) => r.cast<String, dynamic>()).toList();
     expect(sumExpense(txs), 0.0);
     expect(sumIncome(txs), 0.0);
     expect(wallet['balance'], isNotNull);
@@ -72,8 +72,8 @@ void main() {
     final rows = await raw.query('transactions');
     expect(rows.length, 1);
     expect(rows.first['type'], 'debit');
-    expect(rows.first['amount'], 50000);
-    final txs = await db.getTransactions();
+    expect((rows.first['amount'] as num).toDouble(), 500.0);
+    final txs = rows.map((r) => r.cast<String, dynamic>()).toList();
     expect(sumExpense(txs), 500.0);
   });
 }

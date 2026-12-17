@@ -5,7 +5,6 @@
 /// قاعدة بيانات، والمسار ما بيلمسش `lib/main.dart` بأي تعديل: بيقرا منه بس.
 library;
 
-import '../../money_storage.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../budgets.dart';
@@ -54,7 +53,7 @@ Future<InsightSnapshot> loadInsightSnapshot({DateTime? now}) async {
   try {
     final raw = await db.database;
     subscriptions = <Map<String, dynamic>>[
-      for (final Map<String, Object?> row in await raw.queryPounds('subscriptions'))
+      for (final Map<String, Object?> row in await raw.query('subscriptions'))
         Map<String, dynamic>.from(row),
     ];
   } catch (error) {

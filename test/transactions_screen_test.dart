@@ -6,7 +6,6 @@
 //   المستخدم ينزل صفحة تانية.
 // - «حمّل معاملات أقدم» بتجيب اللي بعده، وآخر القايمة ما بتقولش إن فيه
 //   صفحات وهي مفيش.
-import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,7 +51,7 @@ Future<void> _insertTx(
   String sender = 'CIB',
 }) async {
   final Database raw = await db.database;
-  await raw.insertPounds('transactions', <String, Object?>{
+  await raw.insert('transactions', <String, Object?>{
     'account_id': accountId,
     'title': title,
     'type': type,

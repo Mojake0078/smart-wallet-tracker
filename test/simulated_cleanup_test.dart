@@ -1,7 +1,6 @@
 // معاملات المحاكاة: الصفوف اللي زرعها الاختبار في السجل الحقيقي بتتشال كلها،
 // أثرها على الرصيد بيرجع، والأربعة المزروعين بيتحذفوا بس لو ماعليهمش أي رسالة
 // حقيقية. أي حساب بتاعه — أو واحد من الأربعة عليه رسالة حقيقية — بيفضل زي ما هو.
-import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
@@ -19,7 +18,7 @@ Future<int> _insertTx(
   required bool simulated,
   required String key,
 }) async {
-  final int id = await db.insertPounds('transactions', <String, Object?>{
+  final int id = await db.insert('transactions', <String, Object?>{
     'account_id': accountId,
     'title': title,
     'type': type,
@@ -78,7 +77,7 @@ void main() {
         simulated: false,
         key: 'real');
     // الرصيد بعد الـ120 (محاكاة) والـ300 (حقيقية).
-    await raw.updatePounds('accounts', <String, Object?>{'balance': 580.0},
+    await raw.update('accounts', <String, Object?>{'balance': 580.0},
         where: 'id = ?', whereArgs: <Object?>[accountId]);
 
     final SimulatedCleanupReview review =
