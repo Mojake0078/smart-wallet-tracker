@@ -90,7 +90,7 @@ void main() {
           money('إضافة: +${formatMoney(before ? 6650 : 650)}'),
           findsOneWidget);
       expect(
-          money('خصم: -${formatMoney(before ? 9275 : 275)}'),
+          money('خصم: $kMinusSign${formatMoney(before ? 9275 : 275)}'),
           findsOneWidget);
       expect(money(formatMoney(12875)), findsWidgets);
       expect(find.text('من الحسابات المربوطة فقط'),
