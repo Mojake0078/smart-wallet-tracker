@@ -30,6 +30,13 @@ void main() {
     expect(arabicTransactionsCount(100), '100 معاملة');
   });
 
+  test('صيغة المفعول به: المثنى بس اللي بيتغيّر', () {
+    expect(arabicTransactionsCountObject(1), '1 معاملة');
+    expect(arabicTransactionsCountObject(2), '2 معاملتين');
+    expect(arabicTransactionsCountObject(3), '3 معاملات');
+    expect(arabicTransactionsCountObject(12), '12 معاملة');
+  });
+
   testWidgets('كارت التقرير بيرسم الصيغة الصح لكل عدد',
       (WidgetTester tester) async {
     for (final MapEntry<int, String> expected in <int, String>{
