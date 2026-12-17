@@ -141,4 +141,62 @@ const simulatorSmsCases = <Map<String, String>>[
         'تم خصم مبلغ 84.25 جم من حسابك رقم ***6062 لدى UBER '
         'بتاريخ 17/12/2026 الساعة 09:41.',
   },
+  {
+    'id': 'instapay-debit-masked-tail',
+    'label': '20. خصم إنستاباي من مرسل البنك بذيل مقنّع (CIB)',
+    'sender': 'CIB',
+    'sms':
+        'Transfer of EGP 1,240.50 has been instantly debited from your account '
+        'XXX520 through IPN on 04-12-2026 16:04 with Ref. simipn20.',
+  },
+  {
+    'id': 'credit-card-full-tail',
+    'label': '21. نفس الكارت مكتوب بالأربع أرقام كاملة (CIB)',
+    'sender': 'CIB',
+    'sms':
+        'Your Credit Card ending with 6520 was used for EGP 3,399.00 at '
+        'CARREFOUR EGYPT on 10-DEC-2026 18:20. '
+        'Available credit limit is EGP 43,601.00.',
+  },
+  {
+    'id': 'own-account-transfer',
+    'label': '22. تحويل بين حساباتك (NBE)',
+    'sender': 'NBE',
+    'sms':
+        'تم تحويل مبلغ 700.00 جم من حسابك رقم ***4512 إلى حسابك الآخر '
+        'بتاريخ 10/12/2026.',
+  },
+  {
+    'id': 'bank-transfer-to-number',
+    'label': '23. تحويل من الحساب لرقم مستفيد (بنك مصر)',
+    'sender': 'BM',
+    'sms':
+        'تم تحويل مبلغ 3,000.00 جم من حسابك ***3091 إلى رقم 01123456789 '
+        'بتاريخ 10/12/2026. رصيدك المتاح 10,560.00 جم.',
+  },
+  {
+    'id': 'bank-fee',
+    'label': '24. رسوم خدمة على الحساب (بنك مصر)',
+    'sender': 'BM',
+    'sms':
+        'تم خصم رسوم خدمة بمبلغ 25.00 جم من حسابك ***3091 بتاريخ 10/12/2026. '
+        'رصيدك المتاح 13,535.00 جم.',
+  },
+  {
+    'id': 'card-instalment',
+    'label': '25. قسط على بطاقة ائتمان (CIB)',
+    'sender': 'CIB',
+    'sms':
+        'تم خصم قسط بمبلغ 1,875.00 جم من بطاقتكم الائتمانية المنتهية بـ 6520 '
+        'لدى B.TECH بتاريخ 10/12/2026 (القسط 3 من 12). '
+        'رصيدكم المتاح 41,726.00 جم.',
+  },
+  {
+    'id': 'unreadable-account-transfer',
+    'label': '26. تحويل برقم مقنّع نصّه، لا يُربط بحساب (NBE)',
+    'sender': 'NBE',
+    'sms':
+        'Your Transfer of EGP 9,750.00 has been deducted from your account '
+        '44XXX22XXX31. If you did not initiate this request',
+  },
 ];

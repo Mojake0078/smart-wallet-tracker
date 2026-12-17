@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/account_variants.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/ora/simulator/simulator_sms_cases.dart';
 
@@ -83,4 +84,76 @@ void main() {
       expect(uber.bankCode, salary.bankCode);
     },
   );
+
+  test('a three-digit mask keeps the masked digit in the tail', () {
+    final result = _parse('instapay-debit-masked-tail')!;
+    expect(result.bankCode, 'CIB');
+    expect(result.amount, 1240.50);
+    expect(result.type, 'debit');
+    expect(result.last4Digits, 'X520');
+    expect(result.merchant, 'تحويل إنستاباي');
+    expect(result.category, 'تحويلات');
+    expect(result.reference, 'simipn20');
+    expect(result.eventAt, DateTime(2026, 12, 4, 16, 4));
+  });
+
+  test('two spellings of one card reach the same stored tail', () {
+    final masked = _parse('instapay-debit-masked-tail')!;
+    final full = _parse('credit-card-full-tail')!;
+    expect(masked.last4Digits, 'X520');
+    expect(full.last4Digits, '6520');
+    expect(tailMatchesVariant('6520', masked.last4Digits!), isTrue);
+    expect(tailMatchesVariant('6520', full.last4Digits!), isTrue);
+  });
+
+  test('a move between his own accounts is internal, not spending', () {
+    final result = _parse('own-account-transfer')!;
+    expect(result.amount, 700.0);
+    expect(result.type, 'debit');
+    expect(result.last4Digits, '4512');
+    expect(result.isInternal, isTrue);
+    expect(result.merchant, 'تحويل بين حساباتك');
+    expect(result.category, 'تحويلات');
+  });
+
+  test('an outgoing transfer to a number keeps the number in the title', () {
+    final result = _parse('bank-transfer-to-number')!;
+    expect(result.amount, 3000.0);
+    expect(result.type, 'debit');
+    expect(result.last4Digits, '3091');
+    expect(result.merchant, 'تحويل إلى 01123456789');
+    expect(result.category, 'تحويلات');
+    expect(result.newBalance, 10560.0);
+  });
+
+  test('a service fee is a bank fee, not a transfer', () {
+    final result = _parse('bank-fee')!;
+    expect(result.amount, 25.0);
+    expect(result.type, 'debit');
+    expect(result.last4Digits, '3091');
+    expect(result.category, 'رسوم بنكية');
+    expect(result.newBalance, 13535.0);
+  });
+
+  test('a card instalment keeps the merchant and the available credit', () {
+    final result = _parse('card-instalment')!;
+    expect(result.amount, 1875.0);
+    expect(result.type, 'debit');
+    expect(result.last4Digits, '6520');
+    expect(result.merchant, 'B.TECH');
+    expect(result.category, 'تسوق واشتراكات');
+    expect(result.newAvailableCredit, 41726.0);
+  });
+
+  test('an account masked mid-number leaves no tail, so it links nowhere', () {
+    final result = _parse('unreadable-account-transfer')!;
+    expect(result.amount, 9750.0);
+    expect(result.type, 'debit');
+    expect(
+      result.last4Digits,
+      isNull,
+      reason: 'مفيش آخر أربع كاملة، فالربط بيتوقف بدل التخمين',
+    );
+    expect(result.category, 'مصاريف عامة');
+  });
 }
