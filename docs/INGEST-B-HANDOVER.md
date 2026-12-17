@@ -45,8 +45,12 @@
 3. `MainActivity.configureFlutterEngine` — بعد باقي القنوات:
 
    ```kotlin
-   OraIngestBVoice.attach(flutterEngine)
+   OraIngestBVoice.attach(flutterEngine, this)
    ```
+
+   الـ`this` هو الـActivity، وهو اللي بيدّي الـContext. مش بنقرا الـContext من
+   الـ`FlutterEngine`: `engine.applicationContext` مش موجودة في نسخة الـengine
+   اللي بنتبني عليها، والبناء فشل عليها (`unresolved reference`).
 
    ومعاها: `import com.example.smart_bank_tracker_egypt.ora.OraIngestBVoice`
 
@@ -80,9 +84,13 @@
   الحالي `MissingInvoiceTextReader` بيرجّع رسالة عربية واضحة. السبب: ML Kit
   (اللي البند بيسميه) مالوش دعم للسكربت العربي، والبديل المجاني على الجهاز
   محتاج حزمة أو ملف نموذج جديد، ودي حاجة بتتقرر قبل ما تتضاف.
-- **الكوتلن مش متكمبايل هنا**: مفيش Android SDK في بيئة الشغل، فالملف
-  `OraIngestBVoice.kt` مكتوب ومراجَع بس ما اتبناش. أول بناء على الجهاز/CI هو
-  اللي يقول إنه سليم.
+- **الكوتلن**: الملف `OraIngestBVoice.kt` بيتكمبايل نضيف (صفر أخطاء وصفر
+  تحذيرات) بمترجم Kotlin على `android.jar` بتاع API 36 وعلى
+  `flutter_embedding_release` بتاع نفس الـengine (9512202666)، والنسخة القديمة
+  اللي بتقرا `engine.applicationContext` بتفشل بنفس الخطأ اللي وقّف البناء.
+  اللي ما كملش هنا هو `assembleRelease` كامل: البيئة عندي ١ جيجا رام وسقف
+  ١٢٠ ثانية للأمر، وGradle محتاج يخلص إعداد المشروع في مرة واحدة. الـCI بتاع
+  المشروع هو اللي بيكمّل الـAPK.
 - **الشاشة مش متسجلة في `oraTracks`**: السطر بيضيفه مسار الدمج زي ما القاعدة
   بتقول.
 
