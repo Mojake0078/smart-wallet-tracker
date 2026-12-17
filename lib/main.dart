@@ -7112,96 +7112,109 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _txHeader() {
     final bool active = _txFilterActive;
     final Color accent = Theme.of(context).colorScheme.primary;
-    // لما التصفية شغالة الزرار بيصغّر نفسه (من غير أيقونة، والـ× جواه) عشان
-    // العنوان يفضل على سطر واحد على 360dp. الوصف الكامل في الـtooltip وفي الشيت.
-    return Row(
+    // العنوان في سطر لوحده، والأزرار في سطر تحته: «الكل» جنب زرار التصفية.
+    // قبل كده كانوا في سطر واحد، واسم حساب طويل في زرار التصفية كان بيزق
+    // العنوان فينزل سطرين. كده العنوان بيفضل سطر واحد مهما طال اسم الحساب.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Expanded(child: _sectionTitle('أحدث المعاملات التلقائية')),
-        // «الكل» بيفتح شاشة كل العمليات. القسم ده بيفضل معاينة آخر الحركات،
-        // والشاشة الكاملة هي اللي فيها البحث والفلاتر والتجميع.
-        InkWell(
-          key: const Key('tx-open-all'),
-          borderRadius: BorderRadius.circular(24),
-          onTap: _openAllTransactions,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Text('الكل',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: accent,
-                          fontWeight: FontWeight.w500)),
-                  const SizedBox(width: 2),
-                  Icon(AppIcons.caretLeft, size: 12, color: accent),
-                ],
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        Tooltip(
-          message: active ? _txFilterSummary() : 'تصفية وفرز',
-          child: Container(
-            decoration: BoxDecoration(
-              color: active ? accent.withOpacity(0.16) : null,
-              border: Border.all(color: accent.withOpacity(0.5)),
+        const Text('أحدث المعاملات التلقائية',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: <Widget>[
+            // «الكل» بيفتح شاشة كل العمليات. القسم ده بيفضل معاينة آخر
+            // الحركات، والشاشة الكاملة هي اللي فيها البحث والفلاتر والتجميع.
+            InkWell(
+              key: const Key('tx-open-all'),
               borderRadius: BorderRadius.circular(24),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                InkWell(
-                  key: const Key('tx-filter-button'),
-                  borderRadius: BorderRadius.circular(24),
-                  onTap: _openTxFilter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.only(
-                          start: 12, end: active ? 4 : 12),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          if (!active) ...<Widget>[
-                            Icon(Icons.tune, size: 16, color: accent),
-                            const SizedBox(width: 6),
-                          ],
-                          ConstrainedBox(
-                            constraints: BoxConstraints(
-                                maxWidth: active ? 120 : 120),
-                            child: Text(
-                              active ? _txFilterSummary() : 'تصفية',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: accent,
-                                  fontWeight: FontWeight.w500),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+              onTap: _openAllTransactions,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      Text('الكل',
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: accent,
+                              fontWeight: FontWeight.w500)),
+                      const SizedBox(width: 2),
+                      Icon(AppIcons.caretLeft, size: 12, color: accent),
+                    ],
                   ),
                 ),
-                if (active)
-                  InkWell(
-                    key: const Key('tx-filter-clear'),
-                    borderRadius: BorderRadius.circular(24),
-                    onTap: _clearTxFilter,
-                    child: SizedBox(
-                      width: 48,
-                      height: 48,
-                      child: Icon(Icons.close, size: 18, color: accent),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Tooltip(
+                message: active ? _txFilterSummary() : 'تصفية وفرز',
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: active ? accent.withOpacity(0.16) : null,
+                    border: Border.all(color: accent.withOpacity(0.5)),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      InkWell(
+                        key: const Key('tx-filter-button'),
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: _openTxFilter,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          child: Padding(
+                            padding: EdgeInsetsDirectional.only(
+                                start: 12, end: active ? 4 : 12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                if (!active) ...<Widget>[
+                                  Icon(Icons.tune, size: 16, color: accent),
+                                  const SizedBox(width: 6),
+                                ],
+                                ConstrainedBox(
+                                  constraints:
+                                      const BoxConstraints(maxWidth: 120),
+                                  child: Text(
+                                    active ? _txFilterSummary() : 'تصفية',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 12,
+                                        color: accent,
+                                        fontWeight: FontWeight.w500),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (active)
+                        InkWell(
+                          key: const Key('tx-filter-clear'),
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: _clearTxFilter,
+                          child: SizedBox(
+                            width: 48,
+                            height: 48,
+                            child: Icon(Icons.close, size: 18, color: accent),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     );
