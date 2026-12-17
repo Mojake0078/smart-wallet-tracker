@@ -36,7 +36,7 @@ String oraDaysLabel(int days) {
 }
 
 /// رقم صحيح بفواصل الآلاف زي المبالغ، من غير خانات عشرية.
-String oraCount(int value) => formatMoney(value, withCurrency: false, decimals: false);
+String oraCount(int value) => formatMoney(value, withCurrency: false);
 
 /// «3 ديسمبر 2026، 9:05 م» — الوقت بتوقيت الجهاز.
 String oraDateTimeAr(DateTime when) {

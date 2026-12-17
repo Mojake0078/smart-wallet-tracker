@@ -199,7 +199,7 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
           ),
           const SizedBox(height: 2),
           MoneyText(
-            formatMoney(amount, decimals: false),
+            formatMoney(amount),
             style: TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w700, color: color),
           ),
@@ -277,7 +277,7 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
                 ),
               ),
               MoneyText(
-                formatMoney(row.amount, decimals: false),
+                formatMoney(row.amount),
                 style: const TextStyle(
                     fontSize: 13, fontWeight: FontWeight.w700),
               ),

@@ -218,7 +218,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Text(
-            current.hasNoData ? 'مفيش بيانات' : formatMoney(current.net, decimals: false),
+            current.hasNoData ? 'مفيش بيانات' : formatMoney(current.net),
             textDirection: TextDirection.ltr,
             style: TextStyle(
               fontSize: 22,
@@ -298,7 +298,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
 
   /// المعادلة بالأرقام نفسها، عشان اللي يجمع بنفسه يوصل لنفس النتيجة.
   Widget _formulaLine(MonthTotal current, Color muted) {
-    String plain(num v) => formatMoney(v, withCurrency: false, decimals: false);
+    String plain(num v) => formatMoney(v, withCurrency: false);
     final income = plain(current.income);
     final expense = plain(current.expenseGross);
     final net = plain(current.net);
@@ -350,13 +350,13 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     final sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
     final deltaText = diff == 0
         ? 'زي $previousLabel'
-        : '$sign${formatMoney(diff.abs(), withCurrency: false, decimals: false)}';
+        : '$sign${formatMoney(diff.abs(), withCurrency: false)}';
     final valueText = deduction
-        ? '−${formatMoney(value, withCurrency: false, decimals: false)}'
-        : formatMoney(value, withCurrency: false, decimals: false);
+        ? '−${formatMoney(value, withCurrency: false)}'
+        : formatMoney(value, withCurrency: false);
 
     final previousText =
-        'كان ${formatMoney(previousValue, withCurrency: false, decimals: false)} في $previousLabel';
+        'كان ${formatMoney(previousValue, withCurrency: false)} في $previousLabel';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -612,7 +612,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
-            total.hasNoData ? '—' : formatMoney(total.net, withCurrency: false, decimals: false),
+            total.hasNoData ? '—' : formatMoney(total.net, withCurrency: false),
             textDirection: TextDirection.ltr,
             maxLines: 1,
             style: TextStyle(
@@ -661,9 +661,9 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     final spread = high.net - low.net;
     final text = spread <= 0
         ? 'كل الشهور في المدى بنفس الصافي'
-        : 'أعلى صافي ${high.label} ${formatMoney(high.net, decimals: false)} · '
-            'أقل صافي ${low.label} ${formatMoney(low.net, decimals: false)} · '
-            'الفرق ${formatMoney(spread, decimals: false)}';
+        : 'أعلى صافي ${high.label} ${formatMoney(high.net)} · '
+            'أقل صافي ${low.label} ${formatMoney(low.net)} · '
+            'الفرق ${formatMoney(spread)}';
 
     return Text(
       text,

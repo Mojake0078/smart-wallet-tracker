@@ -220,7 +220,7 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
               ),
               const SizedBox(width: 8),
               Text(
-                'المعتاد ${formatMoney(anomaly.usual, decimals: false)}',
+                'المعتاد ${formatMoney(anomaly.usual)}',
                 style: TextStyle(
                     fontSize: 11.5,
                     color: AppColors.secondaryText(context)),

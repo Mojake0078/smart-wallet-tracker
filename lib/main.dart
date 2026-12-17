@@ -7438,7 +7438,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: MoneyText('إضافة: +${formatMoney(income, decimals: false)}',
+                              child: MoneyText('إضافة: +${formatMoney(income)}',
                                   style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -7463,7 +7463,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: MoneyText('خصم: -${formatMoney(expense, decimals: false)}',
+                              child: MoneyText('خصم: -${formatMoney(expense)}',
                                   style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -8148,8 +8148,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     // والأخضر والأحمر بيقولوا خبر حلو أو وحش، والصفر مش أي واحد فيهم.
     final Color muted = AppColors.secondaryText(context);
     String signed(int value, String sign) => value == 0
-        ? formatMoney(0, decimals: false)
-        : '$sign${formatMoney(value.abs(), decimals: false)}';
+        ? formatMoney(0)
+        : '$sign${formatMoney(value.abs())}';
     // الفاصل حوالين كل خانة مش زينة: بأربع خانات («استرداد» بيفتح رابعة)
     // الأرقام بتلزق في بعض، و«-1,305 ج.م» و«+3,000 ج.م» بيبانوا رقم واحد.
     Widget cell(String label, String value, Color color) => Expanded(

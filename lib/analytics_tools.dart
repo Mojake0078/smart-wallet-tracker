@@ -166,7 +166,7 @@ class CommitmentRow extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           MoneyText(
-            formatMoney(commitment.amount, decimals: false),
+            formatMoney(commitment.amount),
             textDirection: TextDirection.ltr,
             style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
           ),
@@ -219,11 +219,11 @@ class CommitmentsSection extends StatelessWidget {
         ? 'مفيش استحقاق خلال $kCommitmentHorizonDays يوم.'
         : 'خلال $kCommitmentHorizonDays يوم: '
             '${arabicCount(upcoming.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} '
-            'بإجمالي ${formatMoney(forecast.committedTotal, decimals: false)}';
+            'بإجمالي ${formatMoney(forecast.committedTotal)}';
     final String forecastLine = forecast.openAccounts == 0
         ? 'محتاج حساب مسجّل الأول عشان يبقى فيه رصيد نبدأ منه.'
         : 'بعد $kCommitmentHorizonDays يوم: '
-            '${formatMoney(forecast.projected, decimals: false)}';
+            '${formatMoney(forecast.projected)}';
     final String calendarLine = upcoming.isEmpty
         ? 'الشهر فاضي من الالتزامات.'
         : 'أقرب استحقاق: ${upcoming.first.name}، '
@@ -348,7 +348,7 @@ class BillsPage extends StatelessWidget {
                           color: AppColors.secondaryText(context))),
                   const SizedBox(height: 4),
                   MoneyText(
-                    formatMoney(monthly, decimals: false),
+                    formatMoney(monthly),
                     key: const Key('bills-monthly-total'),
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
@@ -365,7 +365,7 @@ class BillsPage extends StatelessWidget {
                     upcoming.isEmpty
                         ? 'مفيش استحقاق خلال $horizonDays يوم.'
                         : 'مستحقة خلال $horizonDays يوم: '
-                            '${formatMoney(horizonTotal, decimals: false)} — '
+                            '${formatMoney(horizonTotal)} — '
                             '${arabicCount(planCount, one: 'قسط واحد', two: 'قسطين', few: 'أقساط', many: 'قسط')} '
                             'و${arabicCount(subsCount, one: 'اشتراك واحد', two: 'اشتراكين', few: 'اشتراكات', many: 'اشتراك')}',
                     key: const Key('bills-horizon-summary'),
@@ -498,7 +498,7 @@ class BalanceForecastPage extends StatelessWidget {
 
     final String projectedText = f.openAccounts == 0
         ? '—'
-        : formatMoney(f.projected, decimals: false);
+        : formatMoney(f.projected);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -537,7 +537,7 @@ class BalanceForecastPage extends StatelessWidget {
                   else
                     Text(
                       'لو صرفك المتغيّر وقف: '
-                      '${formatMoney(f.withoutVariableSpend, decimals: false)}',
+                      '${formatMoney(f.withoutVariableSpend)}',
                       key: const Key('forecast-without-variable'),
                       style: TextStyle(fontSize: 11.5, color: secondary),
                     ),
@@ -554,7 +554,7 @@ class BalanceForecastPage extends StatelessWidget {
                   basis(
                     const Key('forecast-basis-balance'),
                     'رصيدك المسجّل دلوقتي',
-                    formatMoney(f.startBalance, decimals: false),
+                    formatMoney(f.startBalance),
                     f.openAccounts == 0
                         ? 'مفيش حساب مفتوح'
                         : 'مجموع ${f.openAccounts} حساب مفتوح',
@@ -562,7 +562,7 @@ class BalanceForecastPage extends StatelessWidget {
                   basis(
                     const Key('forecast-basis-commitments'),
                     'التزامات الـ${f.horizonDays} يوم',
-                    '-${formatMoney(f.committedTotal, decimals: false)}',
+                    '$kMinusSign${formatMoney(f.committedTotal)}',
                     f.commitments.isEmpty
                         ? 'مفيش أقساط ولا اشتراكات مستحقة'
                         : '${arabicCount(f.commitments.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} '
@@ -572,9 +572,9 @@ class BalanceForecastPage extends StatelessWidget {
                   basis(
                     const Key('forecast-basis-variable'),
                     'صرفك المتغيّر المتوقع',
-                    '-${formatMoney(f.variableSpend, decimals: false)}',
+                    '$kMinusSign${formatMoney(f.variableSpend)}',
                     f.hasSpendingHistory
-                        ? '${formatMoney(f.averageDailySpend, decimals: false)} '
+                        ? '${formatMoney(f.averageDailySpend)} '
                             'في اليوم × ${daysCount(f.horizonDays)}، من متوسط آخر '
                             '${daysCount(f.sampleDays)}'
                         : 'مفيش صرف مسجّل في آخر $kForecastSampleDays يوم، '
@@ -734,7 +734,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                               inMonth.isEmpty
                                   ? 'مفيش استحقاق في الشهر ده'
                                   : '${arabicCount(inMonth.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} · '
-                                      '${formatMoney(monthTotal, decimals: false)}',
+                                      '${formatMoney(monthTotal)}',
                               key: const Key('calendar-month-summary'),
                               style: TextStyle(fontSize: 10.5, color: secondary),
                             ),
@@ -795,7 +795,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                   if (lateUnpaid.isNotEmpty) ...<Widget>[
                     const SizedBox(height: 4),
                     Text(
-                      'متأخر لسه ما اتدفعش: ${formatMoney(lateTotal, decimals: false)} — '
+                      'متأخر لسه ما اتدفعش: ${formatMoney(lateTotal)} — '
                       'معلّم على النهاردة',
                       key: const Key('calendar-late-note'),
                       textAlign: TextAlign.center,
@@ -855,7 +855,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
               next30.isEmpty
                   ? 'مفيش استحقاق خلال $kCommitmentHorizonDays يوم.'
                   : 'إجمالي $kCommitmentHorizonDays يوم الجاية: '
-                      '${formatMoney(next30.fold<double>(0, (double s, Commitment c) => s + c.amount), decimals: false)}',
+                      '${formatMoney(next30.fold<double>(0, (double s, Commitment c) => s + c.amount))}',
               key: const Key('calendar-next30'),
               style: TextStyle(fontSize: 11.5, color: secondary),
             ),

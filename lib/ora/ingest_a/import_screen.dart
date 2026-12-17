@@ -20,6 +20,7 @@ import 'ledger_writer.dart';
 import 'offline_queue.dart';
 import 'queue_location.dart';
 import 'statement_csv.dart';
+import '../../arabic_plural.dart';
 
 /// ملف اتقرا من الجهاز.
 class OraPickedFile {
@@ -263,10 +264,10 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    OraFactRow('هيتسجل', '${reading.readyCount} سطر'),
+                    OraFactRow('هيتسجل', _linesText(reading.readyCount)),
                     OraFactRow(
                       'مش هيتسجل',
-                      '${reading.skippedCount} سطر',
+                      _linesText(reading.skippedCount),
                     ),
                     OraFactRow(
                       'مجموع اللي هيتسجل',
@@ -412,3 +413,12 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
     );
   }
 }
+
+/// «4 سطور» / «سطر واحد» / «سطرين» / «12 سطر» — صيغة المعدود الصح.
+String _linesText(int lines) => arabicPlural(
+      lines,
+      one: 'سطر واحد',
+      two: 'سطرين',
+      few: '$lines سطور',
+      many: '$lines سطر',
+    );

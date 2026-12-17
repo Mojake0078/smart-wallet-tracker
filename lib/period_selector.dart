@@ -157,9 +157,9 @@ class PeriodSelector extends StatelessWidget {
   /// الصفر بيتكتب «0» من غير إشارة: «+0» شكله رقم اتحسب، وده بالظبط اللي
   /// مش عايزين نوهّمه بيه.
   static String _amountText(PeriodTotals totals) {
-    if (totals.net == 0) return formatMoney(0, decimals: false);
+    if (totals.net == 0) return formatMoney(0);
     final String sign = totals.net < 0 ? '-' : '+';
-    return '$sign${formatMoney(totals.net.abs(), decimals: false)}';
+    return '$sign${formatMoney(totals.net.abs())}';
   }
 }
 

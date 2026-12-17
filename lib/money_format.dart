@@ -15,6 +15,10 @@ import 'app_theme.dart';
 /// [withCurrency] بيضيف «ج.م» في الآخر، و[decimals] لو false بيقرّب لعدد صحيح
 /// (زي شرائح الإضافة والخصم والمقارنة الشهرية)، و[showPlus] بيحط + قدام
 /// الأرقام الموجبة.
+/// علامة السالب المطبعية (U+2212)، مش الشَرطة العادية: الشَرطة بتتقري كنص
+/// وبتاخد عرض مختلف، والقاعدة بتقول U+2212.
+const String kMinusSign = '\u2212';
+
 String formatMoney(
   num value, {
   bool withCurrency = true,
@@ -34,7 +38,7 @@ String formatMoney(
   }
   // الصفر مابيتعلامش بعلامة: «+0 ج.م» و«-0 ج.م» بيقروا كأن فيه حركة وهي
   // مفيش.
-  final String sign = v < 0 ? '-' : (showPlus && v > 0 ? '+' : '');
+  final String sign = v < 0 ? kMinusSign : (showPlus && v > 0 ? '+' : '');
   final String number =
       parts.length > 1 ? '$grouped.${parts[1]}' : grouped.toString();
   return withCurrency ? '$sign$number ج.م' : '$sign$number';

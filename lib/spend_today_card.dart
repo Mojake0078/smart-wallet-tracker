@@ -205,8 +205,8 @@ class _SpentBar extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'اتصرف ${formatMoney(data.spentSoFar, decimals: false)} من '
-          '${formatMoney(data.usualSpendForPeriod, decimals: false)} معتاد '
+          'اتصرف ${formatMoney(data.spentSoFar)} من '
+          '${formatMoney(data.usualSpendForPeriod)} معتاد '
           'على ${data.period.lengthDays} يوم',
           style: TextStyle(fontSize: 11, color: secondary),
         ),

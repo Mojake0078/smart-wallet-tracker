@@ -230,7 +230,7 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
           ),
           const SizedBox(height: 2),
           MoneyText(
-            formatMoney(amount, decimals: false),
+            formatMoney(amount),
             style: TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w700, color: color),
           ),

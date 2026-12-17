@@ -87,10 +87,10 @@ void main() {
         (widget) => widget is MoneyText && widget.data == text);
     void assertHeader() {
       expect(
-          money('إضافة: +${formatMoney(before ? 6650 : 650, decimals: false)}'),
+          money('إضافة: +${formatMoney(before ? 6650 : 650)}'),
           findsOneWidget);
       expect(
-          money('خصم: -${formatMoney(before ? 9275 : 275, decimals: false)}'),
+          money('خصم: -${formatMoney(before ? 9275 : 275)}'),
           findsOneWidget);
       expect(money(formatMoney(12875)), findsWidgets);
       expect(find.text('من الحسابات المربوطة فقط'),

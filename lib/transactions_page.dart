@@ -697,7 +697,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ),
           if (dayTotal != null && dayTotal > 0)
             MoneyText(
-              '-${formatMoney(dayTotal, withCurrency: false)}',
+              '$kMinusSign${formatMoney(dayTotal, withCurrency: false)}',
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontSize: 12,
@@ -887,7 +887,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ),
           const SizedBox(width: 8),
           MoneyText(
-            '-${formatMoney(row['amount'] as num, withCurrency: false)}',
+            '$kMinusSign${formatMoney(row['amount'] as num, withCurrency: false)}',
             textDirection: TextDirection.ltr,
             style: TextStyle(
               fontWeight: FontWeight.bold,
