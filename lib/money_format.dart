@@ -44,6 +44,14 @@ String formatMoney(
   return withCurrency ? '$sign$number ج.م' : '$sign$number';
 }
 
+/// النسبة المئوية بنفس قواعد الأرقام: أرقام لاتينية، وعلامة ٪ مكتوبة،
+/// ومفيش كسور عشرية على نسبة مقرّبة (النسبة مش مبلغ).
+String formatPercent(num value) {
+  final double v = value.toDouble();
+  final String number = v.abs().round().toString();
+  return v < 0 ? '$kMinusSign$number%' : '$number%';
+}
+
 /// خط المبالغ: خط التطبيق (IBM Plex Sans Arabic)، بنفس الوزن اللي الطلب بيحدده.
 const String kMoneyFontFamily = AppTheme.fontFamily;
 

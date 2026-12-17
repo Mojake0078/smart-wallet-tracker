@@ -401,7 +401,7 @@ class MonthlyReportCard extends StatelessWidget {
                   Directionality(
                     textDirection: TextDirection.ltr,
                     child: Text(
-                      '(${percent.round()}%)',
+                      '(${formatPercent(percent)})',
                       style: TextStyle(fontSize: 12, color: secondary),
                     ),
                   ),
