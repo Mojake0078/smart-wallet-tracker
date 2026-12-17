@@ -26,9 +26,13 @@ concurrency:
 
 jobs:
   emulator:
-    # A test-menu dispatch builds only the private variant; the emulator suite
-    # runs on push exactly as before.
-    if: github.event_name != 'workflow_dispatch' || inputs.test_menu != true
+    # Device evidence belongs on the commits that ship, not on every track push:
+    # a push to main or release/* runs this job, and so does a manual dispatch
+    # that is not building the test menu. A test-menu dispatch skips it, because
+    # the build is gated on the push run for the same head instead.
+    if: >-
+      (github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')))
+      || (github.event_name == 'workflow_dispatch' && inputs.test_menu != true)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -100,11 +104,6 @@ jobs:
           flutter test test/database_migration_test.dart --reporter expanded
           flutter test test/parser_accuracy_test.dart --reporter expanded
 
-      - name: Full Flutter test suite
-        run: |
-          set -euxo pipefail
-          flutter test --reporter expanded
-
       - name: Android SMS inbox unit tests
         working-directory: android
         run: ./gradlew testDebugUnitTest --no-daemon
@@ -144,13 +143,12 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # الإيميوليتور بياخد حوالي ٧ دقايق من كل رن (٥:١١ تشغيل + ٢:٠٠ لوجات)
-      # وهو أغلى حاجة على الـrunners. الـpush بيعمل كل الفحوصات اللي بتقرر
-      # إذا كان الكود سليم — analyze، البارسر المركّز، السويت الكامل،
-      # اختبارات الـSMS، وبناء الـrelease — وبيقف قبل الإيميوليتور.
-      # الإيميوليتور بيشتغل مع الـdispatch، يعني قبل بناء قائمة الاختبار.
+      # الإيميوليتور بياخد حوالي ٧ دقايق من كل رن (٥:١١ تشغيل + ٢:٠٠ لوجات).
+      # الخطوة دي بتشتغل كل مرة الوظيفة بتشتغل: الشرط القديم كان بيشترط
+      # dispatch، والوظيفة نفسها بتشتغل على push بس، فكانت الخطوة مستحيلة
+      # إنها تشتغل. من غيرها مفيش دليل جهاز على أي بناء اتنشر.
       - name: Emulator steps
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -185,7 +183,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Capture final emulator diagnostics
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: always()
         timeout-minutes: 10
         run: |
           mkdir -p diagnostics
@@ -198,6 +196,14 @@ jobs:
             timeout 120 adb logcat -d -v threadtime 2>&1 | tail -n 12000 || true
             find logs shots -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>&1 || true
           } > diagnostics/final-emulator-diagnostics.txt
+
+      # السويت الكامل بيتشغّل بعد خطوات الإيميوليتور مش قبلها: لما كان قبلها،
+      # اختبار واحد بيتلخبط كان بيوقّف الوظيفة قبل ما أي دليل جهاز يتسجل.
+      # السويت لسه بيشتغل في الوظيفة دي زي ما هو.
+      - name: Full Flutter test suite
+        run: |
+          set -euxo pipefail
+          flutter test --reporter expanded
 
       - name: Upload diagnostic bundle
         if: always()
