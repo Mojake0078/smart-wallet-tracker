@@ -205,7 +205,7 @@ Future<void> runFixture() async {
         reviewByKind[k] = (reviewByKind[k] ?? 0) + 1;
       }
     }
-    final int queuedForReview = await db.recordRejectedMessages(rejected);
+    final int queuedForReview = await db.quarantineRejectedMessages(rejected);
     final int pendingReview = await db.pendingReviewCount();
     final List<Map<String, dynamic>> all = await db.getTransactions();
     final List<Map<String, dynamic>> samples = <Map<String, dynamic>>[];

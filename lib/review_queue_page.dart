@@ -48,6 +48,9 @@ class ReviewQueuePage extends StatefulWidget {
     required this.createTransactionOnAccounts,
     required this.loadAccounts,
     required this.matchAccounts,
+    this.loadIgnored,
+    this.loadPossibleDuplicates,
+    this.loadDuplicateLabels,
   });
 
   final Future<List<ReviewMessage>> Function() load;
@@ -65,15 +68,217 @@ class ReviewQueuePage extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> Function(
       String sender, String body) matchAccounts;
 
+  /// الرسايل اللي اتحفظت كنسخة ومش محتاجة شغل (حالة `ignored`). اختياري:
+  /// الشاشة اللي ما بتمررش الدالة دي مابتوريش القسم خالص.
+  final Future<List<ReviewMessage>> Function()? loadIgnored;
+
+  /// الرسايل اللي شبه مكررة ومستنية قراره. اختياري برضه.
+  final Future<List<ReviewMessage>> Function()? loadPossibleDuplicates;
+
+  /// وصف المعاملة اللي الرسالة دي شبه مكررة ليها، لكل صف (المتجر والمبلغ).
+  final Future<Map<int, String>> Function()? loadDuplicateLabels;
+
   @override
   State<ReviewQueuePage> createState() => _ReviewQueuePageState();
 }
 
 class _ReviewQueuePageState extends State<ReviewQueuePage> {
   late Future<List<ReviewMessage>> _messages = widget.load();
+  late Future<List<ReviewMessage>> _ignored =
+      widget.loadIgnored?.call() ?? Future<List<ReviewMessage>>.value(
+          const <ReviewMessage>[]);
+  late Future<List<ReviewMessage>> _possibleDuplicates =
+      widget.loadPossibleDuplicates?.call() ??
+          Future<List<ReviewMessage>>.value(const <ReviewMessage>[]);
+  late Future<Map<int, String>> _duplicateLabels =
+      widget.loadDuplicateLabels?.call() ??
+          Future<Map<int, String>>.value(const <int, String>{});
   bool _busy = false;
 
-  void _refresh() => setState(() => _messages = widget.load());
+  void _refresh() => setState(() {
+        _messages = widget.load();
+        _ignored = widget.loadIgnored?.call() ??
+            Future<List<ReviewMessage>>.value(const <ReviewMessage>[]);
+        _possibleDuplicates = widget.loadPossibleDuplicates?.call() ??
+            Future<List<ReviewMessage>>.value(const <ReviewMessage>[]);
+        _duplicateLabels = widget.loadDuplicateLabels?.call() ??
+            Future<Map<int, String>>.value(const <int, String>{});
+      });
+
+  /// «ممكن تكون مكررة»: رسالة شبه اللي قبلها، محفوظة ومستنية قراره.
+  ///
+  /// مش معاملة ومش داخلة في أي مجموع. القرار بيده: يسجلها حركة تانية (اتنين
+  /// قهوة بنفس السعر) أو يشيلها كإشعار مكرر. الاتنين من نفس مسار القايمة.
+  Widget _possibleDuplicateSection(BuildContext context) {
+    if (widget.loadPossibleDuplicates == null) return const SizedBox.shrink();
+    return FutureBuilder<List<ReviewMessage>>(
+      future: _possibleDuplicates,
+      builder: (BuildContext context,
+          AsyncSnapshot<List<ReviewMessage>> snapshot) {
+        final List<ReviewMessage> rows =
+            snapshot.data ?? const <ReviewMessage>[];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return FutureBuilder<Map<int, String>>(
+          future: _duplicateLabels,
+          builder:
+              (BuildContext context, AsyncSnapshot<Map<int, String>> labels) {
+            final Map<int, String> resolved =
+                labels.data ?? const <int, String>{};
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'ممكن تكون مكررة (${rows.length})',
+                    key: const Key('review-duplicate-header'),
+                    style: const TextStyle(
+                        fontSize: 13, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'مش متحسبة في أي مجموع لحد ما تقرر.',
+                    style: TextStyle(
+                        fontSize: 11, color: AppColors.secondaryText(context)),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final ReviewMessage message in rows)
+                    Container(
+                      key: Key('review-duplicate-${message.id}'),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  message.sender.isEmpty
+                                      ? 'مرسل غير معروف'
+                                      : message.sender,
+                                  style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              Text(
+                                _dateText(message.receivedAt),
+                                textDirection: TextDirection.ltr,
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.secondaryText(context)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(message.body,
+                              style: const TextStyle(fontSize: 12)),
+                          if (resolved[message.id] != null) ...<Widget>[
+                            const SizedBox(height: 6),
+                            Text(
+                              'ممكن تكون مكررة لـ: ${resolved[message.id]}',
+                              key: Key('review-duplicate-of-${message.id}'),
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.secondaryText(context)),
+                            ),
+                          ],
+                          Row(
+                            children: <Widget>[
+                              TextButton(
+                                key: Key('review-duplicate-keep-${message.id}'),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _createTransaction(message),
+                                child: const Text('سجّلها حركة تانية'),
+                              ),
+                              TextButton(
+                                key: Key('review-duplicate-drop-${message.id}'),
+                                onPressed:
+                                    _busy ? null : () => _dismiss(message),
+                                child: const Text('مكررة'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// القسم المطوي: الرسايل اللي اتحفظت ومش محتاجة شغل.
+  ///
+  /// من غير القسم ده النسخة موجودة في القاعدة وبس: مش في القايمة اللي
+  /// بيشتغل عليها، ومش باينة في أي مكان تاني. القسم بيقول عددها، ويفتح
+  /// باللي عايز يشوفها، ومابيزحمش القايمة الأساسية.
+  Widget _ignoredSection(BuildContext context) {
+    if (widget.loadIgnored == null) return const SizedBox.shrink();
+    return FutureBuilder<List<ReviewMessage>>(
+      future: _ignored,
+      builder: (BuildContext context,
+          AsyncSnapshot<List<ReviewMessage>> snapshot) {
+        final List<ReviewMessage> rows =
+            snapshot.data ?? const <ReviewMessage>[];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Container(
+            key: const Key('review-ignored-section'),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: ExpansionTile(
+              shape: const Border(),
+              leading: Icon(Icons.inventory_2_outlined,
+                  size: 20, color: AppColors.secondaryText(context)),
+              title: Text(
+                '${rows.length} رسالة محفوظة من غير ما تظهر في القايمة',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'اتحفظت كنسخة ومش محتاجة شغل منك.',
+                style: TextStyle(
+                    fontSize: 11, color: AppColors.secondaryText(context)),
+              ),
+              children: <Widget>[
+                for (final ReviewMessage message in rows)
+                  ListTile(
+                    key: Key('review-ignored-${message.id}'),
+                    dense: true,
+                    title: Text(
+                      message.sender.isEmpty
+                          ? 'مرسل غير معروف'
+                          : message.sender,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                    subtitle: Text(
+                      message.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.secondaryText(context)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   void _notify(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -213,7 +418,13 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(title: const Text('رسايل محتاجة مراجعة')),
-        body: FutureBuilder<List<ReviewMessage>>(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _possibleDuplicateSection(context),
+            _ignoredSection(context),
+            Expanded(
+              child: FutureBuilder<List<ReviewMessage>>(
           future: _messages,
           builder: (BuildContext context,
               AsyncSnapshot<List<ReviewMessage>> result) {
@@ -316,6 +527,9 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
               },
             );
           },
+              ),
+            ),
+          ],
         ),
       ),
     );
