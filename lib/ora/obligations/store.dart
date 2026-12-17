@@ -4,6 +4,7 @@
 // ترقية قاعدة ولا لمس لصفوف قديمة. الجداول المشتركة (الحسابات، الاشتراكات،
 // الأقساط، الحركات) بنقراها بس — مفيش كتابة فيها من المسار ده، عشان ما يبقاش
 // فيه مصدرين للحقيقة على نفس الرقم.
+import '../../money_storage.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../instalments.dart';
@@ -110,7 +111,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
         kind TEXT NOT NULL,
         source_id INTEGER NOT NULL,
         period_key TEXT NOT NULL,
-        amount REAL NOT NULL,
+        amount INTEGER NOT NULL CHECK (amount IS NULL OR typeof(amount) = 'integer'),
         paid_at TEXT NOT NULL,
         PRIMARY KEY (kind, source_id, period_key)
       )
@@ -120,7 +121,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
         account_id INTEGER PRIMARY KEY,
         due_day INTEGER,
         statement_day INTEGER,
-        minimum_due REAL,
+        minimum_due INTEGER CHECK (minimum_due IS NULL OR typeof(minimum_due) = 'integer'),
         reminder_days_before INTEGER NOT NULL DEFAULT 2,
         reminder_enabled INTEGER NOT NULL DEFAULT 1,
         updated_at TEXT
@@ -130,7 +131,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
       CREATE TABLE IF NOT EXISTS ora_gameyas (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
-        share_amount REAL NOT NULL,
+        share_amount INTEGER NOT NULL CHECK (share_amount IS NULL OR typeof(share_amount) = 'integer'),
         monthly_day INTEGER NOT NULL,
         start_month TEXT NOT NULL,
         admin_name TEXT NOT NULL,
@@ -151,8 +152,8 @@ class SqliteObligationsRepository implements ObligationsRepository {
       CREATE TABLE IF NOT EXISTS ora_loans (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         person TEXT NOT NULL,
-        principal REAL NOT NULL,
-        my_share REAL NOT NULL,
+        principal INTEGER NOT NULL CHECK (principal IS NULL OR typeof(principal) = 'integer'),
+        my_share INTEGER NOT NULL CHECK (my_share IS NULL OR typeof(my_share) = 'integer'),
         note TEXT,
         opened_at TEXT NOT NULL,
         closed_at TEXT
@@ -163,7 +164,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         loan_id INTEGER NOT NULL,
         kind TEXT NOT NULL,
-        amount REAL NOT NULL,
+        amount INTEGER NOT NULL CHECK (amount IS NULL OR typeof(amount) = 'integer'),
         at TEXT NOT NULL,
         note TEXT
       )
@@ -172,7 +173,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
       CREATE TABLE IF NOT EXISTS ora_splits (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         title TEXT NOT NULL,
-        total REAL NOT NULL,
+        total INTEGER NOT NULL CHECK (total IS NULL OR typeof(total) = 'integer'),
         payer TEXT NOT NULL,
         reference TEXT NOT NULL,
         created_at TEXT NOT NULL,
@@ -185,7 +186,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         split_id INTEGER NOT NULL,
         person TEXT NOT NULL,
-        amount REAL NOT NULL,
+        amount INTEGER NOT NULL CHECK (amount IS NULL OR typeof(amount) = 'integer'),
         paid INTEGER NOT NULL DEFAULT 0,
         paid_at TEXT
       )
@@ -196,7 +197,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
   Future<List<PaidMark>> loadMarks() async {
     final Database db = await _db();
     final List<Map<String, Object?>> rows =
-        await db.query('ora_obligation_marks', orderBy: 'paid_at DESC');
+        await db.queryPounds('ora_obligation_marks', orderBy: 'paid_at DESC');
     return <PaidMark>[
       for (final Map<String, Object?> row in rows)
         if (PaidMark.fromRow(row) != null) PaidMark.fromRow(row)!,
@@ -206,7 +207,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<MarkPaidOutcome> saveMark(PaidMark mark) async {
     final Database db = await _db();
-    final int id = await db.insert(
+    final int id = await db.insertPounds(
       'ora_obligation_marks',
       mark.toRow(),
       conflictAlgorithm: ConflictAlgorithm.ignore,
@@ -228,10 +229,10 @@ class SqliteObligationsRepository implements ObligationsRepository {
   Future<ObligationSources> loadObligationSources() async {
     final Database db = await _db();
     final List<Map<String, Object?>> planRows =
-        await db.query('instalment_plans', orderBy: 'id');
+        await db.queryPounds('instalment_plans', orderBy: 'id');
     final List<Map<String, Object?>> subscriptionRows =
-        await db.query('subscriptions', orderBy: 'next_due_at');
-    final List<Map<String, Object?>> transactionRows = await db.query(
+        await db.queryPounds('subscriptions', orderBy: 'next_due_at');
+    final List<Map<String, Object?>> transactionRows = await db.queryPounds(
       'transactions',
       columns: <String>['type', 'amount', 'received_at', 'created_at'],
       orderBy: 'id DESC',
@@ -277,13 +278,13 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<List<CardTerms>> loadCards() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> accounts = await db.query(
+    final List<Map<String, Object?>> accounts = await db.queryPounds(
       'accounts',
       where: "account_type = 'credit_card' AND closed_at IS NULL",
       orderBy: 'id',
     );
     final List<Map<String, Object?>> terms =
-        await db.query('ora_card_terms');
+        await db.queryPounds('ora_card_terms');
     final Map<int, Map<String, Object?>> byAccount = <int, Map<String, Object?>>{
       for (final Map<String, Object?> row in terms)
         if (row['account_id'] is num) (row['account_id'] as num).toInt(): row,
@@ -307,7 +308,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
     required bool reminderEnabled,
   }) async {
     final Database db = await _db();
-    await db.insert(
+    await db.insertPounds(
       'ora_card_terms',
       <String, Object?>{
         'account_id': accountId,
@@ -326,7 +327,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
   Future<List<Gameya>> loadGameyas() async {
     final Database db = await _db();
     final List<Map<String, Object?>> rows =
-        await db.query('ora_gameyas', orderBy: 'id DESC');
+        await db.queryPounds('ora_gameyas', orderBy: 'id DESC');
     final List<Map<String, Object?>> memberRows = await db.query(
       'ora_gameya_members',
       orderBy: 'position, id',
@@ -372,9 +373,9 @@ class SqliteObligationsRepository implements ObligationsRepository {
     };
     int id = gameya.id;
     if (id == 0) {
-      id = await db.insert('ora_gameyas', row);
+      id = await db.insertPounds('ora_gameyas', row);
     } else {
-      await db.update('ora_gameyas', row, where: 'id = ?', whereArgs: <Object?>[id]);
+      await db.updatePounds('ora_gameyas', row, where: 'id = ?', whereArgs: <Object?>[id]);
       await db.delete('ora_gameya_members',
           where: 'gameya_id = ?', whereArgs: <Object?>[id]);
     }
@@ -402,7 +403,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<void> stopGameya(int id, DateTime at) async {
     final Database db = await _db();
-    await db.update(
+    await db.updatePounds(
       'ora_gameyas',
       <String, Object?>{'stopped_at': at.toIso8601String()},
       where: 'id = ? AND stopped_at IS NULL',
@@ -414,9 +415,9 @@ class SqliteObligationsRepository implements ObligationsRepository {
   Future<List<Loan>> loadLoans() async {
     final Database db = await _db();
     final List<Map<String, Object?>> rows =
-        await db.query('ora_loans', orderBy: 'id DESC');
+        await db.queryPounds('ora_loans', orderBy: 'id DESC');
     final List<Map<String, Object?>> eventRows =
-        await db.query('ora_loan_events', orderBy: 'at, id');
+        await db.queryPounds('ora_loan_events', orderBy: 'at, id');
     return <Loan>[
       for (final Map<String, Object?> row in rows)
         Loan(
@@ -450,7 +451,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<Loan> saveLoan(Loan loan) async {
     final Database db = await _db();
-    final int id = await db.insert('ora_loans', <String, Object?>{
+    final int id = await db.insertPounds('ora_loans', <String, Object?>{
       'person': loan.person.trim(),
       'principal': loan.principal,
       'my_share': loan.myShare,
@@ -478,7 +479,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
     required DateTime at,
   }) async {
     final Database db = await _db();
-    final int id = await db.insert('ora_loan_events', <String, Object?>{
+    final int id = await db.insertPounds('ora_loan_events', <String, Object?>{
       'loan_id': loanId,
       'kind': kind.id,
       'amount': amount,
@@ -499,9 +500,9 @@ class SqliteObligationsRepository implements ObligationsRepository {
   Future<List<BillSplit>> loadSplits() async {
     final Database db = await _db();
     final List<Map<String, Object?>> rows =
-        await db.query('ora_splits', orderBy: 'id DESC');
+        await db.queryPounds('ora_splits', orderBy: 'id DESC');
     final List<Map<String, Object?>> shareRows =
-        await db.query('ora_split_shares', orderBy: 'id');
+        await db.queryPounds('ora_split_shares', orderBy: 'id');
     return <BillSplit>[
       for (final Map<String, Object?> row in rows)
         BillSplit(
@@ -532,7 +533,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<BillSplit> saveSplit(BillSplit split) async {
     final Database db = await _db();
-    final int id = await db.insert('ora_splits', <String, Object?>{
+    final int id = await db.insertPounds('ora_splits', <String, Object?>{
       'title': split.title.trim(),
       'total': split.total,
       'payer': split.payer.trim(),
@@ -542,7 +543,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
       'shared_with': split.sharedWith,
     });
     for (final SplitShare share in split.shares) {
-      await db.insert('ora_split_shares', <String, Object?>{
+      await db.insertPounds('ora_split_shares', <String, Object?>{
         'split_id': id,
         'person': share.person.trim(),
         'amount': share.amount,
@@ -571,7 +572,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
     required DateTime at,
   }) async {
     final Database db = await _db();
-    await db.update(
+    await db.updatePounds(
       'ora_split_shares',
       <String, Object?>{
         'paid': paid ? 1 : 0,
@@ -589,7 +590,7 @@ class SqliteObligationsRepository implements ObligationsRepository {
     required DateTime at,
   }) async {
     final Database db = await _db();
-    await db.update(
+    await db.updatePounds(
       'ora_splits',
       <String, Object?>{
         'shared_at': at.toIso8601String(),
