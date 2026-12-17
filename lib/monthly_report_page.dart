@@ -443,7 +443,9 @@ class MonthlyReportCard extends StatelessWidget {
             minHeight: 5,
             backgroundColor: secondary.withOpacity(0.15),
             valueColor:
-                AlwaysStoppedAnimation<Color>(AppColors.debit(context)),
+                // الشريط بيقول «قد إيه» مش «فلوس خارجة»: الطول هو المعلومة،
+                // فاللون محايد. الأحمر في الصف معناه اتجاه المبلغ وخلاص.
+                AlwaysStoppedAnimation<Color>(secondary.withOpacity(0.45)),
           ),
         ),
       ],

@@ -303,9 +303,14 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('سجّل معاملة'),
                           ),
+                          // «تجاهل» مش أكشن أخضر زي «سجّل معاملة»: القرار
+                          // والرفض ما يبقوش نفس اللون. الرفض محايد.
                           TextButton(
                             key: Key('review-dismiss-${message.id}'),
                             onPressed: _busy ? null : () => _dismiss(message),
+                            style: TextButton.styleFrom(
+                                foregroundColor:
+                                    AppColors.secondaryText(context)),
                             child: const Text('تجاهل'),
                           ),
                         ],
