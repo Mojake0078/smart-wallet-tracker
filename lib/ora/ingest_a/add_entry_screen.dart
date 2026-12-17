@@ -5,6 +5,7 @@
 // الطابور وبينتظر المزامنة (شوف `offline_queue.dart`).
 library;
 
+import 'package:smart_bank_tracker_egypt/date_display.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
@@ -51,6 +52,10 @@ class OraAddEntryScreen extends StatefulWidget {
 class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
   final TextEditingController _amountController = TextEditingController();
   final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _dateController = TextEditingController();
+
+  /// رسالة الخانة لما اللي اتكتب مش تاريخ مفهوم. null يعني تمام.
+  String? _dateProblem;
 
   String _type = 'debit';
   String _categoryId = 'food';
@@ -74,6 +79,7 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
     super.initState();
     final DateTime now = _now;
     _date = DateTime(now.year, now.month, now.day);
+    _dateController.text = formatDay(_date);
     _loadAccounts();
   }
 
@@ -81,6 +87,7 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
   void dispose() {
     _amountController.dispose();
     _titleController.dispose();
+    _dateController.dispose();
     super.dispose();
   }
 
@@ -264,7 +271,12 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
       lastDate: DateTime(now.year + 1, 12, 31),
     );
     if (picked == null || !mounted) return;
-    setState(() => _date = DateTime(picked.year, picked.month, picked.day));
+    setState(() {
+      _date = DateTime(picked.year, picked.month, picked.day);
+      // المنتقي بيكتب التاريخ بصيغة القراية، زي أي تاريخ بيعرضه التطبيق.
+      _dateController.text = formatDay(_date);
+      _dateProblem = null;
+    });
   }
 
   @override
@@ -368,10 +380,44 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(AppIcons.calendarDots),
                     title: const Text('التاريخ'),
-                    trailing: Text(
-                      '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
-                      textDirection: TextDirection.ltr,
-                      style: moneyStyle(const TextStyle(fontSize: 13)),
+                    subtitle: _dateProblem == null
+                        ? null
+                        : Text(
+                            _dateProblem!,
+                            style: TextStyle(
+                                fontSize: 11.5,
+                                color: Theme.of(context).colorScheme.error),
+                          ),
+                    // الخانة بتعرض «17 ديسمبر 2026» وبتاخد أرقامه برضه.
+                    // الدوس على المنتقي في الأول بيفتح التقويم، والكتابة
+                    // بتتفهم لما تبقى تاريخ كامل — من غير ما نغيّر اللي
+                    // كتبه ولا نختار بدلًا عنه.
+                    trailing: SizedBox(
+                      width: 170,
+                      child: TextField(
+                        key: const Key('ora-add-date-field'),
+                        controller: _dateController,
+                        textAlign: TextAlign.end,
+                        style: moneyStyle(const TextStyle(fontSize: 13)),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          border: InputBorder.none,
+                          hintText: 'يوم/شهر/سنة',
+                        ),
+                        onChanged: (String typed) {
+                          final TypedDay parsed = parseTypedDay(typed);
+                          setState(() {
+                            if (parsed.isOk) {
+                              _date = parsed.date!;
+                              _dateProblem = null;
+                            } else {
+                              // اللي كتبه بيفضل زي ما هو، والرسالة بتقول
+                              // ليه مش مقبول. مفيش إعادة تفسير في السر.
+                              _dateProblem = parsed.problem;
+                            }
+                          });
+                        },
+                      ),
                     ),
                     onTap: _pickDate,
                   ),
