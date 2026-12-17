@@ -353,6 +353,9 @@ for i in $(seq 1 100); do
   adb shell dumpsys notification --noredact 2>/dev/null > "$LOGS/notification-dump.txt"
   if grep -qE "NotificationRecord\(.*pkg=$PKG" "$LOGS/notification-dump.txt"; then posted=1; break; fi
 done
+adb logcat -d -v threadtime > "$LOGS/logcat-during-wait.txt" 2>&1 || true
+say "  - logcat during the wait: $(wc -l < "$LOGS/logcat-during-wait.txt") lines"
+grep -iE "ScheduledNotification|NotificationManager|flutter_local|smart_bank" "$LOGS/logcat-during-wait.txt" | head -10 | sed 's/^/    /' | tee -a "$OUT/summary.md"
 say "  - device clock: $(adb shell date | tr -d '\r')"
 adb shell dumpsys alarm 2>/dev/null > "$LOGS/alarm-full-after-wait.txt"
 say "  - alarm entries for the package before the wait: $(grep -c "$PKG" "$LOGS/alarm-full-before-wait.txt")"
@@ -370,6 +373,7 @@ if [ "$posted" = "1" ]; then
 else
   res "notification posted" "FAIL" "no NotificationRecord from pkg=$PKG within 25 minutes of the scheduled time; permission and alarm state before/after are in the summary and logs/alarm-full-after-wait.txt (logs/notification-dump.txt)"
 fi
+adb shell svc power stayon false > /dev/null 2>&1 || true
 adb shell settings put global auto_time 1 > /dev/null 2>&1 || true
 
 # --------------------------------------------------------------- phase 5: reboot
