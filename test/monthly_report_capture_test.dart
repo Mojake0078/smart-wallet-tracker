@@ -83,9 +83,13 @@ Future<void> _seed() async {
       receivedAt: day.add(const Duration(hours: 7)));
 }
 
-Future<void> _openReport(WidgetTester tester, {required bool light}) async {
-  tester.view.physicalSize = const Size(1080, 2400);
-  tester.view.devicePixelRatio = 2.625;
+Future<void> _openReport(WidgetTester tester,
+    {required bool light, double? widthDp}) async {
+  // العرض الافتراضي زي ما كان بالظبط؛ widthDp بيتستعمل للحالة الضيقة بس.
+  const double dpr = 2.625;
+  tester.view.physicalSize =
+      widthDp == null ? const Size(1080, 2400) : Size(widthDp * dpr, 2400);
+  tester.view.devicePixelRatio = dpr;
   addTearDown(tester.view.reset);
   await tester.runAsync(_seed);
   // الثيم بيتحدد من البداية (`initialDarkMode`) بدل الدوس على زرار التبديل،
@@ -139,5 +143,11 @@ void main() {
     await tester.tap(find.byKey(const Key('report-language-en')));
     await _settle(tester, frames: 6);
     await captureShot(tester, 'shots/report-04-light-en.png');
+  });
+
+  testWidgets('narrow 320 dark ar', (WidgetTester tester) async {
+    // أضيق عرض بنشتغل عليه: عربي + نسبة + مبلغ في سطر واحد.
+    await _openReport(tester, light: false, widthDp: 320);
+    await captureShot(tester, 'shots/report-05-320-dark-ar.png');
   });
 }
