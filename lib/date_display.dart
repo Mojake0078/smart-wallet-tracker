@@ -40,3 +40,10 @@ String formatDayTime(DateTime date) {
 
 /// «ديسمبر 2026»
 String formatMonth(DateTime date) => '${arabicMonthName(date.month)} ${date.year}';
+
+/// «18:20» لوحده. التاريخ والوقت بيتعرضوا في Textين منفصلين: لو اتجمعوا في
+/// سلسلة واحدة، علامة «·» المحايدة بتخلي الـbidi يرتّب اليوم في آخر السطر.
+String formatTime(DateTime date) {
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(date.hour)}:${two(date.minute)}';
+}

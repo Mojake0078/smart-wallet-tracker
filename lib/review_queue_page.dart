@@ -263,12 +263,42 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                           ),
                           // التاريخ والأرقام لازم يترتبوا LTR وإلا اليوم
                           // بيتقفز لآخر السطر بعيد عن الشهر.
-                          Text(
-                            _dateText(message.receivedAt),
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.secondaryText(context)),
+                          // التاريخ والوقت Textين منفصلين: سلسلة واحدة فيها
+                          // «·» محايدة بتخلي اليوم يتقفز لآخر السطر.
+                          message.receivedAt == null
+                              ? Text(
+                                  _dateText(null),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.secondaryText(context)),
+                                )
+                              : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              // التاريخ في سياق عربي (يوم يمين، شهر، سنة)
+                              // والوقت Text لوحده: أي حاجة محايدة بينهم
+                              // بتخلي الـbidi يلخبط الترتيب.
+                              Text(
+                                formatDay(message.receivedAt!.toLocal()),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.secondaryText(context)),
+                              ),
+                              Text(' · ',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color:
+                                          AppColors.secondaryText(context))),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  formatTime(message.receivedAt!.toLocal()),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.secondaryText(context)),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

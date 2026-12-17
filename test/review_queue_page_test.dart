@@ -60,7 +60,9 @@ void main() {
         create: (ReviewTransactionDraft draft) async => 1);
 
     expect(find.text('CIB'), findsOneWidget);
-    expect(find.text('10 ديسمبر 2026 · 18:20'), findsOneWidget);
+    // التاريخ والوقت Textين منفصلين عشان الـbidi ما يفرّقش اليوم عن الشهر.
+    expect(find.text('10 ديسمبر 2026'), findsOneWidget);
+    expect(find.text('18:20'), findsOneWidget);
     expect(find.text(body), findsOneWidget);
     expect(find.byKey(const Key('review-create-1')), findsOneWidget);
     expect(find.byKey(const Key('review-dismiss-1')), findsOneWidget);
