@@ -13,6 +13,7 @@ import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'db_isolation.dart';
 import 'shot_helper.dart';
+import 'package:smart_bank_tracker_egypt/money_format.dart';
 
 const List<String> _mockedChannels = <String>[
   'x-slayer/notifications_channel',
@@ -125,7 +126,14 @@ Future<void> _pick(WidgetTester tester, AnalyticsRange range) async {
   }
 }
 
-String _money(String sign, String number) => '$sign$number ج.م';
+// بتبني نفس اللي الشاشة بترسمه من نفس الفورماتر، مش نص بإيد: العشريات
+// وعلامة السالب (U+2212) بيتغيّروا في مكان واحد.
+String _money(String sign, String number) {
+  final double value = double.parse(number.replaceAll(',', ''));
+  if (sign == '+') return formatMoney(value, showPlus: true);
+  if (sign == '-') return formatMoney(-value);
+  return formatMoney(value);
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -176,7 +184,7 @@ void main() {
     // اليوم: 5000 دخل − 1000 مصروف + 200 استرداد.
     expect(find.text(_money('+', '4,200')), findsOneWidget);
     // أمس فاضي: صفر من غير إشارة، ومكتوب جنبه إن مفيش حركات.
-    expect(find.text('0 ج.م'), findsWidgets);
+    expect(find.text('0.00 ج.م'), findsWidgets);
     // فترتين فاضيتين في القايمة: أمس، والأسبوع اللي فات (5–11 ديسمبر).
     expect(find.textContaining('مفيش حركات'), findsNWidgets(2));
     // الشهر الماضي: 900 مصروف بس.
@@ -213,7 +221,7 @@ void main() {
     expect(find.text('—'), findsNothing);
     // تلات خانات في الهيدر (دخل، مصروف، الصافي) كلها صفر، وسطر الاسترداد
     // متخبّي لأن الاسترداد صفر.
-    expect(find.text('0 ج.م'), findsAtLeastNWidgets(3));
+    expect(find.text('0.00 ج.م'), findsAtLeastNWidgets(3));
 
     // الشهر الماضي: مصروف من غير دخل، فالصافي سالب.
     await _pick(tester, AnalyticsRange.lastMonth);
@@ -284,8 +292,8 @@ void main() {
     }
     // ignore: avoid_print
     print('AP breakdown: ${tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).where((String? d) => d != null && d.contains('ج.م')).toList()}');
-    expect(find.text('1,241 ج.م'), findsOneWidget);
-    expect(find.text('64 ج.م'), findsOneWidget);
+    expect(find.text('1,241.00 ج.م'), findsOneWidget);
+    expect(find.text('64.00 ج.م'), findsOneWidget);
     // والجمع: 3,000 − 1,305 + 200 = 1,895، و1,241 + 64 = 1,305.
     expect(3000 - 1305 + 200, 1895);
     expect(1241 + 64, 1305);

@@ -347,7 +347,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
       valueColor = muted;
       deltaColor = muted;
     }
-    final sign = diff > 0 ? '+' : (diff < 0 ? '-' : '');
+    final sign = diff > 0 ? '+' : (diff < 0 ? kMinusSign : '');
     final deltaText = diff == 0
         ? 'زي $previousLabel'
         : '$sign${formatMoney(diff.abs(), withCurrency: false)}';

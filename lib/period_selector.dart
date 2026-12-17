@@ -158,7 +158,7 @@ class PeriodSelector extends StatelessWidget {
   /// مش عايزين نوهّمه بيه.
   static String _amountText(PeriodTotals totals) {
     if (totals.net == 0) return formatMoney(0);
-    final String sign = totals.net < 0 ? '-' : '+';
+    final String sign = totals.net < 0 ? kMinusSign : '+';
     return '$sign${formatMoney(totals.net.abs())}';
   }
 }

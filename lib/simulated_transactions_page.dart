@@ -270,7 +270,7 @@ class SimulatedTransactionsPage extends StatelessWidget {
                       ),
                     ),
                     MoneyText(
-                      '${row.type == 'credit' ? '+' : '-'}${formatMoney(row.amount, withCurrency: false)}',
+                      '${row.type == 'credit' ? '+' : kMinusSign}${formatMoney(row.amount, withCurrency: false)}',
                       textDirection: TextDirection.ltr,
                       style: const TextStyle(fontSize: 13),
                     ),

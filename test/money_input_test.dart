@@ -31,6 +31,6 @@ void main() {
   });
 
   test('سالب مقبول ومش بيتقص', () {
-    expect(parseMoneyInput('-250.75'), -250.75);
+    expect(parseMoneyInput('−250.75'), -250.75);
   });
 }

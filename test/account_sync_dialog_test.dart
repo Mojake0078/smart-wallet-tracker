@@ -65,8 +65,8 @@ void main() {
     expect(
         find.widgetWithText(FilledButton, 'اربط وعدّل الرصيد'), findsOneWidget);
     expect(find.text('900.00'), findsOneWidget);
-    expect(find.text('-150.00'), findsOneWidget);
-    expect(find.text('-250.00'), findsOneWidget);
+    expect(find.text('−150.00'), findsOneWidget);
+    expect(find.text('−250.00'), findsOneWidget);
     expect(find.textContaining('750.00'), findsOneWidget);
     expect(find.textContaining('ممكن تتحسب مرتين'), findsOneWidget);
     if (Platform.environment['ACCOUNT_SYNC_CAPTURE'] == '1') {

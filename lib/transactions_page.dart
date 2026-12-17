@@ -765,7 +765,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             ),
             const SizedBox(width: 8),
             MoneyText(
-              '${isTransfer ? '' : (isCredit ? '+' : '-')}'
+              '${isTransfer ? '' : (isCredit ? '+' : kMinusSign)}'
               '${formatMoney(row['amount'] as num, withCurrency: false)}',
               textDirection: TextDirection.ltr,
               style: TextStyle(

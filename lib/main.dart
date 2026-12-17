@@ -7438,7 +7438,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: MoneyText('إضافة: +${formatMoney(income)}',
+                              child: MoneyText('إضافة: ${income == 0 ? formatMoney(0) : '+${formatMoney(income)}'}',
                                   style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -7463,7 +7463,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: MoneyText('خصم: -${formatMoney(expense)}',
+                              child: MoneyText('خصم: ${expense == 0 ? formatMoney(0) : '$kMinusSign${formatMoney(expense)}'}',
                                   style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -7641,7 +7641,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ),
                   MoneyText(
-                    '${isTransfer ? '' : (isCredit ? '+' : '-')}${formatMoney(tx['amount'] as num, withCurrency: false)}',
+                    '${isTransfer ? '' : (isCredit ? '+' : kMinusSign)}${formatMoney(tx['amount'] as num, withCurrency: false)}',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -8193,14 +8193,14 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               cell('دخل', signed(shown.income, '+'),
                   shown.income == 0 ? muted : AppColors.credit(context)),
-              cell('مصروف', signed(shown.expense, '-'),
+              cell('مصروف', signed(shown.expense, kMinusSign),
                   shown.expense == 0 ? muted : AppColors.debit(context)),
               if (shown.refund > 0)
                 cell('استرداد', signed(shown.refund, '+'),
                     AppColors.credit(context)),
               cell(
                   'الصافي',
-                  signed(net, net < 0 ? '-' : '+'),
+                  signed(net, net < 0 ? kMinusSign : '+'),
                   net == 0
                       ? muted
                       : (net < 0

@@ -152,7 +152,7 @@ class TransactionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  MoneyText('${transfer ? '' : (income ? '+' : '-')}${data.amountText}',
+                  MoneyText('${transfer ? '' : (income ? '+' : kMinusSign)}${data.amountText}',
                       textDirection: TextDirection.ltr,
                       style: TextStyle(
                           color: accent, fontSize: _u(7.2), fontWeight: FontWeight.w800)),
