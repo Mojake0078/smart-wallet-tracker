@@ -137,7 +137,9 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 48,
-                  child: FilledButton.icon(
+                  // المشاركة إجراء ثانوي: الرقم الصافي هو اللي لازم ياخد
+                  // العين، فالزرار مش أخضر مصمت زي الإجراء الأساسي.
+                  child: OutlinedButton.icon(
                     key: const Key('report-share-image'),
                     onPressed: _sharing ? null : _shareImage,
                     icon: const Icon(AppIcons.cloudArrowUp, size: 18),
@@ -149,7 +151,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 44,
-                  child: OutlinedButton.icon(
+                  child: TextButton.icon(
                     key: const Key('report-share-text'),
                     onPressed: _shareText,
                     icon: const Icon(AppIcons.chatCircleText, size: 18),
