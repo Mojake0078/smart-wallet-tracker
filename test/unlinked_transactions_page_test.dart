@@ -102,7 +102,7 @@ void main() {
         findsOneWidget);
     await tester.tap(entry);
     await tester.pumpAndSettle();
-    expect(find.textContaining('12/12/2026'), findsOneWidget);
+    expect(find.textContaining('12 ديسمبر 2026'), findsOneWidget);
     expect(find.textContaining('CIB'), findsOneWidget);
     expect(find.textContaining('غير معروف'), findsOneWidget);
     expect(find.textContaining('−100.00'), findsOneWidget);

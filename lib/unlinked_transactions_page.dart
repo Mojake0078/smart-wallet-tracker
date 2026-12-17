@@ -1,3 +1,4 @@
+import 'date_display.dart';
 import 'package:flutter/material.dart';
 
 import 'bank_directory.dart';
@@ -66,8 +67,7 @@ class _UnlinkedTransactionsPageState extends State<UnlinkedTransactionsPage> {
     final date = DateTime.tryParse('${row['received_at'] ?? row['created_at']}')
         ?.toLocal();
     if (date == null) return 'تاريخ غير متاح';
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(date.day)}/${two(date.month)}/${date.year}';
+    return formatDay(date);
   }
 
   Future<void> _pick(

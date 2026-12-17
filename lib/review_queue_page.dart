@@ -4,6 +4,7 @@
 // منها ليها طريقين: تتسجل معاملة بإيد المستخدم، أو تتشال بسبب. الرسالة
 // المعروضة هنا هي نص الرسالة زي ما وصل — الشاشة ما بتعدّلش حاجة فيه،
 // والمعاملة اللي بتتعمل بتاخده زي ما هو في عمود raw_sms.
+import 'date_display.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -81,10 +82,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
 
   String _dateText(DateTime? at) {
     if (at == null) return 'وقت غير معروف';
-    final DateTime local = at.toLocal();
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(local.day)}/${two(local.month)}/${local.year} · '
-        '${two(local.hour)}:${two(local.minute)}';
+    return formatDayTime(at.toLocal());
   }
 
   String _accountLabel(Map<String, dynamic> account) {
@@ -263,6 +261,8 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                                   fontSize: 14, fontWeight: FontWeight.bold),
                             ),
                           ),
+                          // التاريخ والأرقام لازم يترتبوا LTR وإلا اليوم
+                          // بيتقفز لآخر السطر بعيد عن الشهر.
                           Text(
                             _dateText(message.receivedAt),
                             textDirection: TextDirection.ltr,
