@@ -21,6 +21,12 @@ class AppColors {
   static Color debit(BuildContext context) =>
       _isDark(context) ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
 
+  /// أخضر الهوية كـ*نص أو أيقونة*. الأخضر الفاتح (#10B981) على الفاتح
+  /// تباينه 2.54:1، فمش صالح للنص ولا للأيقونة (الحد 3:1 لغير النص).
+  /// في الفاتح بنستخدم درجة أغمق (5.48:1)، وفي الغامق الفاتح (8.67:1).
+  static Color brand(BuildContext context) =>
+      _isDark(context) ? const Color(0xFF34D399) : const Color(0xFF047857);
+
   /// خلفية العنصر المختار. في الثيمين التانيين تينت من primary؛ في الكحلي
   /// سطح أعلى درجة، لأن تينت الأصفر على الكحلي بيطلع زيتوني مش أصفر.
   static Color selectedFill(BuildContext context) => kNavySkin.value
