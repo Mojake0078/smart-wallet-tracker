@@ -1,6 +1,5 @@
 // النسخة بتتحفظ **بره** مساحة التطبيق: مكان يبان للمستخدم وبيفضل بعد إلغاء
 // التثبيت. الاختبار بيتحقق من الملف اللي بيوصل للتخزين الخارجي ومن التسجيل.
-import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -18,7 +17,7 @@ class _FakeMeta implements BackupMetaStore {
 }
 
 class _FakeStorage implements BackupStorage {
-  _FakeStorage({this.path = 'Download/SmartWallet/smart-wallet-auto-2026-12-05.json'});
+  _FakeStorage({this.path = 'Download/SmartWallet/smart-wallet-auto-2026-12-05.zip'});
 
   final String? path;
   String? fileName;
@@ -37,17 +36,17 @@ void main() {
     final _FakeMeta meta = _FakeMeta();
     final AutoBackupStore store = AutoBackupStore(meta);
     final _FakeStorage storage = _FakeStorage();
-    const String json = '{"app":"SmartBankTrackerEgypt","accounts":[]}';
+    final bytes = Uint8List.fromList([0x50, 0x4b, 0x03, 0x04]);
 
     final String? path = await AutoBackupRunner(
       store: store,
       storage: storage,
-      exportJson: () async => json,
+      exportArchive: () async => bytes,
       now: () => DateTime(2026, 12, 5, 3, 4),
     ).run();
 
-    expect(storage.fileName, 'smart-wallet-auto-2026-12-05.json');
-    expect(utf8.decode(storage.bytes!), json);
+    expect(storage.fileName, 'smart-wallet-auto-2026-12-05.zip');
+    expect(storage.bytes, bytes);
     expect(path, storage.path);
     expect(path, startsWith('Download/SmartWallet/'));
 
@@ -65,7 +64,7 @@ void main() {
     final String? path = await AutoBackupRunner(
       store: store,
       storage: storage,
-      exportJson: () async => '{}',
+      exportArchive: () async => Uint8List(4),
       now: () => DateTime(2026, 12, 5, 3),
     ).run();
 
@@ -76,7 +75,7 @@ void main() {
   });
 
   test('مسار العرض بيبان للمستخدم', () {
-    expect(backupDisplayPath('smart-wallet-auto-2026-12-05.json'),
-        'Download/SmartWallet/smart-wallet-auto-2026-12-05.json');
+    expect(backupDisplayPath('smart-wallet-auto-2026-12-05.zip'),
+        'Download/SmartWallet/smart-wallet-auto-2026-12-05.zip');
   });
 }

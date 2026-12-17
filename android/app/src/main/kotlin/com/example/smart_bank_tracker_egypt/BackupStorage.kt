@@ -39,6 +39,9 @@ object BackupStorage {
             writeToPublicDownloads(fileName, bytes)
         }
 
+    fun mimeTypeFor(fileName: String): String =
+        if (fileName.endsWith(".zip", ignoreCase = true)) "application/zip" else "application/json"
+
     private fun writeViaMediaStore(
         context: Context,
         fileName: String,
@@ -47,7 +50,7 @@ object BackupStorage {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, fileName)
-            put(MediaStore.Downloads.MIME_TYPE, "application/json")
+            put(MediaStore.Downloads.MIME_TYPE, mimeTypeFor(fileName))
             put(MediaStore.Downloads.RELATIVE_PATH, relativeFolder())
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
