@@ -9,7 +9,6 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'app_theme.dart';
-import 'piastres.dart';
 
 /// بترجّع المبلغ منسّق: `44209` → `44,209.00`، و`2000000` → `2,000,000.00`.
 ///
@@ -22,36 +21,10 @@ String formatMoney(
   bool decimals = true,
   bool showPlus = false,
 }) {
-  // Keep whole-pound formatting single-round for forecasts which can carry
-  // fractions of a piastre (e.g. 25.495 is still 25 when displaying no cents).
-  if (!decimals) {
-    final String whole = value.toDouble().abs().toStringAsFixed(0);
-    return _formatMoneyParts(whole, '', value < 0, withCurrency, showPlus);
-  }
-  return formatPiastres(
-    piastresFromPounds(value),
-    withCurrency: withCurrency,
-    decimals: decimals,
-    showPlus: showPlus,
-  );
-}
-
-/// Formats the stored integer directly, without converting to a double.
-String formatPiastres(
-  int value, {
-  bool withCurrency = true,
-  bool decimals = true,
-  bool showPlus = false,
-}) {
-  final int absolute = value.abs();
-  final String whole = '${absolute ~/ 100 + (!decimals && absolute % 100 >= 50 ? 1 : 0)}';
-  final String cents = (absolute % 100).toString().padLeft(2, '0');
-  return _formatMoneyParts(whole, decimals ? '.$cents' : '',
-      value < 0, withCurrency, showPlus);
-}
-
-String _formatMoneyParts(String whole, String fraction, bool negative,
-    bool withCurrency, bool showPlus) {
+  final double v = value.toDouble();
+  final String fixed = v.abs().toStringAsFixed(decimals ? 2 : 0);
+  final List<String> parts = fixed.split('.');
+  final String whole = parts[0];
   final StringBuffer grouped = StringBuffer();
   for (int i = 0; i < whole.length; i++) {
     if (i > 0 && (whole.length - i) % 3 == 0) {
@@ -59,8 +32,9 @@ String _formatMoneyParts(String whole, String fraction, bool negative,
     }
     grouped.write(whole[i]);
   }
-  final String sign = negative ? '-' : (showPlus ? '+' : '');
-  final String number = '$grouped$fraction';
+  final String sign = v < 0 ? '-' : (showPlus ? '+' : '');
+  final String number =
+      parts.length > 1 ? '$grouped.${parts[1]}' : grouped.toString();
   return withCurrency ? '$sign$number ج.م' : '$sign$number';
 }
 

@@ -3,7 +3,6 @@
 // أهم اختبار هنا هو اللي على الشيل: الكلمة لما تتشال، الرسايل اللي كانت
 // اتقبلت بيها بتفضل حركات بمبالغها، وبتظهر في قايمة اللي اتشال بكلمته —
 // يعني ما بتختفيش من المجاميع ولا من القوايم.
-import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/keywords.dart';
 import 'package:smart_bank_tracker_egypt/keywords_store.dart';
@@ -82,7 +81,7 @@ void main() {
 
     final raw = await db.database;
     final now = DateTime(2026, 12, 14, 10).toIso8601String();
-    await raw.insertPounds('transactions', <String, Object?>{
+    await raw.insert('transactions', <String, Object?>{
       'account_id': 1,
       'title': 'كشف',
       'type': 'debit',
@@ -103,7 +102,7 @@ void main() {
     // الحركة فضلت بمبلغها.
     final rows = await raw.query('transactions');
     expect(rows.length, 1);
-    expect(rows.first['amount'], 12000);
+    expect((rows.first['amount'] as num).toDouble(), 120.0);
 
     // وبقت ظاهرة في «رسايل اتشالت من الكلمات».
     final orphaned = await store.messagesWithoutTheirWord();
