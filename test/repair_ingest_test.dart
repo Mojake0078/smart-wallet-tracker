@@ -102,7 +102,7 @@ void main() {
 
   Future<InboxDrainResult> drain(
     _NativeQueue queue, {
-    Future<void> Function(List<InboxSms>)? quarantine,
+    Future<int> Function(List<InboxSms>)? quarantine,
     int maxBatches = 100,
   }) =>
       drainInbox(
@@ -373,10 +373,10 @@ void main() {
       // الفتحة اللي بعدها: الرسالة المش مقروءة بتروح المراجعة، الدفعة بتتفك،
       // والرسالة اللي وصلت بعدها بتتستورد في نفس الفتحة.
       final InboxDrainResult result =
-          await drain(queue, quarantine: db.recordRejectedMessages);
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
 
       expect(result.rejected, hasLength(1));
-      expect(result.quarantined, isTrue);
+      expect(result.quarantined, 1);
       expect(result.error, isNull);
       expect(result.batches, 2);
       expect(queue.pending, isNull);
@@ -403,7 +403,7 @@ void main() {
       // بتقعد في الوارد ومحدش بياخدها.
       final InboxDrainResult result = await drain(queue);
       expect(result.hasRejected, isTrue);
-      expect(result.quarantined, isFalse);
+      expect(result.quarantined, 0);
       expect(result.batches, 1);
       expect(queue.pending, isNotNull);
       expect(queue.source.isNotEmpty, isTrue,
@@ -434,10 +434,101 @@ void main() {
       await account();
       final _NativeQueue queue = _NativeQueue('not json at all\n');
       final InboxDrainResult result =
-          await drain(queue, quarantine: db.recordRejectedMessages);
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
       expect(result.error, isA<FormatException>());
       expect(queue.ackCalls, 0);
       expect(queue.pending, isNotNull);
+    });
+  });
+
+  group('quarantine: what was kept is what decides', () {
+    // رسالة فيها مبلغ حقيقي وكلمة بتمنع الاستيراد («رمز التحقق»): المحلّل
+    // بيرفضها، وهي بالظبط اللي مينفعش تضيع.
+    const String otpWithAmount =
+        'رمز التحقق 123456 لخصم مبلغ 100.00 جم من بطاقتك ***4512 لدى CARREFOUR';
+
+    test('a message with a blocking keyword is kept and marked ignored',
+        () async {
+      await account();
+      final _NativeQueue queue = _NativeQueue(
+          '${_record(_nbe, _debit('4512', 'CARREFOUR', '100.00'))}\n'
+          '${_record(_nbe, otpWithAmount)}\n');
+
+      final InboxDrainResult result =
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
+
+      expect(result.rejected, hasLength(1));
+      expect(result.quarantined, 1);
+      expect(queue.pending, isNull, reason: 'the queue keeps moving');
+      expect(await db.getTransactions(), hasLength(1));
+
+      final Database raw = await db.database;
+      final List<Map<String, Object?>> rows = await raw.query('sms_review_queue');
+      expect(rows, hasLength(1));
+      expect(rows.single['body'], otpWithAmount);
+      expect(rows.single['status'], 'ignored',
+          reason: 'a copy exists without cluttering the review queue');
+      expect(await db.pendingReviewCount(), 0);
+    });
+
+    test('a handler that stores nothing does not release the batch', () async {
+      await account();
+      final _NativeQueue queue = _NativeQueue(
+          '${_record(_nbe, _debit('4512', 'CARREFOUR', '100.00'))}\n'
+          '${_record(_nbe, otpWithAmount)}\n');
+
+      final InboxDrainResult result =
+          await drain(queue, quarantine: (List<InboxSms> rejected) async => 0);
+
+      expect(result.error, isA<InboxQuarantineIncomplete>());
+      expect(result.quarantined, 0);
+      expect(queue.ackCalls, 0, reason: 'nothing was kept, so nothing is deleted');
+      expect(queue.pending, isNotNull);
+      final Database raw = await db.database;
+      expect(await raw.query('sms_review_queue'), isEmpty);
+    });
+
+    test('a partial handler does not release the batch either', () async {
+      await account();
+      final _NativeQueue queue = _NativeQueue(
+          '${_record(_nbe, otpWithAmount)}\n${_record(_nbe, otpWithAmount, at: DateTime(2026, 12, 14, 20, 1))}\n');
+
+      final InboxDrainResult result = await drain(
+          queue, quarantine: (List<InboxSms> rejected) async => rejected.length - 1);
+
+      expect(result.error, isA<InboxQuarantineIncomplete>());
+      expect(result.quarantined, 1);
+      expect(queue.ackCalls, 0);
+      expect(queue.pending, isNotNull);
+    });
+
+    test('a crash between quarantine and ack leaves one row per message',
+        () async {
+      await account();
+      final _NativeQueue queue = _NativeQueue(
+          '${_record(_nbe, _debit('4512', 'CARREFOUR', '100.00'))}\n'
+          '${_record(_nbe, otpWithAmount)}\n')
+        ..ackFails = true;
+
+      final InboxDrainResult first =
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
+      expect(first.quarantined, 1);
+      expect(first.stoppedOnAckFailure, isTrue);
+      expect(queue.pending, isNotNull, reason: 'the batch was not released');
+      final Database raw = await db.database;
+      expect(await raw.query('sms_review_queue'), hasLength(1));
+
+      // إعادة تشغيل: الصف موجود بالفعل، فالعدّاد كامل والدفعة بتتفك، ومفيش
+      // صف تاني بيتكتب لنفس الرسالة.
+      queue.ackFails = false;
+      final InboxDrainResult second =
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
+      expect(second.quarantined, 1,
+          reason: 'a row already there still counts as kept');
+      expect(second.stoppedOnAckFailure, isFalse);
+      expect(queue.pending, isNull);
+      expect(await raw.query('sms_review_queue'), hasLength(1));
+      expect(await db.getTransactions(), hasLength(1));
     });
   });
 
