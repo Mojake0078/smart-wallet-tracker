@@ -38,6 +38,18 @@ class AppIcons {
       IconData(0xe4a2, fontFamily: kIconFontFamily);
   static const IconData caretLeft =
       IconData(0xe138, fontFamily: kIconFontFamily);
+  // أيقونات شاشة «كل العمليات»: البحث والفلتر والترتيب والمسح. نفس العيلة
+  // اللي باقي التطبيق بيرسم بيها، عشان الشاشة ما تبانش مجمّعة من عيلتين.
+  static const IconData magnifyingGlass =
+      IconData(0xe30c, fontFamily: kIconFontFamily);
+  static const IconData funnel =
+      IconData(0xe266, fontFamily: kIconFontFamily);
+  static const IconData arrowsDownUp =
+      IconData(0xe098, fontFamily: kIconFontFamily);
+  static const IconData caretDown =
+      IconData(0xe136, fontFamily: kIconFontFamily);
+  static const IconData x =
+      IconData(0xe4f6, fontFamily: kIconFontFamily);
   static const IconData cloudArrowUp =
       IconData(0xe1ae, fontFamily: kIconFontFamily);
   static const IconData envelopeSimple =
