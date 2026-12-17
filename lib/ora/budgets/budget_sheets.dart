@@ -421,7 +421,6 @@ Future<SavingsGoal?> showGoalSheet(
                 double.tryParse(target.text.replaceAll(',', '')) ?? 0;
             final double monthlyValue =
                 double.tryParse(monthly.text.replaceAll(',', '')) ?? 0;
-            final int monthsValue = int.tryParse(months.text) ?? 0;
             final DateTime? eta = (monthlyValue > 0 && targetValue > 0)
                 ? DateTime(
                     now.year,
