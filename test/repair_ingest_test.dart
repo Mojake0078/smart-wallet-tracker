@@ -162,8 +162,9 @@ void main() {
           await db.possibleDuplicateReviewMessages();
       expect(possible, hasLength(1));
       expect(possible.single.status, ReviewStatus.possibleDuplicate);
-      expect(await db.pendingReviewCount(), 0,
-          reason: 'it is not ordinary work waiting in the queue');
+      // البادچ بيعدّها: الصف اللي لازم يدوّر عليه هو صف مش هيلاقيه. الشاشة
+      // هي اللي بتفرّق بين «محتاجة مراجعة» و«ممكن تكون مكررة».
+      expect(await db.pendingReviewCount(), 1);
     });
 
     test('the same body two minutes later is a second purchase', () async {
@@ -263,7 +264,8 @@ void main() {
       expect(await db.getTransactions(), hasLength(2));
       expect(await balanceOf(id), 920.0, reason: 'exactly one more 40');
       expect(await db.possibleDuplicateReviewMessages(), isEmpty);
-      expect(await db.pendingReviewCount(), 0);
+      expect(await db.pendingReviewCount(), 0,
+          reason: 'confirmed: it is a transaction now, not review work');
     });
 
     test('rejecting it leaves the total and the balance untouched', () async {
@@ -279,6 +281,7 @@ void main() {
           await (await db.database).query('sms_review_queue');
       expect(all.single['status'], 'dismissed',
           reason: 'archived, never deleted');
+      expect(await db.pendingReviewCount(), 0);
     });
 
     test('a second decision on the same row is refused', () async {
