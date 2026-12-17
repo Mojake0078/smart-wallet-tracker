@@ -4,6 +4,7 @@
 // الساعة بتتثبّت على ١٧ ديسمبر ٢٠٢٦ قبل أي لقطة: الرقم بيتحسب من تاريخ
 // النهاردة، فلقطة مبنية على تاريخ التشغيل بتبقى غلط بكرة والفشل بيبان كأن
 // الشاشة اتغيرت وهي ما اتغيرتش.
+import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -111,8 +112,8 @@ Future<void> _seed(app.DatabaseService db) async {
   );
 
   // اشتراك مثبّت بيتخصم يوم ٢٠ كمان.
-  final dynamic raw = await db.database;
-  await raw.insert('subscriptions', <String, Object?>{
+  final raw = await db.database;
+  await raw.insertPounds('subscriptions', <String, Object?>{
     'label': 'NETFLIX',
     'amount': 250.0,
     'next_due_at': null,

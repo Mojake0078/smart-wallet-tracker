@@ -9,6 +9,7 @@
 // المصروف نفسه هو نفسه اللي في التحليلات: `spendingByCategory` من
 // lib/spending.dart، فمفيش رقمين لنفس الحاجة في شاشتين.
 import 'categories.dart';
+import 'piastres.dart';
 import 'spending.dart';
 
 /// ميزانية تصنيف واحد في الشهر.
@@ -34,8 +35,9 @@ class BudgetStatus {
   final double limit;
   final double spent;
 
-  double get remaining => limit - spent;
-  bool get over => spent > limit;
+  int get remainingPiastres => piastresFromPounds(limit) - piastresFromPounds(spent);
+  double get remaining => poundsFromPiastres(remainingPiastres);
+  bool get over => remainingPiastres < 0;
 
   /// نسبة الاستهلاك للسطر الملون. بتتحدد عند 1 عشان الشريط ما يطلعش بره.
   double get ratio => limit <= 0 ? 0 : (spent / limit).clamp(0.0, 1.0);
@@ -60,7 +62,7 @@ BudgetSpending budgetSpending(
   final List<Map<String, dynamic>> spending =
       spendingTransactions(transactions, now: now);
   int uncategorized = 0;
-  final Map<String, double> byCategory = <String, double>{};
+  final Map<String, int> byCategory = <String, int>{};
   for (final Map<String, dynamic> tx in spending) {
     final String stored = (tx['category'] ?? '').toString().trim();
     if (stored.isEmpty) {
@@ -68,9 +70,12 @@ BudgetSpending budgetSpending(
       continue;
     }
     final String id = categoryFor(stored).id;
-    byCategory[id] = (byCategory[id] ?? 0) + (tx['amount'] as num).toDouble();
+    byCategory[id] = (byCategory[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
   }
-  return BudgetSpending(byCategory: byCategory, uncategorizedCount: uncategorized);
+  return BudgetSpending(
+    byCategory: byCategory.map((id, amount) => MapEntry(id, poundsFromPiastres(amount))),
+    uncategorizedCount: uncategorized,
+  );
 }
 
 /// حالة كل ميزانية، مرتبة بالأخطر الأول (اللي عدّى حدّه، وبعده الأقرب للحد).
