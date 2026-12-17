@@ -105,8 +105,15 @@ jobs:
           set -euxo pipefail
           flutter test --reporter expanded
 
+      # الـJVM بتاع الاختبارات بس هو اللي بيتغيّر: Robolectric من 4.16
+      # بيطلب JDK 21 لما الاختبارات بتستهدف SDK 36 (والتطبيق بيستهدفه).
+      # باقي الخطوات — flutter test وبناء الـAPK — بتفضل على JDK 17 زي ما هي،
+      # والـbytecode بتاع التطبيق ما بيتغيّرش (sourceCompatibility /
+      # targetCompatibility / jvmTarget كلهم 17).
       - name: Android SMS inbox unit tests
         working-directory: android
+        env:
+          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
         run: ./gradlew testDebugUnitTest --no-daemon
 
       - name: Build release APK
