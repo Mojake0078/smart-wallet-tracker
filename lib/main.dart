@@ -1525,10 +1525,17 @@ class DatabaseService
   }
 
   /// عدد الرسايل اللي محتاجة مراجعة — اللي بيظهر على صف الإعدادات.
+  /// عدد اللي مستني قراره: الرسايل اللي المحلّل ما قدرش يقراها **وشبه
+  /// المكررة**.
+  ///
+  /// شبه المكررة داخلة في العدد عن قصد: الصف اللي لازم المستخدم يدوّر عليه
+  /// هو صف مش هيلاقيه، وقراره (١٧ ديسمبر) كان إن الرسالة التانية ما تختفيش.
+  /// البادچ هو الباب، والشاشة هي اللي بتفرّق بين القسمين.
   Future<int> pendingReviewCount() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        "SELECT COUNT(*) AS c FROM sms_review_queue WHERE status = 'pending'");
+        "SELECT COUNT(*) AS c FROM sms_review_queue "
+        "WHERE status IN ('pending', 'possible_duplicate')");
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -4941,7 +4948,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool isInitialLoading = true;
   String? loadErrorMessage;
 
-  /// عدد الرسايل اللي محتاجة مراجعة — بيتعرض على صفها في الإعدادات.
+  /// عدد الرسايل اللي مستنية قراره — بيتعرض على صفها في الإعدادات،
+  /// وفيه شبه المكررة كمان.
   int reviewCount = 0;
 
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها.
