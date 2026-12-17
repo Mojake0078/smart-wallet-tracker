@@ -16,7 +16,7 @@ void main() {
 
   Future<int> seedReviewMessage(DatabaseService db, String body,
       {String reference = '1'}) async {
-    final int added = await db.recordRejectedMessages(<InboxSms>[
+    final int added = await db.quarantineRejectedMessages(<InboxSms>[
       InboxSms(
         sender: 'CIB',
         body: '$body المرجع $reference',

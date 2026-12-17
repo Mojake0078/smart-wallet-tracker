@@ -1353,49 +1353,11 @@ class DatabaseService
     ''');
   }
 
-  /// بيسجّل الرسايل اللي المحلّل رفضها في قايمة المراجعة، وبيرجّع عدد
-  /// الجديد منها. الرسالة اللي ليها صف (حتى لو اتشالت) ما بتتكتبش تاني،
-  /// فالمرفوضة ما ترجعش بعد ما المستخدم يشيلها.
-  Future<int> recordRejectedMessages(List<InboxSms> messages) async {
-    if (messages.isEmpty) return 0;
-    final db = await database;
-    return db.transaction<int>((Transaction txn) async {
-      // الرسالة اللي قايمة الكلمات بتقول إنها مش فلوس ما بتوصلش لقايمة
-      // المراجعة أصلاً: مش معقولة يقعد يشيل ٤٦ كود تحقق بإيده من ٥٠ صف.
-      // اللي بيتسجل في المراجعة هو الرسالة اللي المحلّل ما قدرش يقراها ولسه
-      // ممكن تكون فلوس.
-      final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
-      var added = 0;
-      for (final InboxSms message in messages) {
-        final KeywordVerdict verdict =
-            decideByKeywords(message.body, keywords, hasAmount: true);
-        if (verdict.entry != null && !verdict.isMovement) continue;
-        final List<Map<String, Object?>> existing = await txn.query(
-          'sms_review_queue',
-          columns: <String>['id'],
-          where: 'message_key = ?',
-          whereArgs: <Object?>[message.id],
-          limit: 1,
-        );
-        if (existing.isNotEmpty) continue;
-        await txn.insert('sms_review_queue', <String, Object?>{
-          'message_key': message.id,
-          'sender': message.sender,
-          'body': message.body,
-          'received_at': message.receivedAt,
-          'created_at': DateTime.now().toIso8601String(),
-          'status': 'pending',
-        });
-        added++;
-      }
-      return added;
-    });
-  }
 
   /// بتحفظ الرسايل اللي المحلّل رفضها، وبترجّع عدد الرسايل اللي بقى ليها صف
   /// في القاعدة (اللي اتكتب دلوقتي + اللي كان ليها صف من فتحة سابقة).
   ///
-  /// الفرق عن [recordRejectedMessages] مقصود:
+  /// الفرق عن المسار القديم اللي كان بيسيب رسايل الكلمات مقصود:
   /// - الرسالة اللي قايمة الكلمات شايفاها «مش فلوس» بتتسجل هنا كمان، بحالة
   ///   `ignored`: مابنعرضهاش في قايمة المراجعة (مش معقولة يشيل ٤٦ كود تحقق
   ///   بإيده)، بس نسخة منها بتفضل موجودة. الرسالة اللي مش مقروءة ولسه ممكن
@@ -1464,6 +1426,23 @@ class DatabaseService
   /// كلمات المستخدم: القراءة والإضافة والشيل وعدد الرسايل اللي الكلمة
   /// قبلتها. القاعدة بتحمل كلماته هو بس، والجاهزة بتيجي من `keywords.dart`.
   Future<KeywordsStore> keywordsStore() async => KeywordsStore(await database);
+
+  /// الرسايل اللي اتحفظت كنسخة ومش محتاجة شغل (حالة `ignored`)، الأحدث الأول.
+  ///
+  /// مش في قايمة المراجعة عن قصد: دي رسالة كلمة من كلمات «مش فلوس» بتمنعها،
+  /// ووجودها هنا معناه إن ليها نسخة تفضل في التطبيق حتى بعد ما الملف المنتظر
+  /// بيتفك. بتتعرض مطوية في شاشة المراجعة عشان تبقى موجودة ومش مزحومة.
+  Future<List<ReviewMessage>> ignoredReviewMessages() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'sms_review_queue',
+      where: "status = 'ignored'",
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
+    return <ReviewMessage>[
+      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)
+    ];
+  }
 
   /// عدد الرسايل اللي محتاجة مراجعة — اللي بيظهر على صف الإعدادات.
   Future<int> pendingReviewCount() async {
@@ -2146,7 +2125,7 @@ class DatabaseService
   /// الرسالة الغامضة مابتتربطش لوحدها: الحركة بتتسجل من غير حساب
   /// (account_id فاضي) وبتظهر في «معاملات من غير حساب» لحد ما المستخدم يحدد
   /// الحساب. قايمة المراجعة مش مكانها — دي للرسايل اللي المحلّل رفضها بس
-  /// (`recordRejectedMessages`).
+  /// (`quarantineRejectedMessages`).
   static Map<String, Object?>? _resolveSmsAccount(
     String sender,
     ParsedSmsResult parsed,
@@ -5483,6 +5462,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       quarantine: (List<InboxSms> rejected) =>
           DatabaseService.instance.quarantineRejectedMessages(rejected),
     );
+    if (result.malformed > 0) {
+      // سجل مالهوش نص أصلاً: مفيش رسالة بتضيع، بس العدد بيتقال بدل ما السطر
+      // يختفي في صمت.
+      debugPrint('SMS inbox skipped ${result.malformed} record(s) with no body');
+    }
     final bool batchKept = result.error != null || result.stoppedOnAckFailure;
     if (result.hasRejected) {
       // اللي بيتطبع هو اللي اتخزن فعلاً، والجملة التانية بتقول الدفعة فين.
@@ -8534,6 +8518,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ReviewQueuePage(
         load: db.pendingReviewMessages,
+        loadIgnored: db.ignoredReviewMessages,
         dismiss: db.dismissReviewMessage,
         createTransaction: (ReviewTransactionDraft draft) =>
             db.createTransactionFromReviewMessage(

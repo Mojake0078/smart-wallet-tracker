@@ -441,6 +441,37 @@ void main() {
     });
   });
 
+  group('a record with no body is counted, not dropped in silence', () {
+    test('an empty-body record is reported and the batch still drains',
+        () async {
+      await account();
+      final _NativeQueue queue = _NativeQueue(
+          '${_record(_nbe, _debit('4512', 'CARREFOUR', '100.00'))}\n'
+          '${json.encode(<String, Object>{'sender': _nbe, 'body': '', 'received_at': '2026-12-14T20:00:00.000', 'parts': 1, 'source': 'sms_receiver'})}\n');
+
+      final InboxDrainResult result =
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
+
+      expect(result.malformed, 1);
+      expect(result.error, isNull);
+      expect(result.saved, 1);
+      expect(queue.pending, isNull);
+      expect(await db.getTransactions(), hasLength(1));
+    });
+
+    test('a batch of nothing but empty bodies is counted and released',
+        () async {
+      final _NativeQueue queue = _NativeQueue(
+          '${json.encode(<String, Object>{'sender': _nbe, 'body': '', 'received_at': '2026-12-14T20:00:00.000', 'parts': 1, 'source': 'sms_receiver'})}\n');
+      final InboxDrainResult result =
+          await drain(queue, quarantine: db.quarantineRejectedMessages);
+      expect(result.malformed, 1);
+      expect(result.saved, 0);
+      expect(queue.pending, isNull);
+      expect(await db.getTransactions(), isEmpty);
+    });
+  });
+
   group('quarantine: what was kept is what decides', () {
     // رسالة فيها مبلغ حقيقي وكلمة بتمنع الاستيراد («رمز التحقق»): المحلّل
     // بيرفضها، وهي بالظبط اللي مينفعش تضيع.

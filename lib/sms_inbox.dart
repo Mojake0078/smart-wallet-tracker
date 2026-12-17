@@ -41,7 +41,10 @@ enum InboxImportOutcome { saved, duplicate, rejected }
 /// Parses the JSONL file. A non-empty trailing fragment is treated as an
 /// integrity error: callers must not acknowledge/delete the durable batch,
 /// otherwise a torn SMS record could be silently lost.
-List<InboxSms> parseInbox(String jsonl) {
+List<InboxSms> parseInbox(
+  String jsonl, {
+  void Function(String reason)? onMalformed,
+}) {
   if (jsonl.isNotEmpty && !jsonl.endsWith('\n')) {
     final int lastNewline = jsonl.lastIndexOf('\n');
     final String tail = jsonl.substring(lastNewline + 1).trim();
@@ -70,6 +73,9 @@ List<InboxSms> parseInbox(String jsonl) {
       }
       final String body = (decoded['body'] as String?) ?? '';
       if (body.isEmpty) {
+        // مفيش نص يضيع، بس السجل مايختفيش في صمت: العدد بيوصل للطابور
+        // والطابور بيقوله في اللوج.
+        onMalformed?.call('empty body');
         continue;
       }
       out.add(InboxSms(
@@ -109,6 +115,7 @@ class InboxDrainResult {
     this.stoppedOnAckFailure = false,
     this.rejected = const <InboxSms>[],
     this.quarantined = 0,
+    this.malformed = 0,
   });
 
   /// Records the importer reported as new.
@@ -136,6 +143,12 @@ class InboxDrainResult {
   /// batch is quarantined again after an acknowledgement failure.
   final int quarantined;
 
+  /// Records dropped by the parser itself: a line with no body at all.
+  ///
+  /// Nothing is lost when this is above zero (there was no text to keep), but
+  /// it is reported so a batch cannot shrink without anyone noticing.
+  final int malformed;
+
   /// True when a record in the batch could not be imported.
   bool get hasRejected => rejected.isNotEmpty;
 
@@ -146,7 +159,8 @@ class InboxDrainResult {
   String toString() =>
       'InboxDrainResult(saved: $saved, batches: $batches, error: $error, '
       'stoppedOnAckFailure: $stoppedOnAckFailure, '
-      'rejected: ${rejected.length}, quarantined: $quarantined)';
+      'rejected: ${rejected.length}, quarantined: $quarantined, '
+      'malformed: $malformed)';
 }
 
 /// A quarantine handler that kept fewer records than it was handed.
@@ -200,6 +214,7 @@ Future<InboxDrainResult> drainInbox({
 }) async {
   var saved = 0;
   var batches = 0;
+  var malformed = 0;
   final List<InboxSms> quarantined = <InboxSms>[];
   while (batches < maxBatches) {
     final String? jsonl;
@@ -212,13 +227,14 @@ Future<InboxDrainResult> drainInbox({
       return InboxDrainResult(
         saved: saved,
         batches: batches,
+        malformed: malformed,
         rejected: quarantined,
         quarantined: quarantined.length,
       );
     }
     final List<InboxSms> messages;
     try {
-      messages = parseInbox(jsonl);
+      messages = parseInbox(jsonl, onMalformed: (String _) => malformed++);
     } catch (error) {
       // The batch stays on disk for inspection and retry.
       return InboxDrainResult(saved: saved, batches: batches, error: error);
@@ -250,6 +266,7 @@ Future<InboxDrainResult> drainInbox({
         return InboxDrainResult(
           saved: saved,
           batches: batches,
+          malformed: malformed,
           rejected: rejected,
         );
       }
@@ -261,6 +278,7 @@ Future<InboxDrainResult> drainInbox({
         return InboxDrainResult(
           saved: saved,
           batches: batches,
+          malformed: malformed,
           error: error,
           rejected: rejected,
         );
@@ -271,6 +289,7 @@ Future<InboxDrainResult> drainInbox({
         return InboxDrainResult(
           saved: saved,
           batches: batches,
+          malformed: malformed,
           error: InboxQuarantineIncomplete(
             stored: stored,
             given: rejected.length,
@@ -286,6 +305,7 @@ Future<InboxDrainResult> drainInbox({
         return InboxDrainResult(
           saved: saved,
           batches: batches,
+          malformed: malformed,
           error: error,
           stoppedOnAckFailure: true,
           rejected: rejected,
@@ -296,6 +316,7 @@ Future<InboxDrainResult> drainInbox({
         return InboxDrainResult(
           saved: saved,
           batches: batches,
+          malformed: malformed,
           stoppedOnAckFailure: true,
           rejected: rejected,
           quarantined: stored,
@@ -326,6 +347,7 @@ Future<InboxDrainResult> drainInbox({
   return InboxDrainResult(
     saved: saved,
     batches: batches,
+    malformed: malformed,
     rejected: quarantined,
     quarantined: quarantined.length,
   );
