@@ -20,6 +20,7 @@ import 'categories.dart';
 import 'fee_link.dart';
 import 'luxury_badge.dart';
 import 'money_format.dart';
+import 'text_direction.dart';
 import 'operation_label.dart';
 
 /// صفحة القايمة. نفس حجم الصفحة اللي الرئيسية بتستخدمه.
@@ -796,10 +797,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
-  /// الاسم لاتيني بحت (مفيش حرف عربي)؟
-  static bool _isLatin(String text) =>
-      text.isNotEmpty && !RegExp(r'[\u0600-\u06FF]').hasMatch(text);
-
   Widget _transactionTile(
     Map<String, dynamic> row, {
     bool isFirst = false,
@@ -843,9 +840,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     // اسم لاتيني بحت جوه سطر RTL بيتقص من أول الاسم
                     // («...CARREFOUR»). بنخلي اتجاهه LTR وبنسنده على اليمين،
                     // فالنقط تيجي في آخر الاسم زي أي اسم تاني.
-                    textDirection: _isLatin(title)
-                        ? TextDirection.ltr
-                        : TextDirection.rtl,
+                    textDirection: textDirectionFor(title) ??
+                        TextDirection.rtl,
                     textAlign: TextAlign.start,
                     style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 14),
