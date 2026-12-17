@@ -6,6 +6,8 @@
 // والمسارات بتضيف عناصرها في القايمة اللي تحت.
 import 'package:flutter/widgets.dart';
 
+import 'surface/surface_track.dart';
+
 /// مسار واحد في شغل ORA: اسمه الداخلي، وعنوانه العربي اللي بيظهر للمستخدم،
 /// وطريقة بناء صفه في الإعدادات (أو null لو المسار مالوش صف).
 class OraTrack {
@@ -29,7 +31,9 @@ class OraTrack {
 ///
 /// سطر واحد لكل مسار، وبيتضاف من مسار الدمج وقت ما المسار يتقبل:
 ///   const OraTrack(id: 'budgets', arabicTitle: 'الميزانيات', ...),
-const List<OraTrack> oraTracks = <OraTrack>[];
+const List<OraTrack> oraTracks = <OraTrack>[
+  oraSurfaceTrack,
+];
 
 /// الصفوف اللي الإعدادات بتحطها تحت صفوفها. فاضية لحد ما أول مسار يتسجل.
 List<Widget> oraSettingsRows(BuildContext context) {
