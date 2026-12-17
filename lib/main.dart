@@ -1353,23 +1353,28 @@ class DatabaseService
     ''');
   }
 
-  /// بيسجّل الرسايل اللي المحلّل رفضها في قايمة المراجعة، وبيرجّع عدد
-  /// الجديد منها. الرسالة اللي ليها صف (حتى لو اتشالت) ما بتتكتبش تاني،
-  /// فالمرفوضة ما ترجعش بعد ما المستخدم يشيلها.
-  Future<int> recordRejectedMessages(List<InboxSms> messages) async {
+
+  /// بتحفظ الرسايل اللي المحلّل رفضها، وبترجّع عدد الرسايل اللي بقى ليها صف
+  /// في القاعدة (اللي اتكتب دلوقتي + اللي كان ليها صف من فتحة سابقة).
+  ///
+  /// الفرق عن المسار القديم اللي كان بيسيب رسايل الكلمات مقصود:
+  /// - الرسالة اللي قايمة الكلمات شايفاها «مش فلوس» بتتسجل هنا كمان، بحالة
+  ///   `ignored`: مابنعرضهاش في قايمة المراجعة (مش معقولة يشيل ٤٦ كود تحقق
+  ///   بإيده)، بس نسخة منها بتفضل موجودة. الرسالة اللي مش مقروءة ولسه ممكن
+  ///   تكون فلوس بتتسجل `pending` زي الأول.
+  /// - العدّاد هنا معناه «النسخة موجودة»، مش «اتضاف صف جديد». ده اللي بيخلي
+  ///   إعادة المحاولة بعد فشل التأكيد تنفع: الصفوف موجودة، فالعدّاد بيساوي
+  ///   العدد اللي اتبعت، والدفعة تتفك.
+  ///
+  /// الطابور بيعتمد على الرقم ده: ما بيفكش الدفعة غير لما كل رسالة فيها تبقى
+  /// ليها نسخة، لأن ملف الانتظار هو النسخة الوحيدة.
+  Future<int> quarantineRejectedMessages(List<InboxSms> messages) async {
     if (messages.isEmpty) return 0;
     final db = await database;
     return db.transaction<int>((Transaction txn) async {
-      // الرسالة اللي قايمة الكلمات بتقول إنها مش فلوس ما بتوصلش لقايمة
-      // المراجعة أصلاً: مش معقولة يقعد يشيل ٤٦ كود تحقق بإيده من ٥٠ صف.
-      // اللي بيتسجل في المراجعة هو الرسالة اللي المحلّل ما قدرش يقراها ولسه
-      // ممكن تكون فلوس.
       final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
-      var added = 0;
+      var stored = 0;
       for (final InboxSms message in messages) {
-        final KeywordVerdict verdict =
-            decideByKeywords(message.body, keywords, hasAmount: true);
-        if (verdict.entry != null && !verdict.isMovement) continue;
         final List<Map<String, Object?>> existing = await txn.query(
           'sms_review_queue',
           columns: <String>['id'],
@@ -1377,18 +1382,25 @@ class DatabaseService
           whereArgs: <Object?>[message.id],
           limit: 1,
         );
-        if (existing.isNotEmpty) continue;
+        if (existing.isNotEmpty) {
+          // ليها صف بالفعل (حتى لو المستخدم شاله): النسخة موجودة.
+          stored++;
+          continue;
+        }
+        final KeywordVerdict verdict =
+            decideByKeywords(message.body, keywords, hasAmount: true);
+        final bool ignored = verdict.entry != null && !verdict.isMovement;
         await txn.insert('sms_review_queue', <String, Object?>{
           'message_key': message.id,
           'sender': message.sender,
           'body': message.body,
           'received_at': message.receivedAt,
           'created_at': DateTime.now().toIso8601String(),
-          'status': 'pending',
+          'status': ignored ? 'ignored' : 'pending',
         });
-        added++;
+        stored++;
       }
-      return added;
+      return stored;
     });
   }
 
@@ -1415,11 +1427,115 @@ class DatabaseService
   /// قبلتها. القاعدة بتحمل كلماته هو بس، والجاهزة بتيجي من `keywords.dart`.
   Future<KeywordsStore> keywordsStore() async => KeywordsStore(await database);
 
+  /// بيسجّل رسالة شبه مكررة في قايمة المراجعة، من غير أي أثر مالي.
+  ///
+  /// المفتاح بيبدأ بـ`possible_duplicate|` عشان مايتصادمش مع صف رسالة
+  /// حقيقية، والقيد UNIQUE بيمنع صف تاني لنفس الرسالة لو اتقرت كذا مرة.
+  static Future<void> _queuePossibleDuplicate(
+    DatabaseExecutor txn, {
+    required String senderKey,
+    required String rawSms,
+    required DateTime eventTime,
+    required String dedupeKey,
+  }) async {
+    await txn.insert(
+      'sms_review_queue',
+      <String, Object?>{
+        'message_key': 'possible_duplicate|$dedupeKey',
+        'sender': senderKey,
+        'body': rawSms,
+        'received_at': eventTime.toIso8601String(),
+        'created_at': DateTime.now().toIso8601String(),
+        'status': 'possible_duplicate',
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  /// الرسايل اللي شبه مكررة ومستنية قراره، الأحدث الأول.
+  Future<List<ReviewMessage>> possibleDuplicateReviewMessages() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'sms_review_queue',
+      where: "status = 'possible_duplicate'",
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
+    return <ReviewMessage>[
+      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)
+    ];
+  }
+
+  /// وصف المعاملة اللي كل رسالة شبه مكررة شبه ليها: المتجر والمبلغ.
+  ///
+  /// بيتحسب عند الفتح من الصفوف نفسها، مش بيتخزن: الرسالة اللي جاية بعد
+  /// إصلاح أو مسح للمعاملة الأصلية مالهاش وصف، وساعتها السطر مايظهرش.
+  Future<Map<int, String>> possibleDuplicateLabels() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'sms_review_queue',
+      where: "status = 'possible_duplicate'",
+    );
+    final Map<int, String> out = <int, String>{};
+    for (final Map<String, Object?> row in rows) {
+      final DateTime? at =
+          DateTime.tryParse((row['received_at'] ?? '').toString());
+      final List<Map<String, Object?>> match = await db.query(
+        'transactions',
+        columns: <String>['title', 'amount', 'received_at'],
+        where: at == null
+            ? 'source_sender = ? AND raw_sms = ?'
+            : 'source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?',
+        whereArgs: <Object?>[
+          (row['sender'] ?? '').toString(),
+          (row['body'] ?? '').toString(),
+          if (at != null)
+            at.subtract(const Duration(seconds: 90)).toIso8601String(),
+          if (at != null) at.add(const Duration(seconds: 90)).toIso8601String(),
+        ],
+        orderBy: 'id DESC',
+        limit: 1,
+      );
+      if (match.isEmpty) continue;
+      final Map<String, Object?> tx = match.first;
+      final String title = (tx['title'] ?? '').toString();
+      final double amount = ((tx['amount'] as num?) ?? 0).toDouble();
+      final DateTime? when =
+          DateTime.tryParse((tx['received_at'] ?? '').toString());
+      out[row['id'] as int] = '$title · ${formatMoney(amount)}'
+          '${when == null ? '' : ' · ${when.day}/${when.month}'}';
+    }
+    return out;
+  }
+
+  /// الرسايل اللي اتحفظت كنسخة ومش محتاجة شغل (حالة `ignored`)، الأحدث الأول.
+  ///
+  /// مش في قايمة المراجعة عن قصد: دي رسالة كلمة من كلمات «مش فلوس» بتمنعها،
+  /// ووجودها هنا معناه إن ليها نسخة تفضل في التطبيق حتى بعد ما الملف المنتظر
+  /// بيتفك. بتتعرض مطوية في شاشة المراجعة عشان تبقى موجودة ومش مزحومة.
+  Future<List<ReviewMessage>> ignoredReviewMessages() async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'sms_review_queue',
+      where: "status = 'ignored'",
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
+    return <ReviewMessage>[
+      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)
+    ];
+  }
+
   /// عدد الرسايل اللي محتاجة مراجعة — اللي بيظهر على صف الإعدادات.
+  /// عدد اللي مستني قراره: الرسايل اللي المحلّل ما قدرش يقراها **وشبه
+  /// المكررة**.
+  ///
+  /// شبه المكررة داخلة في العدد عن قصد: الصف اللي لازم المستخدم يدوّر عليه
+  /// هو صف مش هيلاقيه، وقراره (١٧ ديسمبر) كان إن الرسالة التانية ما تختفيش.
+  /// البادچ هو الباب، والشاشة هي اللي بتفرّق بين القسمين.
   Future<int> pendingReviewCount() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        "SELECT COUNT(*) AS c FROM sms_review_queue WHERE status = 'pending'");
+        "SELECT COUNT(*) AS c FROM sms_review_queue "
+        "WHERE status IN ('pending', 'possible_duplicate')");
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -1434,7 +1550,7 @@ class DatabaseService
         'dismiss_reason': reason.trim().isEmpty ? 'بدون سبب' : reason.trim(),
         'resolved_at': DateTime.now().toIso8601String(),
       },
-      where: "id = ? AND status = 'pending'",
+      where: "id = ? AND status IN ('pending', 'possible_duplicate')",
       whereArgs: <Object?>[id],
     );
   }
@@ -1465,7 +1581,10 @@ class DatabaseService
         throw StateError('الرسالة مش موجودة');
       }
       final Map<String, Object?> row = rows.first;
-      if ((row['status'] ?? '') != 'pending') {
+      // شبه المكررة بتتسجل من نفس المسار: القرار واحد، والقيد على الحالة
+      // بيمنع التسجيل مرتين.
+      final String status = (row['status'] ?? '').toString();
+      if (status != 'pending' && status != 'possible_duplicate') {
         throw StateError('الرسالة اتعالجت بالفعل');
       }
       final String messageKey = (row['message_key'] ?? '').toString();
@@ -1542,7 +1661,10 @@ class DatabaseService
       );
       if (rows.isEmpty) throw StateError('الرسالة مش موجودة');
       final Map<String, Object?> row = rows.first;
-      if ((row['status'] ?? '') != 'pending') {
+      // شبه المكررة بتتسجل من نفس المسار: القرار واحد، والقيد على الحالة
+      // بيمنع التسجيل مرتين.
+      final String status = (row['status'] ?? '').toString();
+      if (status != 'pending' && status != 'possible_duplicate') {
         throw StateError('الرسالة اتعالجت بالفعل');
       }
       final String messageKey = (row['message_key'] ?? '').toString();
@@ -2096,7 +2218,7 @@ class DatabaseService
   /// الرسالة الغامضة مابتتربطش لوحدها: الحركة بتتسجل من غير حساب
   /// (account_id فاضي) وبتظهر في «معاملات من غير حساب» لحد ما المستخدم يحدد
   /// الحساب. قايمة المراجعة مش مكانها — دي للرسايل اللي المحلّل رفضها بس
-  /// (`recordRejectedMessages`).
+  /// (`quarantineRejectedMessages`).
   static Map<String, Object?>? _resolveSmsAccount(
     String sender,
     ParsedSmsResult parsed,
@@ -2412,16 +2534,42 @@ class DatabaseService
       final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
       final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
       final sourceFilter = simulator ? 'IN' : 'NOT IN';
+      // نفس السجل بالظبط (نفس المفتاح): إعادة قراءة، مش حركة تانية. مفيش
+      // صف مراجعة هنا، وإلا كل إعادة محاولة لدفعة كانت هتزوّد القايمة.
+      final sameRecord = await txn.query(
+        'transactions',
+        columns: ['id'],
+        where: 'dedupe_key = ?',
+        whereArgs: [dedupeKey],
+        limit: 1,
+      );
+      if (sameRecord.isNotEmpty) return InboxImportOutcome.duplicate;
+      // شبه مكررة: نفس المرسل والنص جوّه ±٩٠ ثانية بس مش نفس الدقيقة.
+      // دي الحالة اللي بيقررها المستخدم: ممكن تكون حركة تانية، وممكن تكون
+      // إشعار مكرر.
       final existing = await txn.query(
         'transactions',
         columns: ['id'],
-        where: 'dedupe_key = ? OR '
-            '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
+        where: '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
             'AND id $sourceFilter (SELECT transaction_id FROM simulator_transactions))',
-        whereArgs: [dedupeKey, senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
+        whereArgs: [senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
-      if (existing.isNotEmpty) return InboxImportOutcome.duplicate;
+      if (existing.isNotEmpty) {
+        // مكررة محتملة: بتتحفظ وتتعرض للمستخدم بدل ما تتشال في صمت. مش
+        // معاملة، فمش داخلة في أي مجموع ولا رصيد لحد ما يقرر — قراره هو
+        // (١٧ ديسمبر): اتنين قهوة بنفس السعر حركتين، والإشعار المتكرر واحد.
+        if (!simulator) {
+          await _queuePossibleDuplicate(
+            txn,
+            senderKey: senderKey,
+            rawSms: parsed.normalizedRawSms,
+            eventTime: eventTime,
+            dedupeKey: dedupeKey,
+          );
+        }
+        return InboxImportOutcome.duplicate;
+      }
       if (!simulator) {
         // Legacy rows have no sender identity. Only suppress a matching body
         // when its preserved creation time is near this SMS.
@@ -2432,7 +2580,16 @@ class DatabaseService
           whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
           limit: 1,
         );
-        if (legacy.isNotEmpty) return InboxImportOutcome.duplicate;
+        if (legacy.isNotEmpty) {
+          await _queuePossibleDuplicate(
+            txn,
+            senderKey: senderKey,
+            rawSms: parsed.normalizedRawSms,
+            eventTime: eventTime,
+            dedupeKey: dedupeKey,
+          );
+          return InboxImportOutcome.duplicate;
+        }
       }
 
       // شحن المحفظة: لو المحفظة والحساب اللي خرجت منه الفلوس الاتنين عند
@@ -4791,7 +4948,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool isInitialLoading = true;
   String? loadErrorMessage;
 
-  /// عدد الرسايل اللي محتاجة مراجعة — بيتعرض على صفها في الإعدادات.
+  /// عدد الرسايل اللي مستنية قراره — بيتعرض على صفها في الإعدادات،
+  /// وفيه شبه المكررة كمان.
   int reviewCount = 0;
 
   /// عدد قواعد التصنيف اللي التطبيق اتعلمها.
@@ -5425,24 +5583,36 @@ class _DashboardScreenState extends State<DashboardScreen>
         message.body,
         receivedAt: DateTime.tryParse(message.receivedAt),
       ),
+      // رسالة المحلّل رفضها بتتحفظ قبل ما الدفعة تتفك: من غير كده الرسالة
+      // الواحدة اللي مش مقروءة بتحبس الطابور كله، لأن الملف المنتظر هو
+      // النسخة الوحيدة وكل فتح بياخده تاني، والرسايل اللي بتوصل بعده عمرها
+      // ما تتاخد أصلاً. والرقم اللي بيرجع من المعالج هو اللي بيقرر: لو رسالة
+      // واحدة مالهاش نسخة، الدفعة بتفضل على الجهاز.
+      quarantine: (List<InboxSms> rejected) =>
+          DatabaseService.instance.quarantineRejectedMessages(rejected),
     );
-    if (result.error != null) {
-      // Keep the pending batch on disk so it can be retried next launch.
-      debugPrint('Native SMS inbox sync failed: ${result.error}');
-    } else if (result.hasRejected) {
-      // The batch stays on disk (it is the only copy of the message), and the
-      // same messages go into the review queue so he can act on them instead
-      // of the app only logging a count.
-      final int added = await DatabaseService.instance
-          .recordRejectedMessages(result.rejected);
-      debugPrint('SMS inbox kept ${result.rejected.length} unreadable message(s) '
-          'on disk and queued $added for review: '
+    if (result.malformed > 0) {
+      // سجل مالهوش نص أصلاً: مفيش رسالة بتضيع، بس العدد بيتقال بدل ما السطر
+      // يختفي في صمت.
+      debugPrint('SMS inbox skipped ${result.malformed} record(s) with no body');
+    }
+    final bool batchKept = result.error != null || result.stoppedOnAckFailure;
+    if (result.hasRejected) {
+      // اللي بيتطبع هو اللي اتخزن فعلاً، والجملة التانية بتقول الدفعة فين.
+      // السطر القديم كان بيقول «اتنقلت للمراجعة» حتى لما مفيش حاجة اتخزنت.
+      debugPrint('SMS inbox stored ${result.quarantined} of '
+          '${result.rejected.length} unreadable message(s) for review; '
+          '${batchKept ? 'batch stays on disk for the next pass' : 'batch released'}: '
           '${result.rejected.map((InboxSms m) => m.sender).join(', ')}');
-      if (mounted) {
+      if (result.quarantined > 0 && mounted) {
         final int pending = await DatabaseService.instance.pendingReviewCount();
         if (mounted) setState(() => reviewCount = pending);
       }
-    } else if (result.stoppedOnAckFailure) {
+    }
+    if (result.error != null) {
+      // Keep the pending batch on disk so it can be retried next launch.
+      debugPrint('Native SMS inbox sync failed: ${result.error}');
+    } else if (!result.hasRejected && result.stoppedOnAckFailure) {
       debugPrint('SMS inbox batch was not acknowledged; it stays on disk');
     }
     return result.saved;
@@ -8477,6 +8647,9 @@ class _DashboardScreenState extends State<DashboardScreen>
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ReviewQueuePage(
         load: db.pendingReviewMessages,
+        loadIgnored: db.ignoredReviewMessages,
+        loadPossibleDuplicates: db.possibleDuplicateReviewMessages,
+        loadDuplicateLabels: db.possibleDuplicateLabels,
         dismiss: db.dismissReviewMessage,
         createTransaction: (ReviewTransactionDraft draft) =>
             db.createTransactionFromReviewMessage(
