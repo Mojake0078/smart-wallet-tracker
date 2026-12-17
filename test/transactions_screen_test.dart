@@ -77,6 +77,7 @@ Widget _harness(app.DatabaseService db, {List<Map<String, dynamic>> accounts = c
           type: filter.type,
           month: filter.month,
           billsOnly: filter.billsOnly,
+          accountId: filter.accountId,
           unlinkedOnly: filter.unlinkedOnly,
           sort: filter.sort,
           limit: limit,
@@ -87,6 +88,7 @@ Widget _harness(app.DatabaseService db, {List<Map<String, dynamic>> accounts = c
           type: filter.type,
           month: filter.month,
           billsOnly: filter.billsOnly,
+          accountId: filter.accountId,
           unlinkedOnly: filter.unlinkedOnly,
         ),
         totals: (TransactionsFilter filter) => db.transactionsSearchTotals(
@@ -94,6 +96,7 @@ Widget _harness(app.DatabaseService db, {List<Map<String, dynamic>> accounts = c
           type: filter.type,
           month: filter.month,
           billsOnly: filter.billsOnly,
+          accountId: filter.accountId,
           unlinkedOnly: filter.unlinkedOnly,
         ),
         months: () => db.transactionMonths(),

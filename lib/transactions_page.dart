@@ -24,6 +24,11 @@ import 'operation_label.dart';
 /// صفحة القايمة. نفس حجم الصفحة اللي الرئيسية بتستخدمه.
 const int kTransactionsPageSize = 50;
 
+/// اختيار «الحساب» في الشيت. معرّفات الحسابات أرقام موجبة، فالصفر والسالب
+/// ما بيتعارضوش مع أي حساب حقيقي.
+const int kAccountAll = 0;
+const int kAccountUnlinked = -1;
+
 const List<String> _weekdaysAr = <String>[
   'الإثنين',
   'الثلاثاء',
@@ -59,6 +64,7 @@ class TransactionsFilter {
     this.month,
     this.billsOnly = false,
     this.unlinkedOnly = false,
+    this.accountId,
     this.sort = 'newest',
   });
 
@@ -72,6 +78,11 @@ class TransactionsFilter {
   final bool billsOnly;
   final bool unlinkedOnly;
 
+  /// حساب بعينه، أو null مع `unlinkedOnly = false` يعني «كل الحسابات».
+  /// الشرط في القاعدة واحد للحالتين: `unlinkedOnly` بياخد الأولوية على
+  /// `accountId`، زي ما هو في `_txSearchWhere` في main.dart.
+  final int? accountId;
+
   /// newest | oldest | amount
   final String sort;
 
@@ -80,7 +91,8 @@ class TransactionsFilter {
       type != 'all' ||
       month != null ||
       billsOnly ||
-      unlinkedOnly;
+      unlinkedOnly ||
+      accountId != null;
 }
 
 /// الشاشة بتاخد دوال القراءة من برّه بدل ما تستورد قاعدة البيانات: كده
@@ -221,6 +233,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         type: _filter.type,
         month: _filter.month,
         billsOnly: _filter.billsOnly,
+        accountId: _filter.accountId,
         unlinkedOnly: _filter.unlinkedOnly,
         sort: _filter.sort,
       ));
@@ -240,6 +253,68 @@ class _TransactionsPageState extends State<TransactionsPage> {
       }
     }
     return 'حساب مش موجود';
+  }
+
+  /// اسم الحساب المختار في الفلتر، أو null لما يكون «كل الحسابات».
+  String? get _accountChoiceLabel {
+    if (_filter.unlinkedOnly) return 'من غير حساب';
+    final int? id = _filter.accountId;
+    return id == null ? null : _accountLabel(id);
+  }
+
+  Widget? _choiceMark(BuildContext ctx, bool selected) => selected
+      ? Icon(AppIcons.checkCircle, color: Theme.of(ctx).colorScheme.primary)
+      : null;
+
+  /// اختيار «الحساب»: كل الحسابات، «من غير حساب»، أو حساب بعينه.
+  ///
+  /// نفس مجموعة «الحساب» اللي في تصفية الرئيسية وبنفس المعنى: «من غير حساب»
+  /// بيقصّ على المعاملات اللي مالها حساب، والحساب بيعرض معاملاته هو بس.
+  /// الاختيار بيتحفظ في `_filter` زي باقي الفلاتر، فبيفضل بعد ما الشيت يتقفل؛
+  /// والإلغاء (null) ما بيغيّرش حاجة.
+  Future<void> _pickAccount() async {
+    final int current = _filter.unlinkedOnly
+        ? kAccountUnlinked
+        : (_filter.accountId ?? kAccountAll);
+    final int? picked = await showModalBottomSheet<int>(
+      context: context,
+      builder: (BuildContext ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: <Widget>[
+            ListTile(
+              key: const Key('tx-account-all'),
+              title: const Text('كل الحسابات'),
+              trailing: _choiceMark(ctx, current == kAccountAll),
+              onTap: () => Navigator.of(ctx).pop(kAccountAll),
+            ),
+            ListTile(
+              key: const Key('tx-account-unlinked'),
+              title: const Text('من غير حساب'),
+              trailing: _choiceMark(ctx, current == kAccountUnlinked),
+              onTap: () => Navigator.of(ctx).pop(kAccountUnlinked),
+            ),
+            for (final Map<String, dynamic> account in widget.accounts)
+              ListTile(
+                key: Key('tx-account-${account['id']}'),
+                title: Text(_accountLabel(account['id'] as int)),
+                trailing: _choiceMark(ctx, current == account['id']),
+                onTap: () => Navigator.of(ctx).pop(account['id'] as int),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    _applyFilter(TransactionsFilter(
+      query: _filter.query,
+      type: _filter.type,
+      month: _filter.month,
+      billsOnly: _filter.billsOnly,
+      accountId: picked > 0 ? picked : null,
+      unlinkedOnly: picked == kAccountUnlinked,
+      sort: _filter.sort,
+    ));
   }
 
   static DateTime? _at(Map<String, dynamic> row) => DateTime.tryParse(
@@ -318,6 +393,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           query: _filter.query,
           type: _filter.type,
           billsOnly: _filter.billsOnly,
+          accountId: _filter.accountId,
           unlinkedOnly: _filter.unlinkedOnly,
           sort: _filter.sort,
         ));
@@ -329,6 +405,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
       type: _filter.type,
       month: picked,
       billsOnly: _filter.billsOnly,
+      accountId: _filter.accountId,
       unlinkedOnly: _filter.unlinkedOnly,
       sort: _filter.sort,
     ));
@@ -372,6 +449,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
               type: _filter.type,
               month: _filter.month,
               billsOnly: _filter.billsOnly,
+              accountId: _filter.accountId,
               unlinkedOnly: _filter.unlinkedOnly,
               sort: value,
             )),
@@ -428,6 +506,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     type: _filter.type,
                     month: _filter.month,
                     billsOnly: _filter.billsOnly,
+                    accountId: _filter.accountId,
                     unlinkedOnly: _filter.unlinkedOnly,
                     sort: _filter.sort,
                   ));
@@ -481,6 +560,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           type: selection.first,
           month: _filter.month,
           billsOnly: _filter.billsOnly,
+          accountId: _filter.accountId,
           unlinkedOnly: _filter.unlinkedOnly,
           sort: _filter.sort,
         ),
@@ -515,6 +595,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
               type: _filter.type,
               month: _filter.month,
               billsOnly: on,
+              accountId: _filter.accountId,
               unlinkedOnly: _filter.unlinkedOnly,
               sort: _filter.sort,
             )),
@@ -531,10 +612,25 @@ class _TransactionsPageState extends State<TransactionsPage> {
               type: on ? 'transfer' : 'all',
               month: _filter.month,
               billsOnly: _filter.billsOnly,
+              accountId: _filter.accountId,
               unlinkedOnly: _filter.unlinkedOnly,
               sort: _filter.sort,
             )),
           ),
+          if (widget.accounts.isNotEmpty) ...<Widget>[
+            const SizedBox(width: 8),
+            // مجموعة «الحساب» زي ما هي في تصفية الرئيسية: «من غير حساب»
+            // بيسيب اللي مالوش حساب بس، والحساب بيقصّ على معاملاته هو.
+            FilterChip(
+              key: const Key('tx-chip-account'),
+              showCheckmark: false,
+              avatar: const Icon(AppIcons.wallet, size: 16),
+              label: Text(_accountChoiceLabel ?? 'الحساب'),
+              selected:
+                  _filter.accountId != null || _filter.unlinkedOnly,
+              onSelected: (_) => unawaited(_pickAccount()),
+            ),
+          ],
         ],
       ),
     );

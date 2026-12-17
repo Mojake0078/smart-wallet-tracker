@@ -6936,6 +6936,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           type: filter.type,
           month: filter.month,
           billsOnly: filter.billsOnly,
+          accountId: filter.accountId,
           unlinkedOnly: filter.unlinkedOnly,
           sort: filter.sort,
           limit: limit,
@@ -6947,6 +6948,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           type: filter.type,
           month: filter.month,
           billsOnly: filter.billsOnly,
+          accountId: filter.accountId,
           unlinkedOnly: filter.unlinkedOnly,
         ),
         totals: (TransactionsFilter filter) =>
@@ -6955,6 +6957,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           type: filter.type,
           month: filter.month,
           billsOnly: filter.billsOnly,
+          accountId: filter.accountId,
           unlinkedOnly: filter.unlinkedOnly,
         ),
         months: () => DatabaseService.instance.transactionMonths(),
