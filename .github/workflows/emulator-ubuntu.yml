@@ -121,6 +121,10 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # `:app:` مش المشروع كله: `testDebugUnitTest` على المشروع كله بيشغّل
+      # كمان اختبارات وحدات البلجنات، وواحد منها (flutter_plugin_android_lifecycle)
+      # بيستعمل Mockito أقدم من Java 21 فبيفشل على الـJVM الجديد — مش كودنا
+      # ومش إحنا اللي بنصلحه. البوابة على موديول التطبيق: اللي بنشحنه هو ده.
       - name: Android SMS inbox unit tests
         if: always()
         working-directory: android
@@ -128,9 +132,17 @@ jobs:
           set -euxo pipefail
           echo "JAVA_HOME=$JAVA_HOME"
           java -version
-          ./gradlew testDebugUnitTest --no-daemon
+          ./gradlew :app:testDebugUnitTest --no-daemon
+          # العدّ من تقارير الاختبار نفسها، عشان الخطوة تقول كم اختبار اشتغل
+          # بدل ما اللوج الأخضر يبقى هو الدليل الوحيد.
+          total=$(grep -ho 'tests=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
+          failed=$(grep -ho 'failures=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
+          echo "ANDROID UNIT TESTS: ${total:-0} tests, ${failed:-0} failed"
 
+      # الرجوع لـ17 مشروط بـalways(): لو خطوة الاختبار فشلت، من غير كده
+      # الخطوة دي بتتخطّى وبناء الـAPK بيشتغل على 21.
       - uses: actions/setup-java@v4
+        if: always()
         with:
           distribution: temurin
           java-version: '17'
