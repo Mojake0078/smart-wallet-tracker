@@ -8,6 +8,8 @@
 // الاختبارات بتستخدم `OraLedger` بواحد مزيّف، فشاشاتي بتتجرّب من غير قاعدة.
 library;
 
+import '../../money_storage.dart';
+import '../../piastres.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../main.dart' show DatabaseService;
@@ -48,7 +50,7 @@ class LedgerEntry {
   Map<String, Object?> toJson() => <String, Object?>{
         'title': title,
         'type': type,
-        'amount': amount,
+        'amount_piastres': piastresFromPounds(amount),
         'category': categoryId,
         'date': date.toIso8601String(),
         'accountId': accountId,
@@ -61,10 +63,25 @@ class LedgerEntry {
   static LedgerEntry? fromJson(Map<String, Object?> json) {
     final Object? title = json['title'];
     final Object? type = json['type'];
-    final Object? amount = json['amount'];
+    final Object? cents = json['amount_piastres'];
+    final Object? oldAmount = json['amount'];
     final Object? category = json['category'];
     final Object? date = json['date'];
-    if (title is! String || type is! String || amount is! num) return null;
+    if (title is! String || type is! String) return null;
+    final int amount;
+    if (json.containsKey('amount_piastres')) {
+      if (cents is! int || cents.abs() > maxStoredPiastres) return null;
+      amount = cents;
+    } else {
+      if (oldAmount is! num) return null;
+      try {
+        amount = piastresFromPounds(oldAmount);
+      } on FormatException {
+        return null;
+      } on RangeError {
+        return null;
+      }
+    }
     if (category is! String || date is! String) return null;
     final DateTime? parsed = DateTime.tryParse(date);
     if (parsed == null) return null;
@@ -72,7 +89,7 @@ class LedgerEntry {
     return LedgerEntry(
       title: title,
       type: type,
-      amount: amount.toDouble(),
+      amount: poundsFromPiastres(amount),
       categoryId: category,
       date: parsed,
       accountId: accountId is num ? accountId.toInt() : null,
@@ -116,7 +133,7 @@ class DatabaseLedger implements OraLedger {
     final Database db = await DatabaseService.instance.database;
     return db.transaction<LedgerResult>((Transaction txn) async {
       if (entry.dedupeKey.isNotEmpty) {
-        final List<Map<String, Object?>> existing = await txn.query(
+        final List<Map<String, Object?>> existing = await txn.queryPounds(
           'transactions',
           columns: <String>['id'],
           where: 'dedupe_key = ?',
@@ -128,7 +145,7 @@ class DatabaseLedger implements OraLedger {
               duplicate: true, reason: kDuplicateMovementReason);
         }
       }
-      final int id = await txn.insert('transactions', <String, Object?>{
+      final int id = await txn.insertPounds('transactions', <String, Object?>{
         'account_id': entry.accountId,
         'title': entry.title,
         'type': entry.type,
@@ -143,14 +160,9 @@ class DatabaseLedger implements OraLedger {
       });
       final int? accountId = entry.accountId;
       if (accountId != null) {
-        final double delta =
-            DatabaseService.balanceEffectOf(entry.type, entry.amount);
-        if (delta != 0) {
-          await txn.rawUpdate(
-            'UPDATE accounts SET balance = balance + ? WHERE id = ?',
-            <Object?>[delta, accountId],
-          );
-        }
+        final int delta = DatabaseService.balanceEffectPiastres(
+            entry.type, piastresFromPounds(entry.amount));
+        await DatabaseService.shiftBalancePiastres(txn, accountId, delta);
       }
       return LedgerResult(transactionId: id);
     });
