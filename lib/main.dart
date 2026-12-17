@@ -49,6 +49,7 @@ import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
 import 'money_format.dart';
+import 'text_direction.dart';
 import 'money_truth.dart';
 import 'payday_dialog.dart';
 import 'spend_today_card.dart';
@@ -7656,12 +7657,23 @@ class _DashboardScreenState extends State<DashboardScreen>
                           children: [
                             _bankMark(tx['source_sender']?.toString()),
                             const SizedBox(width: 6),
+                            // على ٣٢٠ الاسم اللاتيني كان بيتكسر في نص الكلمة
+                            // («CARREFOU / R EGYPT»)، ولما خليته LTR طلع بره
+                            // مساحته فوق المبلغ لأن الكلمة الطويلة مابتقبلش
+                            // تتقص. الحل زي اسم البنك على الكارت: سطر واحد
+                            // بيصغر لحد ما يدخل، والاتجاه LTR للأسماء
+                            // اللاتينية عشان الاسم يتقري من أوله.
                             Flexible(
-                              child: Text(title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 14)),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(title,
+                                    maxLines: 1,
+                                    textDirection: textDirectionFor(title),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14)),
+                              ),
                             ),
                           ],
                         ),
@@ -9917,19 +9929,28 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(display,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 14)),
+                        // على ٣٢٠ اسم المحفظة كان بيتقص («فودافون ...»)
+                        // ونوعها كمان («محفظة إلكترون...»). الاتنين بيصغروا
+                        // بدل ما يتقصوا، زي اسم البنك على الكارت.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(display,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 14)),
+                        ),
                         const SizedBox(height: 3),
-                        Text(
-                          '${_accountKindLabel(acc['account_type'])} •••• $last4',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: AppColors.secondaryText(context),
-                              fontSize: 11),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '${_accountKindLabel(acc['account_type'])} •••• $last4',
+                            maxLines: 1,
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11),
+                          ),
                         ),
                       ],
                     ),
@@ -10116,12 +10137,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                             fontSize: 15),
                       ),
                     ),
-                    Text(
-                      _getCardTypeLabel(card['account_type']),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 10),
+                    // «محفظة إلكترونية» كانت بتتقص على ٣٢٠ لأن جنبها لوجو
+                    // وشريحة الاتصال. بتصغر بدل ما تتقص، زي اسم البنك فوقها.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        _getCardTypeLabel(card['account_type']),
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 10),
+                      ),
                     ),
                   ],
                 ),
