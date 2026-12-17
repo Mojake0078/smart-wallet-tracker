@@ -8,6 +8,8 @@ import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/money_format.dart';
 import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:smart_bank_tracker_egypt/piastres.dart';
+import 'package:smart_bank_tracker_egypt/ora/data/ora_recon.dart';
+import 'package:smart_bank_tracker_egypt/ora/ingest_a/ledger_writer.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -57,6 +59,33 @@ Map<String, Object?> _tx(Object amount, String key, {int? account}) => {
 void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  test(
+    'offline drafts and reconciliation snapshots read legacy pounds, write piastres',
+    () {
+      final LedgerEntry entry = LedgerEntry.fromJson({
+        'title': 'Sample',
+        'type': 'debit',
+        'amount': 1.005,
+        'category': 'food',
+        'date': _at,
+      })!;
+      expect(entry.amount, 1.01);
+      expect(entry.toJson()['amount_piastres'], 101);
+      expect(entry.toJson().containsKey('amount'), isFalse);
+      expect(LedgerEntry.fromJson(entry.toJson())!.amount, 1.01);
+      final OraReconEntry recon = OraReconEntry.fromJson({
+        'at': _at,
+        'account_id': 1,
+        'app_balance': .30,
+        'statement_balance': .31,
+      })!;
+      expect(recon.difference, .01);
+      expect(recon.toJson()['app_balance_piastres'], 30);
+      expect(recon.toJson()['statement_balance_piastres'], 31);
+      expect(OraReconEntry.fromJson(recon.toJson())!.difference, .01);
+    },
+  );
 
   test('decimal ties, sign, grouping and native integer formatting', () {
     expect(
