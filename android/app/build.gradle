@@ -96,5 +96,13 @@ dependencies {
     // Robolectric needs bouncycastle at runtime, so it stays on the test
     // classpath; gradle.properties skips it in jetifier instead, because
     // jetifier cannot rewrite Java 21 class files.
-    testImplementation "org.robolectric:robolectric:4.13"
+    // 4.18 هي أول خط بيغطي SDK 36 (اللي التطبيق بيستهدفه) ولسه بيدعم minSdk 24.
+    // 4.13 مابتعرفش 36، فـDefaultSdkPicker بيرمي IllegalArgumentException قبل
+    // ما أي اختبار يبدأ — وده اللي كان مخلي الأربع كلاسات تفشل في
+    // initializationError.
+    //
+    // ملاحظة مقصودة: الحل مافيهوش robolectric.properties بـsdk=35. ده كان
+    // هيخلي الاختبارات تعدّي وهي بتشتغل على إصدار أقدم من اللي التطبيق بيطلع
+    // بيه، يعني تعدّي وهي بتختبر أقل. لو حد اقترحه تاني: ده السبب في رفضه.
+    testImplementation "org.robolectric:robolectric:4.18"
 }
