@@ -101,11 +101,39 @@ jobs:
           flutter test test/database_migration_test.dart --reporter expanded
           flutter test test/parser_accuracy_test.dart --reporter expanded
 
+      # السويت الكامل قبل اختبارات أندرويد، والاتنين `always()`: خطوة حمرا في
+      # واحدة منهم ما بتخفيش التانية. قبل كده كان ترتيبهم بيخلّي فشل أندرويد
+      # يمنع السويت من إنه يشتغل أصلاً، فالفروع كانت بترجع من غير حكم على Dart.
+      - name: Full Flutter test suite
+        if: always()
+        run: |
+          set -euxo pipefail
+          flutter test --reporter expanded
+
+      # الـJVM بتاع الاختبارات بس هو اللي بيتغيّر: Robolectric من 4.16 بيطلب
+      # JDK 21 لما الاختبارات بتستهدف SDK 36 (والتطبيق بيستهدفه). الخطوتين
+      # دول بيحطّوا 21 للخطوة اللي بينهم ويرجّعوا 17 بعدها، فالـflutter test
+      # وبناء الـAPK بيفضلوا على 17 بالبناء نفسه، مش بمسار مكتوب بإيدينا.
+      # ملاحظة: `env.JAVA_HOME_21_X64` مش موجود على الـrunner، فمحاولة سابقة
+      # بيه خلّت Gradle يشتغل على 17 من غير ما حد ياخد باله.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Android SMS inbox unit tests
+        if: always()
         working-directory: android
-        env:
-          JAVA_HOME: ${{ env.JAVA_HOME_21_X64 }}
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: |
+          set -euxo pipefail
+          echo "JAVA_HOME=$JAVA_HOME"
+          java -version
+          ./gradlew testDebugUnitTest --no-daemon
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Build release APK
         if: always()
@@ -202,14 +230,6 @@ jobs:
             find logs shots -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>&1 || true
           } > diagnostics/final-emulator-diagnostics.txt
 
-      # السويت الكامل بيتشغّل بعد خطوات الإيميوليتور مش قبلها: لما كان قبلها،
-      # اختبار واحد بيتلخبط كان بيوقّف الوظيفة قبل ما أي دليل جهاز يتسجل.
-      # السويت لسه بيشتغل في الوظيفة دي زي ما هو.
-      - name: Full Flutter test suite
-        run: |
-          set -euxo pipefail
-          flutter test --reporter expanded
-
       - name: Upload diagnostic bundle
         if: always()
         uses: actions/upload-artifact@v4
@@ -303,6 +323,12 @@ jobs:
       # بيثبت ويطلّع الـAPK على نفس الكوميت، بدل ما حد يفتكر يبعت رنّين.
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos lib/
+
+      # بوابة مسار استقبال الرسايل: التحليل + اختبارات المسار في سكربت واحد
+      # جوه المسار نفسه. خطوة لوحدها عشان فشلها يوقف الـAPK بحكم واضح في
+      # اللوج، مش مدفونة جوه خطوة تانية.
+      - name: Repair-ingest suite
+        run: ./tool/repair_ingest_suite.sh || exit 1
 
       - name: Full Flutter test suite
         run: |
