@@ -7018,14 +7018,15 @@ class _DashboardScreenState extends State<DashboardScreen>
                   },
                 ),
               );
+          Widget groupTitle(String title) => Text(title,
+              style:
+                  const TextStyle(fontSize: 13, fontWeight: FontWeight.bold));
           Widget group(String title, List<Widget> chips) => Padding(
                 padding: const EdgeInsets.only(bottom: 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(title,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.bold)),
+                    groupTitle(title),
                     const SizedBox(height: 8),
                     SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
@@ -7063,7 +7064,44 @@ class _DashboardScreenState extends State<DashboardScreen>
                           () => setState(() => _txType = 'debit'),
                           key: const Key('tx-type-debit')),
                     ]),
-                    if (accounts.isNotEmpty)
+                    // المجموعة بتفضل ظاهرة حتى لو مفيش حسابات: اللي بيدوّر
+                    // على «من غير حساب» لازم يلاقي المجموعة، ويلاقي معاها
+                    // طريق يضيف حساب بدل ما يتقاله «روح ضيف حساب» من غير
+                    // ما يبقى معاه زرار.
+                    if (accounts.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            groupTitle('الحساب'),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: <Widget>[
+                                Text('مفيش حسابات مضافة لسه',
+                                    key: const Key('tx-account-empty'),
+                                    style: TextStyle(
+                                        fontSize: 13,
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onSurfaceVariant)),
+                                ActionChip(
+                                  key: const Key('tx-account-add'),
+                                  label: const Text('أضف حساب'),
+                                  onPressed: () {
+                                    Navigator.of(ctx).pop();
+                                    _showAddCardDialog();
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      )
+                    else
                       group('الحساب', <Widget>[
                         chip('الكل', _txAccount == null,
                             () => setState(() => _txAccount = null),

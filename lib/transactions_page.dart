@@ -282,25 +282,47 @@ class _TransactionsPageState extends State<TransactionsPage> {
         child: ListView(
           shrinkWrap: true,
           children: <Widget>[
-            ListTile(
-              key: const Key('tx-account-all'),
-              title: const Text('كل الحسابات'),
-              trailing: _choiceMark(ctx, current == kAccountAll),
-              onTap: () => Navigator.of(ctx).pop(kAccountAll),
-            ),
-            ListTile(
-              key: const Key('tx-account-unlinked'),
-              title: const Text('من غير حساب'),
-              trailing: _choiceMark(ctx, current == kAccountUnlinked),
-              onTap: () => Navigator.of(ctx).pop(kAccountUnlinked),
-            ),
-            for (final Map<String, dynamic> account in widget.accounts)
-              ListTile(
-                key: Key('tx-account-${account['id']}'),
-                title: Text(_accountLabel(account['id'] as int)),
-                trailing: _choiceMark(ctx, current == account['id']),
-                onTap: () => Navigator.of(ctx).pop(account['id'] as int),
+            // المجموعة ما بتختفيش لما مفيش حسابات: العنوان بيفضل، والسطر
+            // بيقول الحقيقة. مفيش زرار «أضف حساب» هنا عن قصد — الشاشة
+            // بتاخد قايمة الحسابات وقت ما تتفتح، فحساب بيتضاف من هنا
+            // مش هيظهر في الشيب غير بعد الرجوع للرئيسية؛ السطر الصادق
+            // أحسن من زرار يوعد بحاجة الشاشة مش هتشوفها.
+            if (widget.accounts.isEmpty) ...<Widget>[
+              const Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(16, 16, 16, 4),
+                child: Text('الحساب',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
               ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 16),
+                child: Text('مفيش حسابات مضافة لسه',
+                    key: const Key('tx-account-empty'),
+                    style: TextStyle(
+                        fontSize: 13,
+                        color: Theme.of(ctx).colorScheme.onSurfaceVariant)),
+              ),
+            ] else ...<Widget>[
+              ListTile(
+                key: const Key('tx-account-all'),
+                title: const Text('كل الحسابات'),
+                trailing: _choiceMark(ctx, current == kAccountAll),
+                onTap: () => Navigator.of(ctx).pop(kAccountAll),
+              ),
+              ListTile(
+                key: const Key('tx-account-unlinked'),
+                title: const Text('من غير حساب'),
+                trailing: _choiceMark(ctx, current == kAccountUnlinked),
+                onTap: () => Navigator.of(ctx).pop(kAccountUnlinked),
+              ),
+              for (final Map<String, dynamic> account in widget.accounts)
+                ListTile(
+                  key: Key('tx-account-${account['id']}'),
+                  title: Text(_accountLabel(account['id'] as int)),
+                  trailing: _choiceMark(ctx, current == account['id']),
+                  onTap: () => Navigator.of(ctx).pop(account['id'] as int),
+                ),
+            ],
           ],
         ),
       ),
@@ -617,7 +639,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
               sort: _filter.sort,
             )),
           ),
-          if (widget.accounts.isNotEmpty) ...<Widget>[
+          ...<Widget>[
             const SizedBox(width: 8),
             // مجموعة «الحساب» زي ما هي في تصفية الرئيسية: «من غير حساب»
             // بيسيب اللي مالوش حساب بس، والحساب بيقصّ على معاملاته هو.
