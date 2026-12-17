@@ -7,37 +7,31 @@
 // حدود التصنيفات بتتقرا وتتكتب في جدول `category_budgets` اللي موجود أصلًا
 // (شاشة ميزانية الشهر بتكتب فيه). الحد اللي بيتحدد من هنا هو نفسه اللي
 // بيظهر هناك، والعكس — مفيش رقمين لنفس الميزانية.
-import 'package:path/path.dart' as p;
+//
+// الفلوس في القاعدة أعداد صحيحة بالقروش (schema 20)، والمسار ده بيتعامل
+// بالجنيه: التحويل بيحصل مرة واحدة على الحدود، `queryPounds` للقراية و
+// `insertPounds`/`updatePounds` للكتابة، فمفيش رقم بيتحوّل مرتين ومفيش
+// قرش بيتوه في الطريق.
 import 'package:sqflite/sqflite.dart';
 
+import '../../main.dart' show DatabaseService;
+import '../../money_storage.dart';
 import 'budget_rules.dart';
 
-/// اللي بيجيب قاعدة البيانات. الاختبارات بتحط قاعدة في الذاكرة، والتطبيق
-/// بيفتح ملف التطبيق.
-typedef BudgetDatabaseProvider = Future<Database> Function();
-
-/// اسم ملف قاعدة بيانات التطبيق، زي ما `DatabaseService` بيفتحه.
-const String kAppDatabaseFileName = 'smart_wallet_egypt_approved.db';
-
-/// قاعدة بيانات التطبيق نفسها.
-///
-/// `singleInstance: true` (الافتراضي) بيرجّع نفس المقبض المفتوح في التطبيق،
-/// فمفيش اتصالين بيكتبوا على نفس الملف.
-Future<Database> openAppDatabase() async {
-  final String path = p.join(await getDatabasesPath(), kAppDatabaseFileName);
-  return openDatabase(path);
-}
-
 /// مخزن الميزانيات والأهداف.
+///
+/// [open] افتراضيًا بيفتح قاعدة التطبيق من [DatabaseService] نفسها، عشان
+/// يبقى فيه اتصال واحد على الملف وقاعدة واحدة فيها كل حاجة. الاختبارات
+/// بتحط قاعدة في الذاكرة بنفس الشكل.
 class BudgetStore {
-  BudgetStore({BudgetDatabaseProvider? database})
-      : _database = database ?? openAppDatabase;
+  BudgetStore({Future<Database> Function()? open})
+      : _open = open ?? (() => DatabaseService.instance.database);
 
-  final BudgetDatabaseProvider _database;
+  final Future<Database> Function() _open;
   bool _schemaReady = false;
 
   Future<Database> _db() async {
-    final Database db = await _database();
+    final Database db = await _open();
     if (!_schemaReady) {
       await _createSchema(db);
       _schemaReady = true;
@@ -47,11 +41,14 @@ class BudgetStore {
 
   /// الجداول اللي المسار ده محتاجها. كلها إضافة، وكلها `IF NOT EXISTS`.
   static Future<void> _createSchema(DatabaseExecutor db) async {
-    // نفس تعريف التطبيق بالظبط: الحد الشهري لتصنيف واحد.
+    // جدول التطبيق نفسه: بيتملى من شاشة ميزانية الشهر. التعريف هنا نفس
+    // تعريف schema 20 (قروش بعدد صحيح) وبيشتغل بس لو الجدول مش موجود —
+    // في التطبيق الحقيقي التطبيق هو اللي بيعمله.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS category_budgets (
         category_id TEXT PRIMARY KEY,
-        monthly_limit REAL NOT NULL,
+        monthly_limit INTEGER NOT NULL
+          CHECK (typeof(monthly_limit) = 'integer'),
         updated_at TEXT
       )
     ''');
@@ -85,17 +82,20 @@ class BudgetStore {
         created_at TEXT NOT NULL
       )
     ''');
-    // الأهداف، وصندوق الطوارئ كهدف من نوع تاني.
+    // الأهداف، وصندوق الطوارئ كهدف من نوع تاني. المبالغ قروش بعدد صحيح،
+    // والفحص بيمنع أي كسر يتحوّل لـREAL من غير ما حد ياخد باله.
     await db.execute('''
       CREATE TABLE IF NOT EXISTS savings_goals (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL,
         kind TEXT NOT NULL,
-        target REAL NOT NULL,
-        monthly_deposit REAL NOT NULL,
+        target INTEGER NOT NULL CHECK (typeof(target) = 'integer'),
+        monthly_deposit INTEGER NOT NULL
+          CHECK (typeof(monthly_deposit) = 'integer'),
         deposit_day INTEGER NOT NULL,
         target_date TEXT,
-        opening_balance REAL NOT NULL DEFAULT 0,
+        opening_balance INTEGER NOT NULL DEFAULT 0
+          CHECK (typeof(opening_balance) = 'integer'),
         archived INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL
       )
@@ -106,7 +106,7 @@ class BudgetStore {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         goal_id INTEGER NOT NULL,
         due_at TEXT NOT NULL,
-        amount REAL NOT NULL,
+        amount INTEGER NOT NULL CHECK (typeof(amount) = 'integer'),
         status TEXT NOT NULL,
         matched_transaction_id INTEGER,
         matched_at TEXT,
@@ -121,7 +121,7 @@ class BudgetStore {
   Future<List<BudgetLimit>> limits() async {
     final Database db = await _db();
     final List<Map<String, Object?>> rows =
-        await db.query('category_budgets', orderBy: 'category_id');
+        await db.queryPounds('category_budgets', orderBy: 'category_id');
     return <BudgetLimit>[
       for (final Map<String, Object?> row in rows)
         BudgetLimit(
@@ -139,7 +139,7 @@ class BudgetStore {
           where: 'category_id = ?', whereArgs: <Object?>[categoryId]);
       return;
     }
-    await db.insert(
+    await db.insertPounds(
       'category_budgets',
       <String, Object?>{
         'category_id': categoryId,
@@ -272,7 +272,7 @@ class BudgetStore {
   /// كل المعاملات، بنفس ترتيب شاشة التحليلات.
   Future<List<Map<String, dynamic>>> transactions() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows = await db.query(
+    final List<Map<String, Object?>> rows = await db.queryPounds(
       'transactions',
       orderBy: 'COALESCE(received_at, created_at) DESC, id DESC',
     );
@@ -285,7 +285,7 @@ class BudgetStore {
 
   Future<List<SavingsGoal>> goals({bool includeArchived = false}) async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows = await db.query(
+    final List<Map<String, Object?>> rows = await db.queryPounds(
       'savings_goals',
       where: includeArchived ? null : 'archived = 0',
       orderBy: 'created_at ASC',
@@ -309,9 +309,9 @@ class BudgetStore {
       'created_at': goal.createdAt.toIso8601String(),
     };
     if (goal.id == null) {
-      return db.insert('savings_goals', values);
+      return db.insertPounds('savings_goals', values);
     }
-    await db.update('savings_goals', values,
+    await db.updatePounds('savings_goals', values,
         where: 'id = ?', whereArgs: <Object?>[goal.id]);
     return goal.id!;
   }
@@ -325,7 +325,7 @@ class BudgetStore {
   Future<List<GoalDeposit>> deposits() async {
     final Database db = await _db();
     final List<Map<String, Object?>> rows =
-        await db.query('savings_deposits', orderBy: 'due_at ASC');
+        await db.queryPounds('savings_deposits', orderBy: 'due_at ASC');
     return <GoalDeposit>[
       for (final Map<String, Object?> row in rows) _depositFromRow(row),
     ];
@@ -334,7 +334,7 @@ class BudgetStore {
   /// بيضيف إيداع مستحق. لو موجود بالفعل (نفس الهدف ونفس اليوم) مابيعملش حاجة.
   Future<void> addDeposit(GoalDeposit deposit) async {
     final Database db = await _db();
-    await db.insert(
+    await db.insertPounds(
       'savings_deposits',
       <String, Object?>{
         'goal_id': deposit.goalId,
@@ -352,7 +352,7 @@ class BudgetStore {
   Future<void> updateDeposit(GoalDeposit deposit) async {
     if (deposit.id == null) return;
     final Database db = await _db();
-    await db.update(
+    await db.updatePounds(
       'savings_deposits',
       <String, Object?>{
         'status': deposit.status.name,

@@ -7,6 +7,7 @@ import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_home_page.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/ora/budgets/budget_store.dart';
+import 'package:smart_bank_tracker_egypt/piastres.dart';
 
 Future<Database> seededDb() async {
   sqfliteFfiInit();
@@ -21,7 +22,7 @@ Future<Database> seededDb() async {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             title TEXT NOT NULL,
             type TEXT NOT NULL,
-            amount REAL NOT NULL,
+            amount INTEGER NOT NULL,
             category TEXT NOT NULL,
             counterparty TEXT,
             raw_sms TEXT,
@@ -37,7 +38,7 @@ Future<Database> seededDb() async {
     await db.insert('transactions', <String, Object?>{
       'title': title,
       'type': type,
-      'amount': amount,
+      'amount': piastresFromPounds(amount),
       'category': category,
       'received_at': at.toIso8601String(),
       'created_at': at.toIso8601String(),
@@ -73,7 +74,7 @@ void main() {
   }
 
   Future<BudgetStore> storeWith(Database db) async {
-    final BudgetStore store = BudgetStore(database: () async => db);
+    final BudgetStore store = BudgetStore(open: () async => db);
     await store.setLimit('food', 1000);
     await store.setPriority('restaurants', SpendingPriority.luxury);
     await store.saveGoal(SavingsGoal(
