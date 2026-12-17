@@ -32,9 +32,15 @@ the same order, so the screen numbers them the same way in either language.
 ### أرقام الحساب المقنّعة
 - الحساب المكتوب بالقناع بقى بيتطابق بآخر أربع خانات من رقمه زي ما هو، والقناع بيتكتب X: «878XXX86XXX07» بقت «XX07». رسالة تحويل داخلة على الحساب ده بتنزل على الحساب بدل ما تقعد من غير حساب.
 
+### قواعد التصنيف
+- الصفوف اللي عنوانها نوع عملية («خصم من الحساب»، «إيداع») مابقتش بتتعلّم قاعدة، ومكتوب تحتها: «مش هتتعلم قاعدة من الصف ده: «خصم من الحساب» نوع عملية، مش اسم متجر. التصنيف هيتحفظ على المعاملة دي بس.» والحفظ من قايمة المراجعة بقى بيكتب القاعدة مع الصف في نفس الخطوة.
+
 <!-- lang:en -->
 ### Masked account numbers
 - An account written with a mask now matches by the last four characters of its number as they are, with the X kept: «878XXX86XXX07» is «XX07». An inward remittance to that account reaches the account instead of staying unassigned.
+
+### Category rules
+- Rows whose title is an operation type («خصم من الحساب», «إيداع») no longer teach a rule, and the row says so: the category is saved for that transaction only. Saving from the review queue now writes the rule together with the row, in the same step.
 
 ## [1.11.0] - 2026-12-16
 
