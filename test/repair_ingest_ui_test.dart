@@ -96,6 +96,58 @@ void main() {
     }
   });
 
+  testWidgets('a possible duplicate is shown with its label and its two choices',
+      (WidgetTester tester) async {
+    late app.DatabaseService db;
+    const String body = 'تم خصم مبلغ 40.00 جم من بطاقتك ***4512 لدى COSTA';
+    await tester.runAsync(() async {
+      db = app.DatabaseService.instance;
+      await app.DatabaseService.useInMemoryDatabaseForTesting();
+      await db.addAccount(
+        bankName: 'NBE',
+        accountType: 'bank_account',
+        last4: '4512',
+        initialBalance: 1000,
+      );
+      expect(
+          await db.importSms('NBE', body,
+              receivedAt: DateTime(2026, 12, 14, 15, 0, 45)),
+          InboxImportOutcome.saved);
+      // ٣٠ ثانية بعدها: جوّه النافذة، فبتتحفظ «ممكن تكون مكررة».
+      expect(
+          await db.importSms('NBE', body,
+              receivedAt: DateTime(2026, 12, 14, 15, 1, 15)),
+          InboxImportOutcome.duplicate);
+    });
+
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: harnessTheme(Brightness.dark),
+      home: ReviewQueuePage(
+        load: db.pendingReviewMessages,
+        loadIgnored: db.ignoredReviewMessages,
+        loadPossibleDuplicates: db.possibleDuplicateReviewMessages,
+        loadDuplicateLabels: db.possibleDuplicateLabels,
+        dismiss: db.dismissReviewMessage,
+        createTransaction: (ReviewTransactionDraft draft) async => 0,
+        createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
+        loadAccounts: db.getAccounts,
+        matchAccounts: (String sender, String body) async =>
+            <Map<String, dynamic>>[],
+      ),
+    ));
+    await settle(tester, rounds: 8);
+
+    expect(find.byKey(const Key('review-duplicate-header')), findsOneWidget);
+    expect(find.textContaining('ممكن تكون مكررة'), findsWidgets);
+    expect(find.textContaining('COSTA'), findsWidgets);
+    expect(find.textContaining('مش متحسبة في أي مجموع'), findsOneWidget);
+    expect(find.textContaining('ممكن تكون مكررة لـ'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the review page says how many kept-but-ignored messages exist',
       (WidgetTester tester) async {
     late app.DatabaseService db;
