@@ -30,7 +30,7 @@ class SmsSimulationResults extends StatelessWidget {
           children: [
             const Text('دي معاملات اختبار فقط. حساباتك وأرصدتك ما اتغيّرتش.'),
             const SizedBox(height: 8),
-            Text('اتسجلت $saved رسالة، واترفضت $rejected.'),
+            Text('المسجلة: $saved • المستبعدة: $rejected'),
             if (rows.isNotEmpty) const Divider(height: 24),
             for (final row in rows) _ResultRow(row: row),
           ],
@@ -58,8 +58,8 @@ class _ResultRow extends StatelessWidget {
     final credit = row['type'] == 'credit';
     final time = when == null
         ? ''
-        : ' • ${when.day}/${when.month}/${when.year} '
-              '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}';
+        : ' • \u2066${when.day}/${when.month}/${when.year} '
+              '${when.hour.toString().padLeft(2, '0')}:${when.minute.toString().padLeft(2, '0')}\u2069';
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Column(
@@ -69,7 +69,10 @@ class _ResultRow extends StatelessWidget {
             '${row['title']}',
             style: Theme.of(context).textTheme.titleSmall,
           ),
-          MoneyText(formatMoney(debit ? -amount : amount, showPlus: credit)),
+          MoneyText(
+            formatMoney(debit ? -amount : amount, showPlus: credit),
+            textDirection: TextDirection.ltr,
+          ),
           Text(
             '${debit
                 ? 'خصم'

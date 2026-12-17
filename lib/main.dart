@@ -86,6 +86,7 @@ import 'settings_page.dart';
 import 'sms_benchmark_fixtures.dart';
 import 'sms_permission.dart';
 import 'ora/simulator/sms_simulation_results.dart';
+import 'ora/simulator/simulator_sms_cases.dart';
 import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
 import 'sms_inbox.dart';
@@ -4867,78 +4868,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   bool? _userNameAskedBefore;
   StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
-  final List<Map<String, String>> allTestMessages = [
-    {
-      'label': '1. خصم ATM (البنك الأهلي NBE)',
-      'sender': 'NBE',
-      'sms': 'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.'
-    },
-    {
-      'label': '2. إضافة راتب (البنك الأهلي NBE)',
-      'sender': 'NBE',
-      'sms': 'تم إضافة مبلغ 15,000.00 جم إلى حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 09:15 (تحويل راتب). رصيدك الحالي هو 33,450.00 جم.'
-    },
-    {
-      'label': '3. شراء بطاقة ائتمان (CIB - كارفور)',
-      'sender': 'CIB',
-      'sms': 'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.'
-    },
-    {
-      'label': '4. شراء أونلاين بطاقة خصم (QNB - أمازون)',
-      'sender': 'QNB',
-      'sms': 'تم خصم مبلغ 450.00 جم من بطاقة الخصم المباشر ***3321 مقابل عملية شراء عبر الإنترنت لدى AMAZON.EG بتاريخ 10/12/2026. رصيدك المتاح 11,360.00 جم.'
-    },
-    {
-      'label': '5. تغذية بطاقة مسبقة الدفع (بنك مصر)',
-      'sender': 'BM',
-      'sms': 'تم إيداع مبلغ 3,000.00 جنيه مصري في بطاقتك المنتهية بـ 7740 بتاريخ 10/12/2026 الساعة 11:05. الرصيد المتاح بالبطاقة الآن هو 3,120.00 جنيه مصري.'
-    },
-    {
-      'label': '6. استرداد أموال Refund (CIB - نون)',
-      'sender': 'CIB',
-      'sms': 'Refund Alert: EGP 450.00 from NOON.COM has been credited back to your card ending with 6520 on 10/12/2026. Available balance is EGP 49,209.50.'
-    },
-    {
-      'label': '7. عملية مرفوضة (يتم تجاهلها تلقائياً)',
-      'sender': 'CIB',
-      'sms': 'Declined: Transaction of EGP 5,000.00 on card ***6520 at IKEA EGYPT on 10/12/2026 was declined due to insufficient funds.'
-    },
-    {
-      'label': '8. تحويل صادر إنستاباي (InstaPay)',
-      'sender': 'InstaPay',
-      'sms': 'تم تنفيذ معاملة تحويل لحظي بمبلغ 2,500.00 جم إلى ahmed.ali@instapay بنجاح. رقم المرجع 610948271.'
-    },
-    {
-      'label': '9. تحويل وارد إنستاباي (InstaPay)',
-      'sender': 'InstaPay',
-      'sms': 'You have received an Instant Transfer of EGP 3,000.00 from sara.m@instapay to your account ***4512 on 10/12/2026. Ref: 610948990.'
-    },
-    {
-      'label': '10. تحويل فودافون كاش (VF-Cash)',
-      'sender': 'VF-Cash',
-      'sms': 'تم تحويل مبلغ 500 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 1,499 جنيه.'
-    },
-    {
-      'label': '11. استلام فودافون كاش (VF-Cash)',
-      'sender': 'VF-Cash',
-      'sms': 'تم استلام مبلغ 1,200 جنيه من رقم 01098765432. رصيدك الحالي في فودافون كاش هو 2,699 جنيه.'
-    },
-    {
-      'label': '12. سداد فاتورة كهرباء (بنك مصر)',
-      'sender': 'BM',
-      'sms': 'تم خصم مبلغ 640.00 جنيه مصري من حسابك ***3091 سداد فاتورة كهرباء جنوب القاهرة بتاريخ 10/12/2026. رصيدك المتاح 13,560.00 جنيه مصري.'
-    },
-    {
-      'label': '13. طلب طعام (طلبات - Talabat)',
-      'sender': 'QNB',
-      'sms': 'Purchase of EGP 350.00 on card ***3321 at TALABAT EGYPT on 10/12/2026 21:05. Avl Bal: EGP 11,010.00.'
-    },
-    {
-      'label': '14. رسالة تحقق OTP (يتم تجاهلها بأمان)',
-      'sender': 'NBE',
-      'sms': 'رمز التحقق الخاص بك هو 849201 لإتمام عملية بمبلغ 5,000.00 جم. لا تشارك الرمز مع أحد.'
-    },
-  ];
 
   @override
   void initState() {
@@ -6308,8 +6237,10 @@ class _DashboardScreenState extends State<DashboardScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('مُحاكي رسائل البنوك والمحافظ (14 سيناريو واقعي)',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(
+                  'مُحاكي رسائل البنوك والمحافظ (${simulatorSmsCases.length} حالة اختبار)',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 10),
                 Row(
                   children: [
@@ -6320,7 +6251,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           foregroundColor: Colors.white,
                         ),
                         onPressed: () => _showSmsSimulationResults(context, [
-                          for (final item in allTestMessages)
+                          for (final item in simulatorSmsCases)
                             (sender: item['sender']!, body: item['sms']!),
                         ]),
                         icon: const Icon(Icons.play_arrow),
@@ -6339,9 +6270,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                 Expanded(
                   child: ListView.builder(
                     controller: scrollController,
-                    itemCount: allTestMessages.length,
+                    itemCount: simulatorSmsCases.length,
                     itemBuilder: (context, index) {
-                      final item = allTestMessages[index];
+                      final item = simulatorSmsCases[index];
                       return Card(
                         margin: const EdgeInsets.only(bottom: 8),
                         child: ListTile(
