@@ -22,6 +22,7 @@ import 'luxury_badge.dart';
 import 'money_format.dart';
 import 'text_direction.dart';
 import 'operation_label.dart';
+import 'arabic_plural.dart';
 
 /// صفحة القايمة. نفس حجم الصفحة اللي الرئيسية بتستخدمه.
 const int kTransactionsPageSize = 50;
@@ -572,7 +573,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   key: const Key('tx-total-label'),
                   style: TextStyle(fontSize: 12, color: secondary)),
               const SizedBox(height: 2),
-              Text('$_total معاملة',
+              Text(arabicTransactionsCount(_total),
                   key: const Key('tx-total-count'),
                   style: TextStyle(fontSize: 11, color: secondary)),
             ],
