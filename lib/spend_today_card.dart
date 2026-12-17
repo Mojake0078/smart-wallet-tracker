@@ -426,6 +426,16 @@ class SpendTodaySheet extends StatelessWidget {
                           height: 1.5),
                     ),
                   ),
+                if (end != null && end.expectedIncome > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4, bottom: 4),
+                    child: Text(
+                      'فيه ${formatMoney(end.expectedIncome)} دخل متوقع لسه ما '
+                      'نزلش، ومش محسوب في الرقم اللي فوق — بيتحسب لما ينزل.',
+                      key: const Key('spend-sheet-expected-income'),
+                      style: TextStyle(fontSize: 11.5, color: secondary),
+                    ),
+                  ),
                 if (end != null && end.hasNumber) ...<Widget>[
                   const SizedBox(height: 14),
                   Container(

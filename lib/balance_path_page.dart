@@ -12,8 +12,11 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_theme.dart';
 import 'commitments.dart';
+import 'income_reminders.dart';
 import 'money_format.dart';
 import 'money_truth.dart';
+import 'recurring_income.dart';
+import 'renewal_notifications.dart';
 import 'month_compare.dart';
 
 class BalancePathPage extends StatelessWidget {
@@ -21,10 +24,46 @@ class BalancePathPage extends StatelessWidget {
     super.key,
     required this.path,
     required this.monthEnd,
+    this.incomeReminders,
   });
 
   final BalancePath path;
   final MonthEndProjection monthEnd;
+
+  /// جدولة تذكير الدخل. null في الاختبارات اللي مش عايزة تلمس قناة أندرويد.
+  final IncomeReminderScheduler? incomeReminders;
+
+  /// بيطلب الإذن، وبعدين بيجدول. الرد بيتقال للمستخدم بالحرف: الإذن مرفوض،
+  /// أو مفيش حاجة تتحسب، أو اتظبط.
+  Future<void> _enableIncomeReminders(BuildContext context) async {
+    final IncomeReminderScheduler? scheduler = incomeReminders;
+    if (scheduler == null) return;
+    final ReminderToggleResult permission = await scheduler.ensurePermission();
+    if (!context.mounted) return;
+    String message;
+    if (permission != ReminderToggleResult.granted) {
+      message = switch (permission) {
+        ReminderToggleResult.permanentlyDenied =>
+          'الإذن مرفوض نهائيًا، فمفيش تذكير هيوصلك. فعّله من إعدادات النظام.',
+        ReminderToggleResult.failed =>
+          'مش عارف أطلب إذن الإشعارات دلوقتي، فمفيش تذكير اتظبط.',
+        _ => 'الإذن مرفوض، فمفيش تذكير هيوصلك. تقدر تسمح بيه من إعدادات النظام.',
+      };
+    } else {
+      final List<PlannedIncomeReminder> plan =
+          planIncomeReminders(path.incomes, now: path.from);
+      if (plan.isEmpty) {
+        message = 'مفيش تذكير جاي يتظبط: كل الدخل المتوقع معاده قريب أو فات.';
+      } else {
+        final bool ok = await scheduler.scheduleAll(plan);
+        message = ok
+            ? 'اتظبط ${plan.length} تذكير قبل الدخل المتوقع.'
+            : 'الإذن موجود، بس النظام رفض الجدولة، فمفيش تذكير اتظبط.';
+      }
+    }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +76,15 @@ class BalancePathPage extends StatelessWidget {
         children: <Widget>[
           _MonthEndCard(path: path, monthEnd: monthEnd),
           const SizedBox(height: 14),
+          if (path.incomes.isNotEmpty) ...<Widget>[
+            _ExpectedIncomeCard(
+              path: path,
+              onEnableReminders: incomeReminders == null
+                  ? null
+                  : () => _enableIncomeReminders(context),
+            ),
+            const SizedBox(height: 14),
+          ],
           if (!path.hasNumber)
             _GapCard(path: path)
           else ...<Widget>[
@@ -48,10 +96,18 @@ class BalancePathPage extends StatelessWidget {
             const SizedBox(height: 14),
           ],
           Text(
-            'الحساب من بياناتك المسجّلة: رصيد الحسابات المفتوحة، وصرفك المعتاد '
-            '(${formatMoney(path.averageDailySpend)} في اليوم من آخر '
-            '${path.sampleDays} يوم)، والأقساط والاشتراكات الجاية. '
-            'مفيش دخل جديد محسوب، وأي دخل بيوصل بيتحسب لما رسالته تدخل.',
+            path.incomes.isEmpty
+                ? 'الحساب من بياناتك المسجّلة: رصيد الحسابات المفتوحة، وصرفك '
+                    'المعتاد (${formatMoney(path.averageDailySpend)} في اليوم '
+                    'من آخر ${path.sampleDays} يوم)، والأقساط والاشتراكات '
+                    'الجاية. مفيش دخل جديد محسوب، وأي دخل بيوصل بيتحسب لما '
+                    'رسالته تدخل.'
+                : 'الحساب من بياناتك المسجّلة: رصيد الحسابات المفتوحة، وصرفك '
+                    'المعتاد (${formatMoney(path.averageDailySpend)} في اليوم '
+                    'من آخر ${path.sampleDays} يوم)، والأقساط والاشتراكات '
+                    'الجاية، والدخل المتكرر اللي التطبيق شافه بينزل في نفس '
+                    'اليوم من الشهر. الدخل المتوقع ظاهر على المسار بس — رقم '
+                    '«تقدر تصرف النهاردة» ما بيحسبوش قبل ما الفلوس توصل.',
             style: TextStyle(fontSize: 11.5, color: secondary, height: 1.6),
           ),
         ],
@@ -115,7 +171,9 @@ class _MonthEndCard extends StatelessWidget {
             Text(
               'بمعدل صرفك ${formatMoney(monthEnd.averageDailySpend)} في اليوم، '
               'من ${monthEnd.sampleDays} يوم صرف مسجّل، '
-              'و${formatMoney(monthEnd.committed)} التزام جاي.',
+              'و${formatMoney(monthEnd.committed)} التزام جاي.'
+              '${monthEnd.expectedIncome > 0 ? ' ومنها '
+                  '${formatMoney(monthEnd.expectedIncome)} دخل متوقع لسه ما نزلش.' : ''}',
               style: TextStyle(fontSize: 12, color: secondary, height: 1.5),
             ),
             if (negative) ...<Widget>[
@@ -343,6 +401,119 @@ class _CommitmentsCard extends StatelessWidget {
               child: Text(
                 'و${days.length - 8} يوم كمان في المدى.',
                 style: TextStyle(fontSize: 11, color: secondary),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// الدخل المتوقع: إيه اللي التطبيق شافه بيتكرر، وبكام، وإمتى، وبأي دليل.
+///
+/// كل سطر بيقول على كام مرة اتحسب، عشان المستخدم يعرف إن ده استنتاج من حركات
+/// شافها التطبيق، مش وعد. والتذكير مكتوب بصراحة: لو مش هينفع، بنقول ليه.
+class _ExpectedIncomeCard extends StatelessWidget {
+  const _ExpectedIncomeCard({required this.path, this.onEnableReminders});
+
+  final BalancePath path;
+
+  /// دوسة «فعّل التذكير». null لما مفيش جدولة متاحة (اختبار).
+  final VoidCallback? onEnableReminders;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color secondary = AppColors.secondaryText(context);
+    final Color ink = Theme.of(context).colorScheme.onSurface;
+    return Container(
+      key: const Key('expected-income-card'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: kBrandGreen.withOpacity(0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              const Icon(AppIcons.trendUp, size: 16, color: Color(0xFF10B981)),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text('دخل متوقع',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              ),
+              Text(
+                formatMoney(path.expectedIncomeTotal),
+                style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: secondary),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'ده توقع من حركات شافها التطبيق، مش رصيد في حسابك. مش محسوب في '
+            '«تقدر تصرف النهاردة»، وبيتحسب لما ينزل فعلًا.',
+            style: TextStyle(fontSize: 11, color: secondary, height: 1.5),
+          ),
+          const SizedBox(height: 6),
+          for (final RecurringIncome income in path.incomes)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Row(
+                    children: <Widget>[
+                      Expanded(
+                        child: Text(
+                          income.label,
+                          style: TextStyle(fontSize: 12.5, color: ink),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      MoneyText(
+                        formatMoney(income.amount),
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    '${_dayLabel(income.nextExpected)} · '
+                    '${income.confidenceText} · على ${income.occurrenceCount} '
+                    'مرات، كل ${income.cadenceDays} يوم',
+                    style: TextStyle(fontSize: 10.5, color: secondary),
+                  ),
+                  Text(
+                    income.reminderBlocker ??
+                        'تذكير قبل اليوم بيومين (${_dayLabel(income.reminderDay)}). '
+                            'التذكير محتاج إذن إشعارات؛ لو الإذن مرفوض أو '
+                            'التطبيق مقفول مش هيوصلك.',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: income.reminderBlocker == null
+                          ? secondary
+                          : AppColors.debit(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (onEnableReminders != null)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                key: const Key('expected-income-reminder'),
+                onPressed: onEnableReminders,
+                icon: const Icon(AppIcons.bellRinging, size: 16),
+                label: const Text('فعّل تذكير الدخل'),
               ),
             ),
         ],
