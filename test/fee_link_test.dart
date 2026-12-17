@@ -258,7 +258,7 @@ void main() {
       expect(find.text('رسوم التحويل'), findsOneWidget);
       // المبالغ زي ما هي، ومجموعهم هو الإجمالي اللي فوق: 750.75 + 0.75.
       expect(find.text('751.50 ج.م'), findsOneWidget);
-      expect(find.text('2 معاملة'), findsOneWidget);
+      expect(find.text('2 معاملتان'), findsOneWidget);
     });
 
     testWidgets('من غير دليل كافي: صفين عاديين مش بطاقة',
@@ -288,7 +288,7 @@ void main() {
 
       expect(find.text('إنستاباي'), findsNothing);
       expect(find.text('رسوم التحويل'), findsNothing);
-      expect(find.text('2 معاملة'), findsOneWidget);
+      expect(find.text('2 معاملتان'), findsOneWidget);
     });
   });
 }
