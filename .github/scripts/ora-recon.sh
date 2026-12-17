@@ -71,6 +71,10 @@ tap_label() { # tap_label <tag> <needle>
 }
 
 adb logcat -c || true
+adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS > /dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.READ_SMS > /dev/null 2>&1 || true
+adb shell pm grant "$PKG" android.permission.RECEIVE_SMS > /dev/null 2>&1 || true
+say "- permissions granted up front so the system dialog does not sit in front of the onboarding"
 adb shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 > "$LOGS/launch.log" 2>&1
 sleep 22
 
@@ -84,7 +88,7 @@ say "- $tag — first screen ($(head -3 "$UI/s01.txt" | tr '\n' ' '))"
 grep -m6 . "$UI/s01.txt" | sed 's/^/    /' >> "$OUT/index.md"
 
 if grep -qi 'Allow ORA' "$UI/s01.txt" 2>/dev/null; then
-  tap_label s01b "Allow" || true
+  tap_label s01b "Allow" || tap_label s01c "Don’t allow" || true
   sleep 2
   tag=$(shot after-allow)
   say "- $tag — after allowing notifications"
@@ -92,7 +96,7 @@ if grep -qi 'Allow ORA' "$UI/s01.txt" 2>/dev/null; then
 fi
 
 # the demo-data entry is the only way in without an account
-if tap_label s03 "جرّب أورا ببيانات تجريبية"; then
+if tap_label s03 "Try ORA with sample data" || tap_label s03a "جرّب أورا ببيانات تجريبية"; then
   sleep 6
   tag=$(shot demo-data)
   say "- $tag — after «جرّب أورا ببيانات تجريبية»"
@@ -100,7 +104,7 @@ if tap_label s03 "جرّب أورا ببيانات تجريبية"; then
   grep -m10 . "$UI/s04.txt" | sed 's/^/    /' >> "$OUT/index.md"
 else
   say "- no demo-data button found on this screen (ui/s03.txt)"
-  if tap_label s03b "ابدأ"; then
+  if tap_label s03b "Get started" || tap_label s03c "ابدأ"; then
     sleep 5
     tag=$(shot after-start)
     say "- $tag — after «ابدأ»"
@@ -110,7 +114,7 @@ else
 fi
 
 # visit each bottom-bar / tab label once
-for label in "الرئيسية" "المعاملات" "الحسابات" "الميزانية" "الاشتراكات" "التحليلات" "التقارير" "الالتزامات" "البطاقات" "الأهداف" "الإعدادات" "Home" "Transactions" "Accounts" "Budget" "Analytics" "Settings"; do
+for label in "Home" "Transactions" "Activity" "Accounts" "Budget" "Budgets" "Subscriptions" "Analytics" "Reports" "Commitments" "Cards" "Goals" "Net worth" "Settings" "Profile" "الرئيسية" "المعاملات" "الحسابات" "الميزانية" "الاشتراكات" "التحليلات" "الإعدادات"; do
   if tap_label "tab-$label" "$label"; then
     sleep 4
     t=$(shot "tab")
