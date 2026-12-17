@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/piastres.dart';
 import 'package:smart_bank_tracker_egypt/ora/surface/surface_quick_save.dart';
 import 'package:smart_bank_tracker_egypt/ora/surface/surface_store.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -67,11 +68,23 @@ void main() {
     if (await dir.exists()) await dir.delete(recursive: true);
   });
 
+  /// رصيد الحساب بالجنيه زي ما المستخدم بيشوفه. العمود في القاعدة
+  /// `INTEGER` بالقرش (schema 20)، فالقراءة الخام لازم تتعدّى على نفس حدود
+  /// الجنيه اللي الشاشات بتقرا بيه (`poundsFromPiastres`) — وإلا الاختبار
+  /// بيقارن قروش بجنيه.
   Future<double> balanceOf(int id) async {
     final Database raw = await db.database;
     final List<Map<String, Object?>> rows =
         await raw.query('accounts', where: 'id = ?', whereArgs: <Object?>[id]);
-    return (rows.single['balance']! as num).toDouble();
+    return poundsFromPiastres((rows.single['balance']! as num).toInt());
+  }
+
+  /// نفس الشيء للمبلغ المخزَّن في المعاملة: بالقرش في القاعدة.
+  Future<int> storedPiastresOf(String title) async {
+    final Database raw = await db.database;
+    final List<Map<String, Object?>> rows = await raw.query('transactions',
+        columns: <String>['amount'], where: 'title = ?', whereArgs: <Object?>[title]);
+    return (rows.single['amount']! as num).toInt();
   }
 
   test('إدخال مصروف بيتسجل معاملة والرصيد بينقص', () async {
@@ -201,6 +214,75 @@ void main() {
     expect(tx['title'], 'قهوة');
     expect(tx['received_at'], '2026-12-17T15:40:12.123');
     expect(await balanceOf(accountId), 1000 - 75.5);
+  });
+
+  test('دخل ١٢٠٠ جنيه بيتخزن ١٢٠٠٠٠ قرش مرة واحدة', () async {
+    // الرقم اللي التطبيق بيعرضه ١,٢٠٠.٠٠، واللي في القاعدة 120000 قرش.
+    // التحويل مرة واحدة على الحدود: مش 1200 (جنيه في عمود القرش) ومش
+    // 12,000,000 (جنيه اتضرب ميتين).
+    await _writePending(files, <PendingQuickSave>[
+      _entry(
+          id: 'entry-1200',
+          type: 'credit',
+          amount: 1200,
+          accountId: accountId,
+          note: 'مرتب'),
+    ]);
+
+    await QuickSaveDrainer(database: await db.database, files: files).drain();
+
+    expect(await storedPiastresOf('مرتب'), 120000);
+    expect(await balanceOf(accountId), 1000 + 1200);
+    final Database raw = await db.database;
+    expect((await raw.query('accounts')).single['balance'], 220000);
+  });
+
+  test('مصروف بكسر قرش بيتسجل بالقرش المقرب مرة واحدة', () async {
+    await _writePending(files, <PendingQuickSave>[
+      _entry(id: 'entry-frac', amount: 75.555, accountId: accountId),
+    ]);
+
+    await QuickSaveDrainer(database: await db.database, files: files).drain();
+
+    // 75.555 جنيه = 7555.5 قرش، بتتقرب مرة واحدة لـ 7556.
+    expect(await storedPiastresOf('قهوة'), 7556);
+    expect(await balanceOf(accountId), 1000 - 75.56);
+  });
+
+  test('مبلغ أصغر من قرش بيتشال بدل ما يتسجل صفر', () async {
+    // التحويل للقرش بيدوّر لأقرب قرش، فـ 0.004 جنيه بتساوي صفر قرش.
+    // معاملة صفر مش حركة، فالإدخال بيتشال بسبب مكتوب — مش بيتسجل بصفر
+    // ومش بيفضل في الطابور للأبد.
+    await _writePending(files, <PendingQuickSave>[
+      _entry(id: 'tiny', amount: 0.004, accountId: accountId),
+    ]);
+
+    final QuickSaveReport report =
+        await QuickSaveDrainer(database: await db.database, files: files).drain();
+
+    expect(report.booked, 0);
+    expect(report.dropped.length, 1);
+    expect(await db.getTransactions(), isEmpty);
+    expect(await balanceOf(accountId), 1000);
+    expect(await files.readPending(), isEmpty);
+  });
+
+  test('مبلغ برّه حدود الخزنة بيتشال بدل ما يقف في الطابور', () async {
+    // 1e15 جنيه أكبر من أقصى قيمة تتخزن (45,035,996,273,704.95 جنيه).
+    // قبل الإصلاح كان التحويل بيرمي RangeError، والخطأ ده مش DatabaseException
+    // فالإدخال كان بيفضل في الطابور ويتكرر كل فتحة من غير ما حد يعرف.
+    await _writePending(files, <PendingQuickSave>[
+      _entry(id: 'huge', amount: 1e15, accountId: accountId),
+      _entry(id: 'after', amount: 10, accountId: accountId),
+    ]);
+
+    final QuickSaveReport report =
+        await QuickSaveDrainer(database: await db.database, files: files).drain();
+
+    expect(report.booked, 1);
+    expect(report.dropped.length, 1);
+    expect((await db.getTransactions()).single['amount'], 10);
+    expect(await files.readPending(), isEmpty);
   });
 
   test('أثر الإدخال على الرصيد زي قاعدة التطبيق نفسها', () {

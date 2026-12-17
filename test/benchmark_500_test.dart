@@ -253,6 +253,17 @@ Future<void> runFixture() async {
     // صفوف قايمة المراجعة نفسها، مش عدد محسوب: بنشوف الرسايل اللي دخلت
     // فعلاً عشان النص المكتوب يبقى قابل للفحص.
     final rawDb = await db.database;
+    // Raw SQLite assertions, no tolerance or floating-point reconstruction.
+    expect((await rawDb.rawQuery(
+      'SELECT COUNT(*) AS rows, SUM(amount) AS piastres FROM transactions',
+    )).single, {'rows': 457, 'piastres': 81432971});
+    expect((await rawDb.rawQuery(
+      'SELECT COUNT(*) AS rows, SUM(balance) AS piastres FROM accounts',
+    )).single, {'rows': 7, 'piastres': 14926878});
+    expect((await rawDb.query('accounts', columns: ['balance'], orderBy: 'id'))
+        .map((row) => row['balance']).toList(),
+      [6395986, 2130402, 910418, -241618, 2974248, -1215237, 3972679]);
+
     final List<Map<String, Object?>> queueRows = await rawDb.rawQuery(
         "SELECT message_key, sender, substr(body, 1, 70) AS body "
         "FROM sms_review_queue WHERE status = 'pending' ORDER BY id");

@@ -9,6 +9,7 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../account_types.dart';
+import '../../money_storage.dart';
 import '../../spending.dart';
 import 'surface_snapshot.dart';
 import 'surface_store.dart';
@@ -29,15 +30,21 @@ class DatabaseSurfaceDataSource implements SurfaceDataSource {
   final Database database;
 
   @override
-  Future<List<Map<String, dynamic>>> transactionsInMonth(DateTime month) {
+  Future<List<Map<String, dynamic>>> transactionsInMonth(DateTime month) async {
     // نفس شرط الشهر اللي قايمة العمليات بتستخدمه في `_txWhere`، عشان الودجت
     // والشاشة ما يعدّوش شهرين مختلفين.
     final String key = '${month.year}-${month.month.toString().padLeft(2, '0')}';
-    return database.query(
+    // `periodTotals` بيقرا المبلغ بالجنيه (زي `getTransactions`)، والخزنة
+    // بالقرش. القراءة الخام كانت بترجّع قروش، فإجمالي الشهر في الودجت كان
+    // ١٠٠ ضعف الرقم اللي في التطبيق.
+    final List<Map<String, Object?>> rows = await database.queryPounds(
       'transactions',
       where: "strftime('%Y-%m', COALESCE(received_at, created_at)) = ?",
       whereArgs: <Object?>[key],
     );
+    return rows
+        .map((Map<String, Object?> row) => Map<String, dynamic>.from(row))
+        .toList();
   }
 
   @override

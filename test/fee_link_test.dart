@@ -3,6 +3,7 @@
 // اللي بيتحاسب: الربط بيحصل على دليل (نفس الحركة، وقت قريب، رسوم صغيرة
 // ومميزة، ومفيش مرشح تاني)، وبيتوقف لما يبقى فيه شك. والإجمالي فوق بيفضل
 // مجموع الصفوف زي ما هي — البطاقة بتجمع العرض مش الحساب.
+import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,7 +87,7 @@ Future<void> _insertTx(
   String raw = '',
 }) async {
   final Database rawDb = await db.database;
-  await rawDb.insert('transactions', <String, Object?>{
+  await rawDb.insertPounds('transactions', <String, Object?>{
     'account_id': accountId,
     'title': title,
     'type': type,
