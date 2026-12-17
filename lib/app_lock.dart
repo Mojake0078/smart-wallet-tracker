@@ -131,12 +131,12 @@ class LocalAuthAuthenticator implements LockAuthenticator {
     try {
       return await _auth.authenticate(
         localizedReason: reason,
-        options: const AuthenticationOptions(
-          // رقم سر/نمط الجهاز بديل للبصمة. biometricOnly: true كان بيقفل
-          // التطبيق نهائي على جهاز من غير بصمة.
-          biometricOnly: false,
-          stickyAuth: true,
-        ),
+        // رقم سر/نمط الجهاز بديل للبصمة. biometricOnly: true كان بيقفل
+        // التطبيق نهائي على جهاز من غير بصمة.
+        biometricOnly: false,
+        // local_auth 3 شالت AuthenticationOptions: الخيارات بقت باراميترات،
+        // وstickyAuth بقى اسمه persistAcrossBackgrounding.
+        persistAcrossBackgrounding: true,
       );
     } catch (_) {
       return false;
