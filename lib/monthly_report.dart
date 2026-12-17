@@ -11,6 +11,7 @@ import 'package:path/path.dart' as p;
 import 'analytics_range.dart';
 import 'money_format.dart';
 import 'spending.dart';
+import 'app_name.dart';
 
 /// سطر في «أكبر المصارف»: اسم التاجر، مبلغه، ونسبته من إجمالي مصروف الشهر.
 class MonthlyReportLine {
@@ -147,7 +148,7 @@ String monthlyReportText(MonthlyReport report, {required bool arabic}) {
       reportMonthLabel(report.year, report.month, arabic: arabic);
   final StringBuffer out = StringBuffer();
   if (arabic) {
-    out.writeln('تقرير $monthLabel — محفظتي الذكية');
+    out.writeln('تقرير $monthLabel — $kAppName');
     out.writeln('الدخل: ${reportMoney(report.income, arabic: true)}');
     out.writeln('المصروف: ${reportMoney(report.expense, arabic: true)}');
     if (report.refund > 0) {
@@ -165,7 +166,7 @@ String monthlyReportText(MonthlyReport report, {required bool arabic}) {
     }
     out.write('عدد المعاملات: ${report.transactionCount}');
   } else {
-    out.writeln('$monthLabel report — Smart Wallet');
+    out.writeln('$monthLabel report — $kAppNameEn');
     out.writeln('Income: ${reportMoney(report.income, arabic: false)}');
     out.writeln('Spent: ${reportMoney(report.expense, arabic: false)}');
     if (report.refund > 0) {

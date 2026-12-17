@@ -14,6 +14,7 @@ import 'package:sqflite/sqflite.dart';
 import 'app_colors.dart';
 import 'build_flags.dart';
 import 'manual_tests_data.dart';
+import 'app_name.dart';
 
 /// حالة الاختبار الواحد.
 enum ManualTestStatus { passed, failed, skipped }
@@ -99,7 +100,7 @@ String buildManualTestsReport(
   }
   final int remaining = kManualTests.length - passed - failed;
   final StringBuffer out = StringBuffer()
-    ..writeln('نتائج الاختبار اليدوي — محفظتي الذكية')
+    ..writeln('نتائج الاختبار اليدوي — $kAppName')
     ..writeln('التاريخ: ${stamp.day}/${stamp.month}/${stamp.year} '
         '${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}')
     ..writeln('عدّى: $passed · فشل: $failed · متبقي: $remaining '

@@ -14,6 +14,7 @@ import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
 import 'tracks/track_registry.dart';
 import 'user_name.dart';
+import 'app_name.dart';
 import 'arabic_plural.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -804,6 +805,15 @@ class SettingsPage extends StatelessWidget {
         ]),
         _sectionTitle(context, 'عن التطبيق'),
         _card(context, <Widget>[
+          // اسم التطبيق اللي صاحب المشروع استقر عليه. كان ناقص من «عن التطبيق»
+          // خالص: القسم كان بيبدأ بالإصدار على طول.
+          const ListTile(
+            key: Key('settings-app-name'),
+            leading: Icon(AppIcons.wallet),
+            title: Text(kAppName,
+                style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+          const Divider(height: 1),
           ListTile(
             key: const Key('settings-version'),
             leading: const Icon(AppIcons.info),
