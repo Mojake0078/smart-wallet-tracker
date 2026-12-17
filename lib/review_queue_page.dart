@@ -48,6 +48,7 @@ class ReviewQueuePage extends StatefulWidget {
     required this.createTransactionOnAccounts,
     required this.loadAccounts,
     required this.matchAccounts,
+    this.loadIgnored,
   });
 
   final Future<List<ReviewMessage>> Function() load;
@@ -65,15 +66,89 @@ class ReviewQueuePage extends StatefulWidget {
   final Future<List<Map<String, dynamic>>> Function(
       String sender, String body) matchAccounts;
 
+  /// الرسايل اللي اتحفظت كنسخة ومش محتاجة شغل (حالة `ignored`). اختياري:
+  /// الشاشة اللي ما بتمررش الدالة دي مابتوريش القسم خالص.
+  final Future<List<ReviewMessage>> Function()? loadIgnored;
+
   @override
   State<ReviewQueuePage> createState() => _ReviewQueuePageState();
 }
 
 class _ReviewQueuePageState extends State<ReviewQueuePage> {
   late Future<List<ReviewMessage>> _messages = widget.load();
+  late Future<List<ReviewMessage>> _ignored =
+      widget.loadIgnored?.call() ?? Future<List<ReviewMessage>>.value(
+          const <ReviewMessage>[]);
   bool _busy = false;
 
-  void _refresh() => setState(() => _messages = widget.load());
+  void _refresh() => setState(() {
+        _messages = widget.load();
+        _ignored = widget.loadIgnored?.call() ??
+            Future<List<ReviewMessage>>.value(const <ReviewMessage>[]);
+      });
+
+  /// القسم المطوي: الرسايل اللي اتحفظت ومش محتاجة شغل.
+  ///
+  /// من غير القسم ده النسخة موجودة في القاعدة وبس: مش في القايمة اللي
+  /// بيشتغل عليها، ومش باينة في أي مكان تاني. القسم بيقول عددها، ويفتح
+  /// باللي عايز يشوفها، ومابيزحمش القايمة الأساسية.
+  Widget _ignoredSection(BuildContext context) {
+    if (widget.loadIgnored == null) return const SizedBox.shrink();
+    return FutureBuilder<List<ReviewMessage>>(
+      future: _ignored,
+      builder: (BuildContext context,
+          AsyncSnapshot<List<ReviewMessage>> snapshot) {
+        final List<ReviewMessage> rows =
+            snapshot.data ?? const <ReviewMessage>[];
+        if (rows.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+          child: Container(
+            key: const Key('review-ignored-section'),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: ExpansionTile(
+              shape: const Border(),
+              leading: Icon(Icons.inventory_2_outlined,
+                  size: 20, color: AppColors.secondaryText(context)),
+              title: Text(
+                '${rows.length} رسالة محفوظة من غير ما تظهر في القايمة',
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'اتحفظت كنسخة ومش محتاجة شغل منك.',
+                style: TextStyle(
+                    fontSize: 11, color: AppColors.secondaryText(context)),
+              ),
+              children: <Widget>[
+                for (final ReviewMessage message in rows)
+                  ListTile(
+                    key: Key('review-ignored-${message.id}'),
+                    dense: true,
+                    title: Text(
+                      message.sender.isEmpty
+                          ? 'مرسل غير معروف'
+                          : message.sender,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
+                    subtitle: Text(
+                      message.body,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 11,
+                          color: AppColors.secondaryText(context)),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   void _notify(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -213,7 +288,12 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
       textDirection: TextDirection.rtl,
       child: Scaffold(
         appBar: AppBar(title: const Text('رسايل محتاجة مراجعة')),
-        body: FutureBuilder<List<ReviewMessage>>(
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            _ignoredSection(context),
+            Expanded(
+              child: FutureBuilder<List<ReviewMessage>>(
           future: _messages,
           builder: (BuildContext context,
               AsyncSnapshot<List<ReviewMessage>> result) {
@@ -316,6 +396,9 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
               },
             );
           },
+              ),
+            ),
+          ],
         ),
       ),
     );
