@@ -20,6 +20,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/design_variants/v1_ora_structure_green.dart';
 import 'package:smart_bank_tracker_egypt/design_variants/v2_ora_structure_blue.dart';
+import 'package:smart_bank_tracker_egypt/design_variants/v3_own_design.dart';
 import 'package:smart_bank_tracker_egypt/design_variants/variant_data.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -278,5 +279,12 @@ void main() {
     await _pump(tester, Variant2Home(data: data, dark: true));
     await captureShot(tester, 'shots/design-v2-home-dark.png');
 
+    // النسخة ٣: تصميمي أنا.
+    await _pump(tester, Variant3Home(data: data, dark: false));
+    await captureShot(tester, 'shots/design-v3-home.png');
+    await _pump(tester, Variant3Transactions(data: data, dark: false));
+    await captureShot(tester, 'shots/design-v3-tx.png');
+    await _pump(tester, Variant3Home(data: data, dark: true));
+    await captureShot(tester, 'shots/design-v3-home-dark.png');
   });
 }
