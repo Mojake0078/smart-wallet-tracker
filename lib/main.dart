@@ -1,5 +1,8 @@
+import 'dart:async';
+import 'dart:io';
 import 'dart:convert';
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sqflite/sqflite.dart';
@@ -15,6 +18,17 @@ import 'sms_inbox.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const SmartBankTrackerApp());
+}
+
+/// Cash-like funds shown in the home total. Available credit is a borrowing
+/// limit, not money held in a bank account or wallet, so it is excluded.
+double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) {
+  return accounts
+      .where((account) => account['account_type'] != 'credit_card')
+      .fold<double>(0.0, (sum, account) {
+        final balance = account['balance'];
+        return sum + (balance is num ? balance.toDouble() : 0.0);
+      });
 }
 
 class ParsedSmsResult {
@@ -155,10 +169,16 @@ class EgyptSmsParser {
 
   static String _classifyCategory(String merchant, String sms, String type) {
     final text = '${merchant.toLowerCase()} ${sms.toLowerCase()}';
-    if (type == 'credit') return 'دخل واسترداد';
+    // Salary/payroll credits may contain the word "transfer"; classify them
+    // as income before applying the broader transfer rule.
+    if (type == 'credit' &&
+        RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
+      return 'دخل واسترداد';
+    }
     if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
       return 'تحويلات';
     }
+    if (type == 'credit') return 'دخل واسترداد';
     if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
       return 'طعام وبقالة';
     }
@@ -215,49 +235,56 @@ class DatabaseService {
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
-          await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
-          await db.execute('''
-            CREATE TABLE accounts (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              bank_name TEXT NOT NULL,
-              account_type TEXT NOT NULL,
-              last4 TEXT NOT NULL,
-              balance REAL NOT NULL
-            )
-          ''');
-          await db.execute('''
-            INSERT INTO accounts (id, bank_name, account_type, last4, balance)
-            SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
-          ''');
-          await db.execute('DROP TABLE accounts_v1');
-          // Rebuild transactions: raw message text alone is not a safe global key.
-          await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
-          await db.execute('''
-            CREATE TABLE transactions (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              account_id INTEGER,
-              title TEXT NOT NULL,
-              type TEXT NOT NULL,
-              amount REAL NOT NULL,
-              category TEXT NOT NULL,
-              raw_sms TEXT NOT NULL,
-              source_sender TEXT,
-              received_at TEXT,
-              dedupe_key TEXT UNIQUE,
-              created_at TEXT NOT NULL
-            )
-          ''');
-          await db.execute('''
-            INSERT INTO transactions
-              (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
-            SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
-            FROM transactions_v1
-          ''');
-          await db.execute('DROP TABLE transactions_v1');
+          await migrateV1ToV2(db);
         }
       },
     );
     return _database!;
+  }
+
+
+  @visibleForTesting
+  static Future<void> migrateV1ToV2(DatabaseExecutor db) async {
+    await db.execute('ALTER TABLE accounts RENAME TO accounts_v1');
+    await db.execute('''
+      CREATE TABLE accounts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        bank_name TEXT NOT NULL,
+        account_type TEXT NOT NULL,
+        last4 TEXT NOT NULL,
+        balance REAL NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO accounts (id, bank_name, account_type, last4, balance)
+      SELECT id, bank_name, account_type, last4, balance FROM accounts_v1
+    ''');
+    await db.execute('DROP TABLE accounts_v1');
+
+    // Rebuild transactions: raw message text alone is not a safe global key.
+    await db.execute('ALTER TABLE transactions RENAME TO transactions_v1');
+    await db.execute('''
+      CREATE TABLE transactions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        account_id INTEGER,
+        title TEXT NOT NULL,
+        type TEXT NOT NULL,
+        amount REAL NOT NULL,
+        category TEXT NOT NULL,
+        raw_sms TEXT NOT NULL,
+        source_sender TEXT,
+        received_at TEXT,
+        dedupe_key TEXT UNIQUE,
+        created_at TEXT NOT NULL
+      )
+    ''');
+    await db.execute('''
+      INSERT INTO transactions
+        (id, account_id, title, type, amount, category, raw_sms, received_at, created_at)
+      SELECT id, account_id, title, type, amount, category, raw_sms, created_at, created_at
+      FROM transactions_v1
+    ''');
+    await db.execute('DROP TABLE transactions_v1');
   }
 
   Future<void> addAccount({
@@ -292,12 +319,16 @@ class DatabaseService {
     String sender,
     String rawSms, {
     DateTime? receivedAt,
+    bool isHistoricalImport = false,
   }) async {
     final parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return false;
     final db = await instance.database;
     return db.transaction((txn) async {
-      final eventTime = receivedAt ?? DateTime.now();
+      // receivedAt is the SMS event timestamp supplied by Android/inbox.
+      // created_at records when this app actually imported the message.
+      final arrivalTime = DateTime.now();
+      final eventTime = receivedAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
       final dedupeKey = senderKey + '|' + parsed.normalizedRawSms + '|' +
           (eventTime.millisecondsSinceEpoch ~/ 60000).toString();
@@ -311,12 +342,14 @@ class DatabaseService {
         limit: 1,
       );
       if (existing.isNotEmpty) return false;
-      // Keep exact-body protection for records created before sender metadata existed.
+      // Legacy rows have no sender identity. Only suppress a matching body
+      // when its preserved creation time is near this SMS; a global text-only
+      // match can hide a legitimate transaction from another bank or date.
       final legacy = await txn.query(
         'transactions',
         columns: ['id'],
-        where: 'raw_sms = ? AND source_sender IS NULL',
-        whereArgs: [parsed.normalizedRawSms],
+        where: 'raw_sms = ? AND source_sender IS NULL AND created_at BETWEEN ? AND ?',
+        whereArgs: [parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
       );
       if (legacy.isNotEmpty) return false;
@@ -328,19 +361,30 @@ class DatabaseService {
         final senderKey = sender.toLowerCase();
         final bankMatches = matches.where((account) {
           final bank = (account['bank_name'] ?? '').toString().toLowerCase();
-          if (senderKey.contains('nbe')) return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي');
-          if (senderKey.contains('cib')) return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
-          if (senderKey.contains('bm') || senderKey.contains('banque misr')) return bank.contains('bm') || bank.contains('banque misr') || bank.contains('مصر');
-          if (senderKey.contains('qnb')) return bank.contains('qnb') || bank.contains('قطر');
-          if (senderKey.contains('mashreq')) return bank.contains('mashreq') || bank.contains('المشرق');
-          return bank.contains(senderKey) || senderKey.contains(bank);
+          final hasAlias = (String alias) =>
+              RegExp('(^|[^a-z])${RegExp.escape(alias)}([^a-z]|$)')
+                  .hasMatch(senderKey);
+          if (hasAlias('nbe') || senderKey.contains('national bank') || senderKey.contains('البنك الأهلي') || senderKey.contains('البنك الاهلي')) {
+            return bank.contains('nbe') || bank.contains('national bank') || bank.contains('الأهلي') || bank.contains('الاهلي');
+          }
+          if (hasAlias('cib') || senderKey.contains('commercial international') || senderKey.contains('التجاري الدولي')) {
+            return bank.contains('cib') || bank.contains('commercial international') || bank.contains('التجاري الدولي');
+          }
+          if (senderKey.contains('banque misr') || senderKey.contains('bank misr') || senderKey.contains('banquemisr') || senderKey.contains('bankmisr') || hasAlias('bm')) {
+            return bank == 'bm' || bank.contains('banque misr') || bank.contains('bank misr') || bank.contains('بنك مصر') || bank == 'مصر';
+          }
+          if (hasAlias('qnb') || senderKey.contains('qatar national')) return bank.contains('qnb') || bank.contains('قطر');
+          if (senderKey.contains('mashreq') || senderKey.contains('المشرق')) return bank.contains('mashreq') || bank.contains('المشرق');
+          if (bank.isEmpty || senderKey.isEmpty) return false;
+          // Unknown institutions may match only by exact sender/bank name.
+          return bank.trim() == senderKey.trim();
         }).toList();
         if (bankMatches.length == 1) matchedAccount = bankMatches.first;
       } else if (parsed.bankCode.contains('VF-CASH') ||
           parsed.bankCode.contains('VODAFONE')) {
         final wallets = await txn.query('accounts',
-            where: '(bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
-            whereArgs: ['%فودافون%', '%Vodafone%', 'wallet'], limit: 2);
+            where: '(bank_name LIKE ? OR bank_name LIKE ? OR bank_name LIKE ?) AND account_type = ?',
+            whereArgs: ['%فودافون%', '%Vodafone%', '%VF-Cash%', 'wallet'], limit: 2);
         if (wallets.length == 1) matchedAccount = wallets.first;
       }
       // No account suffix means no automatic balance mutation: do not guess.
@@ -355,10 +399,13 @@ class DatabaseService {
         'source_sender': senderKey,
         'received_at': eventTime.toIso8601String(),
         'dedupe_key': dedupeKey,
-        'created_at': eventTime.toIso8601String(),
+        'created_at': arrivalTime.toIso8601String(),
       }, conflictAlgorithm: ConflictAlgorithm.abort);
 
-      if (matchedAccount != null) {
+      // Only the explicit historical inbox-sync path skips balance mutation.
+      // A delayed live SMS must still be applied; event age alone cannot tell
+      // whether its effect is already reflected in the current balance.
+      if (matchedAccount != null && !isHistoricalImport) {
         final accountId = matchedAccount['id'] as int;
         final current = (matchedAccount['balance'] as num).toDouble();
         final isCreditCard = matchedAccount['account_type'] == 'credit_card';
@@ -368,8 +415,11 @@ class DatabaseService {
           updated = parsed.newAvailableCredit!;
         } else if (!isCreditCard && parsed.newBalance != null &&
             parsed.newBalance! >= 0) {
+          // Accept the SMS balance only when it closely agrees with the
+          // balance derived from this transaction. A broad amount-based
+          // tolerance can silently import stale balances from old messages.
           final diff = (parsed.newBalance! - updated).abs();
-          if (diff <= parsed.amount * 2 + 5) updated = parsed.newBalance!;
+          if (diff <= 5.0) updated = parsed.newBalance!;
         }
         await txn.update('accounts', {'balance': updated},
             where: 'id = ?', whereArgs: [accountId]);
@@ -385,7 +435,12 @@ class DatabaseService {
 
   Future<List<Map<String, dynamic>>> getTransactions() async {
     final db = await instance.database;
-    return await db.query('transactions', orderBy: 'id DESC');
+    // Historical imports may arrive after newer messages; show event chronology,
+    // not insertion order. Legacy rows fall back to their preserved created_at.
+    return await db.query(
+      'transactions',
+      orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
+    );
   }
 
   Future<String> exportBackupJson() async {
@@ -407,8 +462,9 @@ class DatabaseService {
       throw const FormatException('Invalid backup root');
     }
     final db = await instance.database;
-    int restoredCount = 0;
-    final restoredAccountIds = <int, int>{};
+    return db.transaction((txn) async {
+      int restoredCount = 0;
+      final restoredAccountIds = <int, int>{};
 
     if (decoded['accounts'] is List) {
       for (var acc in decoded['accounts']) {
@@ -416,14 +472,14 @@ class DatabaseService {
           final bankName = acc['bank_name'].toString();
           final accountType = (acc['account_type'] ?? 'bank_account').toString();
           final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
-          final existing = await db.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
+          final existing = await txn.query('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
           if (existing.isNotEmpty) {
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
             }
-            await db.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
+            await txn.update('accounts', {'balance': (acc['balance'] as num).toDouble()}, where: 'id = ?', whereArgs: [existing.first['id']]);
           } else {
-            final newAccountId = await db.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
+            final newAccountId = await txn.insert('accounts', {'bank_name': bankName, 'account_type': accountType, 'last4': last4, 'balance': (acc['balance'] as num).toDouble()});
             if (acc['id'] is num) {
               restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
             }
@@ -435,11 +491,17 @@ class DatabaseService {
     if (decoded['transactions'] is List) {
       for (var tx in decoded['transactions']) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
+          if (tx['account_id'] is num &&
+              !restoredAccountIds.containsKey((tx['account_id'] as num).toInt())) {
+            throw const FormatException(
+              'Backup transaction references an account that is missing from the backup',
+            );
+          }
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
           final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
-          final dup = await db.query(
+          final dup = await txn.query(
             'transactions',
             columns: ['id'],
             where: backupDedupeKey.isNotEmpty
@@ -461,7 +523,7 @@ class DatabaseService {
                     ? null
                     : senderFromBackup + '|' + normSms + '|' +
                         ((DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000).toString();
-            final id = await db.insert(
+            final id = await txn.insert(
               'transactions',
               {
                 'account_id': tx['account_id'] is num
@@ -484,7 +546,8 @@ class DatabaseService {
         }
       }
     }
-    return restoredCount;
+      return restoredCount;
+    });
   }
 
   Future<void> clearAllForTesting() async {
@@ -568,37 +631,63 @@ class NotificationTrackerService {
     'com.android.mms',
     'com.egyptianbanks.instapay',
   ];
+  static Function? _onNewTransactionCallback;
+  static StreamSubscription<dynamic>? _notificationSubscription;
+  static bool _isListening = false;
+
+  // Never open Android Settings during app startup. Notification access is
+  // special access and requires a user action; prompting during initialization
+  // can background the app and block startup/integration tests indefinitely.
+  static Future<bool> requestAccess() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      await NotificationListenerService.requestPermission();
+    } catch (error) {
+      debugPrint('Notification access request failed: $error');
+    }
+    return _attachListenerIfGranted();
+  }
 
   static Future<void> initialize(Function onNewTransactionCallback) async {
-    // The plugin's platform channel can answer with null instead of a bool
-    // (seen on the API 34 emulator: "type 'Null' is not a subtype of type
-    // 'FutureOr<bool>'"), and a refused or unanswered notification-access
-    // prompt must not stop the app from starting.
+    if (!Platform.isAndroid) return;
+    _onNewTransactionCallback = onNewTransactionCallback;
+    await _attachListenerIfGranted();
+  }
+
+  static Future<bool> _attachListenerIfGranted() async {
+    if (!Platform.isAndroid) return false;
     bool isGranted = false;
     try {
       isGranted = await NotificationListenerService.isPermissionGranted();
-    } catch (_) {
-      isGranted = false;
+    } catch (error) {
+      debugPrint('Notification access status unavailable: $error');
     }
     if (!isGranted) {
-      try {
-        await NotificationListenerService.requestPermission();
-      } catch (_) {
-        // permission stays ungranted; the SMS path keeps working
-      }
+      await _notificationSubscription?.cancel();
+      _notificationSubscription = null;
+      _isListening = false;
+      return false;
     }
+    if (_notificationSubscription != null) return true;
 
-    NotificationListenerService.notificationsStream.listen((event) async {
+    _notificationSubscription =
+        NotificationListenerService.notificationsStream.listen((event) async {
       if (event.packageName == null || !_allowedApps.contains(event.packageName)) {
         return;
       }
       final sender = event.title ?? 'Unknown';
       final body = event.content ?? '';
-      bool isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
-      if (isSaved) {
-        onNewTransactionCallback();
-      }
+      final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
+      if (isSaved) _onNewTransactionCallback?.call();
+    }, onError: (Object error, StackTrace stackTrace) {
+      debugPrint('Notification stream error: $error');
+      _isListening = false;
+    }, onDone: () {
+      _notificationSubscription = null;
+      _isListening = false;
     });
+    _isListening = true;
+    return true;
   }
 }
 
@@ -705,6 +794,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool isSyncing = false;
   bool isOnline = false;
   bool isRunning1000Test = false;
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
 
   final List<Map<String, String>> allTestMessages = [
     {
@@ -814,7 +904,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (wasSaved) saved++;
         }
         // Acknowledge only after every row in the batch has been processed.
-        await channel.invokeMethod<bool>('ackInbox');
+        // Stop if deletion fails; the durable pending batch can be retried later.
+        final acknowledged = await channel.invokeMethod<bool>('ackInbox');
+        if (acknowledged != true) {
+          throw StateError('SMS inbox batch acknowledgement failed');
+        }
       }
     } catch (error) {
       // Keep the pending batch on disk so it can be retried next launch.
@@ -823,16 +917,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return saved;
   }
 
-  void _monitorConnectivity() async {
-    final result = await Connectivity().checkConnectivity();
-    if (mounted) {
-      setState(() => isOnline = !result.contains(ConnectivityResult.none));
-    }
-    Connectivity().onConnectivityChanged.listen((List<ConnectivityResult> results) {
+  Future<void> _monitorConnectivity() async {
+    final connectivity = Connectivity();
+    final result = await connectivity.checkConnectivity();
+    if (!mounted) return;
+    setState(() => isOnline = !result.contains(ConnectivityResult.none));
+
+    // Avoid retaining duplicate listeners if connectivity monitoring is
+    // initialized more than once during this State's lifetime.
+    await _connectivitySubscription?.cancel();
+    if (!mounted) return;
+    _connectivitySubscription =
+        connectivity.onConnectivityChanged.listen((List<ConnectivityResult> results) {
       if (mounted) {
         setState(() => isOnline = !results.contains(ConnectivityResult.none));
       }
     });
+  }
+
+  @override
+  void dispose() {
+    unawaited(_connectivitySubscription?.cancel());
+    _connectivitySubscription = null;
+    super.dispose();
   }
 
   Future<void> _refreshData() async {
@@ -876,6 +983,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           msg.address ?? '',
           msg.body ?? '',
           receivedAt: msg.date,
+          isHistoricalImport: true,
         );
         if (saved) processedCount++;
       }
@@ -1320,7 +1428,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    double totalBalance = accounts.fold(0.0, (sum, item) => sum + (item['balance'] as num).toDouble());
+    double totalBalance = calculateCashBalance(accounts);
     // نفس تعريف كارت مقارنة الشهور: الاسترداد والكاش باك مش دخل، بيقلّلوا
     // المصروف بدل ما يزوّدوا الدخل، عشان الرقمين في نفس الشاشة يتفقوا.
     double totalIncome = transactions
@@ -1352,6 +1460,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
         actions: [
+if (kDebugMode)
 IconButton(
   tooltip: 'اختبار إلزامي لـ 1000 رسالة',
   iconSize: 22,
@@ -1379,6 +1488,22 @@ IconButton(
   onPressed: widget.onToggleTheme,
 ),
 IconButton(
+  tooltip: 'تفعيل قراءة إشعارات التطبيقات',
+  iconSize: 22,
+  padding: EdgeInsets.zero,
+  constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+  icon: const Icon(Icons.notifications_active_outlined),
+  onPressed: () async {
+    final granted = await NotificationTrackerService.requestAccess();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(granted
+          ? 'تم تفعيل قراءة إشعارات التطبيقات'
+          : 'لم يتم تفعيل صلاحية الإشعارات')),
+    );
+  },
+),
+IconButton(
   tooltip: 'مزامنة رسائل SMS',
   iconSize: 22,
   padding: EdgeInsets.zero,
@@ -1388,6 +1513,7 @@ IconButton(
       : const Icon(Icons.sync),
   onPressed: _syncExistingSmsInbox,
 ),
+if (kDebugMode)
 IconButton(
   tooltip: 'مُحاكي الرسائل البنكية (14 تجربة)',
   iconSize: 22,
@@ -1551,6 +1677,11 @@ IconButton(
         const SizedBox(height: 22),
 
         const Text('تحليل المصاريف الشهرية', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 4),
+        Text(
+          'توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
+          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
+        ),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(16),
@@ -1614,7 +1745,7 @@ IconButton(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: const Padding(
               padding: EdgeInsets.all(16),
-              child: Text('لا توجد معاملات بعد. اضغط على أيقونة المختبر (🧪) أو اختبار 1000 رسالة (⚡) بالأعلى.'),
+              child: Text('لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.'),
             ),
           )
         else

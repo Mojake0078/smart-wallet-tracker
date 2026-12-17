@@ -36,6 +36,16 @@ List<String> visibleTexts(WidgetTester tester) {
   return out;
 }
 
+Future<void> startApp(WidgetTester tester) async {
+  app.main();
+  await settle(tester);
+  await pumpUntil(
+    tester,
+    () => find.byTooltip('مزامنة رسائل SMS').evaluate().isNotEmpty,
+    timeout: const Duration(seconds: 45),
+  );
+}
+
 Future<void> shot(IntegrationTestWidgetsFlutterBinding binding, String name) async {
   try {
     await binding.takeScreenshot(name);
@@ -49,9 +59,27 @@ void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('1000 message benchmark', (tester) async {
+    // Seed synthetic accounts in the emulator test database explicitly.
+    // The production benchmark must never manufacture accounts in a user's DB.
+    await app.DatabaseService.instance.clearAllForTesting();
+    const senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+    const cards = ['6520', '4410', '3091', '5678'];
+    for (final sender in senders) {
+      for (final card in cards) {
+        await app.DatabaseService.instance.addAccount(
+          bankName: sender,
+          accountType: sender == 'CIB'
+              ? 'credit_card'
+              : sender == 'VF-Cash'
+                  ? 'wallet'
+                  : 'bank_account',
+          last4: card,
+          initialBalance: sender == 'CIB' ? 50000 : 100000,
+        );
+      }
+    }
     print('STAGE app.main');
-    app.main();
-    await settle(tester);
+    await startApp(tester);
     print('STAGE convert-surface');
     try {
       await binding.convertFlutterSurfaceToImage();
@@ -176,7 +204,25 @@ void main() {
     print('DB_ROWS_PROGRESSIVE >>> ${rows.length}');
   });
 
+
+  testWidgets('identical bank SMS is imported only once', (tester) async {
+    const sender = 'CIB';
+    const sms = 'تم خصم مبلغ 123.45 جم من بطاقتك ***6520 لدى TEST MERCHANT بتاريخ 11/12/2026 [DEDUP-EXACT-TEST].';
+    await app.DatabaseService.instance.clearAllForTesting();
+
+    final first = await app.DatabaseService.instance.processIncomingSms(sender, sms);
+    final second = await app.DatabaseService.instance.processIncomingSms(sender, sms);
+    final rows = await app.DatabaseService.instance.getTransactions();
+
+    print('DEDUP_EXACT >>> first=$first second=$second rows=${rows.length}');
+    expect(first, isTrue);
+    expect(second, isFalse);
+    expect(rows.length, 1);
+  });
+
   testWidgets('14 scenario simulator', (tester) async {
+    print('STAGE app.main for simulator');
+    await startApp(tester);
     print('STAGE tap-simulator');
     expect(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'), findsOneWidget);
     await tester.tap(find.byTooltip('مُحاكي الرسائل البنكية (14 تجربة)'));
@@ -198,24 +244,33 @@ void main() {
   });
 
   testWidgets('inbox sync of an injected bank sms', (tester) async {
+    print('STAGE app.main for inbox sync');
+    await startApp(tester);
     final before = visibleTexts(tester);
-    print('SYNC_BEFORE >>> ${before.take(8).join(' || ')}');
+    print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
+
+    // The emulator script installs the APK before sending the test SMS. The
+    // receiver must persist that broadcast while the app is stopped; startup
+    // then drains the native JSONL queue into SQLite before this widget test.
+    expect(
+      before.any((x) => x.contains('250')) &&
+          before.any((x) => x.contains('CARREFOUR')),
+      isTrue,
+      reason: 'The SMS injected after APK installation must be imported from the native inbox',
+    );
+
     print('STAGE tap-sync');
     expect(find.byTooltip('مزامنة رسائل SMS'), findsOneWidget);
     await tester.tap(find.byTooltip('مزامنة رسائل SMS'));
     await pumpUntil(
       tester,
-      () {
-        final t = visibleTexts(tester);
-        return t.any((x) => x.contains('250')) ||
-            t.any((x) => x.contains('CARREFOUR')) ||
-            t.any((x) => x.contains('تمت مزامنة'));
-      },
+      () => visibleTexts(tester).any((x) => x.contains('تمت مزامنة')),
       timeout: const Duration(seconds: 90),
     );
     await settle(tester);
     final after = visibleTexts(tester);
     print('SYNC_AFTER >>> ${after.join(' || ')}');
+    expect(after.any((x) => x.contains('تمت مزامنة')), isTrue);
     await shot(binding, '06-after-sync');
 
     print('STAGE tap-wallet');
