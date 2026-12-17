@@ -8,6 +8,8 @@
 // الاختبارات بتستخدم `OraLedger` بواحد مزيّف، فشاشاتي بتتجرّب من غير قاعدة.
 library;
 
+import '../../money_storage.dart';
+import '../../piastres.dart';
 import 'package:sqflite/sqflite.dart';
 
 import '../../main.dart' show DatabaseService;
@@ -116,7 +118,7 @@ class DatabaseLedger implements OraLedger {
     final Database db = await DatabaseService.instance.database;
     return db.transaction<LedgerResult>((Transaction txn) async {
       if (entry.dedupeKey.isNotEmpty) {
-        final List<Map<String, Object?>> existing = await txn.query(
+        final List<Map<String, Object?>> existing = await txn.queryPounds(
           'transactions',
           columns: <String>['id'],
           where: 'dedupe_key = ?',
@@ -128,7 +130,7 @@ class DatabaseLedger implements OraLedger {
               duplicate: true, reason: kDuplicateMovementReason);
         }
       }
-      final int id = await txn.insert('transactions', <String, Object?>{
+      final int id = await txn.insertPounds('transactions', <String, Object?>{
         'account_id': entry.accountId,
         'title': entry.title,
         'type': entry.type,
@@ -143,14 +145,9 @@ class DatabaseLedger implements OraLedger {
       });
       final int? accountId = entry.accountId;
       if (accountId != null) {
-        final double delta =
-            DatabaseService.balanceEffectOf(entry.type, entry.amount);
-        if (delta != 0) {
-          await txn.rawUpdate(
-            'UPDATE accounts SET balance = balance + ? WHERE id = ?',
-            <Object?>[delta, accountId],
-          );
-        }
+        final int delta = DatabaseService.balanceEffectPiastres(
+            entry.type, piastresFromPounds(entry.amount));
+        await DatabaseService.shiftBalancePiastres(txn, accountId, delta);
       }
       return LedgerResult(transactionId: id);
     });
