@@ -10,10 +10,12 @@ import 'last4.dart';
 
 /// حالة الرسالة في قايمة المراجعة.
 ///
-/// `pending` ظاهرة للمستخدم، و`created` بقت معاملة، و`dismissed` اتشالت بسبب
-/// مكتوب — والتلاتة بتفضل في الجدول، فالمرفوضة ما ترجعش تاني حتى لو نفس
-/// الرسالة اتقرت من الصندوق في فتحة تانية.
-enum ReviewStatus { pending, created, dismissed }
+/// `pending` ظاهرة للمستخدم ومستنية شغله، و`created` بقت معاملة، و`dismissed`
+/// اتشالت بسبب مكتوب، و`ignored` نسخة محفوظة ومش محتاجة شغله: رسالة رفضها
+/// المحلّل وكلمة من كلمات «مش فلوس» بتمنعها (كود تحقق، إشعار رصيد). الأربعة
+/// بيفضلوا في الجدول، فالمرفوضة ما ترجعش تاني حتى لو نفس الرسالة اتقرت من
+/// الصندوق في فتحة تانية.
+enum ReviewStatus { pending, created, dismissed, ignored }
 
 /// سبب الإهمال اللي بيتعرض للمستخدم. النص هو اللي بيتخزن.
 const List<String> kDismissReasons = <String>[
@@ -59,6 +61,9 @@ class ReviewMessage {
       status: switch (rawStatus) {
         'created' => ReviewStatus.created,
         'dismissed' => ReviewStatus.dismissed,
+        // نسخة محفوظة بس. لو وقعت على `pending` كانت هتتحسب شغل مستني منه،
+        // وهي رسالة قررنا إنها مش محتاجة شغله.
+        'ignored' => ReviewStatus.ignored,
         _ => ReviewStatus.pending,
       },
       dismissReason: row['dismiss_reason']?.toString(),
