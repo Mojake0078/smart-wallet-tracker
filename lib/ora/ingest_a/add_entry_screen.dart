@@ -321,9 +321,13 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                   TextField(
                     key: const Key('ora-add-title'),
                     controller: _titleController,
-                    decoration: const InputDecoration(
+                    // الخط بيعدّي من ورا الكلمة لو الحقل مش مليان بلون الورقة،
+                    // فالحقل بياخد لون الورقة نفسه والكلمة بتقطع الخط.
+                    decoration: InputDecoration(
                       labelText: 'الجهة أو المتجر',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(gapPadding: 8),
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                       helperText: 'لو سبتها فاضية، اسم التصنيف هو اللي بيتسجل',
                       helperMaxLines: 2,
                     ),
@@ -336,9 +340,11 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                         'ora-add-account-${_accountId ?? 'none'}'),
                     initialValue: _accountId,
                     isExpanded: true,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       labelText: 'الحساب',
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(gapPadding: 8),
+                      filled: true,
+                      fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                     ),
                     items: <DropdownMenuItem<int?>>[
                       const DropdownMenuItem<int?>(
@@ -555,9 +561,11 @@ class _PasteSheetState extends State<_PasteSheet> {
                 controller: _controller,
                 maxLines: 6,
                 minLines: 3,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'نص الرسالة',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(gapPadding: 8),
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
                 ),
               ),
               const SizedBox(height: 10),
