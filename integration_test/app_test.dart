@@ -107,11 +107,29 @@ Future<void> startApp(WidgetTester tester) async {
   _surfaceConverted = false;
   app.main();
   await settle(tester);
+  await dismissFirstRunNameDialog(tester);
   await pumpUntil(
     tester,
     () => find.byTooltip('استيراد من الرسايل القديمة').evaluate().isNotEmpty,
     timeout: const Duration(seconds: 45),
   );
+}
+
+/// أول تشغيل بيسأل على الاسم في حوار modal (`barrierDismissible: false`)،
+/// والحوار ده بيقفل اللمس على الشاشة كلها: التاب بيضرب على الحاجز مش على
+/// التاب نفسه — في اللوج: "derived an Offset (Offset(68.6, 874.7)) that
+/// would not hit test" واللي تحت النقطة `_RenderColoredBox`. النتيجة إن
+/// الإعدادات مابتتفتحش و«الوضع الليلي» مش موجود في الشجرة، وده اللي كان
+/// بيفشّل ثلاث سيناريوهات على الجهاز.
+///
+/// الاختبار بيسيب الاسم فاضي بزرار «تخطي» (الحوار ليه مفتاحه الخاص)، مش
+/// بيعدّل أي توقع: اللي بيفشل بعد كده ليه سببه الحقيقي.
+Future<void> dismissFirstRunNameDialog(WidgetTester tester) async {
+  if (find.byKey(const Key('user-name-dialog')).evaluate().isEmpty) return;
+  final Finder skip = find.byKey(const Key('user-name-skip'));
+  if (skip.evaluate().isEmpty) return;
+  await tester.tap(skip);
+  await settle(tester);
 }
 
 // The render surface has to be converted once per test, after the app starts.
