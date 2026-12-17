@@ -5,8 +5,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/review_queue.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
 import 'package:smart_bank_tracker_egypt/sms_permission.dart';
+import 'package:smart_bank_tracker_egypt/review_queue_page.dart';
 import 'package:smart_bank_tracker_egypt/transactions_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -92,6 +94,58 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
+  });
+
+  testWidgets('the review page says how many kept-but-ignored messages exist',
+      (WidgetTester tester) async {
+    late app.DatabaseService db;
+    await tester.runAsync(() async {
+      db = app.DatabaseService.instance;
+      await app.DatabaseService.useInMemoryDatabaseForTesting();
+      // رسالة رفضها المحلّل وكلمة «رمز التحقق» بتمنعها: بتتحفظ بحالة ignored،
+      // ومش بتظهر في القايمة اللي بيشتغل عليها.
+      expect(
+        await db.quarantineRejectedMessages(<InboxSms>[
+          InboxSms(
+            sender: 'NBE',
+            body: 'رمز التحقق 123456 لخصم مبلغ 100.00 جم لدى CARREFOUR',
+            receivedAt: '2026-12-14T20:00:00.000',
+            parts: 1,
+            source: 'sms_receiver',
+          ),
+        ]),
+        1,
+      );
+    });
+    expect(await tester.runAsync(() => db.pendingReviewCount()), 0);
+
+    tester.view.physicalSize = const Size(411, 891);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: harnessTheme(Brightness.dark),
+      home: ReviewQueuePage(
+        load: db.pendingReviewMessages,
+        loadIgnored: db.ignoredReviewMessages,
+        dismiss: db.dismissReviewMessage,
+        createTransaction: (ReviewTransactionDraft draft) async => 0,
+        createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
+        loadAccounts: db.getAccounts,
+        matchAccounts: (String sender, String body) async =>
+            <Map<String, dynamic>>[],
+      ),
+    ));
+    await settle(tester, rounds: 8);
+
+    expect(find.byKey(const Key('review-ignored-section')), findsOneWidget,
+        reason: 'the kept copy has to be findable without querying the database');
+    expect(find.textContaining('1 رسالة محفوظة'), findsOneWidget);
+
+    await tester.tap(find.textContaining('1 رسالة محفوظة'));
+    await settle(tester, rounds: 4);
+    expect(find.textContaining('رمز التحقق'), findsOneWidget,
+        reason: 'opening the section shows the message itself');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('a real bank message is read and shows in the app list',
