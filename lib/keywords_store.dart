@@ -13,6 +13,7 @@ import 'package:sqflite/sqflite.dart';
 
 import 'bank_directory.dart';
 import 'keywords.dart';
+import 'money_storage.dart';
 
 /// جدول كلمات المستخدم.
 Future<void> createKeywordsTable(DatabaseExecutor db) async {
@@ -168,7 +169,9 @@ class KeywordsStore {
     final Set<String> current = (await entries())
         .map((KeywordEntry entry) => foldKeyword(entry.word))
         .toSet();
-    final List<Map<String, Object?>> rows = await db.query(
+    // القايمة بتعرض المبلغ جنيه للجنيه (`keywords_page`)، والخزنة بالقرش —
+    // فالقراءة بتعدّي على حدود الجنيه زي باقي الشاشات.
+    final List<Map<String, Object?>> rows = await db.queryPounds(
       'transactions',
       columns: <String>[
         'id',

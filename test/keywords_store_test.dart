@@ -108,5 +108,8 @@ void main() {
     final orphaned = await store.messagesWithoutTheirWord();
     expect(orphaned.length, 1);
     expect(orphaned.first['keyword_word'], 'كشف');
+    // القايمة بتعرض المبلغ جنيه للجنيه في «رسايل اتشالت من الكلمات»، زي
+    // باقي الشاشات: 120.0 مش 12000 (القرش اللي في العمود).
+    expect(orphaned.first['amount'], 120.0);
   });
 }
