@@ -37,6 +37,36 @@ Future<void> shot(String name) async {
   }
 }
 
+
+/// The first launch after an update puts the what's-new sheet in front of the
+/// app, and a fresh install puts the name dialog on top of that. Both block
+/// every tap below, so they are cleared here before anything else.
+Future<void> dismissOverlays(WidgetTester tester) async {
+  final Finder ok = find.text('تمام');
+  if (ok.evaluate().isNotEmpty) {
+    print('RESULT overlay: what\'s-new sheet present, tapping «تمام»');
+    await tester.tap(ok.last);
+    await settle(tester);
+    await tester.pump(const Duration(seconds: 1));
+    await settle(tester);
+  } else {
+    print('RESULT overlay: no what\'s-new sheet');
+  }
+  final Finder field = find.byKey(const Key('user-name-field'));
+  if (field.evaluate().isNotEmpty) {
+    print('RESULT overlay: name dialog present, saving a name');
+    await tester.enterText(field, 'Mohamed');
+    await settle(tester);
+    final Finder save = find.byKey(const Key('user-name-save'));
+    if (save.evaluate().isNotEmpty) {
+      await tester.tap(save);
+      await settle(tester);
+    }
+  } else {
+    print('RESULT overlay: no name dialog');
+  }
+}
+
 Future<void> openSettings(WidgetTester tester) async {
   await tester.tap(find.text('الإعدادات').last);
   await settle(tester);
@@ -73,6 +103,7 @@ void main() {
       await tester.pumpAndSettle();
       _surfaceConverted = true;
     }
+    await dismissOverlays(tester);
     await shot('10-launch-after-upgrade');
 
     final dialog = find.byKey(const Key('user-name-dialog'));
@@ -106,6 +137,7 @@ void main() {
       () => find.byTooltip('استيراد من الرسايل القديمة').evaluate().isNotEmpty,
       timeout: const Duration(seconds: 60),
     );
+    await dismissOverlays(tester);
     await openSettings(tester);
     final tile = find.byKey(const Key('settings-auto-backup'));
     await scrollTo(tester, tile);
@@ -145,6 +177,7 @@ void main() {
       () => find.byTooltip('استيراد من الرسايل القديمة').evaluate().isNotEmpty,
       timeout: const Duration(seconds: 60),
     );
+    await dismissOverlays(tester);
     await openSettings(tester);
     final lockSwitch = find.byKey(const Key('settings-app-lock'));
     await scrollTo(tester, lockSwitch);
