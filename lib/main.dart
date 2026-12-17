@@ -2787,7 +2787,7 @@ class DatabaseService
 
   Future<TransactionRow?> _manualAssignmentRow(
       Transaction txn, String table, int id) async {
-    final rows = await txn.query(table, where: 'id = ?', whereArgs: [id]);
+    final rows = await txn.queryPounds(table, where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : rows.single;
   }
 
