@@ -146,7 +146,7 @@ void main() {
     final List<Map<String, dynamic>> accounts =
         (await tester.runAsync(() async {
       final Database upgraded = await svc.database;
-      expect(await upgraded.getVersion(), 19);
+      expect(await upgraded.getVersion(), 20);
       return svc.getAccounts();
     }))!;
     final Map<String, dynamic> card = _byLast4(accounts, '6520');
@@ -222,7 +222,7 @@ void main() {
     final List<Map<String, dynamic>> accounts =
         (await tester.runAsync(() async {
       final Database upgraded = await svc.database;
-      expect(await upgraded.getVersion(), 19);
+      expect(await upgraded.getVersion(), 20);
       return svc.getAccounts();
     }))!;
     final Map<String, dynamic> card = _byLast4(accounts, '6520');
@@ -256,7 +256,7 @@ void main() {
     final List<Map<String, dynamic>> accounts =
         (await tester.runAsync(() async {
       final Database upgraded = await svc.database;
-      expect(await upgraded.getVersion(), 19);
+      expect(await upgraded.getVersion(), 20);
       return svc.getAccounts();
     }))!;
     final int cardId = _byLast4(accounts, '6520')['id'] as int;
