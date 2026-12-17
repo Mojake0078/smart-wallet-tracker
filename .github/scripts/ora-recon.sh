@@ -63,9 +63,25 @@ dump_ui on1
 grep -m8 . "$UI/on1.txt" | sed 's/^/    /' >> "$OUT/index.md"
 say "- $(shot 1 onboarding)"
 
-# get past onboarding with sample data
-tap_label on2 "Try ORA with sample data" || tap_label on2b "جرّب أورا ببيانات تجريبية" || tap_label on2c "Get started" || say "- no sample-data entry found (ui/on1.txt)"
-sleep 8
+# get past onboarding: the app opens on a 3-page carousel, then a landing screen
+for i in 1 2 3; do
+  if tap_label "skip-$i" "Skip" || tap_label "skip-ar-$i" "تخطي"; then
+    say "- tapped skip on the carousel (page $i)"
+    sleep 3
+    break
+  fi
+  if tap_label "next-$i" "Next"; then
+    say "- carousel page $i → next"
+    sleep 3
+    continue
+  fi
+  break
+done
+tap_label on2 "Try ORA with sample data" || tap_label on2b "جرّب أورا ببيانات تجريبية" || tap_label on2c "Get started" || say "- no sample-data entry found after the carousel (ui/on1.txt)"
+sleep 4
+dump_ui after-onboarding
+grep -m8 . "$UI/after-onboarding.txt" | sed 's/^/    /' >> "$OUT/index.md"
+sleep 10
 dump_ui home1
 say "- $(shot 2 home-after-onboarding)"
 grep -m12 . "$UI/home1.txt" | sed 's/^/    /' >> "$OUT/index.md"
