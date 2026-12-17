@@ -29,6 +29,7 @@ import 'dart:math' as math;
 import 'account_cash.dart';
 import 'commitments.dart';
 import 'instalments.dart';
+import 'recurring_income.dart';
 
 // ---------------------------------------------------------------------------
 // يوم المرتب
@@ -328,6 +329,7 @@ class BalancePoint {
     required this.day,
     required this.balance,
     required this.committed,
+    this.income = 0,
   });
 
   final DateTime day;
@@ -335,6 +337,12 @@ class BalancePoint {
 
   /// مجموع الالتزامات المستحقة في اليوم ده.
   final double committed;
+
+  /// الدخل المتوقع اللي المفروض ينزل في اليوم ده. صفر في معظم الأيام.
+  ///
+  /// ده توقع، مش رصيد: بيظهر على المسار عشان المستخدم يشوف الشهر كامل،
+  /// وعمره ما بينزل في «تقدر تصرف النهاردة» قبل ما الفلوس توصل فعلًا.
+  final double income;
 }
 
 /// مسار الرصيد: كل يوم من النهاردة لقدام، بالرصيد المتوقع في آخره.
@@ -348,6 +356,7 @@ class BalancePath {
     required this.sampleDays,
     required this.hasSpendingHistory,
     required this.commitments,
+    required this.incomes,
     required this.points,
   });
 
@@ -361,6 +370,13 @@ class BalancePath {
 
   /// كل الالتزامات اللي نزلت على المسار (مع المتأخر).
   final List<Commitment> commitments;
+
+  /// الدخل المتكرر اللي التطبيق شافه في الحركات، واللي اتوقع له نزول في المدى.
+  final List<RecurringIncome> incomes;
+
+  /// مجموع الدخل المتوقع على المسار كله.
+  double get expectedIncomeTotal => points.fold<double>(
+      0, (double sum, BalancePoint point) => sum + point.income);
 
   /// أول نقطة هي النهاردة، وآخر نقطة هي آخر يوم في المسار.
   final List<BalancePoint> points;
@@ -434,6 +450,18 @@ BalancePath balancePath({
     from: today,
     to: today.add(Duration(days: horizonDays)),
   );
+  // الدخل المتكرر اللي شافه التطبيق في الحركات، واللي متوقع له نزول في
+  // المدى. ده بيظهر على المسار بس — رقم «تقدر تصرف النهاردة» ما بيمسّوش.
+  final List<RecurringIncome> incomes = detectRecurringIncome(
+    transactions,
+    now: today,
+  );
+  final Map<DateTime, double> incomeByDay = expectedIncomeByDay(
+    incomes,
+    from: today,
+    to: today.add(Duration(days: horizonDays)),
+  );
+
   final Map<DateTime, double> perDay = <DateTime, double>{};
   for (final Commitment commitment in due) {
     final DateTime day = dayStart(commitment.dueDate);
@@ -443,15 +471,19 @@ BalancePath balancePath({
 
   final List<BalancePoint> points = <BalancePoint>[];
   double committedSoFar = 0;
+  double incomeSoFar = 0;
   for (int i = 0; i <= horizonDays; i++) {
     final DateTime day = today.add(Duration(days: i));
     final double onDay = perDay[day] ?? 0;
+    final double incomeOnDay = incomeByDay[day] ?? 0;
     committedSoFar += onDay;
+    incomeSoFar += incomeOnDay;
     final double variable = forecast.averageDailySpend * (i + 1);
     points.add(BalancePoint(
       day: day,
-      balance: forecast.startBalance - committedSoFar - variable,
+      balance: forecast.startBalance - committedSoFar - variable + incomeSoFar,
       committed: onDay,
+      income: incomeOnDay,
     ));
   }
 
@@ -464,6 +496,7 @@ BalancePath balancePath({
     sampleDays: forecast.sampleDays,
     hasSpendingHistory: forecast.hasSpendingHistory,
     commitments: due,
+    incomes: incomes,
     points: points,
   );
 }
@@ -478,6 +511,7 @@ class MonthEndProjection {
     required this.projected,
     required this.startBalance,
     required this.committed,
+    required this.expectedIncome,
     required this.averageDailySpend,
     required this.sampleDays,
     required this.hasSpendingHistory,
@@ -493,6 +527,9 @@ class MonthEndProjection {
   final double projected;
   final double startBalance;
   final double committed;
+
+  /// الدخل المتوقع اللي جوّه الشهر، لو فيه دخل متكرر اتعرف.
+  final double expectedIncome;
   final double averageDailySpend;
   final int sampleDays;
   final bool hasSpendingHistory;
@@ -529,6 +566,7 @@ MonthEndProjection monthEndProjection({
     projected: path.endBalance,
     startBalance: path.startBalance,
     committed: path.committedTotal,
+    expectedIncome: path.expectedIncomeTotal,
     averageDailySpend: path.averageDailySpend,
     sampleDays: path.sampleDays,
     hasSpendingHistory: path.hasSpendingHistory,
