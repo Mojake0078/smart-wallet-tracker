@@ -76,6 +76,42 @@
             </intent-filter>
         </receiver>
 
+        <!-- ودجت الشاشة الرئيسية: ملخص الشهر، والإضافة السريعة. الاتنين
+             بيقروا الأرقام اللي التطبيق حسبها من ملف، ومابيحسبوش حاجة. -->
+        <receiver
+            android:name=".OraSummaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/ora_summary_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ora_surface_summary_info" />
+        </receiver>
+
+        <receiver
+            android:name=".OraQuickAddWidgetProvider"
+            android:exported="true"
+            android:label="@string/ora_quick_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ora_surface_quick_info" />
+        </receiver>
+
+        <!-- ورقة الإضافة السريعة: نافذة صغيرة فوق الشاشة الرئيسية، مش شاشة
+             في التطبيق، ومابتظهرش في قايمة التطبيقات الأخيرة. -->
+        <activity
+            android:name=".OraQuickSaveActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:noHistory="true"
+            android:theme="@style/OraSurfaceDialog" />
+
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

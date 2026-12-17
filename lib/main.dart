@@ -49,6 +49,7 @@ import 'merchant_rules_page.dart';
 import 'money_format.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
+import 'ora/surface/surface_sync.dart';
 import 'raw_messages_export.dart';
 import 'instalments.dart';
 import 'instalments_page.dart';
@@ -4567,6 +4568,10 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     // القراءة غير متزامنة، والشاشة محايدة لحد ما تخلص (initializing)، فالرصيد
     // ما بيظهرش لحظة قبل القفل.
     unawaited(lock.load());
+    // سطح الشاشة الرئيسية: بيفرّغ إدخالات الودجت وبينشر أرقام الشهر. مابيوقفش
+    // فتح التطبيق ولا بيظهر رسالة لو فشل.
+    OraSurfaceSync.instance
+        .start(database: () => DatabaseService.instance.database);
   }
 
   @override
