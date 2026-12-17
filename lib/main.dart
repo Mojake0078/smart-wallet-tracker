@@ -46,6 +46,7 @@ import 'bank_card_theme.dart';
 import 'manual_tests_screen.dart';
 import 'merchant_rules.dart';
 import 'merchant_rules_page.dart';
+import 'home_ora.dart';
 import 'money_format.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
@@ -6646,6 +6647,24 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     CrashLogger.instance.setScreen(
         const <String>['الرئيسية', 'التحليلات', 'الإعدادات'][_currentIndex]);
+    // سطح الرئيسية بهيكل ORA (النسخة اللي محمد اختارها). مقفول بالعلم،
+    // والرئيسية القديمة تحت زي ما هي بالحرف لحد ما يتغيّر.
+    if (kOraHomeEnabled && _currentIndex == 0) {
+      return OraHomeSurface(
+        accounts: accounts,
+        transactions: transactions,
+        availableToday: _availableTodayForHome(),
+        greeting: homeGreeting(_userName),
+        isDarkMode: widget.isDarkMode,
+        isSyncing: isSyncing,
+        onOpenAll: _openAllTransactions,
+        onImportSms: _importOldSmsInbox,
+        onToggleTheme: widget.onToggleTheme,
+        onOpenBills: _openBills,
+        onOpenInstalments: _openInstalments,
+        onOpenBudgets: _openBudgets,
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -6927,6 +6946,20 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// شاشة «كل العمليات»: نفس البيانات، بس بحث وفلاتر وتجميع بالتاريخ وتحيل
   /// أقدم بزرار. القسم اللي في الرئيسية بيفضل معاينة آخر الحركات.
+  /// المدخل الوحيد لرقم «تقدر تصرف النهاردة» في سطح ORA.
+  ///
+  /// مفيش أي حساب هنا عن قصد: الرقم ملك track 1 (`lib/money_truth.dart`) —
+  /// تعريف المتاح، وإعداد يوم القبض، والأسباب لما البيانات ناقصة. لحد ما
+  /// ينزل، بنعرض «—» والسبب، بدل ما الشاشة تطلّع رقم من عندها.
+  AvailableToday _availableTodayForHome() {
+    return const AvailableToday(
+      amountText: '—',
+      reasons: <String>[
+        'الرقم ده بيتحسب من money_truth (track 1) ولسه مش موصول بالشاشة.',
+      ],
+    );
+  }
+
   Future<void> _openAllTransactions() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => TransactionsPage(
