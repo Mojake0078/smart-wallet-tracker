@@ -1261,42 +1261,54 @@ class DatabaseService
   /// بيتعلم قاعدة من تعديل المستخدم، وبيرجّع التصنيف اللي كان محفوظ قبلها
   /// (null يعني مفيش قاعدة كانت موجودة) عشان «تراجع» يقدر يرجّعها زي ما كانت.
   ///
-  /// الاسم اللي مش صالح (فاضي) بيرجع null من غير ما يكتب حاجة: قاعدة على
-  /// مفتاح فاضي كانت هتمسك كل رسالة من غير اسم.
+  /// الاسم اللي مش صالح (فاضي، أو نوع عملية زي «خصم من الحساب») بيرجع null من
+  /// غير ما يكتب حاجة: قاعدة على نوع عملية كانت هتمسك كل رسالة بالعنوان ده من
+  /// أي بنك.
   Future<String?> learnMerchantRule({
+    required String merchant,
+    required String category,
+  }) async {
+    final db = await database;
+    return db.transaction<String?>(
+      (Transaction txn) =>
+          _learnRuleIn(txn, merchant: merchant, category: category),
+    );
+  }
+
+  /// نفس التعلّم، جوّا ترانزاكشن موجودة: قايمة المراجعة بتكتب الصف والقاعدة في
+  /// نفس الترانزاكشن، فإما الاتنين يحصلوا أو ولا حاجة.
+  Future<String?> _learnRuleIn(
+    DatabaseExecutor db, {
     required String merchant,
     required String category,
   }) async {
     final String? key = ruleKeyFor(merchant);
     if (key == null || category.trim().isEmpty) return null;
-    final db = await database;
-    return db.transaction<String?>((Transaction txn) async {
-      final List<Map<String, Object?>> existing = await txn.query(
-        'merchant_rules',
-        columns: <String>['category'],
-        where: 'merchant_key = ?',
-        whereArgs: <Object?>[key],
-        limit: 1,
-      );
-      final String now = DateTime.now().toIso8601String();
-      if (existing.isEmpty) {
-        await txn.insert('merchant_rules', <String, Object?>{
-          'merchant_key': key,
-          'category': category.trim(),
-          'created_at': now,
-          'updated_at': now,
-        });
-        return null;
-      }
-      final String previous = (existing.first['category'] ?? '').toString();
-      await txn.update(
-        'merchant_rules',
-        <String, Object?>{'category': category.trim(), 'updated_at': now},
-        where: 'merchant_key = ?',
-        whereArgs: <Object?>[key],
-      );
-      return previous;
-    });
+    final List<Map<String, Object?>> existing = await db.query(
+      'merchant_rules',
+      columns: <String>['category'],
+      where: 'merchant_key = ?',
+      whereArgs: <Object?>[key],
+      limit: 1,
+    );
+    final String now = DateTime.now().toIso8601String();
+    if (existing.isEmpty) {
+      await db.insert('merchant_rules', <String, Object?>{
+        'merchant_key': key,
+        'category': category.trim(),
+        'created_at': now,
+        'updated_at': now,
+      });
+      return null;
+    }
+    final String previous = (existing.first['category'] ?? '').toString();
+    await db.update(
+      'merchant_rules',
+      <String, Object?>{'category': category.trim(), 'updated_at': now},
+      where: 'merchant_key = ?',
+      whereArgs: <Object?>[key],
+    );
+    return previous;
   }
 
   /// بيرجّع القاعدة لحالتها قبل التعلّم: تصنيف قديم، أو مفيش قاعدة خالص.
@@ -1513,6 +1525,10 @@ class DatabaseService
         where: 'id = ?',
         whereArgs: <Object?>[reviewId],
       );
+      // التصنيف اللي اختاره وهو بيقبل الرسالة بيتعلم زي ورقة التفاصيل
+      // بالظبط: رسالة تانية من نفس المتجر بتيجي متصنّفة من غير ما يلمسها.
+      // العنوان اللي مش اسم متجر (نوع عملية) مالوش مفتاح، فما بيتعلمش منه.
+      await _learnRuleIn(txn, merchant: title, category: category);
       return txId;
     });
   }
@@ -1588,6 +1604,8 @@ class DatabaseService
         where: 'id = ?',
         whereArgs: <Object?>[reviewId],
       );
+      // نفس تعلّم ورقة التفاصيل، بس بعد ما كل الحسابات اللي اختارها اتسجلت.
+      await _learnRuleIn(txn, merchant: title, category: category);
       return created;
     });
   }
@@ -8693,6 +8711,41 @@ class _DashboardScreenState extends State<DashboardScreen>
                       pill: cat,
                     ),
                   ),
+                  // الصف اللي عنوانه نوع عملية («خصم من الحساب»، «إيداع»، «سحب
+                  // ATM») مالوش مفتاح متجر، فالتصنيف بيتحفظ على المعاملة دي بس.
+                  // بنقولها هنا بدل ما الشاشة تسيبها تبان كأنها اتعلمت.
+                  if (isOperationTitle('${current['title'] ?? ''}')) ...<Widget>[
+                    const SizedBox(height: 6),
+                    Container(
+                      key: const Key('tx-category-not-learned'),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .scaffoldBackgroundColor
+                            .withOpacity(0.6),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(Icons.info_outline,
+                              size: 16,
+                              color: AppColors.secondaryText(context)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'مش هتتعلم قاعدة من الصف ده: «${current['title']}» '
+                              'نوع عملية، مش اسم متجر. التصنيف هيتحفظ على '
+                              'المعاملة دي بس.',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.secondaryText(context)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (current['category_rule'] != null) ...<Widget>[
                     const SizedBox(height: 6),
                     Container(
