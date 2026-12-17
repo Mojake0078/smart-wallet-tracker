@@ -5,12 +5,17 @@
 // مش قراءة إشعارات بنك، ده مفتوح على الجهاز كله. الحزمة اللي مش هنا نصّها
 // مايتقريش خالص.
 //
+// ونفس المنطق على التطبيقات نفسها: تطبيق الشركة اللي فيه محفظة (فودافون،
+// اتصالات، أورنج) بيبعت فواتير وعروض كمان، فمابيدخلش. اللي بيدخل تطبيق بنك
+// أو تطبيق محفظة لوحده، عشان اللي بيتقري يبقى إشعار معاملة مش أي رقم.
+//
 // إضافة بنك جديد = سطر واحد هنا، وبس: مسار الإشعار بيقرا من الخريطة دي، مفيش
 // قايمة تانية في مكان تاني.
 //
 // المصدر: صفحة كل تطبيق على Google Play (اسم التطبيق والمطوّر، `hl=en&gl=EG`)،
 // مقروءة في 17 ديسمبر 2026. الجدول كامل بالروابط والبنوك اللي ملهاش تطبيق
-// مؤكد في `docs/NOTIFICATION-BANK-APPS.md`.
+// مؤكد في `docs/NOTIFICATION-BANK-APPS.md`، ومعاه الحزم اللي هويتها هشّة
+// ومحتاجة مراجعة كل إصدار.
 import 'bank_directory.dart';
 
 /// تطبيق واحد بيعمل إشعار معاملة، والبنك اللي الإشعار بيتحسب عليه.
@@ -95,20 +100,23 @@ const Map<String, BankNotificationSource> kBankNotificationSources =
       BankNotificationSource(bankNumber: 32, appName: 'AIB Mobile App'),
   'com.vipera.ts.starter.MashreqEG':
       BankNotificationSource(bankNumber: 35, appName: 'Mashreq Egypt'),
-  // المحافظ: أرقامها فوق سجل البنك المركزي (101+). محفظة فودافون كاش وأورنج
-  // كاش جوه تطبيق الشركة نفسها، مش تطبيق لوحده — سطر المحفظة هو تطبيقها.
-  'com.emeint.android.myservices':
-      BankNotificationSource(bankNumber: 101, appName: 'Ana Vodafone'),
-  'com.etisalat.flous':
-      BankNotificationSource(bankNumber: 102, appName: 'etisalat money - EG'),
-  'com.orange.mobinilandme':
-      BankNotificationSource(bankNumber: 103, appName: 'Orange Max it - Egypt'),
+  // المحافظ اللي ليها تطبيق **لوحدها**: أرقامها فوق سجل البنك المركزي (101+).
+  // فودافون كاش وأورنج كاش واتصالات كاش مش هنا: محفظتهم جوه تطبيق الشركة
+  // اللي بيبعت فواتير وعروض وإعلانات كمان، مش تطبيق محفظة. قراءة إشعاراته
+  // مش قراءة إشعارات بنك، وأي رقم في إعلان ممكن يتقري كمعاملة.
   'com.TE.WEWallet':
       BankNotificationSource(bankNumber: 104, appName: 'WE Pay EG'),
-  'com.egyptianbanks.instapay':
-      BankNotificationSource(bankNumber: 105, appName: 'InstaPay Egypt'),
   'com.emeint.android.mwallet':
       BankNotificationSource(bankNumber: 107, appName: 'NBE-PhoneCash'),
+};
+
+/// حزم بتتقرا، بس الحزمة مابتقولش بنك — النص هو اللي بيقول.
+///
+/// إنستاباي شبكة مدفوعات بين البنوك: إشعاره بيقول المُرسل والمستقبل، والحزمة
+/// نفسها مابتقولش بنك. نسبة إشعار لبنك من دليل البنوك هنا تخمين، والتخمين
+/// ممكن يربط تحويل ببنك غلط — فالمُرسل بيفضل زي ما العنوان بيقوله.
+const Set<String> kUnattributedNotificationPackages = <String>{
+  'com.egyptianbanks.instapay',
 };
 
 /// تطبيقات الرسايل: إشعارها نسخة تانية من الرسالة نفسها اللي التطبيق بيقراها
@@ -125,6 +133,10 @@ BankNotificationSource? bankNotificationSource(String packageName) =>
 
 bool isMessageNotificationPackage(String packageName) =>
     kMessageNotificationPackages.contains(packageName);
+
+/// حزمة بتتقرا من غير ما ننسبها لبنك من الحزمة نفسها.
+bool isUnattributedNotificationPackage(String packageName) =>
+    kUnattributedNotificationPackages.contains(packageName);
 
 /// اسم المُرسل اللي التحليل بيعرف منه البنك.
 ///

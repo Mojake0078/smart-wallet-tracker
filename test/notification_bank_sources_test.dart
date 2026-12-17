@@ -50,28 +50,57 @@ void main() {
         expect(pattern.hasMatch(packageName), isTrue,
             reason: '«$packageName» مش اسم حزمة أندرويد');
       }
-    });
-
-    test('البنوك المختلفة ليها أرقام من السجل، والمحافظ فوق السجل', () {
-      for (final MapEntry<String, BankNotificationSource> row
-          in kBankNotificationSources.entries) {
-        final int number = row.value.bankNumber;
-        expect(number >= 1 && number <= 107, isTrue, reason: row.key);
+      for (final String packageName in kUnattributedNotificationPackages) {
+        expect(pattern.hasMatch(packageName), isTrue,
+            reason: '«$packageName» مش اسم حزمة أندرويد');
       }
     });
 
-    test('إنستاباي لسه في القايمة — كان الشغّال الوحيد قبل الإصلاح', () {
-      expect(bankNotificationSource('com.egyptianbanks.instapay'), isNotNull);
-      expect(
-        bankNotificationSource('com.egyptianbanks.instapay')!.bankNumber,
-        105,
-      );
+    test('حزمة مش منسوبة لبنك مالهاش سطر في الخريطة', () {
+      for (final String packageName in kUnattributedNotificationPackages) {
+        expect(kBankNotificationSources.containsKey(packageName), isFalse,
+            reason: '$packageName: يا منسوبة يا لأ، مش الاتنين');
+      }
+    });
+
+    test('إنستاباي بيتقرا بس مابيتنسبش لبنك', () {
+      const String instapay = 'com.egyptianbanks.instapay';
+      expect(isUnattributedNotificationPackage(instapay), isTrue);
+      expect(bankNotificationSource(instapay), isNull,
+          reason: 'إنستاباي شبكة بين البنوك، والحزمة مابتقولش بنك');
+    });
+
+    test('تطبيقات الشركة اللي فيها محفظة مش في القايمة', () {
+      // فودافون كاش واتصالات كاش وأورنج كاش محفظتهم جوه تطبيق الشركة اللي
+      // بيبعت فواتير وعروض كمان — الحزمة دي مش معزولة، فمابتدخلش.
+      for (final String packageName in <String>[
+        'com.emeint.android.myservices',
+        'com.etisalat.flous',
+        'com.orange.mobinilandme',
+      ]) {
+        expect(bankNotificationSource(packageName), isNull, reason: packageName);
+        expect(isUnattributedNotificationPackage(packageName), isFalse,
+            reason: packageName);
+        expect(
+          NotificationTrackerService.shouldReadNotification(
+            packageName,
+            smsPermissionGranted: false,
+          ),
+          isFalse,
+          reason: '$packageName: تطبيق شركة، مش تطبيق بنك',
+        );
+      }
     });
   });
 
   group('الفلترة', () {
     test('إشعار من كل تطبيق بنك مؤكد بيتقرا في الحالتين', () {
-      for (final String packageName in kBankNotificationSources.keys) {
+      final Set<String> readable = <String>{
+        ...kBankNotificationSources.keys,
+        ...kUnattributedNotificationPackages,
+      };
+      expect(readable.length, 36, reason: '35 تطبيق بنك/محفظة + إنستاباي');
+      for (final String packageName in readable) {
         for (final bool granted in <bool>[true, false]) {
           expect(
             NotificationTrackerService.shouldReadNotification(
@@ -167,6 +196,24 @@ void main() {
       final Set<Object?> amounts =
           rows.map((Map<String, dynamic> r) => r['amount']).toSet();
       expect(amounts.length, rows.length);
+    });
+
+    test('إشعار إنستاباي بيتسجّل مرة واحدة ومن غير بنك من عندنا', () async {
+      const String instapay = 'com.egyptianbanks.instapay';
+      final bool saved = await NotificationTrackerService.handleNotification(
+        instapay,
+        title: 'InstaPay',
+        content: 'تم تنفيذ معاملة تحويل لحظي بمبلغ 2,500.00 جم إلى '
+            'ahmed.ali@instapay بنجاح. رقم المرجع 610948271.',
+        smsPermissionGranted: true,
+        save: db.processIncomingSms,
+      );
+      expect(saved, isTrue);
+      final Map<String, dynamic> row = (await db.getTransactions()).single;
+      expect('${row['source_sender']}'.toLowerCase(), 'instapay',
+          reason: 'الشبكة مش بنك: المُرسل هو اللي الإشعار قاله');
+      expect(bankNumberFor('${row['source_sender']}'), 105,
+          reason: 'التحليل بيعرف إنها محفظة من السجل، من غير ما الحزمة تقول');
     });
 
     test('نفس الإشعار مرتين بيسجّل معاملة واحدة', () async {

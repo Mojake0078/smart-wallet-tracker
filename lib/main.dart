@@ -4426,7 +4426,9 @@ class NotificationTrackerService {
     required bool smsPermissionGranted,
   }) {
     final bool messageApp = isMessageNotificationPackage(packageName);
-    if (!messageApp && bankNotificationSource(packageName) == null) {
+    if (!messageApp &&
+        bankNotificationSource(packageName) == null &&
+        !isUnattributedNotificationPackage(packageName)) {
       return false;
     }
     if (smsPermissionGranted && messageApp) return false;
@@ -4454,6 +4456,8 @@ class NotificationTrackerService {
     final BankNotificationSource? source = bankNotificationSource(packageName);
     // تطبيق رسايل: المُرسل هو اللي التطبيق بيقراه من صندوق النظام، زي ما هو.
     // تطبيق بنك: الحزمة بتقول البنك، فالمُرسل مايفضلش جملة زي «تنبيه».
+    // حزمة مش منسوبة لبنك (إنستاباي): العنوان هو اللي بيقول، ومابنضيفش بنك
+    // من عندنا — نسبة التحويل لبنك من الحزمة تخمين.
     final String sender = source == null
         ? (title ?? 'Unknown')
         : notificationSenderName(source, title);
