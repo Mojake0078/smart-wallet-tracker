@@ -4717,6 +4717,7 @@ class NotificationTrackerService {
     String packageName, {
     String? title,
     String? content,
+    int? notificationId,
     required bool smsPermissionGranted,
     DateTime? capturedAt,
     Future<InboxImportOutcome> Function(String sender, String body)? save,
@@ -4745,6 +4746,9 @@ class NotificationTrackerService {
               receivedAt: at.toIso8601String(),
               parts: 1,
               source: 'notification:$packageName',
+              // الحزمة ومعرّف الإشعار جوّه المفتاح: إشعارين من غير عنوان من
+              // نفس الحزمة في نفس اللحظة صفين مش صف واحد.
+              identity: 'notification:$packageName#${notificationId ?? ''}',
             ),
           ],
         );
@@ -4809,6 +4813,7 @@ class NotificationTrackerService {
         packageName,
         title: event.title,
         content: event.content,
+        notificationId: event.id,
         smsPermissionGranted: smsGranted,
       );
     }, onError: (Object error, StackTrace stackTrace) {
