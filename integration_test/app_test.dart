@@ -167,6 +167,31 @@ Future<void> shot(
   }
 }
 
+/// Goes back one route on any platform.
+///
+/// tester.pageBack() looks for a Cupertino back button (or a 'Back' tooltip),
+/// so on Android it finds nothing and the capture run dies right after the
+/// first shot. Tap the Material BackButton when the screen has one, otherwise
+/// pop the navigator directly.
+Future<void> backFromScreen(WidgetTester tester) async {
+  final Finder materialBack = find.byType(BackButton);
+  if (materialBack.evaluate().isNotEmpty) {
+    await tester.tap(materialBack.first);
+    return;
+  }
+  final Finder tooltipBack = find.byTooltip('رجوع');
+  if (tooltipBack.evaluate().isNotEmpty) {
+    await tester.tap(tooltipBack.first);
+    return;
+  }
+  final Finder scaffold = find.byType(Scaffold);
+  if (scaffold.evaluate().isNotEmpty) {
+    Navigator.of(tester.element(scaffold.last)).maybePop();
+    return;
+  }
+  fail('no way back from this screen');
+}
+
 /// Opens one of the debug-only dev tools from Settings → «الاختبار».
 ///
 /// They used to be tooltip buttons on the dashboard, then PopupMenuItems behind
@@ -589,7 +614,7 @@ void main() {
       await tester.tap(row);
       await settle(tester, frames: 8);
       await shot(binding, t[0]);
-      await tester.pageBack();
+      await backFromScreen(tester);
       await settle(tester, frames: 6);
     }
   });
