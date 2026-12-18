@@ -4616,7 +4616,50 @@ class NotificationTrackerService {
     'com.samsung.android.messaging',
     'com.android.mms',
     'com.egyptianbanks.instapay',
+    // محافظ فودافون واتصالات وأورنج: الحزمة دي تطبيق الشركة كله — فواتير
+    // وعروض وإعلانات كمان، مش محفظة معزولة. فبتتقرا بشرط واحد: الإشعار فيه
+    // مبلغ. إعلان فيه رقم من غير عملة مابيتقريش، والخصم بالنسبة المئوية
+    // مابيتقريش، والإشعار اللي مالوش مبلغ مابيوصلش للمحلّل خالص.
+    'com.emeint.android.myservices',
+    'com.etisalat.flous',
+    'com.orange.mobinilandme',
   ];
+
+  /// الحزم اللي بندخلها الشرط بتاع المبلغ: تطبيق شركة فيه محفظة جواه، وبيبعت
+  /// معاها فواتير وإعلانات، فالمبلغ هو اللي بيفرّق الإشعار.
+  static const Set<String> _walletAppsNeedingAmount = <String>{
+    'com.emeint.android.myservices',
+    'com.etisalat.flous',
+    'com.orange.mobinilandme',
+  };
+
+  /// عملة مكتوبة: الرمز أو الكلمة، قبل المبلغ أو بعده.
+  static const String _currency = r'(?:جم|جنيه|ج\.م|EGP|L\.?E)';
+
+  /// مبلغ مكتوب بعملته: «500 جم»، «جم 500»، «1,250.75 EGP».
+  static final RegExp _amountWithCurrency = RegExp(
+    '$_currency\\s*[:\\-]?\\s*\\d[\\d,]*\\.?\\d{0,2}'
+    '|\\d[\\d,]*\\.?\\d{0,2}\\s*$_currency',
+    caseSensitive: false,
+  );
+
+  /// مبلغ بخانتين عشريتين من غير عملة («500.00»): دي الصيغة اللي البنوك
+  /// بتكتب بيها المبلغ، والنسبة المئوية («20%») مابتتحسبش.
+  static final RegExp _twoDecimals =
+      RegExp(r'\d[\d,]*[.,]\d{2}(?!\s*%)');
+
+  /// هل النص فيه مبلغ؟ الشرط ده هو عزل المحافظ التلاتة: الإشعار اللي مالوش
+  /// مبلغ مش إشعار معاملة، فمابيتقراش أصلاً.
+  ///
+  /// المبلغ = رقم **بعملة** (جم/جنيه/ج.م/EGP/LE قبله أو بعده)، أو رقم
+  /// بخانتين عشريتين (500.00) زي ما البنوك بتكتب. الرقم اللي جوه نسبة مئوية
+  /// («خصم 20%») أو رقم في عرض من غير عملة مابيتحسبش مبلغ، فالعرض مايتقراش.
+  @visibleForTesting
+  static bool notificationCarriesAmount(String? body) {
+    final String text = (body ?? '').trim();
+    if (text.isEmpty) return false;
+    return _amountWithCurrency.hasMatch(text) || _twoDecimals.hasMatch(text);
+  }
 
   /// تطبيقات الرسايل: إشعاراتها نسخة تانية من الرسالة نفسها اللي التطبيق
   /// بيقراها من صندوق النظام.
@@ -4635,13 +4678,20 @@ class NotificationTrackerService {
   /// (حتى لو التطبيق كان مقفول وقت وصولها).
   ///
   /// إنستاباي مش تطبيق رسايل: إشعاره هو المصدر الوحيد، فبيفضل يتقرا.
+  ///
+  /// والمحافظ التلاتة (101/102/103) ليهم شرط زيادة: النص لازم فيه مبلغ، عشان
+  /// الحزمة دي بتاعت الشركة كلها وبتاخد فواتير وإعلانات. الباقي زي ما هو.
   @visibleForTesting
   static bool shouldReadNotification(
     String packageName, {
     required bool smsPermissionGranted,
+    String? body,
   }) {
     if (!_allowedApps.contains(packageName)) return false;
     if (smsPermissionGranted && _messageApps.contains(packageName)) return false;
+    if (_walletAppsNeedingAmount.contains(packageName)) {
+      return notificationCarriesAmount(body);
+    }
     return true;
   }
   static Function? _onNewTransactionCallback;
@@ -4692,7 +4742,7 @@ class NotificationTrackerService {
         debugPrint('SMS permission check failed: $error');
       }
       if (!shouldReadNotification(packageName,
-          smsPermissionGranted: smsGranted)) {
+          smsPermissionGranted: smsGranted, body: event.content)) {
         return;
       }
       final sender = event.title ?? 'Unknown';
