@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'arabic_plural.dart';
 
 class SimulatorCleanupPreview {
   SimulatorCleanupPreview(List<int> ids, this.markedCount)
@@ -23,7 +24,7 @@ class SimulatorCleanupDialog extends StatelessWidget {
         scrollable: true,
         title: const Text('حذف معاملات المحاكاة'),
         content: Text(
-          '${count == 0 ? 'مفيش معاملات نقدر نحذفها بأمان.' : 'هيتحذف $count معاملة من المحاكاة ما ارتبطتش بحساب قبل كده. الحذف نهائي.'}\n\n'
+          '${count == 0 ? 'مفيش معاملات نقدر نحذفها بأمان.' : 'هيتحذف ${arabicTransactionsCount(count)} من المحاكاة ما ارتبطتش بحساب قبل كده. الحذف نهائي.'}\n\n'
           'هيفضل ${preview.retained} من معاملات المحاكاة اللي ارتبطت بحساب قبل كده. '
           'المعاملات القديمة اللي مش متعلّمة كمحاكاة هتفضل زي ما هي. الحسابات والأرصدة مش هتتغيّر.',
         ),
@@ -39,7 +40,7 @@ class SimulatorCleanupDialog extends StatelessWidget {
                 foregroundColor: Theme.of(context).colorScheme.onError,
               ),
               onPressed: () => Navigator.pop(context, true),
-              child: Text('احذف $count معاملة'),
+              child: Text('احذف ${arabicTransactionsCountObject(count)}'),
             ),
         ],
       ),
