@@ -146,6 +146,15 @@ void main() {
       }
     });
 
+    // القيمة المخزّنة نفسها بالقرش، مش مشتقة من الضرب بس: 1,240.50 جنيه = 124050.
+    final List<Map<String, Object?>>? stored = await tester.runAsync(() async {
+      final Database raw = await db.database;
+      return raw.query('transactions',
+          columns: <String>['amount'], where: "title = 'CARREFOUR EGYPT'");
+    });
+    expect(stored!.single['amount'], 124050);
+    expect(stored.single['amount'], isA<int>());
+
     // (١) من غير بيانات فخامة: مفيش شارة، والصفوف زي ما هي.
     await tester.pumpWidget(_harness(db));
     await _settle(tester);
