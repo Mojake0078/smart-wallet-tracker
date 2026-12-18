@@ -90,6 +90,7 @@ import 'sms_benchmark_fixtures.dart';
 import 'sms_permission.dart';
 import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
+import 'promo_text.dart';
 import 'sms_inbox.dart';
 import 'transactions_page.dart';
 import 'transfer_rules.dart';
@@ -1423,7 +1424,10 @@ class DatabaseService
         }
         final KeywordVerdict verdict =
             decideByKeywords(message.body, keywords, hasAmount: true);
-        final bool ignored = verdict.entry != null && !verdict.isMovement;
+        // الإعلان بيتحفظ «ignored» زي الكلمة المانعة: نسخة موجودة، ومابتزحمش
+        // قايمة المراجعة اللي بيشتغل عليها.
+        final bool ignored = (verdict.entry != null && !verdict.isMovement) ||
+            classifyPromotional(message.body) == PromoVerdict.promotional;
         await txn.insert('sms_review_queue', <String, Object?>{
           'message_key': message.id,
           'sender': message.sender,
@@ -2512,7 +2516,12 @@ class DatabaseService
     final bool historical = isHistoricalImport ?? false;
     final db = await database;
     return db.transaction((txn) async {
-      // قايمة الكلمات بتحكم الأول. الرسالة اللي فيها كلمة «مش فلوس» ما
+      // الإعلان بيتقفل قبل أي حاجة: النص اللي فيه نسبة أو «بحد أقصى» أو كلمة
+      // عرض هو عرض، حتى لو فيه رقم جنبه عملة. «خصم» لوحدها مش علامة عرض.
+      if (classifyPromotional(rawSms) == PromoVerdict.promotional) {
+        return InboxImportOutcome.rejected;
+      }
+      // وبعد كده قايمة الكلمات بتحكم. الرسالة اللي فيها كلمة «مش فلوس» ما
       // بتوصلش للمحلّل أصلاً: مفيش معاملة، ومفيش صف في المراجعة، ومفيش رصيد
       // بيتحرك. ده اللي بيمنع إشعار رصيد إنه ينزل الرصيد بـ٥٤ ألف.
       final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
