@@ -162,4 +162,40 @@ void main() {
       await settle(tester);
     });
   }
+
+  // لقطات مسارات ORA الاربعة من المحاكي: كل مسار بيتفتح من صف الاعدادات زي
+  // المستخدم، واللقطة بتورّي الشاشة اللي وصلها.
+  testWidgets('ora tracks from settings', (tester) async {
+    final IntegrationTestWidgetsFlutterBinding binding =
+        IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+    await seed();
+    app.main();
+    await pumpUntil(tester, () => find.text('الرئيسية').evaluate().isNotEmpty);
+
+    await tester.tap(find.text('الإعدادات').last);
+    await settle(tester);
+
+    final List<List<String>> tracks = <List<String>>[
+      <String>['ora-01-ingest-a', 'settings-ora-ingest-a'],
+      <String>['ora-02-insight', 'insight-settings-row'],
+      <String>['ora-03-data', 'settings-ora-data'],
+      <String>['ora-04-obligations', 'settings-ora-obligations'],
+    ];
+    for (final List<String> t in tracks) {
+      final Finder row = find.byKey(Key(t[1]));
+      for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
+        await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+        await settle(tester, frames: 3);
+      }
+      expect(row, findsOneWidget, reason: 'row ${t[1]} is missing');
+      await tester.ensureVisible(row);
+      await settle(tester, frames: 2);
+      await tester.tap(row);
+      await settle(tester, frames: 8);
+      await shot(binding, t[0]);
+      await tester.pageBack();
+      await settle(tester, frames: 6);
+    }
+  });
+
 }
