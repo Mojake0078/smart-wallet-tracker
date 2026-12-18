@@ -281,6 +281,24 @@ Future<void> runFixture() async {
           'body': row['body'],
         },
     ];
+    final List<Map<String, Object?>> ignoredRows = await db.database.then(
+        (Database raw) => raw.rawQuery(
+            "SELECT message_key, sender, status, substr(body, 1, 70) AS body "
+            "FROM sms_review_queue WHERE status = 'ignored' ORDER BY id"));
+    report['review_queue_ignored_rows'] = <Map<String, Object?>>[
+      for (final Map<String, Object?> row in ignoredRows)
+        <String, Object?>{
+          'message_key': row['message_key'],
+          'sender': row['sender'],
+          'status': row['status'],
+          'kind': kindByBody[row['body']] ?? '?',
+          'body': row['body'],
+        },
+    ];
+    report['review_queue_ignored_marketing'] = <Map<String, Object?>>[
+      for (final Map<String, Object?> row in ignoredRows)
+        if ('${row['body']}'.toLowerCase().contains('cashback')) row,
+    ].length;
     lastReport = report;
     Directory('build').createSync(recursive: true);
     File('build/bench500_report.json')
@@ -338,7 +356,13 @@ void main() {
     expect(report['total'], 500, reason: 'العينة ٥٠٠ رسالة');
     expect(report['saved'], 442, reason: '٤٤٢ اتسجلت');
     expect(report['rejected'], 58, reason: '٥٨ اترمت');
-    expect(report['review_queue_pending'], 3, reason: '٣ بس في المراجعة');
+    // القاعدة الجديدة (الإعلان مش معاملة): الإعلانات اللي كانت بتوصل قايمة
+    // المراجعة بقت بتتحفظ «متجاهلة»، فالمستني للمراجعة بقى صفر. الأرقام
+    // المنشورة (٤٤٢ اتسجلت / ٥٨ اترمت) ماتغيّرتش — اللي اتحرك هو مكان
+    // الإعلانات، مش عددها.
+    expect(report['review_queue_pending'], 0, reason: 'ولا إعلان بيستني مراجعة');
+    expect(report['review_queue_ignored_marketing'], 3,
+        reason: '٣ إعلانات كاش باك اتحفظوا «متجاهلين» مش مستنيين');
     expect(report['review_queue_composition'], <String, int>{
       'otp': 34,
       'declined': 12,
@@ -348,13 +372,19 @@ void main() {
 
     // جدول الشهور: بيتحفظ هنا كمرجع للسلوك الحالي، ومش مستخدم في نص
     // المستخدم لسه.
-    // الـ٣ اللي في المراجعة لازم يكونوا هم نفسهم اللي في الجدول: إعلانات
-    // كاش باك مالهاش كلمة في القايمة، ومش إشعارات رصيد.
-    final List<Map<String, Object?>> queue =
-        (report['review_queue_rows'] as List<dynamic>)
+    // الإعلانات التلاتة محفوظة في القاعدة بحالة «متجاهلة»: نسخة موجودة، ومش
+    // شغل مستني على المستخدم. ولسه مش إشعارات رصيد.
+    final List<Map<String, Object?>> ignored =
+        (report['review_queue_ignored_rows'] as List<dynamic>)
             .cast<Map<String, Object?>>();
-    expect(queue.length, 3, reason: '٣ صفوف في قايمة المراجعة');
-    for (final Map<String, Object?> row in queue) {
+    expect(ignored.length, report['rejected'],
+        reason: 'كل رسالة اترمت ليها نسخة «متجاهلة»: ٥٨');
+    final List<Map<String, Object?>> cashback = <Map<String, Object?>>[
+      for (final Map<String, Object?> row in ignored)
+        if ('${row['body']}'.toLowerCase().contains('cashback')) row,
+    ];
+    expect(cashback.length, 3, reason: '٣ إعلانات كاش باك بينهم');
+    for (final Map<String, Object?> row in cashback) {
       expect('${row['body']}'.toLowerCase(), contains('cashback'),
           reason: 'التلاتة إعلانات كاش باك');
       expect('${row['body']}', isNot(contains('رصيد')),
