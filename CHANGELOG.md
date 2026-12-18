@@ -26,6 +26,38 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.14.0] - 2026-12-18
+
+<!-- lang:ar -->
+### الثيم الكحلي
+- ثيم كحلي جديد بألوان أورا، بيتفعّل من الإعدادات ← المظهر، وبيفضل ثابت بعد أي تحديث للبيانات.
+
+### التايم لاين في العمليات
+- قايمة العمليات بقت بتوصل المعاملات بخط ونقطة لكل صف، فتتقرا كسلسلة مش صفوف متفرقة.
+- شارة «فخم» على الصفوف اللي بتستحقها من بيانات الميزانيات.
+
+### النصوص والأرقام
+- صيغ المعدود اتصححت في كل الشاشات: «١ معاملة»، «٢ معاملتان»، «٣-١٠ معاملات»، «١١+ معاملة».
+- أسماء المحافظ والأسماء اللاتينية بتصغر بدل ما تتقص على الشاشات الضيقة (٣٢٠).
+
+### الفلوس
+- الأرقام بقت بتتحفظ بالقرش (عدد صحيح) بدل الجنيه العشري، فالمجاميع مابتفقدش قرش في التقريب، والملفات القديمة بتتحوّل عند الفتح.
+
+<!-- lang:en -->
+### The navy theme
+- A new navy theme in ORA's colours, switched on from Settings, Appearance, and it stays put after data updates.
+
+### The timeline in the transactions list
+- The transactions list now joins its rows with a line and a dot per row, so it reads as a sequence rather than separate rows.
+- A «luxury» badge on the rows that earn it from the budgets data.
+
+### Words and numbers
+- The plural forms are fixed across the app: one transaction, two, three to ten, eleven and more.
+- Wallet names and Latin names shrink instead of being clipped on narrow screens (320).
+
+### Money
+- Amounts are stored as integer piastres instead of decimal pounds, so totals lose nothing to rounding, and older files convert when they are opened.
+
 ## [1.13.0] - 2026-12-17
 
 <!-- lang:ar -->
