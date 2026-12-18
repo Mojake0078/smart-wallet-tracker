@@ -26,6 +26,22 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.15.1] - 2026-12-18
+
+<!-- lang:ar -->
+### الرسايل الإعلانية
+- الرسالة اللي فيها عرض — نسبة خصم، أو «بحد أقصى»، أو كلمة عرض — مابقتش تدخل كحركة ولا تقعد في قايمة المراجعة. بتتسجّل كنسخة مرفوضة وخلاص.
+
+### إشعارات المحافظ
+- إشعارات محافظ فودافون كاش واتصالات كاش وأورنج كاش بقت بتتقرا بشرط واحد: لازم يكون فيه مبلغ مكتوب. الإشعار اللي مالوش مبلغ، أو اللي فيه نسبة خصم بس، مابيتقراش، فالفواتير والعروض مابتدخلش حركات.
+
+<!-- lang:en -->
+### Promotional messages
+- A message that is an offer — a discount percentage, "up to", or offer wording — no longer becomes a transaction and no longer sits in the review queue. It is kept as a rejected copy.
+
+### Wallet notifications
+- Notifications from the Vodafone, Etisalat and Orange wallets are now read only when they carry an amount. A notification with no amount, or only a discount percentage, is not read, so bills and offers do not arrive as transactions.
+
 ## [1.15.0] - 2026-12-18
 
 <!-- lang:ar -->
