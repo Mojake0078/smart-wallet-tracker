@@ -564,6 +564,9 @@ void main() {
         IntegrationTestWidgetsFlutterBinding.ensureInitialized();
     await startApp(tester);
     await dismissFirstRunNameDialog(tester);
+    // اللقطة على أندرويد محتاجة السطح يتحوّل لصورة الأول، زي باقي اختبارات
+    // الملف: من غيرها takeScreenshot بيرمي Bad state وبيضيع اللقطة.
+    await ensureSurfaceConverted(binding, tester);
 
     await tester.tap(find.text('الإعدادات').last);
     await settle(tester);
