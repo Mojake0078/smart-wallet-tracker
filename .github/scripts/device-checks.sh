@@ -33,7 +33,9 @@ shot() {
   say "  - shot: $1.png (${n:-0} bytes)"
 }
 
-trap 'rc=$?; adb logcat -d -v threadtime > "$LOGS/exit-logcat.txt" 2>&1 || true; shot zz-exit; echo "script exit $rc" >> "$OUT/summary.md"; exit 0' EXIT
+# الفخ ده بيسجّل ويصور، وبعد كده لازم يرجّع نفس كود الخروج: `exit 0` هنا كان
+# بيخلّي الرن أخضر حتى لو السكربت وقف في النص بخطأ.
+trap 'rc=$?; adb logcat -d -v threadtime > "$LOGS/exit-logcat.txt" 2>&1 || true; shot zz-exit; echo "script exit $rc" >> "$OUT/summary.md"; exit "$rc"' EXIT
 
 # ------------------------------------------------------------------ ui helpers
 ui_dump() {
@@ -113,6 +115,16 @@ db_summary() { # db_summary <label>
   say "  - counts[$l]: $(echo "$out" | tr '\n' ' ')"
 }
 
+# بصمة صف-بصف: الأعداد والمجاميع لوحدها مش دليل إن البيانات «عاشت» — صفين
+# بيتبادلوا المبالغ بيسيبوا نفس المجموع. دي بتقارن كل صف بمحتوياته.
+db_rows() { # db_rows <label>
+  local l=$1
+  [ -f "$DBDIR/$l/$DB" ] || { say "  - rows[$l]: no database"; return 1; }
+  db_q "$l" "select id||'|'||ifnull(account_id,'NULL')||'|'||title||'|'||type||'|'||amount||'|'||category from transactions order by id;" > "$DBDIR/$l/rows.txt"
+  db_q "$l" "select id||'|'||ifnull(balance,'NULL')||'|'||ifnull(credit_limit,'NULL') from accounts order by id;" > "$DBDIR/$l/accounts.txt"
+  say "  - rows[$l]: $(wc -l < "$DBDIR/$l/rows.txt" | tr -d ' ') transaction rows, $(wc -l < "$DBDIR/$l/accounts.txt" | tr -d ' ') account rows"
+}
+
 # Writes rows into the app's own database with the app stopped, then hands the
 # file back to the app's uid. Used only for the account row: the app has no way
 # to create an account without the UI, and the account is what makes a balance
@@ -187,6 +199,7 @@ launch 110c 20
 shot 03-110-account
 db_pull v110-account
 db_summary v110-account
+db_rows v110-account
 say "  - note: the account row was written into the app's database with the app stopped (the app has no non-UI way to create one); the three transactions above were created by the app itself from the sms."
 
 # ------------------------------------------------- phase 2: 1.11.0 on top of it
@@ -201,15 +214,22 @@ launch 111 30
 shot 04-111-after-upgrade
 db_pull v111
 db_summary v111
+db_rows v111
 
 before=$(cat "$DBDIR/v110-account/counts.txt" 2>/dev/null | tr '\n' ' ')
 after=$(cat "$DBDIR/v111/counts.txt" 2>/dev/null | tr '\n' ' ')
 say "- before: $before"
 say "- after:  $after"
-if [ -n "$before" ] && [ "$before" = "$after" ]; then
-  res "data survival across the upgrade" "PASS" "accounts/transactions/balances identical: $after"
+rows_match=no
+if [ -f "$DBDIR/v110-account/rows.txt" ] && [ -f "$DBDIR/v111/rows.txt" ] \
+   && diff -q "$DBDIR/v110-account/rows.txt" "$DBDIR/v111/rows.txt" > /dev/null 2>&1 \
+   && diff -q "$DBDIR/v110-account/accounts.txt" "$DBDIR/v111/accounts.txt" > /dev/null 2>&1; then
+  rows_match=yes
+fi
+if [ -n "$before" ] && [ "$before" = "$after" ] && [ "$rows_match" = "yes" ]; then
+  res "data survival across the upgrade" "PASS" "same rows and same values, not just the same counts: db/v111/rows.txt and db/v111/accounts.txt match db/v110-account/, and $after"
 else
-  res "data survival across the upgrade" "FAIL" "before=[$before] after=[$after]"
+  res "data survival across the upgrade" "FAIL" "row-level compare=$rows_match; before=[$before] after=[$after]; diff db/v110-account/rows.txt db/v111/rows.txt"
 fi
 say "  - per-transaction rows after the upgrade:"
 db_q v111 "select id, ifnull(account_id,'NULL'), title, type, amount, category from transactions order by id;" | sed 's/^/    /' | tee -a "$OUT/summary.md"
@@ -520,4 +540,12 @@ say "|---|---|---|"
 cat "$RESULTS" >> "$S"; cat "$RESULTS" >> "$OUT/summary.md"
 say ""
 say "artifacts: shots/, logs/, db/, summary.md, results.md"
+fails=$(grep -c '| FAIL |' "$RESULTS" 2>/dev/null || true)
+cannot=$(grep -c '| cannot-test |' "$RESULTS" 2>/dev/null || true)
+say ""
+say "- results: $(wc -l < "$RESULTS" | tr -d ' ') checks, ${fails:-0} FAIL, ${cannot:-0} cannot-test"
+if [ "${fails:-0}" -gt 0 ]; then
+  say "- exiting 1: a FAIL in the table above is a real failure, and this step must not stay green with one"
+  exit 1
+fi
 exit 0
