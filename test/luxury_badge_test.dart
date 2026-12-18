@@ -134,7 +134,8 @@ void main() {
           'account_id': cib,
           'title': row[0],
           'type': 'debit',
-          'amount': row[1],
+          // piastres: العمود integer، والقيم فوق بالجنيه.
+          'amount': ((row[1] as num) * 100).round(),
           'category': row[2],
           'raw_sms': 'رسالة تجريبية: ${row[0]}',
           'source_sender': 'CIB',

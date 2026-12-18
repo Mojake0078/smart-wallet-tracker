@@ -52,7 +52,8 @@ Future<void> _insertTx(
     'account_id': accountId,
     'title': title,
     'type': type,
-    'amount': amount,
+    // piastres: العمود integer في المخطط الجديد، والقيمة اللي فوق بالجنيه.
+    'amount': (amount * 100).round(),
     'category': category,
     'raw_sms': 'رسالة تجريبية: $title',
     'source_sender': sender,
