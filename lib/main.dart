@@ -8793,6 +8793,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       MaterialPageRoute<void>(
         builder: (_) => MonthlyReportPage(
           load: () => DatabaseService.instance.getTransactions(),
+          now: debugMonthlyReportNow,
         ),
       ),
     );

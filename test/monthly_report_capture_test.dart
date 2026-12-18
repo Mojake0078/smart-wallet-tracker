@@ -6,6 +6,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/monthly_report_page.dart'
+    show debugMonthlyReportNow;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -104,6 +106,10 @@ Future<void> _openReport(WidgetTester tester, {required bool light}) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // ساعة مثبّتة: الشاشة بتختار الشهر من «النهاردة»، فلقطة بلا تثبيت بتتغيّر
+  // أول الشهر (ديسمبر بيبقى يناير والأرقام معاه).
+  setUp(() => debugMonthlyReportNow = DateTime(2026, 12, 16, 12));
+  tearDown(() => debugMonthlyReportNow = null);
   setUpAll(isolateTestDatabases);
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
