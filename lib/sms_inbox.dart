@@ -15,6 +15,7 @@ class InboxSms {
     required this.receivedAt,
     required this.parts,
     required this.source,
+    this.identity = '',
   });
 
   final String sender;
@@ -23,9 +24,19 @@ class InboxSms {
   final int parts;
   final String source;
 
+  /// جزء الهوية اللي بيفرّق رسالتين بنفس المرسل ونفس الوقت ونفس النص.
+  ///
+  /// افتراضي فاضي، والمفتاح في الحالة دي بالحرف زي ما كان
+  /// (`sender|receivedAt|body`)، فصفوف الطابور اللي اتكتبت قبل التغيير بتفضل
+  /// بتتطابق. الإشعارات بتحط فيه الحزمة ومعرّف الإشعار، عشان إشعارين من غير
+  /// عنوان من نفس الحزمة في نفس اللحظة مايتلخبطوش في صف واحد.
+  final String identity;
+
   /// Deterministic id for de-duplication across app launches and platforms.
   /// Base64url encodes the exact UTF-8 body, avoiding runtime-dependent hashes.
-  String get id => '$sender|$receivedAt|${base64Url.encode(utf8.encode(body))}';
+  String get id => identity.isEmpty
+      ? '$sender|$receivedAt|${base64Url.encode(utf8.encode(body))}'
+      : '$sender|$receivedAt|$identity|${base64Url.encode(utf8.encode(body))}';
 
   @override
   String toString() => 'InboxSms($sender, ${body.length} chars, $receivedAt)';
