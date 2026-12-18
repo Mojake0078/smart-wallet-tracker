@@ -292,8 +292,8 @@ void main() {
       await tester.tap(find.byKey(const Key('ora-import-pick')));
       await _settle(tester, frames: 8);
 
-      expect(find.text('4 سطر'), findsOneWidget);
-      expect(find.text('1 سطر'), findsOneWidget);
+      expect(find.text('4 سطور'), findsOneWidget);
+      expect(find.text('سطر واحد'), findsOneWidget);
 
       await tester.scrollUntilVisible(
         find.byKey(const Key('ora-import-save')),
@@ -485,6 +485,35 @@ void main() {
       )));
       await _settle(tester, frames: 8);
       await shoot(tester, '05-queue');
+    });
+
+    testWidgets('لقطة ٦: خانة التاريخ بتعرض عربي وبتاخد أرقام',
+        (WidgetTester tester) async {
+      _sizeToDevice(tester);
+      await tester.pumpWidget(_shotHarness(OraAddEntryScreen(
+        ledger: _FakeLedger(),
+        queue: _MemoryQueue(),
+        now: () => DateTime(2026, 12, 17, 15),
+        isOnline: () async => true,
+        loadAccounts: () async => <Map<String, dynamic>>[],
+      )));
+      await _settle(tester);
+      // المنتقي بيكتب التاريخ بصيغة القراية.
+      expect(find.text('17 ديسمبر 2026'), findsOneWidget);
+      await shoot(tester, '06-add-date-filled');
+
+      // بيكتب أرقامه بنفسه: سنة/شهر/يوم بتتقري، واللي كتبه بيفضل زي ما هو.
+      await tester.enterText(
+          find.byKey(const Key('ora-add-date-field')), '2026-12-05');
+      await _settle(tester, frames: 3);
+      await shoot(tester, '07-add-date-typed');
+
+      // ملتبس: بنقول مش واضح بدل ما نقلب الترتيب.
+      await tester.enterText(
+          find.byKey(const Key('ora-add-date-field')), '12/13/2026');
+      await _settle(tester, frames: 3);
+      expect(find.textContaining('مش واضح'), findsOneWidget);
+      await shoot(tester, '08-add-date-ambiguous');
     });
   });
 }

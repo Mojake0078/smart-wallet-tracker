@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'keywords.dart';
+import 'money_format.dart';
 
 class KeywordsPage extends StatefulWidget {
   const KeywordsPage({
@@ -134,7 +135,7 @@ class _KeywordsPageState extends State<KeywordsPage> {
                 onPressed: () => Navigator.pop(context, false),
                 child: Text('سيبها',
                     style: TextStyle(
-                        color: Theme.of(context).primaryColor))),
+                        color: Theme.of(context).colorScheme.primary))),
             TextButton(
                 onPressed: () => Navigator.pop(context, true),
                 child: Text('شيلها',
@@ -294,7 +295,7 @@ class _Header extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(Icons.text_fields,
-                  size: 20, color: Theme.of(context).primaryColor),
+                  size: 20, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -325,7 +326,7 @@ class _Header extends StatelessWidget {
               _Count(
                 value: '$mineCount',
                 label: 'كلمة من عندك',
-                color: Theme.of(context).primaryColor,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ],
           ),
@@ -513,7 +514,7 @@ class _MyWords extends StatelessWidget {
           Row(
             children: <Widget>[
               Icon(Icons.person_outline,
-                  size: 18, color: Theme.of(context).primaryColor),
+                  size: 18, color: Theme.of(context).colorScheme.primary),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
@@ -657,7 +658,7 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(
-                      color: Theme.of(context).primaryColor, width: 2),
+                      color: Theme.of(context).colorScheme.primary, width: 2),
                 ),
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10)),
@@ -678,14 +679,14 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                     // ألوان التطبيق مش ألوان ماتيريال الافتراضية: البنفسجي
                     // اللي بيطلع لوحده مش من الهوية.
                     selectedColor:
-                        Theme.of(context).primaryColor.withOpacity(0.18),
+                        Theme.of(context).colorScheme.primary.withOpacity(0.18),
                     labelStyle: TextStyle(
                       fontSize: 12,
                       fontWeight: _meaning == meaning
                           ? FontWeight.bold
                           : FontWeight.normal,
                       color: _meaning == meaning
-                          ? Theme.of(context).primaryColor
+                          ? Theme.of(context).colorScheme.primary
                           : null,
                     ),
                     onSelected: (_) => setState(() => _meaning = meaning),
@@ -725,8 +726,8 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                   child: FilledButton(
                     key: const Key('keyword-save'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: Theme.of(context).primaryColor,
-                      foregroundColor: Colors.white,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       minimumSize: const Size.fromHeight(44),
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10)),
@@ -805,7 +806,11 @@ class _Orphans extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${(row['amount'] as num?)?.toStringAsFixed(2) ?? ''} ج.م',
+                        // المبلغ من نفس الفورماتر: عشريتين، فاصلة آلاف،
+                        // وعلامة سالب مطبعية — مش toStringAsFixed بإيد.
+                        row['amount'] == null
+                            ? '—'
+                            : formatMoney(row['amount'] as num),
                         style: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.bold),
                       ),

@@ -4,6 +4,7 @@
 // منها ليها طريقين: تتسجل معاملة بإيد المستخدم، أو تتشال بسبب. الرسالة
 // المعروضة هنا هي نص الرسالة زي ما وصل — الشاشة ما بتعدّلش حاجة فيه،
 // والمعاملة اللي بتتعمل بتاخده زي ما هو في عمود raw_sms.
+import 'date_display.dart';
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
@@ -286,10 +287,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
 
   String _dateText(DateTime? at) {
     if (at == null) return 'وقت غير معروف';
-    final DateTime local = at.toLocal();
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${two(local.day)}/${two(local.month)}/${local.year} · '
-        '${two(local.hour)}:${two(local.minute)}';
+    return formatDayTime(at.toLocal());
   }
 
   String _accountLabel(Map<String, dynamic> account) {
@@ -474,12 +472,44 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                                   fontSize: 14, fontWeight: FontWeight.bold),
                             ),
                           ),
-                          Text(
-                            _dateText(message.receivedAt),
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.secondaryText(context)),
+                          // التاريخ والأرقام لازم يترتبوا LTR وإلا اليوم
+                          // بيتقفز لآخر السطر بعيد عن الشهر.
+                          // التاريخ والوقت Textين منفصلين: سلسلة واحدة فيها
+                          // «·» محايدة بتخلي اليوم يتقفز لآخر السطر.
+                          message.receivedAt == null
+                              ? Text(
+                                  _dateText(null),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.secondaryText(context)),
+                                )
+                              : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: <Widget>[
+                              // التاريخ في سياق عربي (يوم يمين، شهر، سنة)
+                              // والوقت Text لوحده: أي حاجة محايدة بينهم
+                              // بتخلي الـbidi يلخبط الترتيب.
+                              Text(
+                                formatDay(message.receivedAt!.toLocal()),
+                                style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.secondaryText(context)),
+                              ),
+                              Text(' · ',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color:
+                                          AppColors.secondaryText(context))),
+                              Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: Text(
+                                  formatTime(message.receivedAt!.toLocal()),
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: AppColors.secondaryText(context)),
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),
@@ -514,9 +544,14 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                             icon: const Icon(Icons.add, size: 18),
                             label: const Text('سجّل معاملة'),
                           ),
+                          // «تجاهل» مش أكشن أخضر زي «سجّل معاملة»: القرار
+                          // والرفض ما يبقوش نفس اللون. الرفض محايد.
                           TextButton(
                             key: Key('review-dismiss-${message.id}'),
                             onPressed: _busy ? null : () => _dismiss(message),
+                            style: TextButton.styleFrom(
+                                foregroundColor:
+                                    AppColors.secondaryText(context)),
                             child: const Text('تجاهل'),
                           ),
                         ],

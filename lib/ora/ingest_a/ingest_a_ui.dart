@@ -62,7 +62,10 @@ class OraReasonBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color accent = switch (tone) {
-      OraReasonTone.note => dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+      // الملاحظة معلومة مش تحذير. الأصفر بيقول «خد بالك»، والكلام هنا
+      // بيوصف إزاي الملف اتقرا — فبياخد لون النص الثانوي وخلاص.
+      OraReasonTone.note => Theme.of(context).textTheme.bodySmall?.color ??
+          Theme.of(context).hintColor,
       OraReasonTone.problem => dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
     };
     return Container(

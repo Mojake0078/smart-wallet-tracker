@@ -142,13 +142,11 @@ class _UserNameDialogState extends State<UserNameDialog> {
   @override
   Widget build(BuildContext context) {
     final bool hasName = widget.initialName.isNotEmpty;
-    // الزر بلون الهوية، مش لون ماتيريال الافتراضي: نفس اللون اللي الشريط
-    // والكارت الأخضر بيستخدموه، والنص عليه بيتقلب حسب سطوعه.
-    final Color primary = Theme.of(context).primaryColor;
-    final Color onPrimary =
-        ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
-            ? Colors.white
-            : Colors.black87;
+    // الزر بلون الهوية، مش لون ماتيريال الافتراضي — ومن السكيم نفسه:
+    // `primaryColor` في الوضع الغامق بيرجّع لون الخلفية (#0B1315)، فالنص
+    // كان بيقع على زرار بلون الصفحة.
+    final Color primary = Theme.of(context).colorScheme.primary;
+    final Color onPrimary = Theme.of(context).colorScheme.onPrimary;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AlertDialog(

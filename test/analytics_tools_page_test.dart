@@ -117,7 +117,7 @@ void main() {
 
     expect(find.text('الفواتير والاشتراكات'), findsOneWidget);
     expect(
-        find.text(formatMoney(1500, decimals: false)), findsOneWidget);
+        find.text(formatMoney(1500)), findsOneWidget);
     expect(find.byKey(const Key('bills-list')), findsOneWidget);
     expect(find.textContaining('فاليو'), findsWidgets);
     expect(find.textContaining('متأخر'), findsWidgets);
@@ -134,7 +134,7 @@ void main() {
     )));
     expect(find.byKey(const Key('bills-empty')), findsOneWidget);
     expect(find.byKey(const Key('bills-list')), findsNothing);
-    expect(find.text(formatMoney(0, decimals: false)), findsWidgets);
+    expect(find.text(formatMoney(0)), findsWidgets);
   });
 
   testWidgets('صفحة التوقع: الرقم وتحته كل أساسه', (WidgetTester tester) async {
@@ -155,7 +155,7 @@ void main() {
       now: _now,
     );
     expect(find.byKey(const Key('forecast-projected')), findsOneWidget);
-    expect(find.text(formatMoney(f.projected, decimals: false)), findsOneWidget);
+    expect(find.text(formatMoney(f.projected)), findsOneWidget);
     expect(find.byKey(const Key('forecast-basis-balance')), findsOneWidget);
     expect(find.byKey(const Key('forecast-basis-commitments')), findsOneWidget);
     expect(find.byKey(const Key('forecast-basis-variable')), findsOneWidget);

@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/account_sync.dart';
 import 'package:smart_bank_tracker_egypt/account_sync_dialog.dart';
+import 'package:smart_bank_tracker_egypt/money_format.dart';
 import 'package:smart_bank_tracker_egypt/settings_page.dart';
 
 import 'shot_helper.dart';
@@ -65,8 +66,9 @@ void main() {
     expect(
         find.widgetWithText(FilledButton, 'اربط وعدّل الرصيد'), findsOneWidget);
     expect(find.text('900.00'), findsOneWidget);
-    expect(find.text('-150.00'), findsOneWidget);
-    expect(find.text('-250.00'), findsOneWidget);
+    // المبلغ السالب بيتعرض معزول LTR، عشان العلامة تفضل قبل الرقم.
+    expect(find.text(formatMoney(-150, withCurrency: false)), findsOneWidget);
+    expect(find.text(formatMoney(-250, withCurrency: false)), findsOneWidget);
     expect(find.textContaining('750.00'), findsOneWidget);
     expect(find.textContaining('ممكن تتحسب مرتين'), findsOneWidget);
     if (Platform.environment['ACCOUNT_SYNC_CAPTURE'] == '1') {

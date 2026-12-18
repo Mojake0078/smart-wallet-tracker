@@ -126,7 +126,7 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(AppIcons.arrowsClockwise, size: 18),
-                label: Text(_syncing ? 'بيزامن...' : 'زامن دلوقتي'),
+                label: Text(_syncing ? 'بيزامن...' : 'زامِن دلوقتي'),
               ),
             ),
           ],

@@ -99,14 +99,19 @@ void main() {
     print('MEASURE real version=$kAppVersion groups=${real.length} '
         'lines=${real.fold<int>(0, (int n, AppChange c) => n + c.lines.length)} '
         'sheet=${sheet.width.toStringAsFixed(1)}x${sheet.height.toStringAsFixed(1)}dp '
-        'screen=360x800 cap=${(800 * 0.78).toStringAsFixed(1)}dp '
+        'screen=360x800 cap=${(800 * 0.92).toStringAsFixed(1)}dp '
         'button_bottom=${button.bottom.toStringAsFixed(1)}dp '
         'button_visible=${button.bottom <= 800}');
 
     expect(button.bottom, lessThanOrEqualTo(800),
         reason: 'زرار «تمام» لازم يبان كامل على الشاشة');
-    expect(sheet.height, lessThanOrEqualTo(800 * 0.78 + 0.5),
-        reason: 'الورقة مش بتعدّي ٧٨٪ من الشاشة');
+    // السقف اترفع من ٠٫٧٨ لـ٠٫٩٢ في مراجعة الإصدار، بقرار من محمد: عند ٠٫٧٨
+    // كان آخر سطر ظاهر بيتقطع أفقيًا في نص حروفه، والقارئ بيقرا النص المقطوع
+    // كأنه كلام تالف. التلاتة اللي مع بعض بيمنعوا القطع: سقف ٠٫٩٢ (مساحة
+    // أكبر للسطر اللي على الحد)، و٧٦ تحت آخر بند، وتلاشي ٢٤ فوق حدّ السكرول
+    // عشان اللي بيقع على الحد يبان «تحته محتوى» مش «اتقطع».
+    expect(sheet.height, lessThanOrEqualTo(800 * 0.92 + 0.5),
+        reason: 'الورقة مش بتعدّي ٩٢٪ من الشاشة');
 
     final bool previous = autoUpdateGoldenFiles;
     autoUpdateGoldenFiles = true;
@@ -141,7 +146,7 @@ void main() {
     print('MEASURE long groups=${long.length} '
         'lines=${long.fold<int>(0, (int n, AppChange c) => n + c.lines.length)} '
         'sheet_height=${sheet.height.toStringAsFixed(1)}dp '
-        'cap=${(800 * 0.78).toStringAsFixed(1)}dp '
+        'cap=${(800 * 0.92).toStringAsFixed(1)}dp '
         'button_bottom=${button.bottom.toStringAsFixed(1)}dp '
         'last_line_visible_before_scroll=$visibleBefore');
 

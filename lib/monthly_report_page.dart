@@ -18,6 +18,11 @@ import 'arabic_plural.dart';
 /// ساعة الشهر الافتراضي في الاختبارات. الشاشة بتقرا «النهاردة» عشان تختار
 /// الشهر، فلقطة بلا ساعة مثبّتة بتتغيّر أول الشهر. الاختبارات بتثبّتها وتصفّرها.
 DateTime? debugMonthlyReportNow;
+/// تحت العرض ده صف التاجر بيتحول سطرين: الاسم فوق، والمبلغ والنسبة تحته.
+///
+/// السبب إن المبلغ ما يتقصّش: عند 320 «CARREFOUR EGYPT» + «1,240.50 م.ج»
+/// + النسبة مش بيدخلوا سطر واحد، والمبلغ هو اللي كان بيتقطع.
+const double kMerchantRowTwoLineBelow = 300;
 
 class MonthlyReportPage extends StatefulWidget {
   const MonthlyReportPage({
@@ -135,7 +140,9 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                 const SizedBox(height: 16),
                 SizedBox(
                   height: 48,
-                  child: FilledButton.icon(
+                  // المشاركة إجراء ثانوي: الرقم الصافي هو اللي لازم ياخد
+                  // العين، فالزرار مش أخضر مصمت زي الإجراء الأساسي.
+                  child: OutlinedButton.icon(
                     key: const Key('report-share-image'),
                     onPressed: _sharing ? null : _shareImage,
                     icon: const Icon(AppIcons.cloudArrowUp, size: 18),
@@ -147,7 +154,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
                 const SizedBox(height: 8),
                 SizedBox(
                   height: 44,
-                  child: OutlinedButton.icon(
+                  child: TextButton.icon(
                     key: const Key('report-share-text'),
                     onPressed: _shareText,
                     icon: const Icon(AppIcons.chatCircleText, size: 18),
@@ -342,23 +349,26 @@ class MonthlyReportCard extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                fontSize: big ? 14 : 13,
-                color: AppColors.secondaryText(context))),
-        const SizedBox(width: 8),
+        // الاسم هو اللي بيتقصّر لو المساحة ضاقت. المبلغ ما يتقصّش أبداً:
+        // رقم مقطوع في تقرير بيتشارك أسوأ من اسم مقطوع.
         Flexible(
-          child: Text(
-            reportMoney(value, arabic: arabic),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.end,
-            style: TextStyle(
-              fontFamily: kMoneyFontFamily,
-              fontSize: big ? 22 : 15,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                  fontSize: big ? 14 : 13,
+                  color: AppColors.secondaryText(context))),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          reportMoney(value, arabic: arabic),
+          softWrap: false,
+          textAlign: TextAlign.end,
+          style: TextStyle(
+            fontFamily: kMoneyFontFamily,
+            fontSize: big ? 22 : 15,
+            fontWeight: FontWeight.w700,
+            color: color,
           ),
         ),
       ],
@@ -371,45 +381,65 @@ class MonthlyReportCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Row(
-          children: <Widget>[
-            Text('${index + 1}. ',
-                style: TextStyle(fontSize: 12, color: secondary)),
-            Expanded(
-              child: Text(
-                line.label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12),
+        LayoutBuilder(builder: (BuildContext context, BoxConstraints c) {
+          // الرقم بترتيبه اللاتيني: في سطر عربي النقطة بتقف شمال الرقم
+          // فتتقري «.1» بدل «1.» — ودي كانت في صورة بتتشارك.
+          final Widget indexText = Text('${index + 1}.',
+              textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 12, color: secondary));
+          final Widget label = Text(
+            line.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12),
+          );
+          // المبلغ بره أي Flexible: المبلغ ما يتقصّش أبداً، والاسم هو اللي
+          // بيدي المساحة لأنه الـExpanded الوحيد في السطر.
+          final Widget amount = Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Text(
+                reportMoney(line.amount, arabic: arabic),
+                softWrap: false,
+                style: TextStyle(fontSize: 12, color: secondary),
               ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  Flexible(
-                    child: Text(
-                      reportMoney(line.amount, arabic: arabic),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                  ),
+              const SizedBox(width: 6),
+              // النسبة باتجاهها اللاتيني: «(%45)» في سياق عربي بتتقلب.
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  '(${formatPercent(percent)})',
+                  style: TextStyle(fontSize: 12, color: secondary),
+                ),
+              ),
+            ],
+          );
+          // تحت العرض ده الاسم فوق والمبلغ والنسبة تحته: المبلغ يفضل كامل
+          // والاسم ياخد سطره بدل ما يتقص.
+          if (c.maxWidth < kMerchantRowTwoLineBelow) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Row(children: <Widget>[
+                  indexText,
                   const SizedBox(width: 6),
-                  // النسبة باتجاهها اللاتيني: «(%45)» في سياق عربي بتتقلب.
-                  Directionality(
-                    textDirection: TextDirection.ltr,
-                    child: Text(
-                      '(${percent.round()}%)',
-                      style: TextStyle(fontSize: 12, color: secondary),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+                  Expanded(child: label),
+                ]),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 18),
+                  child: amount,
+                ),
+              ],
+            );
+          }
+          return Row(children: <Widget>[
+            indexText,
+            const SizedBox(width: 6),
+            Expanded(child: label),
+            const SizedBox(width: 8),
+            amount,
+          ]);
+        }),
         const SizedBox(height: 6),
         ClipRRect(
           borderRadius: BorderRadius.circular(4),
@@ -418,7 +448,9 @@ class MonthlyReportCard extends StatelessWidget {
             minHeight: 5,
             backgroundColor: secondary.withOpacity(0.15),
             valueColor:
-                AlwaysStoppedAnimation<Color>(AppColors.debit(context)),
+                // الشريط بيقول «قد إيه» مش «فلوس خارجة»: الطول هو المعلومة،
+                // فاللون محايد. الأحمر في الصف معناه اتجاه المبلغ وخلاص.
+                AlwaysStoppedAnimation<Color>(secondary.withOpacity(0.45)),
           ),
         ),
       ],

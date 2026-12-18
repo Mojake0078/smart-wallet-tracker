@@ -359,10 +359,10 @@ class _CommitmentsCard extends StatelessWidget {
                     ),
                     child: Text(
                       '${day.day.day}',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: Color(0xFF047857)),
+                          color: Theme.of(context).colorScheme.onSurface),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -438,7 +438,8 @@ class _ExpectedIncomeCard extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              const Icon(AppIcons.trendUp, size: 16, color: Color(0xFF10B981)),
+              Icon(AppIcons.trendUp,
+                  size: 16, color: AppColors.credit(context)),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text('دخل متوقع',

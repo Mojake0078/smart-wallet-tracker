@@ -12,6 +12,7 @@ import 'commitments.dart';
 import 'money_format.dart';
 import 'money_truth.dart';
 import 'month_compare.dart';
+import 'arabic_plural.dart';
 
 /// بلوك الرقم: العنوان، والرقم، وشريط اللي اتصرف من المعتاد، وسطر آخر الشهر.
 ///
@@ -102,16 +103,35 @@ class SpendTodayCard extends StatelessWidget {
                     children: <Widget>[
                       if (end != null && end.hasNumber)
                         Expanded(
-                          child: Text(
-                            'آخر الشهر: ${formatMoney(end.projected)}',
+                          // الكلمة والمبلغ في نصّين: المبلغ بيتقرأ LTR فالعلامة
+                          // بتفضل قبل الرقم، والكلمة هي اللي بتقصّ لو ضاق المكان.
+                          child: Row(
                             key: const Key('spend-today-month-end'),
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: data.isShort
-                                  ? AppColors.debit(context)
-                                  : secondary,
-                            ),
+                            children: <Widget>[
+                              Flexible(
+                                child: Text(
+                                  'آخر الشهر:',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: data.isShort
+                                        ? AppColors.debit(context)
+                                        : secondary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              MoneyText(
+                                formatMoney(end.projected),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: data.isShort
+                                      ? AppColors.debit(context)
+                                      : secondary,
+                                ),
+                              ),
+                            ],
                           ),
                         )
                       else
@@ -139,6 +159,15 @@ class SpendTodayCard extends StatelessWidget {
 }
 
 /// «باقي ١٢ يوم»، أو «باقي ١٢ يوم لآخر الشهر» لما يوم المرتب مش محدد.
+///
+/// العربي بيميّز: «باقي يوم واحد»، «باقي يومين»، «باقي ٨ أيام»، و«باقي ١٢ يوم».
+String _daysLeftText(int days) => arabicPlural(
+      days,
+      one: 'يوم واحد',
+      two: 'يومين',
+      few: '$days أيام',
+      many: '$days يوم',
+    );
 class _DaysLeftPill extends StatelessWidget {
   const _DaysLeftPill({required this.data});
 
@@ -147,8 +176,8 @@ class _DaysLeftPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String text = data.period.paydayKnown
-        ? 'باقي ${data.period.daysLeft} يوم'
-        : 'باقي ${data.period.daysLeft} يوم لآخر الشهر';
+        ? 'باقي ${_daysLeftText(data.period.daysLeft)}'
+        : 'باقي ${_daysLeftText(data.period.daysLeft)} لآخر الشهر';
     return Container(
       key: const Key('spend-today-days'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -195,8 +224,8 @@ class _SpentBar extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          'اتصرف ${formatMoney(data.spentSoFar, decimals: false)} من '
-          '${formatMoney(data.usualSpendForPeriod, decimals: false)} معتاد '
+          'اتصرف ${formatMoney(data.spentSoFar)} من '
+          '${formatMoney(data.usualSpendForPeriod)} معتاد '
           'على ${data.period.lengthDays} يوم',
           style: TextStyle(fontSize: 11, color: secondary),
         ),
@@ -447,16 +476,33 @@ class SpendTodaySheet extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(
-                          'آخر الشهر: ${formatMoney(end.projected)}',
+                        Row(
                           key: const Key('spend-sheet-month-end'),
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: end.projected < 0
-                                ? AppColors.debit(context)
-                                : ink,
-                          ),
+                          children: <Widget>[
+                            Text(
+                              'آخر الشهر:',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: end.projected < 0
+                                    ? AppColors.debit(context)
+                                    : ink,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: MoneyText(
+                                formatMoney(end.projected),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: end.projected < 0
+                                      ? AppColors.debit(context)
+                                      : ink,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 4),
                         Text(

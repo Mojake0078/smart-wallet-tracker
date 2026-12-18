@@ -720,8 +720,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
             ),
           ),
           if (dayTotal != null && dayTotal > 0)
+            // المبلغ ده مصروف اليوم مش صافي اليوم: الصفوف تحته فيها دخل كمان،
+            // فالسطر بيقول «مصروف» عشان مايتقريش كصافي.
             MoneyText(
-              '-${formatMoney(dayTotal, withCurrency: false)}',
+              'مصروف: $kMinusSign${formatMoney(dayTotal)}',
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontSize: 12,
@@ -860,8 +862,8 @@ class _TransactionsPageState extends State<TransactionsPage> {
             ),
             const SizedBox(width: 8),
             MoneyText(
-              '${isTransfer ? '' : (isCredit ? '+' : '-')}'
-              '${formatMoney(row['amount'] as num, withCurrency: false)}',
+              '${isTransfer ? '' : (isCredit ? '+' : kMinusSign)}'
+              '${formatMoney(row['amount'] as num)}',
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontWeight: FontWeight.bold,
@@ -1020,7 +1022,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ),
           const SizedBox(width: 8),
           MoneyText(
-            '-${formatMoney(row['amount'] as num, withCurrency: false)}',
+            '$kMinusSign${formatMoney(row['amount'] as num)}',
             textDirection: TextDirection.ltr,
             style: TextStyle(
               fontWeight: FontWeight.bold,

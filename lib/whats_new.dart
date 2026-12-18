@@ -243,7 +243,7 @@ class WhatsNewSheet extends StatelessWidget {
       child: Container(
         key: const Key('whats-new-sheet'),
         constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.78,
+          maxHeight: MediaQuery.sizeOf(context).height * 0.92,
         ),
         decoration: BoxDecoration(
           color: card,
@@ -270,14 +270,16 @@ class WhatsNewSheet extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
+                  // الشارة زينة بتقول «جديد»، مش إجراء ومش فلوس: لون محايد.
                   Container(
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      color: primary.withOpacity(0.14),
+                      color: Theme.of(context).colorScheme.onSurface.withOpacity(0.08),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: Icon(Icons.auto_awesome, color: primary, size: 22),
+                    child: Icon(Icons.auto_awesome,
+                        color: AppColors.secondaryText(context), size: 22),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -307,8 +309,12 @@ class WhatsNewSheet extends StatelessWidget {
               ),
             ),
             Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+              child: Stack(
+                children: <Widget>[
+                  SingleChildScrollView(
+                // 76 تحت آخر بند: زرار «تمام» ثابت تحت الورقة، والمسافة دي
+                // بتخلي آخر سطر يطلع كامل فوقه بدل ما يتقطع في نصه.
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 76),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
@@ -323,12 +329,34 @@ class WhatsNewSheet extends StatelessWidget {
                           number: i + 1,
                           change: changes[i],
                           language: language,
-                          primary: primary,
+                          ink: Theme.of(context).colorScheme.onSurface,
+                          muted: secondary,
                           firstLineKey: i == 0 ? 'whats-new-line-0' : null,
                         ),
                       ),
                   ],
-                ),
+                    ),
+                  ),
+                  // تلاشي قصير فوق آخر ٢٤: السطر اللي بيقع على حدّ السكرول
+                  // بيبان كأن تحته محتوى، مش كأن النص اتقطع في نصّه.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 24,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: <Color>[card.withOpacity(0), card],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             Padding(
@@ -364,7 +392,8 @@ class _ChangeEntry extends StatelessWidget {
     required this.number,
     required this.change,
     required this.language,
-    required this.primary,
+    required this.ink,
+    required this.muted,
     this.firstLineKey,
   });
 
@@ -374,7 +403,12 @@ class _ChangeEntry extends StatelessWidget {
 
   /// لغة الواجهة: هي اللي بتختار بلوك الملف اللي بيتعرض.
   final String language;
-  final Color primary;
+
+  /// لون العنوان ورقمه: حبر السطح. الأخضر للإجراءات بس في الورقة دي.
+  final Color ink;
+
+  /// لون النقطة والشارة: محايد، مش أخضر.
+  final Color muted;
   final String? firstLineKey;
 
   @override
@@ -391,19 +425,18 @@ class _ChangeEntry extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: <Widget>[
+                // أرقام لاتينية زي التاريخ ورقم الإصدار في نفس الورقة.
                 Container(
                   width: 24,
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: primary.withOpacity(0.18)),
-                  child: Text(
-                      isArabicLanguage(language) ? _arabicDigits(number) : '$number',
+                      shape: BoxShape.circle, color: ink.withOpacity(0.08)),
+                  child: Text('$number',
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: primary)),
+                          color: ink)),
                 ),
                 const SizedBox(width: 9),
                 Expanded(
@@ -413,7 +446,7 @@ class _ChangeEntry extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 14.5,
                         fontWeight: FontWeight.w700,
-                        color: primary),
+                        color: ink),
                   ),
                 ),
               ],
@@ -434,7 +467,7 @@ class _ChangeEntry extends StatelessWidget {
                 children: <Widget>[
                   Padding(
                     padding: const EdgeInsets.only(top: 3),
-                    child: Icon(Icons.check_circle, size: 16, color: primary),
+                    child: Icon(Icons.check_circle, size: 16, color: muted),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -454,12 +487,3 @@ class _ChangeEntry extends StatelessWidget {
     );
   }
 }
-
-/// أرقام عربي للعرض: ١ ٢ ٣ ٤ بدل 1 2 3 4 وسط نص عربي.
-String _arabicDigits(int n) {
-  const List<String> digits = <String>[
-    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
-  ];
-  return '$n'.split('').map((String d) => digits[int.parse(d)]).join();
-}
-

@@ -274,13 +274,24 @@ class SettingsPage extends StatelessWidget {
         versions.add(<AppChange>[change]);
       }
     }
-    final Color primary = Theme.of(context).primaryColor;
+    // الورقة دي كانت بتقرا `primaryColor`، وده في الوضع الغامق بيرجّع لون
+    // الخلفية نفسه (#0B1315)، فالعناوين وأرقام الإصدارات كانت بتترسم على
+    // السطح بلون السطح تقريباً — مش رمادي باهت، ده نص بلون الخلفية. الأدوار
+    // اللي تحت من السكيم: سطح الورقة كارت التطبيق، والعنوان حبر، والبند
+    // نص تاني، والخط الفاصل دوره، والأخضر سايب للإجراء بس.
+    final ColorScheme colors = Theme.of(context).colorScheme;
+    final Color ink = colors.onSurface;
+    final Color body = colors.onSurfaceVariant;
     final Color muted = AppColors.secondaryText(context);
     showDialog<void>(
       context: context,
       builder: (BuildContext dialogContext) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
+          // سطح الورقة من توكن الكارت، مش الافتراضي: افتراضي Material
+          // (surfaceContainerHigh) بيتولّد من البذرة الخضرا، فبيطلع رمادي
+          // زيتوني مالوش علاقة بسطح التطبيق.
+          backgroundColor: colors.surfaceContainerLow,
           title: const Text('سجل التغييرات'),
           contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           content: SingleChildScrollView(
@@ -291,18 +302,20 @@ class SettingsPage extends StatelessWidget {
               children: <Widget>[
                 for (int v = 0; v < versions.length; v++) ...<Widget>[
                   if (v > 0) const Divider(height: 30),
-                  _changelogVersionHeader(versions[v].first, primary, muted),
+                  _changelogVersionHeader(versions[v].first, ink, muted),
                   for (final AppChange group in versions[v])
                     if (group.title.isNotEmpty)
                       _changelogSection(
                         number: _sectionNumber(versions[v], group),
                         title: group.title,
                         lines: group.lines,
-                        primary: primary,
+                        ink: ink,
+                        body: body,
                         muted: muted,
+                        divider: colors.outlineVariant,
                       )
                     else
-                      _changelogPlainLines(group.lines, muted),
+                      _changelogPlainLines(group.lines, body),
                 ],
               ],
             ),
@@ -331,7 +344,7 @@ class SettingsPage extends StatelessWidget {
 
   /// رأس الإصدار: الرقم على اليمين والتاريخ على الشمال، أوضح من سطر واحد
   /// مختلط بيتقلب ترتيبه في العربية.
-  Widget _changelogVersionHeader(AppChange first, Color primary, Color muted) {
+  Widget _changelogVersionHeader(AppChange first, Color ink, Color muted) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Row(
@@ -341,7 +354,7 @@ class SettingsPage extends StatelessWidget {
           Text(first.version,
               key: Key('changelog-version-${first.version}'),
               style: TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w700, color: primary)),
+                  fontSize: 15, fontWeight: FontWeight.w700, color: ink)),
           const SizedBox(width: 8),
           Expanded(
             child: Text(first.date,
@@ -359,8 +372,10 @@ class SettingsPage extends StatelessWidget {
     required int number,
     required String title,
     required List<String> lines,
-    required Color primary,
+    required Color ink,
+    required Color body,
     required Color muted,
+    required Color divider,
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
@@ -371,7 +386,7 @@ class SettingsPage extends StatelessWidget {
           if (number > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Divider(height: 1, thickness: 0.6, color: muted.withOpacity(0.35)),
+              child: Divider(height: 1, thickness: 0.6, color: divider),
             ),
           Row(
             children: <Widget>[
@@ -379,13 +394,15 @@ class SettingsPage extends StatelessWidget {
                 width: 26,
                 height: 26,
                 alignment: Alignment.center,
+                // الدايرة زينة بتعدّ، مش علامة على فلوس ولا إجراء، فبتاخد
+                // حبر مخفّف بدل أخضر الهوية.
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle, color: primary.withOpacity(0.16)),
+                    shape: BoxShape.circle, color: ink.withOpacity(0.08)),
                 child: Text(_arabicDigits(number),
                     style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: primary)),
+                        color: ink)),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -394,7 +411,7 @@ class SettingsPage extends StatelessWidget {
                     style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: primary)),
+                        color: ink)),
               ),
             ],
           ),
@@ -402,7 +419,7 @@ class SettingsPage extends StatelessWidget {
           for (final String line in lines)
             Padding(
               padding: const EdgeInsets.only(right: 36),
-              child: _changelogLine(line, muted),
+              child: _changelogLine(line, body),
             ),
         ],
       ),
@@ -410,11 +427,11 @@ class SettingsPage extends StatelessWidget {
   }
 
   /// البنود المسطّحة لإصدار قديم ملهوش عناوين: نفس شكل الملف قبل الأقسام.
-  Widget _changelogPlainLines(List<String> lines, Color muted) {
+  Widget _changelogPlainLines(List<String> lines, Color body) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        for (final String line in lines) _changelogLine(line, muted),
+        for (final String line in lines) _changelogLine(line, body),
         const SizedBox(height: 6),
       ],
     );
@@ -423,7 +440,7 @@ class SettingsPage extends StatelessWidget {
   /// بند واحد: نقطة صغيرة، والكلام جنبها، والملفوف بيتحاذى تحت أول حرف مش
   /// تحت النقطة. والسطر الإنجليزي بيتكتب من الشمال لليمين، وإلا النقطة
   /// والقفلة بيتقلبوا في سياق عربي.
-  Widget _changelogLine(String line, Color muted) {
+  Widget _changelogLine(String line, Color body) {
     final bool arabic = _arabicLetters.hasMatch(line);
     return Directionality(
       textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
@@ -438,13 +455,13 @@ class SettingsPage extends StatelessWidget {
                 width: 5,
                 height: 5,
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle, color: muted.withOpacity(0.75)),
+                    shape: BoxShape.circle, color: body.withOpacity(0.75)),
               ),
             ),
             const SizedBox(width: 9),
             Expanded(
               child: Text(line,
-                  style: const TextStyle(fontSize: 12.5, height: 1.45)),
+                  style: TextStyle(fontSize: 12.5, height: 1.45, color: body)),
             ),
           ],
         ),

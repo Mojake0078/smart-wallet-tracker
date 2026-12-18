@@ -98,9 +98,9 @@ void main() {
 
       expect(find.text('تقدر تصرف النهاردة'), findsOneWidget);
       expect(find.text('1,380.00 ج.م'), findsOneWidget);
-      expect(find.text('باقي 8 يوم'), findsOneWidget);
+      expect(find.text('باقي 8 أيام'), findsOneWidget);
       expect(find.byKey(const Key('spend-today-bar')), findsOneWidget);
-      expect(find.textContaining('اتصرف 690 ج.م من 900 ج.م معتاد'), findsOneWidget);
+      expect(find.textContaining('اتصرف 690.00 ج.م من 900.00 ج.م معتاد'), findsOneWidget);
       expect(find.byKey(const Key('spend-today-gap')), findsNothing);
     });
 

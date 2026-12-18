@@ -49,11 +49,10 @@ class _PaydayDialogState extends State<PaydayDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final Color primary = Theme.of(context).primaryColor;
-    final Color onPrimary =
-        ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
-            ? Colors.white
-            : Colors.black87;
+    // أدوار السكيم: `primaryColor` في الوضع الغامق بيرجّع لون الخلفية
+    // (#0B1315)، فالزرار كان بيترسم بلون الصفحة.
+    final Color primary = Theme.of(context).colorScheme.primary;
+    final Color onPrimary = Theme.of(context).colorScheme.onPrimary;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AlertDialog(

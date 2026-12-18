@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_card_theme.dart';
 import 'package:smart_bank_tracker_egypt/transaction_card.dart';
 import 'shot_helper.dart';
+import 'package:smart_bank_tracker_egypt/money_format.dart';
 
 Future<void> _font(String path, String family) async {
   final File f = File(path);
@@ -113,7 +114,7 @@ void main() {
       final Finder amount = find.descendant(
           of: find.byKey(Key('tx-$i')),
           matching: find.textContaining(
-              '${kTx[i].direction == TxDirection.income ? '+' : '-'}${kTx[i].amountText}'));
+              '${kTx[i].direction == TxDirection.income ? '+' : kMinusSign}${kTx[i].amountText}'));
       final Rect amt = tester.getRect(amount.first);
       final Rect merchant = tester.getRect(
           find.descendant(of: find.byKey(Key('tx-$i')), matching: find.byKey(const Key('tx-merchant'))));

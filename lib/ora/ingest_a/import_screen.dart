@@ -20,6 +20,7 @@ import 'ledger_writer.dart';
 import 'offline_queue.dart';
 import 'queue_location.dart';
 import 'statement_csv.dart';
+import '../../arabic_plural.dart';
 
 /// ملف اتقرا من الجهاز.
 class OraPickedFile {
@@ -237,10 +238,10 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
               ),
             ),
             OraSectionTitle('الأرقام دي إيه'),
+            // اختيار واحد من تلاتة، مش تلات أزرار جنب بعض: صف واحد لكل
+            // خيار جوه كارت واحد، والعلامة بتقول المختار فين.
             OraCard(
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 8,
+              child: Column(
                 children: <Widget>[
                   for (final MapEntry<String, String> option
                       in const <String, String>{
@@ -248,11 +249,19 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                     'debit': 'كل الأرقام مصاريف',
                     'credit': 'كل الأرقام دخل',
                   }.entries)
-                    ChoiceChip(
+                    RadioListTile<String>(
                       key: Key('ora-import-direction-${option.key}'),
-                      label: Text(option.value),
-                      selected: _direction == option.key,
-                      onSelected: (_) => _setDirection(option.key),
+                      value: option.key,
+                      groupValue: _direction,
+                      onChanged: _busy
+                          ? null
+                          : (String? picked) {
+                              if (picked != null) _setDirection(picked);
+                            },
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(option.value,
+                          style: const TextStyle(fontSize: 13)),
                     ),
                 ],
               ),
@@ -263,10 +272,10 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    OraFactRow('هيتسجل', '${reading.readyCount} سطر'),
+                    OraFactRow('هيتسجل', _linesText(reading.readyCount)),
                     OraFactRow(
                       'مش هيتسجل',
-                      '${reading.skippedCount} سطر',
+                      _linesText(reading.skippedCount),
                     ),
                     OraFactRow(
                       'مجموع اللي هيتسجل',
@@ -412,3 +421,12 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
     );
   }
 }
+
+/// «4 سطور» / «سطر واحد» / «سطرين» / «12 سطر» — صيغة المعدود الصح.
+String _linesText(int lines) => arabicPlural(
+      lines,
+      one: 'سطر واحد',
+      two: 'سطرين',
+      few: '$lines سطور',
+      many: '$lines سطر',
+    );

@@ -7,6 +7,7 @@
 // The six messages this was built from are his real bank SMS (WhatsApp, 00:25,
 // 10 Dec 2026). The card never invents a field: a value the parser did not read
 // is shown as «مش مقروء» instead of a guess.
+import 'app_theme.dart';
 import 'package:flutter/material.dart';
 
 import 'bank_logo.dart';
@@ -82,8 +83,8 @@ class TransactionCard extends StatelessWidget {
     final bool income = data.direction == TxDirection.income;
     final bool transfer = data.direction == TxDirection.transfer;
     final Color accent = transfer
-        ? const Color(0xFF3B82F6)
-        : (income ? const Color(0xFF2E9E6B) : const Color(0xFFB3453F));
+        ? kMoneyTransfer
+        : (income ? kCardMoneyIncome : kCardMoneyExpense);
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -152,7 +153,7 @@ class TransactionCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.baseline,
                 textBaseline: TextBaseline.alphabetic,
                 children: <Widget>[
-                  MoneyText('${transfer ? '' : (income ? '+' : '-')}${data.amountText}',
+                  MoneyText('${transfer ? '' : (income ? '+' : kMinusSign)}${data.amountText}',
                       textDirection: TextDirection.ltr,
                       style: TextStyle(
                           color: accent, fontSize: _u(7.2), fontWeight: FontWeight.w800)),

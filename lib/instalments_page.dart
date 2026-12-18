@@ -11,6 +11,7 @@ import 'instalment_provider_picker.dart';
 import 'instalment_providers.dart';
 import 'instalments.dart';
 import 'money_format.dart';
+import 'arabic_plural.dart';
 
 /// ألوان المواصفة (قسم ١.١) بأسمائها.
 class InstTokens {
@@ -899,7 +900,7 @@ class _AqsatTab extends StatelessWidget {
                   size: 29,
                   color: Colors.white),
               const Spacer(),
-              InstPill('${totals.activeCount} أقساط نشطة',
+              InstPill(arabicPlural(totals.activeCount, one: 'قسط واحد نشط', two: 'قسطان نشطان', few: '${totals.activeCount} أقساط نشطة', many: '${totals.activeCount} قسط نشط'),
                   color: Colors.white, onGradient: true),
             ],
           ),
@@ -920,7 +921,7 @@ class _AqsatTab extends StatelessWidget {
               const Spacer(),
               if (totals.forecastMonths > 0)
                 Text(
-                  'بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} شهور',
+                  'بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} ${arabicPlural(totals.forecastMonths, one: 'شهر', two: 'شهرين', few: 'شهور', many: 'شهر')}',
                   key: const Key('inst-forecast'),
                   style:
                       const TextStyle(fontSize: 10.5, color: Colors.white70),
@@ -1713,7 +1714,7 @@ class InstalmentsHomeCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: InstTokens.text)),
                 ),
-                InstPill('${totals.activeCount} أقساط نشطة',
+                InstPill(arabicPlural(totals.activeCount, one: 'قسط واحد نشط', two: 'قسطان نشطان', few: '${totals.activeCount} أقساط نشطة', many: '${totals.activeCount} قسط نشط'),
                     color: InstTokens.green, dot: true),
                 const SizedBox(width: 4),
                 const Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
@@ -1743,7 +1744,7 @@ class InstalmentsHomeCard extends StatelessWidget {
             const SizedBox(height: 8),
             if (totals.forecastMonths > 0)
               Text(
-                'بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} شهور',
+                'بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} ${arabicPlural(totals.forecastMonths, one: 'شهر', two: 'شهرين', few: 'شهور', many: 'شهر')}',
                 style: const TextStyle(fontSize: 10.5, color: InstTokens.muted),
               ),
           ],

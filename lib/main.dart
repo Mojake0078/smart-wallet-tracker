@@ -139,7 +139,10 @@ double calculateCashBalance(Iterable<Map<String, dynamic>> accounts) =>
 /// بـ`?? 0.0` كانت بتكتب صفر على أي مدخل مش مفهوم، والمستخدم يشوف الرصيد
 /// زي ما هو ويفتكر إن الحفظ مش شغال.
 double? parseMoneyInput(String text) {
+  // علامة السالب المطبعية (U+2212) بتتلزق في الخانات زي الشَرطة العادية،
+  // فلازم تتقري رقم سالب مش تتترمي.
   final String normalized = EgyptSmsParser.normalizeTo123(text)
+      .replaceAll('\u2212', '-')
       .replaceAll(RegExp(r'[,،\s]'), '')
       .trim();
   if (normalized.isEmpty) return null;
@@ -5469,9 +5472,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     final SmsAccessPrompt prompt =
         SmsAccessPrompt(access: _smsAccess, askedBefore: true);
     if (!prompt.showHomeRow) return const SizedBox.shrink();
+    // الصف ده مش مبلغ ومش زرار بيمسح: لون الفلوس الأحمر مكانه مش هنا.
+    // الرفض النهائي (النظام مابيسألش تاني) هو حالة رفض حقيقية، فبياخد دور
+    // الخطأ؛ وقبل كده الصف ملاحظة بتنوّر الطريق، فبياخد لون الملاحظة.
     final bool blocked = prompt.tapOpensSettings;
-    final Color accent =
-        blocked ? AppColors.debit(context) : const Color(0xFFF59E0B);
+    final Color accent = blocked
+        ? Theme.of(context).colorScheme.error
+        : const Color(0xFFF59E0B);
     return Padding(
       padding: const EdgeInsets.only(top: 12),
       child: Material(
@@ -6464,9 +6471,14 @@ class _DashboardScreenState extends State<DashboardScreen>
                       }
                     }
                   },
-                  icon: Icon(Icons.restore, color: AppColors.credit(context)),
+                  // ده إجراء («دوس هنا») مش مبلغ داخل، فبياخد لون الإجراء
+                  // الأساسي مش أخضر الفلوس.
+                  icon: Icon(Icons.restore,
+                      color: Theme.of(context).colorScheme.primary),
                   label: Text('استرداد الرسائل والحسابات الآن (Restore)',
-                      style: TextStyle(color: AppColors.credit(context), fontWeight: FontWeight.bold)),
+                      style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.bold)),
                 ),
               ),
             ],
@@ -7694,7 +7706,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: MoneyText('إضافة: +${formatMoney(income, decimals: false)}',
+                              child: MoneyText('إضافة: ${formatMoney(income)}',
                                   style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -7719,7 +7731,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: AlignmentDirectional.center,
-                              child: MoneyText('خصم: -${formatMoney(expense, decimals: false)}',
+                              child: MoneyText('خصم: ${formatMoney(expense)}',
                                   style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
                             ),
                           ),
@@ -7908,7 +7920,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     ),
                   ),
                   MoneyText(
-                    '${isTransfer ? '' : (isCredit ? '+' : '-')}${formatMoney(tx['amount'] as num, withCurrency: false)}',
+                    '${isTransfer ? '' : (isCredit ? '+' : kMinusSign)}${formatMoney(tx['amount'] as num, withCurrency: false)}',
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
@@ -8415,8 +8427,8 @@ class _DashboardScreenState extends State<DashboardScreen>
     // والأخضر والأحمر بيقولوا خبر حلو أو وحش، والصفر مش أي واحد فيهم.
     final Color muted = AppColors.secondaryText(context);
     String signed(int value, String sign) => value == 0
-        ? formatMoney(0, decimals: false)
-        : '$sign${formatMoney(value.abs(), decimals: false)}';
+        ? formatMoney(0)
+        : '$sign${formatMoney(value.abs())}';
     // الفاصل حوالين كل خانة مش زينة: بأربع خانات («استرداد» بيفتح رابعة)
     // الأرقام بتلزق في بعض، و«-1,305 ج.م» و«+3,000 ج.م» بيبانوا رقم واحد.
     Widget cell(String label, String value, Color color) => Expanded(
@@ -8460,14 +8472,14 @@ class _DashboardScreenState extends State<DashboardScreen>
             children: [
               cell('دخل', signed(shown.income, '+'),
                   shown.income == 0 ? muted : AppColors.credit(context)),
-              cell('مصروف', signed(shown.expense, '-'),
+              cell('مصروف', signed(shown.expense, kMinusSign),
                   shown.expense == 0 ? muted : AppColors.debit(context)),
               if (shown.refund > 0)
                 cell('استرداد', signed(shown.refund, '+'),
                     AppColors.credit(context)),
               cell(
                   'الصافي',
-                  signed(net, net < 0 ? '-' : '+'),
+                  signed(net, net < 0 ? kMinusSign : '+'),
                   net == 0
                       ? muted
                       : (net < 0
@@ -10566,10 +10578,12 @@ class _DashboardScreenState extends State<DashboardScreen>
               key: const Key('card-needs-limit'),
               onPressed: () =>
                   _showEditAccountDialog(card, focusCreditLimit: true),
+              // ده إجراء («دوس تكمّل بيانات») مش مبلغ خارج، فبياخد لون
+              // الإجراء الأساسي مش أحمر الفلوس.
               icon: const Icon(Icons.error_outline, size: 16),
               label: const Text('حدد الحد الائتماني'),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.debit(context),
+                foregroundColor: Theme.of(context).colorScheme.primary,
                 visualDensity: VisualDensity.compact,
               ),
             ),

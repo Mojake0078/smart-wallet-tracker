@@ -160,7 +160,7 @@ String monthlyReportText(MonthlyReport report, {required bool arabic}) {
         final MonthlyReportLine line = report.top[i];
         out.writeln('${i + 1}. ${line.label} — '
             '${reportMoney(line.amount, arabic: true)} '
-            '(${(line.share * 100).round()}%)');
+            '(${formatPercent(line.share * 100)})');
       }
     }
     out.write('عدد المعاملات: ${report.transactionCount}');
@@ -178,7 +178,7 @@ String monthlyReportText(MonthlyReport report, {required bool arabic}) {
         final MonthlyReportLine line = report.top[i];
         out.writeln('${i + 1}. ${line.label} — '
             '${reportMoney(line.amount, arabic: false)} '
-            '(${(line.share * 100).round()}%)');
+            '(${formatPercent(line.share * 100)})');
       }
     }
     out.write('Transactions: ${report.transactionCount}');
