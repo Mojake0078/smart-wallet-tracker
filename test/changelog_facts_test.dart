@@ -72,11 +72,16 @@ void main() {
     final String changelog = File('CHANGELOG.md').readAsStringSync();
 
     // العربي: «على عينة اختبار من ٥٠٠ رسالة: ٤٤٢ اتسجلت، ٥٨ اترمت، و٣ بس فضلوا في المراجعة.»
+    //
+    // الرقم ده تاريخي: الجملة اتنشرت في 1.9.0 وقت ما التلات إعلانات كانوا
+    // بيستنوا مراجعة. بنثبته على قيمته المنشورة، مش على نتيجة العينة النهاردة،
+    // عشان تعديل إدخال منشور يبان كفشل هنا بدل ما يعدّي ساكت.
+    const List<int> published190 = <int>[500, 442, 58, 3];
     final List<int> totalsAr =
         numbersIn(lineContaining(changelog, 'عينة اختبار من'));
-    expect(totalsAr, <int>[total, saved, rejected, pending],
-        reason: 'الجملة العربية في CHANGELOG.md لازم تقول $total/$saved/'
-            '$rejected/$pending زي ما العينة طلعت، مش العكس');
+    expect(totalsAr, published190,
+        reason: 'الجملة العربية في 1.9.0 اتنشرت بأرقام $published190؛ '
+            'لو النص اتغيّر، ده تعديل على إدخال منشور ولازم يبقى قرار واعي');
 
     // «الـ٥٨: ٣٤ كود تحقق، ١٢ مرفوضة، ٩ إعلانات، ٣ رصيد.»
     final List<int> splitAr = numbersIn(lineContaining(changelog, 'إعلانات،'));
@@ -88,9 +93,8 @@ void main() {
     // dropped, and only 3 stayed in review.»
     final List<int> totalsEn =
         numbersIn(lineContaining(changelog, 'test sample of'));
-    expect(totalsEn, <int>[total, saved, rejected, pending],
-        reason: 'الجملة الإنجليزية لازم تقول نفس الأرقام: $total/$saved/'
-            '$rejected/$pending');
+    expect(totalsEn, published190,
+        reason: 'الجملة الإنجليزية في 1.9.0 اتنشرت بنفس أرقام العربي $published190');
 
     // «The 58: 34 verification codes, 12 declined, 9 adverts, 3 balance notices.»
     final List<int> splitEn =
@@ -111,6 +115,19 @@ void main() {
     }, reason: 'توزيع الـ$saved رسالة اللي اتسجلت على شهور تاريخ الرسالة');
     expect(months.values.fold<int>(0, (int a, int b) => a + b), saved,
         reason: 'مجموع جدول الشهور لازم يساوي اللي اتسجل');
+    // النهاردة: العينة نفسها مابقاش فيها حاجة مستنية مراجعة، والتلات اللي كانوا
+    // مستنيين بقوا ignored كإعلانات. الرقم القديم (3) لسه مثبت فوق كتاريخ،
+    // والرقم الجديد بيتأكد هنا، والسبب مكتوب كرقم مش ككلام: نفس التلاتة.
+    expect(pending, 0,
+        reason: 'بعد مصنّف الإعلانات مفيش إعلان بيستنى مراجعة في العينة');
+    final int ignoredMarketing =
+        report['review_queue_ignored_marketing'] as int;
+    expect(ignoredMarketing, published190[3],
+        reason: 'التلات إعلانات اللي كانوا pending في 1.9.0 هما نفسهم اللي '
+            'بقوا ignored_$ignoredMarketing دلوقتي — لو الرقمين اختلفوا يبقى '
+            'فيه إعلان اتحرك أو اتضاف، مش نفس النقل');
+    expect(marketing, 9,
+        reason: 'تقسيم المرفوض مالمسش: 9 إعلانات لسه مرفوضين زي 1.9.0');
     expect(total, saved + rejected,
         reason: 'كل رسالة في العينة إما اتسجلت أو اترمت');
     expect(otp + declined + marketing + balanceOnly, rejected,
