@@ -26,6 +26,28 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.15.0] - 2026-12-18
+
+<!-- lang:ar -->
+### مسارات أورا في الإعدادات
+- أربع شاشات من أورا بقت بتفتح من صفوف في آخر الإعدادات، كل صف بعنوانه ووصفه:
+  - «استقبال المدخلات»: إضافة حركة، استيراد كشف حساب، الإدخالات المنتظرة.
+  - «الفهم والتحليل»: أعلى من المعتاد، تحليلات الفترة، قفل اليوم، رسائل من مصدر مجهول.
+  - «التقارير والبيانات»: تقارير PDF وإكسل، جرد الحساب، دليل البنوك والمحافظ، تصدير البيانات.
+  - «الالتزامات والأشخاص»: علّم مدفوع، مواعيد سداد الكروت، الجمعية، السلف، تقسيم فاتورة.
+- الضغط على الصف بيفتح شاشته، والرجوع بيرجّعك للإعدادات زي أي شاشة تانية.
+- **internal**: اختبار بيتأكد إن كل مسار مسجّل بيفتح من الإعدادات، ولقطات الجهاز للشاشات الأربعة.
+
+<!-- lang:en -->
+### ORA tracks in Settings
+- Four ORA screens now open from rows at the end of Settings, each with its own title and summary:
+  - Ingest: add a transaction, import a statement, pending entries.
+  - Insight: above your usual, period analysis, day close, messages from an unknown source.
+  - Data: PDF and Excel reports, account reconciliation, the banks and wallets guide, data export.
+  - Obligations and people: mark paid, card due dates, the savings circle, loans, split a bill.
+- Tapping a row opens its screen, and back returns you to Settings like any other screen.
+- **internal**: a test that every registered track opens from Settings, and the device shots of the four screens.
+
 ## [1.14.0] - 2026-12-18
 
 <!-- lang:ar -->
