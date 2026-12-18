@@ -82,11 +82,11 @@ String _formatMoneyParts(String whole, String fraction, bool negative,
   // مفيش.
   final bool zero = RegExp(r'^0(\.0+)?$').hasMatch(number);
   final String sign = negative ? kMinusSign : (showPlus && !zero ? '+' : '');
-  // الرقم بعلامته بيتعزل في مقطع LTR: العلامة تفضل قبل الرقم مهما كان
-  // السطر حواليه عربي. العزل بيقفل على «ج.م» بره، فالعملة تفضل في مكانها
-  // زي باقي الشاشة.
-  final String amount = sign.isEmpty ? number : '\u2066$sign$number\u2069';
-  return withCurrency ? '$amount ج.م' : amount;
+  // العزل (U+2066/U+2069) حوالين العلامة والرقم مش في 1.14.0: الشاشات لسه
+  // بتحط العلامة بنفسها في نصها، فالعزل هنا كان هيتطبق على نص والمكان اللي
+  // بيعرضه مش متعزل — نص الحل. العزل وترحيل مواضع النداء بيوصلوا مع بعض في
+  // جولة الصقل، مش هنا.
+  return withCurrency ? '$sign$number ج.م' : '$sign$number';
 }
 
 /// النسبة المئوية بنفس قواعد الأرقام: أرقام لاتينية، وعلامة ٪ مكتوبة،
