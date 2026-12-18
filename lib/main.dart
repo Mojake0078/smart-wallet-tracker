@@ -4697,6 +4697,66 @@ class NotificationTrackerService {
   static Function? _onNewTransactionCallback;
   static StreamSubscription<dynamic>? _notificationSubscription;
 
+  /// إشعار واحد وصل من حزمة: بيتحوّل لمعاملة ولا بيتساب؟
+  ///
+  /// المسار كله في مكان واحد — الفلترة، ومين المُرسل، والتسجيل، والنسخة
+  /// الاحتياطية — عشان الاختبار يمشي نفس الطريق اللي الإشعار بيمشيه في
+  /// التطبيق، مش نسخة تانية منه. [save] بيتساب للاختبار.
+  ///
+  /// [save] بيرجّع [InboxImportOutcome] مش bool: التلات نتايج (اتسجل / مكرر /
+  /// مرفوض) كانوا بيتحوّلوا لـ«اتسجل ولا لأ»، فالإشعار اللي المحلّل رفضه كان
+  /// بيرجع false ويتشال من غير أي نسخة. الإشعار مش ملف على الجهاز زي طابور
+  /// الرسايل، فمفيش نسخة تانية أصلاً. المرفوض بيتحفظ في قايمة المراجعة قبل ما
+  /// الدالة ترجّع false، بنفس المخزن اللي الطابور بيستخدمه.
+  ///
+  /// وقت الالتقاط ([capturedAt]) بيدخل صف المراجعة بس، ومابيتعدّاش
+  /// لـ[DatabaseService.importSms]: هناك `receivedAt` بيغلب تاريخ النص، فتمريره
+  /// كان بيغير تاريخ المعاملة. تاريخ المعاملة بيفضل زي ما هو النهاردة.
+  @visibleForTesting
+  static Future<bool> handleNotification(
+    String packageName, {
+    String? title,
+    String? content,
+    required bool smsPermissionGranted,
+    DateTime? capturedAt,
+    Future<InboxImportOutcome> Function(String sender, String body)? save,
+    Future<int> Function(List<InboxSms> messages)? quarantine,
+  }) async {
+    if (!shouldReadNotification(packageName,
+        smsPermissionGranted: smsPermissionGranted, body: content)) {
+      return false;
+    }
+    final String sender = title ?? 'Unknown';
+    final String body = content ?? '';
+    final InboxImportOutcome outcome = await (save ??
+        (String sender, String body) =>
+            DatabaseService.instance.importSms(sender, body))(sender, body);
+    if (outcome == InboxImportOutcome.rejected) {
+      // نسخة قبل ما نرجّع false. لو الحفظ نفسه فشل، الرسالة بتضيع زي الأول،
+      // بس بنقولها في اللوج بدل ما نسكت.
+      final DateTime at = capturedAt ?? DateTime.now();
+      try {
+        await (quarantine ??
+            DatabaseService.instance.quarantineRejectedMessages)(
+          <InboxSms>[
+            InboxSms(
+              sender: sender,
+              body: body,
+              receivedAt: at.toIso8601String(),
+              parts: 1,
+              source: 'notification:$packageName',
+            ),
+          ],
+        );
+      } catch (error) {
+        debugPrint('Notification quarantine failed for $packageName: $error');
+      }
+      return false;
+    }
+    if (outcome == InboxImportOutcome.saved) _onNewTransactionCallback?.call();
+    return outcome == InboxImportOutcome.saved;
+  }
+
   // Never open Android Settings during app startup. Notification access is
   // special access and requires a user action; prompting during initialization
   // can background the app and block startup/integration tests indefinitely.
@@ -4745,10 +4805,12 @@ class NotificationTrackerService {
           smsPermissionGranted: smsGranted, body: event.content)) {
         return;
       }
-      final sender = event.title ?? 'Unknown';
-      final body = event.content ?? '';
-      final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
-      if (isSaved) _onNewTransactionCallback?.call();
+      await handleNotification(
+        packageName,
+        title: event.title,
+        content: event.content,
+        smsPermissionGranted: smsGranted,
+      );
     }, onError: (Object error, StackTrace stackTrace) {
       // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
       // بتتكتب ومحدش بيقراها.
