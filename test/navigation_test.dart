@@ -189,19 +189,24 @@ void main() {
     final Finder list = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (var i = 0;
-        i < 14 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
+        i < 24 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
         i++) {
       await tester.drag(list.first, const Offset(0, -260));
       await tester.pump(const Duration(milliseconds: 200));
     }
     // آخر الصفحة: بننزل لحد ما مفيش نزول.
-    for (var i = 0; i < 6; i++) {
+    for (var i = 0; i < 10; i++) {
       await tester.drag(list.first, const Offset(0, -400));
       await tester.pump(const Duration(milliseconds: 200));
     }
 
-    final Finder lastRow = find.byKey(const Key('settings-changelog'));
-    expect(lastRow, findsOneWidget);
+    // سجل التغييرات لسه موجود، بس مش آخر صف: صفوف مسارات ORA بتتحط بعده من
+    // نقطة التسجيل، فاللي بيتقاس على شريط التبويبات هو آخر صف في الصفحة فعلاً.
+    final Finder changelog = find.byKey(const Key('settings-changelog'));
+    expect(changelog, findsOneWidget);
+    final Finder lastRow = find.byKey(const Key('settings-ora-obligations'));
+    expect(lastRow, findsOneWidget,
+        reason: 'آخر صف في الإعدادات هو آخر صف مسار مسجّل');
     final Rect rect = tester.getRect(lastRow);
     final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     // الشريط بيقعد في آخر ~٨٠ بكسل من الشاشة.
