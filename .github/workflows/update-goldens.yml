@@ -1,0 +1,46 @@
+name: update-goldens
+# مؤقت: بيولّد اللقطات المرجعية في CI نفسه، على الـhead اللي عليه الفرع.
+# السبب إن اللقطات اللي اتولدت على جهاز المطوّر مش بتطابق رندر CI (الخطوط)،
+# فمينفعش تتاخد مرجع. الملف ده على فرع بوابة مؤقت، ومش داخل main.
+on:
+  # GitHub مابيديش dispatch لوركفلو لسه مش على الفرع الافتراضي، فالفرع ده
+  # بيشغّله على push لنفسه. main مش بيتلمس.
+  push:
+    branches: [work/gate-timeline-navy]
+  workflow_dispatch:
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Which head this renders
+        run: |
+          echo "RENDERED_HEAD=$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "RENDERED_SHORT=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_ENV"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Install test fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-core fonts-dejavu-core
+      - name: Flutter version and dependencies
+        run: |
+          flutter --version
+          flutter pub get --enforce-lockfile
+      - name: Regenerate goldens
+        run: flutter test --update-goldens || true
+      - name: List what changed
+        run: |
+          git status --porcelain test/ | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Upload regenerated goldens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: regenerated-goldens-${{ env.RENDERED_SHORT }}
+          path: test/**/*.png
+          if-no-files-found: error
+          retention-days: 3
