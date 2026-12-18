@@ -14,6 +14,10 @@ import 'app_icons.dart';
 import 'money_format.dart';
 import 'monthly_report.dart';
 
+/// ساعة الشهر الافتراضي في الاختبارات. الشاشة بتقرا «النهاردة» عشان تختار
+/// الشهر، فلقطة بلا ساعة مثبّتة بتتغيّر أول الشهر. الاختبارات بتثبّتها وتصفّرها.
+DateTime? debugMonthlyReportNow;
+
 class MonthlyReportPage extends StatefulWidget {
   const MonthlyReportPage({
     super.key,

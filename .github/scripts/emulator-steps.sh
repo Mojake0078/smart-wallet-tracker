@@ -192,6 +192,28 @@ say "- device ready before drive (state=$state boot=$boot)"
 # 190 files / 91 MB per run, which is why it is not the default.
 mkdir -p shots
 
+# The release APK step above rewrites
+# android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java and leaves the
+# dev-dependency plugins out: flutter_tools filters them for release builds ("Filter out dev
+# dependencies for release builds" in flutter_plugins.dart). `flutter drive --no-pub` does not
+# regenerate it either (regeneratePlatformSpecificToolingIfApplicable returns early when
+# shouldRunPub is false), so the driven debug build compiled a registrant without
+# IntegrationTestPlugin: every call on plugins.flutter.io/integration_test came back
+# MissingPluginException ("integration_test plugin was not detected"), which is why
+# convertFlutterSurfaceToImage failed and no in-app screenshot was ever taken.
+# Regenerate the tooling for a debug build and prove the plugin is back before the drive.
+flutter pub get > logs/pub-get-before-drive.log 2>&1 || {
+  say "- ABORT before drive: flutter pub get failed"
+  tail -20 logs/pub-get-before-drive.log >> "$S" 2>/dev/null || true
+  exit 1
+}
+REGISTRANT=android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+if ! grep -q 'IntegrationTestPlugin' "$REGISTRANT"; then
+  say "- ABORT before drive: $REGISTRANT has no IntegrationTestPlugin after pub get, so the screenshot channel would be missing"
+  exit 1
+fi
+say "- registrant check: IntegrationTestPlugin is registered for the driven build"
+
 say "- drive start: $(date -u +%H:%M:%S)"
 : > logs/drive.log
 stdbuf -oL -eL timeout -k 30 1500 flutter drive \
