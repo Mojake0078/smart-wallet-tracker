@@ -37,7 +37,7 @@ the same order, so the screen numbers them the same way in either language.
 - شارة «فخم» على الصفوف اللي بتستحقها من بيانات الميزانيات.
 
 ### النصوص والأرقام
-- صيغ المعدود اتصححت في كل الشاشات: «١ معاملة»، «٢ معاملتان»، «٣-١٠ معاملات»، «١١+ معاملة».
+- صيغ المعدود اتصححت في عدّادات التطبيق — القايمة والكروت والحوارات والإعدادات: «1 معاملة»، «2 معاملتان»، «3 معاملات»، «15 معاملة»، بدل صيغة واحدة لكل الأرقام.
 - أسماء المحافظ والأسماء اللاتينية بتصغر بدل ما تتقص على الشاشات الضيقة (٣٢٠).
 
 ### الفلوس
@@ -52,7 +52,7 @@ the same order, so the screen numbers them the same way in either language.
 - A «luxury» badge on the rows that earn it from the budgets data.
 
 ### Words and numbers
-- The plural forms are fixed across the app: one transaction, two, three to ten, eleven and more.
+- The count lines use the right Arabic plural form in the list, the cards, the dialogs and settings: 1 معاملة، 2 معاملتان، 3 معاملات، 15 معاملة, instead of one wording for every number.
 - Wallet names and Latin names shrink instead of being clipped on narrow screens (320).
 
 ### Money
