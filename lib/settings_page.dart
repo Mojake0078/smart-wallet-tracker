@@ -198,8 +198,8 @@ class SettingsPage extends StatelessWidget {
                   key: Key('lock-timeout-${timeout.minutes}'),
                   title: Text(timeout.label),
                   trailing: lock.settings.timeout == timeout
-                      ? const Icon(AppIcons.checkCircle,
-                          color: Color(0xFF10B981))
+                      ? Icon(AppIcons.checkCircle,
+                color: Theme.of(context).colorScheme.onSurfaceVariant)
                       : null,
                   onTap: () {
                     lock.setTimeout(timeout);
@@ -235,7 +235,7 @@ class SettingsPage extends StatelessWidget {
                         TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
               ListTile(
-                leading: Icon(AppIcons.checkCircle, color: AppColors.brand(context)),
+                leading: Icon(AppIcons.checkCircle, color: Theme.of(context).colorScheme.onSurfaceVariant),
                 title: const Text('العربية'),
                 subtitle: const Text('لغة التطبيق الحالية'),
                 onTap: () => Navigator.pop(context),
@@ -533,7 +533,13 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-dark-mode'),
             value: isDarkMode,
-            activeColor: const Color(0xFF10B981),
+                        // لون واحد لحالة «شغال» في الشاشة كلها، ومش لون الفلوس: ده لون
+            // الإجراء من الثيم. والمسار تينت ٣٠٪ من نفس اللون، فالإبهام
+            // بيفضل واضح عليه (قبل كده كان إبهام على مسار بفرق لون ضعيف:
+            // ٢٫٣٣:١ للأخضر و٢٫٦٨:١ للعنبري).
+            activeColor: Theme.of(context).colorScheme.primary,
+            activeTrackColor:
+                Theme.of(context).colorScheme.primary.withOpacity(0.30),
             title: const Text('الوضع الليلي'),
             subtitle: Text(
               isDarkMode ? 'غامق دلوقتي' : 'فاتح دلوقتي',
@@ -548,7 +554,13 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-navy-skin'),
             value: navySkin,
-            activeColor: const Color(0xFFECC448),
+                        // لون واحد لحالة «شغال» في الشاشة كلها، ومش لون الفلوس: ده لون
+            // الإجراء من الثيم. والمسار تينت ٣٠٪ من نفس اللون، فالإبهام
+            // بيفضل واضح عليه (قبل كده كان إبهام على مسار بفرق لون ضعيف:
+            // ٢٫٣٣:١ للأخضر و٢٫٦٨:١ للعنبري).
+            activeColor: Theme.of(context).colorScheme.primary,
+            activeTrackColor:
+                Theme.of(context).colorScheme.primary.withOpacity(0.30),
             title: const Text('الثيم الكحلي'),
             subtitle: Text(
               navySkin ? 'شغال دلوقتي' : 'ألوان أورا الكحلية، غامق',
@@ -575,7 +587,7 @@ class SettingsPage extends StatelessWidget {
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-payday'),
-            leading: Icon(AppIcons.calendarDots, color: AppColors.brand(context)),
+            leading: Icon(AppIcons.calendarDots, color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('يوم المرتب'),
             subtitle: Text(
               paydayDay == null
@@ -591,8 +603,8 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-backup'),
-            leading: const Icon(AppIcons.cloudArrowUp,
-                color: Color(0xFF10B981)),
+            leading: Icon(AppIcons.cloudArrowUp,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('النسخ الاحتياطي والاسترداد'),
             subtitle: Text('حفظ نسخة في ملف، أو استعادة من ملف',
                 style: TextStyle(
@@ -603,8 +615,8 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-import-old-sms'),
-            leading: const Icon(AppIcons.envelopeSimple,
-                color: Color(0xFF10B981)),
+            leading: Icon(AppIcons.envelopeSimple,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('استيراد من الرسايل القديمة'),
             subtitle: Text(
                 'الرسائل البنكية القديمة من صندوق الرسائل. مسح تخزين أندرويد بيتعامل كتثبيت جديد.',
@@ -616,7 +628,7 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-sync-accounts'),
-            leading: Icon(AppIcons.arrowsClockwise, color: AppColors.brand(context)),
+            leading: Icon(AppIcons.arrowsClockwise, color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('مزامنة الحسابات'),
             subtitle: const Text('راجع المعاملات اللي ممكن تتربط بحساباتك'),
             trailing: const Icon(AppIcons.caretLeft),
@@ -626,7 +638,7 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-unlinked-transactions'),
-              leading: Icon(AppIcons.linkBreak, color: AppColors.brand(context)),
+              leading: Icon(AppIcons.linkBreak, color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('معاملات من غير حساب'),
               subtitle: Text(arabicTransactionsCount(unlinkedCount)),
               trailing: const Icon(AppIcons.caretLeft),
@@ -637,7 +649,7 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-category-rules'),
-              leading: Icon(AppIcons.sparkle, color: AppColors.brand(context)),
+              leading: Icon(AppIcons.sparkle, color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('قواعد التصنيف'),
               subtitle: Text(rulesCount == 0
                   ? 'مفيش قواعد لسه — بتتعلم لما تغيّر تصنيف معاملة'
@@ -650,8 +662,8 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-keywords'),
-              leading: const Icon(AppIcons.chatCircleText,
-                  color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.chatCircleText,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('قايمة الكلمات'),
               subtitle: Text(keywordsCount == 0
                   ? 'الكلمات اللي بتقرر الرسالة دي حركة مالية ولا لأ'
@@ -664,8 +676,8 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-review-queue'),
-              leading: const Icon(AppIcons.chatCircleText,
-                  color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.chatCircleText,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('رسايل محتاجة مراجعة'),
               subtitle: Text(reviewCount == 0
                   ? 'مفيش رسايل محتاجة مراجعة'
@@ -691,7 +703,8 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-export-raw'),
-              leading: const Icon(AppIcons.export, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.export,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('تصدير الرسايل الخام'),
               subtitle: const Text(
                   'ملف فيه كل رسالة محفوظة بنصّها ومرسلها ووقتها — التطبيق مابيرفعوش، إنت اللي تبعته'),
@@ -703,7 +716,8 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-monthly-report'),
-              leading: const Icon(AppIcons.fileText, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.fileText,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('التقرير الشهري'),
               subtitle: const Text(
                   'دخل الشهر ومصروفه وأكبر ٥ مصارف — جاهز تبعته صورة أو نص'),
@@ -715,7 +729,8 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-reparse-all'),
-              leading: const Icon(AppIcons.arrowClockwise, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.arrowClockwise,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('إعادة قراءة كل الرسائل'),
               subtitle: const Text(
                   'بتقرا الرسايل المحفوظة بالبارسر الحالي وتصلّح اللي بقى يتقرا أحسن'),
@@ -752,7 +767,13 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-app-lock'),
             value: lock.settings.enabled,
-            activeColor: const Color(0xFF10B981),
+                        // لون واحد لحالة «شغال» في الشاشة كلها، ومش لون الفلوس: ده لون
+            // الإجراء من الثيم. والمسار تينت ٣٠٪ من نفس اللون، فالإبهام
+            // بيفضل واضح عليه (قبل كده كان إبهام على مسار بفرق لون ضعيف:
+            // ٢٫٣٣:١ للأخضر و٢٫٦٨:١ للعنبري).
+            activeColor: Theme.of(context).colorScheme.primary,
+            activeTrackColor:
+                Theme.of(context).colorScheme.primary.withOpacity(0.30),
             title: const Text('قفل التطبيق'),
             subtitle: Text(
               _lockSubtitle(),
@@ -781,8 +802,8 @@ class SettingsPage extends StatelessWidget {
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-contact'),
-            leading: const Icon(AppIcons.headset,
-                color: Color(0xFF10B981)),
+            leading: Icon(AppIcons.headset,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('اتصل بينا'),
             subtitle: Text('مشكلة أو اقتراح — على GitHub Issues',
                 style: TextStyle(
@@ -816,7 +837,7 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-whats-new'),
-            leading: Icon(Icons.auto_awesome, color: AppColors.brand(context)),
+            leading: Icon(Icons.auto_awesome, color: Theme.of(context).colorScheme.onSurfaceVariant),
             title: const Text('الجديد في هذا الإصدار'),
             subtitle: Text('آخر اللي اتغيّر في ${appVersion.label}',
                 style: TextStyle(
@@ -840,7 +861,7 @@ class SettingsPage extends StatelessWidget {
           _card(context, <Widget>[
             ListTile(
               key: const Key('settings-test-list'),
-              leading: Icon(AppIcons.listChecks, color: AppColors.brand(context)),
+              leading: Icon(AppIcons.listChecks, color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('قائمة الاختبار اليدوي'),
               subtitle: const Text('السيناريوهات اللي بنجرّبها على الجهاز'),
               trailing: const Icon(AppIcons.caretLeft),
@@ -850,7 +871,8 @@ class SettingsPage extends StatelessWidget {
             ListTile(
               key: const Key('settings-simulator'),
               leading:
-                  const Icon(AppIcons.flask, color: Color(0xFF10B981)),
+                  Icon(AppIcons.flask,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('مُحاكي الرسائل البنكية'),
               subtitle: const Text('رسالة تجريبية واحدة أو الـ14 سيناريو'),
               trailing: const Icon(AppIcons.caretLeft),
@@ -859,7 +881,8 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-benchmark'),
-              leading: const Icon(AppIcons.gauge, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.gauge,
+                color: Theme.of(context).colorScheme.onSurfaceVariant),
               title: const Text('اختبار إلزامي لـ1000 رسالة'),
               subtitle: const Text('بيقرا 1000 رسالة مولّدة ويقول النتيجة'),
               trailing: const Icon(AppIcons.caretLeft),
