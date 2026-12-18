@@ -51,6 +51,7 @@ import 'merchant_rules_page.dart';
 import 'money_format.dart';
 import 'money_storage.dart';
 import 'piastres.dart';
+import 'text_direction.dart';
 import 'money_truth.dart';
 import 'payday_dialog.dart';
 import 'spend_today_card.dart';
@@ -4804,7 +4805,11 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    // الثيم الكحلي ثيم تالت: بيتقري من القيمة اللي الإعدادات بتكتبها، ومش
+    // بيلمس الغامق ولا الفاتح — ولما يتقفل، التطبيق بيرجع للاتنين زي ما هما.
+    return ValueListenableBuilder<bool>(
+      valueListenable: kNavySkin,
+      builder: (BuildContext context, bool navy, Widget? _) => MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'محفظتي الذكية',
       // من غير كده نصوص النظام جوه التطبيق (قائمة النسخ واللصق، وتسميات
@@ -4818,7 +4823,7 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
       theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      darkTheme: navy ? AppTheme.navy() : AppTheme.dark(),
       // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
       // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
       builder: (BuildContext context, Widget? child) => AppLockGate(
@@ -4830,22 +4835,45 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         child: DashboardScreen(
           isDarkMode: isDarkMode,
           onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
+          navySkin: navy,
+          onToggleNavySkin: _toggleNavySkin,
           lock: lock,
         ),
       ),
+      ),
     );
+  }
+
+  /// تبديل الثيم الكحلي: بيتحفظ في القاعدة عشان يفضل بعد إعادة الفتح.
+  ///
+  /// الكحلي غامق، فتشغيله بيودّي الوضع الليلي معاه لو كان فاتح — من غير
+  /// كده السويتش بيقول شغال والشاشة فاتحة.
+  Future<void> _toggleNavySkin() async {
+    final bool next = !kNavySkin.value;
+    kNavySkin.value = next;
+    setState(() {
+      if (next) isDarkMode = true;
+    });
+    await DatabaseService.instance
+        .writeMeta(kNavySkinMetaKey, next ? '1' : '0');
   }
 }
 
 class DashboardScreen extends StatefulWidget {
   final bool isDarkMode;
   final VoidCallback onToggleTheme;
+
+  /// الثيم الكحلي شغال، وتبديله من الإعدادات.
+  final bool navySkin;
+  final Future<void> Function() onToggleNavySkin;
   final AppLockController lock;
 
   const DashboardScreen({
     super.key,
     required this.isDarkMode,
     required this.onToggleTheme,
+    this.navySkin = false,
+    required this.onToggleNavySkin,
     required this.lock,
   });
 
@@ -4958,6 +4986,9 @@ class _DashboardScreenState extends State<DashboardScreen>
   List<Map<String, dynamic>> _moneyTxs = <Map<String, dynamic>>[];
   /// يوم المرتب اللي المستخدم كتبه. null = مش محدد، والرقم بيتحسب على الشهر.
   int? _paydayDay;
+
+  /// الثيم الكحلي اتقرا من القاعدة مرة واحدة، فالتحديثات اللي بعده مابتمسحهوش.
+  bool _navySkinLoaded = false;
   // الحسابات التلاتة محسوبة مرة مع كل تحميل، مش مع كل رسم: كل واحدة بتلف على
   // الحركات، ورسمة زي تغيير التبويب مش سبب كافي لإعادة الحساب.
   SpendToday? _spendToday;
@@ -5906,6 +5937,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.savedSubscriptions(),
         DatabaseService.instance.transactionsSince(_moneyWindowStart()),
         DatabaseService.instance.readMeta(kPaydayMetaKey),
+        DatabaseService.instance.readMeta(kNavySkinMetaKey),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -5928,6 +5960,14 @@ class _DashboardScreenState extends State<DashboardScreen>
       final List<Map<String, dynamic>> moneyTxsNow =
           loaded[11]! as List<Map<String, dynamic>>;
       final int? paydayNow = parsePaydayDay(loaded[12] as String?);
+      // الثيم الكحلي محفوظ في app_meta، والقراءة بتحصل مرة واحدة بس عند
+      // أول تحميل: التحديث اللي بعد كل صفحة مابيرجعش يكتب فوق اللي
+      // المستخدم اختاره من السويتش (وإلا الثيم بيرجع لغامق وهو بيدوس).
+      final bool navyNow = (loaded[13] as String?) == '1';
+      if (!_navySkinLoaded) {
+        _navySkinLoaded = true;
+        kNavySkin.value = navyNow;
+      }
       if (mounted) {
         setState(() {
           // الحساب اللي التصفية متعلّقة بيه ممكن يكون اتحذف. التصفية بترجع
@@ -7838,12 +7878,23 @@ class _DashboardScreenState extends State<DashboardScreen>
                           children: [
                             _bankMark(tx['source_sender']?.toString()),
                             const SizedBox(width: 6),
+                            // على ٣٢٠ الاسم اللاتيني كان بيتكسر في نص الكلمة
+                            // («CARREFOU / R EGYPT»)، ولما خليته LTR طلع بره
+                            // مساحته فوق المبلغ لأن الكلمة الطويلة مابتقبلش
+                            // تتقص. الحل زي اسم البنك على الكارت: سطر واحد
+                            // بيصغر لحد ما يدخل، والاتجاه LTR للأسماء
+                            // اللاتينية عشان الاسم يتقري من أوله.
                             Flexible(
-                              child: Text(title,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontWeight: FontWeight.bold, fontSize: 14)),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(title,
+                                    maxLines: 1,
+                                    textDirection: textDirectionFor(title),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14)),
+                              ),
                             ),
                           ],
                         ),
@@ -8803,6 +8854,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildSettingsTab() {
     return SettingsPage(
       isDarkMode: widget.isDarkMode,
+      navySkin: widget.navySkin,
+      onToggleNavySkin: widget.onToggleNavySkin,
       userName: _userName,
       onEditUserName: _editUserName,
       paydayDay: _paydayDay,
@@ -10101,19 +10154,28 @@ class _DashboardScreenState extends State<DashboardScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(display,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.bold, fontSize: 14)),
+                        // على ٣٢٠ اسم المحفظة كان بيتقص («فودافون ...»)
+                        // ونوعها كمان («محفظة إلكترون...»). الاتنين بيصغروا
+                        // بدل ما يتقصوا، زي اسم البنك على الكارت.
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(display,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 14)),
+                        ),
                         const SizedBox(height: 3),
-                        Text(
-                          '${_accountKindLabel(acc['account_type'])} •••• $last4',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: AppColors.secondaryText(context),
-                              fontSize: 11),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: Text(
+                            '${_accountKindLabel(acc['account_type'])} •••• $last4',
+                            maxLines: 1,
+                            style: TextStyle(
+                                color: AppColors.secondaryText(context),
+                                fontSize: 11),
+                          ),
                         ),
                       ],
                     ),
@@ -10300,12 +10362,17 @@ class _DashboardScreenState extends State<DashboardScreen>
                             fontSize: 15),
                       ),
                     ),
-                    Text(
-                      _getCardTypeLabel(card['account_type']),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          color: Colors.white70, fontSize: 10),
+                    // «محفظة إلكترونية» كانت بتتقص على ٣٢٠ لأن جنبها لوجو
+                    // وشريحة الاتصال. بتصغر بدل ما تتقص، زي اسم البنك فوقها.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        _getCardTypeLabel(card['account_type']),
+                        maxLines: 1,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 10),
+                      ),
                     ),
                   ],
                 ),

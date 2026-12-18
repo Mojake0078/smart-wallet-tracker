@@ -119,7 +119,7 @@ void main() {
         tester.widget<Text>(find.byKey(const Key('account-delete-body')));
     expect(body.data, contains('البنك التجاري الدولي'));
     expect(body.data, contains('6520'));
-    expect(body.data, contains('2 معاملة'),
+    expect(body.data, contains('2 معاملتان'),
         reason: 'الشيت بيقول عدد المعاملات اللي هتفضل من غير حساب');
   });
 

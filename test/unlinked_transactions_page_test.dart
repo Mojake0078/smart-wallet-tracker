@@ -98,7 +98,10 @@ void main() {
         )));
     final entry = find.byKey(const Key('settings-unlinked-transactions'));
     await tester.ensureVisible(entry);
-    expect(find.descendant(of: entry, matching: find.text('2 معاملة')),
+    // الصف تحت قسم «المظهر واللغة» اللي كبر بسويتش الثيم الكحلي، فالسكرول
+    // محتاج فريم يقف قبل الدوس وإلا الدوس بيقع على مكان الصف القديم.
+    await tester.pumpAndSettle();
+    expect(find.descendant(of: entry, matching: find.text('2 معاملتان')),
         findsOneWidget);
     await tester.tap(entry);
     await tester.pumpAndSettle();

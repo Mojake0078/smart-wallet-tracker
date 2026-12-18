@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'arabic_plural.dart';
 
 /// تأكيد حذف حساب، باللي بيحصل بالظبط.
 ///
@@ -25,7 +26,7 @@ class AccountDeleteDialog extends StatelessWidget {
         title: const Text('حذف الحساب'),
         content: Text(
           'هيتحذف «$bankName — ***$last4» بس.\n\n'
-          '${transactionCount == 0 ? 'مفيش معاملات مربوطة بيه، فمش هيفضل حاجة من غير حساب.' : '$transactionCount معاملة كانت عليه هتفضل موجودة ومن غير حساب. مجاميع الصرف والدخل هتفضل محسوبة بيها لحد ما تربطها بحساب تاني أو تمسحها من «معاملات من غير حساب».'}',
+          '${transactionCount == 0 ? 'مفيش معاملات مربوطة بيه، فمش هيفضل حاجة من غير حساب.' : '${arabicTransactionsCount(transactionCount)} كانت عليه هتفضل موجودة ومن غير حساب. مجاميع الصرف والدخل هتفضل محسوبة بيها لحد ما تربطها بحساب تاني أو تمسحها من «معاملات من غير حساب».'}',
           key: const Key('account-delete-body'),
         ),
         actions: [
