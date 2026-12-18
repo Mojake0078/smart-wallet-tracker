@@ -14,6 +14,7 @@ import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
 import 'ora/track_registry.dart';
 import 'user_name.dart';
+import 'arabic_plural.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
@@ -52,9 +53,15 @@ class SettingsPage extends StatelessWidget {
     this.autoBackup,
     this.onRunAutoBackup,
     this.autoBackupScheduler,
+    this.navySkin = false,
+    this.onToggleNavySkin,
   });
 
   final bool isDarkMode;
+
+  /// الثيم الكحلي شغال، وتبديله.
+  final bool navySkin;
+  final Future<void> Function()? onToggleNavySkin;
 
   /// الاسم المحفوظ، فاضي لو مفيش. الصف بيعرضه، والحوار بيفتح منه.
   final String userName;
@@ -228,7 +235,7 @@ class SettingsPage extends StatelessWidget {
                         TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
               ),
               ListTile(
-                leading: const Icon(AppIcons.checkCircle, color: Color(0xFF10B981)),
+                leading: Icon(AppIcons.checkCircle, color: AppColors.brand(context)),
                 title: const Text('العربية'),
                 subtitle: const Text('لغة التطبيق الحالية'),
                 onTap: () => Navigator.pop(context),
@@ -519,6 +526,23 @@ class SettingsPage extends StatelessWidget {
             onChanged: (_) => onToggleTheme(),
           ),
           const Divider(height: 1),
+          // ثيم تالت، مش بديل: الفاتح والغامق زي ما هما، والكحلي بيتشغّل
+          // لوحده. الكحلي غامق، فتشغيله بيودّي الوضع الليلي معاه.
+          SwitchListTile(
+            key: const Key('settings-navy-skin'),
+            value: navySkin,
+            activeColor: const Color(0xFFECC448),
+            title: const Text('الثيم الكحلي'),
+            subtitle: Text(
+              navySkin ? 'شغال دلوقتي' : 'ألوان أورا الكحلية، غامق',
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            onChanged: onToggleNavySkin == null
+                ? null
+                : (_) => onToggleNavySkin!(),
+          ),
+          const Divider(height: 1),
           ListTile(
             key: const Key('settings-language'),
             leading: const Icon(AppIcons.translate),
@@ -534,7 +558,7 @@ class SettingsPage extends StatelessWidget {
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-payday'),
-            leading: const Icon(AppIcons.calendarDots, color: Color(0xFF10B981)),
+            leading: Icon(AppIcons.calendarDots, color: AppColors.brand(context)),
             title: const Text('يوم المرتب'),
             subtitle: Text(
               paydayDay == null
@@ -575,7 +599,7 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-sync-accounts'),
-            leading: const Icon(AppIcons.arrowsClockwise, color: Color(0xFF10B981)),
+            leading: Icon(AppIcons.arrowsClockwise, color: AppColors.brand(context)),
             title: const Text('مزامنة الحسابات'),
             subtitle: const Text('راجع المعاملات اللي ممكن تتربط بحساباتك'),
             trailing: const Icon(AppIcons.caretLeft),
@@ -585,9 +609,9 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-unlinked-transactions'),
-              leading: const Icon(AppIcons.linkBreak, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.linkBreak, color: AppColors.brand(context)),
               title: const Text('معاملات من غير حساب'),
-              subtitle: Text('$unlinkedCount معاملة'),
+              subtitle: Text(arabicTransactionsCount(unlinkedCount)),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onUnlinkedTransactions,
             ),
@@ -596,7 +620,7 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-category-rules'),
-              leading: const Icon(AppIcons.sparkle, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.sparkle, color: AppColors.brand(context)),
               title: const Text('قواعد التصنيف'),
               subtitle: Text(rulesCount == 0
                   ? 'مفيش قواعد لسه — بتتعلم لما تغيّر تصنيف معاملة'
@@ -775,7 +799,7 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-whats-new'),
-            leading: const Icon(Icons.auto_awesome, color: Color(0xFF10B981)),
+            leading: Icon(Icons.auto_awesome, color: AppColors.brand(context)),
             title: const Text('الجديد في هذا الإصدار'),
             subtitle: Text('آخر اللي اتغيّر في ${appVersion.label}',
                 style: TextStyle(
@@ -799,7 +823,7 @@ class SettingsPage extends StatelessWidget {
           _card(context, <Widget>[
             ListTile(
               key: const Key('settings-test-list'),
-              leading: const Icon(AppIcons.listChecks, color: Color(0xFF10B981)),
+              leading: Icon(AppIcons.listChecks, color: AppColors.brand(context)),
               title: const Text('قائمة الاختبار اليدوي'),
               subtitle: const Text('السيناريوهات اللي بنجرّبها على الجهاز'),
               trailing: const Icon(AppIcons.caretLeft),

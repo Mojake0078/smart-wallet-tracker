@@ -13,6 +13,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'money_format.dart';
 import 'monthly_report.dart';
+import 'arabic_plural.dart';
 
 /// ساعة الشهر الافتراضي في الاختبارات. الشاشة بتقرا «النهاردة» عشان تختار
 /// الشهر، فلقطة بلا ساعة مثبّتة بتتغيّر أول الشهر. الاختبارات بتثبّتها وتصفّرها.
@@ -319,7 +320,7 @@ class MonthlyReportCard extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             Text(
-              _t('${report.transactionCount} معاملة — من رسايل البنك على تليفونك.',
+              _t('${arabicTransactionsCount(report.transactionCount)} — من رسايل البنك على تليفونك.',
                   '${report.transactionCount} transactions — from your bank '
                       'messages on your phone.'),
               key: const Key('report-count'),

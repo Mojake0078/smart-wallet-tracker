@@ -9,6 +9,7 @@
 // جهاز: القرار (جديدة ولا قديمة) والحساب (كام اتسجل) هو اللي بيتحاسب، مش
 // الـwidget.
 import 'sms_inbox.dart';
+import 'arabic_plural.dart';
 
 /// عدد الرسايل اللي الفتح العادي بيبص عليها. الفتح بيتشغّل كل مرة، فحدوده
 /// صغيرة ومحدودة؛ أي أرشيف أقدم من كده مكانه الزر.
@@ -220,6 +221,6 @@ String oldSmsImportMessage(InboxImportSummary summary) {
   final String duplicates = summary.duplicates > 0
       ? ' (${summary.duplicates} كانت متسجلة قبل كده)'
       : '';
-  return 'تم استيراد ${summary.saved} معاملة جديدة من الرسائل القديمة'
+  return 'تم استيراد ${arabicTransactionsCount(summary.saved)} جديدة من الرسائل القديمة'
       '$duplicates.';
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'account_sync.dart';
 import 'money_format.dart';
+import 'arabic_plural.dart';
 
 class AccountSyncDialog extends StatelessWidget {
   const AccountSyncDialog({super.key, required this.preview});
@@ -19,7 +20,7 @@ class AccountSyncDialog extends StatelessWidget {
       return p.storedMessages > 0
           ? '${p.links.length} من ${p.unlinkedMessages} رسالة مخزّنة من غير حساب '
               'ممكن تتربط.'
-          : '${p.links.length} معاملة ممكن تتربط.';
+          : '${arabicTransactionsCount(p.links.length)} ممكن تتربط.';
     }
     if (p.storedMessages == 0) {
       return 'مفيش رسايل مخزّنة في التطبيق. المزامنة بتطابق اللي متسجل، '

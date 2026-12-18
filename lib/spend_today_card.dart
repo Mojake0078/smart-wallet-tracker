@@ -121,7 +121,7 @@ class SpendTodayCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: kBrandGreen,
+                          color: AppColors.brand(context),
                         ),
                       ),
                       const Icon(AppIcons.caretLeft,
