@@ -116,6 +116,20 @@ void main() {
       await db.execute('ALTER TABLE transactions DROP COLUMN $column');
     }
     await db.execute('ALTER TABLE accounts DROP COLUMN wallet_number');
+
+    // الملف كان لسه بيقول 7 وهو شايل أعمدة الفلوس `INTEGER` بالقرش، لأن
+    // الملف نفسه اتعمل من سكيما النهاردة وبعدين اتقرّد. ملف 7 حقيقي أعمدة
+    // الفلوس فيه `REAL` بالجنيه، والفرق مش شكلي: التحويل للقرش بيقرر إنه
+    // اشتغل خلاص من نوع العمود، فملف بالقرش متسمّى 7 كان بيعدّي الترقية من
+    // غير ما يحوّل حاجة — الاختبار كان بيعدّي وهو مش بيختبر التحويل أصلاً.
+    // الترقية بقت بترفض تشتغل على قاعدة بالقرش (الحاجز في
+    // `convertCardBalancesToDebt`)، فالسكيما هنا لازم تبقى سكيما 7 بجد.
+    await retypeAsPounds(db, 'accounts');
+    await retypeAsPounds(db, 'transactions');
+    await db.execute(
+        'CREATE UNIQUE INDEX IF NOT EXISTS transactions_dedupe_key '
+        'ON transactions(dedupe_key)');
+
     await db.rawQuery('PRAGMA user_version = 7');
     expect(await db.getVersion(), 7,
         reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل');
@@ -168,6 +182,21 @@ void main() {
     expect(accountColumnsAfter, contains('wallet_number'),
         reason: 'رقم المحفظة اتضاف في 12');
 
+    // الوحدة نفسها: العمود بقى `INTEGER` والقيمة المخزنة قرش، مش جنيه.
+    // من غير السطرين دول الاختبار بيثبت إن الأرقام زي ما هي بس مش إن
+    // التحويل حصل، وده الفرق بين اختبار بيمسك الوحدة واختبار بيمرّرها.
+    final List<Map<String, Object?>> balanceInfo =
+        await upgraded.rawQuery('PRAGMA table_info(accounts)');
+    expect(
+        balanceInfo.firstWhere(
+            (Map<String, Object?> row) => row['name'] == 'balance')['type'],
+        'INTEGER',
+        reason: 'عمود الرصيد لازم يبقى قرش بعد الترقية');
+    final List<Map<String, Object?>> rawBalance = await upgraded.rawQuery(
+        'SELECT balance FROM accounts WHERE last4 = ?', <Object?>['4512']);
+    expect((rawBalance.single['balance'] as num).toInt(), 1595000,
+        reason: '15,950.00 جنيه = 1,595,000 قرش في العمود');
+
     // الجدول الجديد موجود، فاضي، وقابل للكتابة.
     final List<Map<String, Object?>> table = await upgraded.rawQuery(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sms_review_queue'");
@@ -177,4 +206,34 @@ void main() {
     expect(await upgraded.query('simulator_transactions'), isEmpty);
     expect((await svc.previewSimulatorCleanup()).ids, isEmpty);
   });
+}
+
+/// بيرجّع جدول من سكيما النهاردة لسكيما 7: نفس الأعمدة، وأعمدة الفلوس `REAL`
+/// بالجنيه زي ما كانت قبل تحويل القرش، والقيم مقسومة على ١٠٠ مرة واحدة.
+Future<void> retypeAsPounds(Database db, String table) async {
+  const Set<String> money = <String>{'balance', 'credit_limit', 'amount'};
+  final List<Map<String, Object?>> info =
+      await db.rawQuery('PRAGMA table_info($table)');
+  final List<String> names = <String>[
+    for (final Map<String, Object?> row in info) row['name'] as String,
+  ];
+  final List<String> defs = <String>[
+    for (final Map<String, Object?> row in info)
+      <String>[
+        '${row['name']}',
+        money.contains(row['name']) ? 'REAL' : '${row['type']}',
+        if ((row['pk'] as int) == 1) 'PRIMARY KEY AUTOINCREMENT',
+        if ((row['notnull'] as int) == 1) 'NOT NULL',
+        if (row['dflt_value'] != null) 'DEFAULT ${row['dflt_value']}',
+      ].join(' '),
+  ];
+  final String tmp = '${table}_v7';
+  await db.execute('CREATE TABLE $tmp (${defs.join(', ')})');
+  final String select = names
+      .map((String name) => money.contains(name) ? '($name / 100.0)' : name)
+      .join(', ');
+  await db.execute(
+      'INSERT INTO $tmp (${names.join(', ')}) SELECT $select FROM $table');
+  await db.execute('DROP TABLE $table');
+  await db.execute('ALTER TABLE $tmp RENAME TO $table');
 }

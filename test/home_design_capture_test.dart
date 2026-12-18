@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/commitments.dart' show forecastClock;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'shot_helper.dart';
@@ -44,6 +45,10 @@ Future<void> _shot(WidgetTester tester, String path) => captureShot(tester, path
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // ساعة مثبّتة: «باقي ١٥ يوم لآخر الشهر» بيتحسب من «النهاردة»، فلقطة بلا ساعة
+  // مثبّتة بتتغيّر كل يوم مع تغيّر التاريخ (الرن اللي فشل: اللقطة فيها ١٥ والرسم ١٤).
+  setUp(() => forecastClock = () => DateTime(2026, 12, 17));
+  tearDown(() => forecastClock = DateTime.now);
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
