@@ -18,8 +18,11 @@ import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'categories.dart';
 import 'fee_link.dart';
+import 'luxury_badge.dart';
 import 'money_format.dart';
+import 'text_direction.dart';
 import 'operation_label.dart';
+import 'arabic_plural.dart';
 
 /// صفحة القايمة. نفس حجم الصفحة اللي الرئيسية بتستخدمه.
 const int kTransactionsPageSize = 50;
@@ -95,6 +98,7 @@ class TransactionsPage extends StatefulWidget {
     required this.months,
     required this.accounts,
     required this.onOpen,
+    this.isLuxury,
   });
 
   final Future<List<Map<String, dynamic>>> Function(
@@ -104,6 +108,10 @@ class TransactionsPage extends StatefulWidget {
   final Future<List<DateTime>> Function() months;
   final List<Map<String, dynamic>> accounts;
   final void Function(Map<String, dynamic> transaction) onOpen;
+
+  /// «الحركة دي فئة فخمة؟» من صاحب بيانات الميزانيات. null يعني مفيش
+  /// بيانات، والشارة مابتظهرش خالص.
+  final LuxuryLookup? isLuxury;
 
   @override
   State<TransactionsPage> createState() => _TransactionsPageState();
@@ -459,20 +467,30 @@ class _TransactionsPageState extends State<TransactionsPage> {
         visualDensity: VisualDensity.compact,
         backgroundColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? Theme.of(context).colorScheme.primary.withOpacity(0.16)
+              ? AppColors.selectedFill(context)
               : null,
         ),
         foregroundColor: WidgetStateProperty.resolveWith<Color?>(
           (Set<WidgetState> states) => states.contains(WidgetState.selected)
-              ? AppColors.credit(context)
+              ? AppColors.selectedLabel(context)
               : AppColors.secondaryText(context),
         ),
       ),
+      // على ٣٢٠ «مصروفات» كانت بتتقسم سطرين جوه الزرار. FittedBox بيصغّر
+      // النص شوية بدل ما يكسر الكلمة، والكلمة تفضل مقروءة على أضيق عرض.
       segments: const <ButtonSegment<String>>[
-        ButtonSegment<String>(value: 'all', label: Text('الكل')),
-        ButtonSegment<String>(value: 'debit', label: Text('مصروفات')),
-        ButtonSegment<String>(value: 'credit', label: Text('دخل')),
-        ButtonSegment<String>(value: 'transfer', label: Text('تحويلات')),
+        ButtonSegment<String>(
+            value: 'all',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('الكل'))),
+        ButtonSegment<String>(
+            value: 'debit',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('مصروفات'))),
+        ButtonSegment<String>(
+            value: 'credit',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('دخل'))),
+        ButtonSegment<String>(
+            value: 'transfer',
+            label: FittedBox(fit: BoxFit.scaleDown, child: Text('تحويلات'))),
       ],
       selected: <String>{_filter.type},
       onSelectionChanged: (Set<String> selection) => _applyFilter(
@@ -555,7 +573,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   key: const Key('tx-total-label'),
                   style: TextStyle(fontSize: 12, color: secondary)),
               const SizedBox(height: 2),
-              Text('$_total معاملة',
+              Text(arabicTransactionsCount(_total),
                   key: const Key('tx-total-count'),
                   style: TextStyle(fontSize: 11, color: secondary)),
             ],
@@ -650,9 +668,15 @@ class _TransactionsPageState extends State<TransactionsPage> {
         }
         final Map<String, dynamic> row = item as Map<String, dynamic>;
         final Map<String, dynamic>? fee = feeForTransfer[row['id']];
+        // أول وآخر صف في اليوم بيفرّقوا في التايم لاين: اليوم اللي فيه حركة
+        // واحدة بيبان نقطة لوحدها، مش خط مقطوع فوق وتحت.
+        final bool isFirst = index == 0 || items[index - 1] is String;
+        final bool isLast =
+            index == items.length - 1 || items[index + 1] is String;
         return fee == null
-            ? _transactionTile(row)
-            : _transactionTileWithFee(row, fee);
+            ? _transactionTile(row, isFirst: isFirst, isLast: isLast)
+            : _transactionTileWithFee(row, fee,
+                isFirst: isFirst, isLast: isLast);
       },
     );
   }
@@ -710,7 +734,75 @@ class _TransactionsPageState extends State<TransactionsPage> {
     );
   }
 
-  Widget _transactionTile(Map<String, dynamic> row) {
+  /// عمود التايم لاين: نقطة لكل حركة، وخط واصل بينهم جوه اليوم.
+  ///
+  /// الخط بيتشال من فوق أول صف ومن تحت آخر صف، فاليوم بحركة واحدة بيطلع
+  /// نقطة لوحدها. الترتيب في الـRow هو اللي بيحدد الناحية، ففي RTL العمود
+  /// بيقع على يمين الكارت زي صور أورا، وفي LTR على الشمال — من غير أي
+  /// شرط على الاتجاه.
+  ///
+  /// النقطة الخضرا للدخل (زي المرتب في شاشتهم)؛ المصروف نقطة رمادية زي
+  /// خط اليوم، عشان اللون يفضل معناه: أخضر دخل، أحمر مصروف.
+  Widget _timelineEntry({
+    required bool isFirst,
+    required bool isLast,
+    required bool isIncome,
+    required Widget child,
+  }) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color line = scheme.outlineVariant;
+    // الخط نفسه زخرفة، لكن النقطة هي اللي بتقول «فيه حركة هنا»، فبنديها
+    // تباين أوضح: نفس لون الخط ممزوج شوية بنص الشاشة (في الكحلي ده بيرفع
+    // النقطة من 1.59:1 لـ3.2:1 على الكارت).
+    final Color ring = isIncome
+        ? AppColors.credit(context)
+        : Color.alphaBlend(scheme.onSurface.withOpacity(0.30), line);
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            width: 22,
+            child: Column(
+              children: <Widget>[
+                Expanded(
+                  child: Container(
+                    key: Key(isFirst ? 'tx-line-top-off' : 'tx-line-top-on'),
+                    width: 2,
+                    color: isFirst ? Colors.transparent : line,
+                  ),
+                ),
+                Container(
+                  key: Key(isIncome ? 'tx-dot-income' : 'tx-dot-out'),
+                  width: 11,
+                  height: 11,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: ring, width: 2),
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    key: Key(isLast ? 'tx-line-bottom-off' : 'tx-line-bottom-on'),
+                    width: 2,
+                    color: isLast ? Colors.transparent : line,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(child: child),
+        ],
+      ),
+    );
+  }
+
+  Widget _transactionTile(
+    Map<String, dynamic> row, {
+    bool isFirst = false,
+    bool isLast = false,
+  }) {
     final bool isCredit = row['type'] == 'credit';
     final bool isTransfer = row['type'] == 'transfer';
     final AppCategory cat = categoryFor(row['category']?.toString());
@@ -721,7 +813,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final String subtitle =
         isOperationTitle(title) ? _accountLabel(row['account_id'] as int?) : '${cat.label} • ${_accountLabel(row['account_id'] as int?)}';
 
-    return GestureDetector(
+    return _timelineEntry(
+      isFirst: isFirst,
+      isLast: isLast,
+      isIncome: isCredit,
+      child: GestureDetector(
       onTap: () => widget.onOpen(row),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
@@ -732,14 +828,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ),
         child: Row(
           children: <Widget>[
-            Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: cat.color.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(cat.icon, color: cat.color, size: 20),
-            ),
+            _iconWithLuxuryBadge(row, cat),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -749,6 +838,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
+                    // اسم لاتيني بحت جوه سطر RTL بيتقص من أول الاسم
+                    // («...CARREFOUR»). بنخلي اتجاهه LTR وبنسنده على اليمين،
+                    // فالنقط تيجي في آخر الاسم زي أي اسم تاني.
+                    textDirection: textDirectionFor(title) ??
+                        TextDirection.rtl,
+                    textAlign: TextAlign.start,
                     style: const TextStyle(
                         fontWeight: FontWeight.bold, fontSize: 14),
                   ),
@@ -777,6 +872,36 @@ class _TransactionsPageState extends State<TransactionsPage> {
           ],
         ),
       ),
+      ),
+    );
+  }
+
+  /// أيقونة الفئة، وفوق ركنها شارة «فخم» لو الحركة متعلمة كده.
+  ///
+  /// الشارة جوه الـStack بنفس مقاس الأيقونة، فمابتاخدش مساحة ومابتحركش
+  /// اسم المتجر ولا المبلغ — الشرط اللي الطلب بيتكلم عنه. ولو `isLuxury`
+  /// مش موجودة أو رجّعت false، الشجرة بترجع الأيقونة لوحدها بالحرف.
+  Widget _iconWithLuxuryBadge(Map<String, dynamic> row, AppCategory cat) {
+    final Widget icon = Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: cat.color.withOpacity(0.15),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(cat.icon, color: cat.color, size: 20),
+    );
+    final bool luxury = widget.isLuxury?.call(row) ?? false;
+    if (!luxury) return icon;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        icon,
+        PositionedDirectional(
+          top: -3,
+          start: -3,
+          child: const LuxuryBadge(),
+        ),
+      ],
     );
   }
 
@@ -786,8 +911,15 @@ class _TransactionsPageState extends State<TransactionsPage> {
   /// المبالغ زي ما هي: -X للتحويل و-Y للرسوم، ومجموعهم هو اللي الإجمالي
   /// فوق بيعدّه مرة واحدة لكل صف — مفيش صف بيتشال من الحساب هنا.
   Widget _transactionTileWithFee(
-      Map<String, dynamic> transfer, Map<String, dynamic> fee) {
-    return Container(
+      Map<String, dynamic> transfer, Map<String, dynamic> fee,
+      {bool isFirst = false, bool isLast = false}) {
+    // التحويل ورسومه حركة واحدة في التايم لاين: نقطة واحدة، والخط الداخلي
+    // بين الصفين هو اللي بيقول إنهم مربوطين.
+    return _timelineEntry(
+      isFirst: isFirst,
+      isLast: isLast,
+      isIncome: false,
+      child: Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
@@ -832,6 +964,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             instapay: false,
           ),
         ],
+      ),
       ),
     );
   }
