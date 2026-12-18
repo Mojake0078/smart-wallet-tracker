@@ -596,6 +596,30 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await settle(tester);
 
+    // لقطة رقم النسخة اللي التطبيق بيعرضه فعلاً: الإعدادات ← عن التطبيق ←
+    // «الإصدار». الرقم بيتقري من kAppVersion مش من الاسم في الـmanifest.
+    final Finder versionRow = find.byKey(const Key('settings-version'));
+    for (var i = 0; i < 20 && versionRow.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await settle(tester, frames: 3);
+    }
+    expect(versionRow, findsOneWidget, reason: 'the version row is missing');
+    await tester.ensureVisible(versionRow);
+    await settle(tester, frames: 2);
+    await shot(binding, 'rel-01-version');
+
+    // ولقطة صفوف المسارات الأربعة مع بعض في آخر الإعدادات.
+    final Finder lastTrackRow =
+        find.byKey(const Key('settings-ora-obligations'));
+    for (var i = 0; i < 20 && lastTrackRow.evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await settle(tester, frames: 3);
+    }
+    expect(lastTrackRow, findsOneWidget, reason: 'the last track row is missing');
+    await tester.ensureVisible(lastTrackRow);
+    await settle(tester, frames: 4);
+    await shot(binding, 'rel-02-settings-tracks');
+
     final List<List<String>> tracks = <List<String>>[
       <String>['ora-01-ingest-a', 'settings-ora-ingest-a'],
       <String>['ora-02-insight', 'insight-settings-row'],
