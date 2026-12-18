@@ -90,6 +90,7 @@ import 'sms_benchmark_fixtures.dart';
 import 'sms_permission.dart';
 import 'simulated_transactions_page.dart';
 import 'simulator_cleanup.dart';
+import 'promo_text.dart';
 import 'sms_inbox.dart';
 import 'transactions_page.dart';
 import 'transfer_rules.dart';
@@ -1423,7 +1424,10 @@ class DatabaseService
         }
         final KeywordVerdict verdict =
             decideByKeywords(message.body, keywords, hasAmount: true);
-        final bool ignored = verdict.entry != null && !verdict.isMovement;
+        // الإعلان بيتحفظ «ignored» زي الكلمة المانعة: نسخة موجودة، ومابتزحمش
+        // قايمة المراجعة اللي بيشتغل عليها.
+        final bool ignored = (verdict.entry != null && !verdict.isMovement) ||
+            classifyPromotional(message.body) == PromoVerdict.promotional;
         await txn.insert('sms_review_queue', <String, Object?>{
           'message_key': message.id,
           'sender': message.sender,
@@ -2512,7 +2516,12 @@ class DatabaseService
     final bool historical = isHistoricalImport ?? false;
     final db = await database;
     return db.transaction((txn) async {
-      // قايمة الكلمات بتحكم الأول. الرسالة اللي فيها كلمة «مش فلوس» ما
+      // الإعلان بيتقفل قبل أي حاجة: النص اللي فيه نسبة أو «بحد أقصى» أو كلمة
+      // عرض هو عرض، حتى لو فيه رقم جنبه عملة. «خصم» لوحدها مش علامة عرض.
+      if (classifyPromotional(rawSms) == PromoVerdict.promotional) {
+        return InboxImportOutcome.rejected;
+      }
+      // وبعد كده قايمة الكلمات بتحكم. الرسالة اللي فيها كلمة «مش فلوس» ما
       // بتوصلش للمحلّل أصلاً: مفيش معاملة، ومفيش صف في المراجعة، ومفيش رصيد
       // بيتحرك. ده اللي بيمنع إشعار رصيد إنه ينزل الرصيد بـ٥٤ ألف.
       final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
@@ -4616,7 +4625,50 @@ class NotificationTrackerService {
     'com.samsung.android.messaging',
     'com.android.mms',
     'com.egyptianbanks.instapay',
+    // محافظ فودافون واتصالات وأورنج: الحزمة دي تطبيق الشركة كله — فواتير
+    // وعروض وإعلانات كمان، مش محفظة معزولة. فبتتقرا بشرط واحد: الإشعار فيه
+    // مبلغ. إعلان فيه رقم من غير عملة مابيتقريش، والخصم بالنسبة المئوية
+    // مابيتقريش، والإشعار اللي مالوش مبلغ مابيوصلش للمحلّل خالص.
+    'com.emeint.android.myservices',
+    'com.etisalat.flous',
+    'com.orange.mobinilandme',
   ];
+
+  /// الحزم اللي بندخلها الشرط بتاع المبلغ: تطبيق شركة فيه محفظة جواه، وبيبعت
+  /// معاها فواتير وإعلانات، فالمبلغ هو اللي بيفرّق الإشعار.
+  static const Set<String> _walletAppsNeedingAmount = <String>{
+    'com.emeint.android.myservices',
+    'com.etisalat.flous',
+    'com.orange.mobinilandme',
+  };
+
+  /// عملة مكتوبة: الرمز أو الكلمة، قبل المبلغ أو بعده.
+  static const String _currency = r'(?:جم|جنيه|ج\.م|EGP|L\.?E)';
+
+  /// مبلغ مكتوب بعملته: «500 جم»، «جم 500»، «1,250.75 EGP».
+  static final RegExp _amountWithCurrency = RegExp(
+    '$_currency\\s*[:\\-]?\\s*\\d[\\d,]*\\.?\\d{0,2}'
+    '|\\d[\\d,]*\\.?\\d{0,2}\\s*$_currency',
+    caseSensitive: false,
+  );
+
+  /// مبلغ بخانتين عشريتين من غير عملة («500.00»): دي الصيغة اللي البنوك
+  /// بتكتب بيها المبلغ، والنسبة المئوية («20%») مابتتحسبش.
+  static final RegExp _twoDecimals =
+      RegExp(r'\d[\d,]*[.,]\d{2}(?!\s*%)');
+
+  /// هل النص فيه مبلغ؟ الشرط ده هو عزل المحافظ التلاتة: الإشعار اللي مالوش
+  /// مبلغ مش إشعار معاملة، فمابيتقراش أصلاً.
+  ///
+  /// المبلغ = رقم **بعملة** (جم/جنيه/ج.م/EGP/LE قبله أو بعده)، أو رقم
+  /// بخانتين عشريتين (500.00) زي ما البنوك بتكتب. الرقم اللي جوه نسبة مئوية
+  /// («خصم 20%») أو رقم في عرض من غير عملة مابيتحسبش مبلغ، فالعرض مايتقراش.
+  @visibleForTesting
+  static bool notificationCarriesAmount(String? body) {
+    final String text = (body ?? '').trim();
+    if (text.isEmpty) return false;
+    return _amountWithCurrency.hasMatch(text) || _twoDecimals.hasMatch(text);
+  }
 
   /// تطبيقات الرسايل: إشعاراتها نسخة تانية من الرسالة نفسها اللي التطبيق
   /// بيقراها من صندوق النظام.
@@ -4635,17 +4687,88 @@ class NotificationTrackerService {
   /// (حتى لو التطبيق كان مقفول وقت وصولها).
   ///
   /// إنستاباي مش تطبيق رسايل: إشعاره هو المصدر الوحيد، فبيفضل يتقرا.
+  ///
+  /// والمحافظ التلاتة (101/102/103) ليهم شرط زيادة: النص لازم فيه مبلغ، عشان
+  /// الحزمة دي بتاعت الشركة كلها وبتاخد فواتير وإعلانات. الباقي زي ما هو.
   @visibleForTesting
   static bool shouldReadNotification(
     String packageName, {
     required bool smsPermissionGranted,
+    String? body,
   }) {
     if (!_allowedApps.contains(packageName)) return false;
     if (smsPermissionGranted && _messageApps.contains(packageName)) return false;
+    if (_walletAppsNeedingAmount.contains(packageName)) {
+      return notificationCarriesAmount(body);
+    }
     return true;
   }
   static Function? _onNewTransactionCallback;
   static StreamSubscription<dynamic>? _notificationSubscription;
+
+  /// إشعار واحد وصل من حزمة: بيتحوّل لمعاملة ولا بيتساب؟
+  ///
+  /// المسار كله في مكان واحد — الفلترة، ومين المُرسل، والتسجيل، والنسخة
+  /// الاحتياطية — عشان الاختبار يمشي نفس الطريق اللي الإشعار بيمشيه في
+  /// التطبيق، مش نسخة تانية منه. [save] بيتساب للاختبار.
+  ///
+  /// [save] بيرجّع [InboxImportOutcome] مش bool: التلات نتايج (اتسجل / مكرر /
+  /// مرفوض) كانوا بيتحوّلوا لـ«اتسجل ولا لأ»، فالإشعار اللي المحلّل رفضه كان
+  /// بيرجع false ويتشال من غير أي نسخة. الإشعار مش ملف على الجهاز زي طابور
+  /// الرسايل، فمفيش نسخة تانية أصلاً. المرفوض بيتحفظ في قايمة المراجعة قبل ما
+  /// الدالة ترجّع false، بنفس المخزن اللي الطابور بيستخدمه.
+  ///
+  /// وقت الالتقاط ([capturedAt]) بيدخل صف المراجعة بس، ومابيتعدّاش
+  /// لـ[DatabaseService.importSms]: هناك `receivedAt` بيغلب تاريخ النص، فتمريره
+  /// كان بيغير تاريخ المعاملة. تاريخ المعاملة بيفضل زي ما هو النهاردة.
+  @visibleForTesting
+  static Future<bool> handleNotification(
+    String packageName, {
+    String? title,
+    String? content,
+    int? notificationId,
+    required bool smsPermissionGranted,
+    DateTime? capturedAt,
+    Future<InboxImportOutcome> Function(String sender, String body)? save,
+    Future<int> Function(List<InboxSms> messages)? quarantine,
+  }) async {
+    if (!shouldReadNotification(packageName,
+        smsPermissionGranted: smsPermissionGranted, body: content)) {
+      return false;
+    }
+    final String sender = title ?? 'Unknown';
+    final String body = content ?? '';
+    final InboxImportOutcome outcome = await (save ??
+        (String sender, String body) =>
+            DatabaseService.instance.importSms(sender, body))(sender, body);
+    if (outcome == InboxImportOutcome.rejected) {
+      // نسخة قبل ما نرجّع false. لو الحفظ نفسه فشل، الرسالة بتضيع زي الأول،
+      // بس بنقولها في اللوج بدل ما نسكت.
+      final DateTime at = capturedAt ?? DateTime.now();
+      try {
+        await (quarantine ??
+            DatabaseService.instance.quarantineRejectedMessages)(
+          <InboxSms>[
+            InboxSms(
+              sender: sender,
+              body: body,
+              receivedAt: at.toIso8601String(),
+              parts: 1,
+              source: 'notification:$packageName',
+              // الحزمة ومعرّف الإشعار جوّه المفتاح: إشعارين من غير عنوان من
+              // نفس الحزمة في نفس اللحظة صفين مش صف واحد.
+              identity: 'notification:$packageName#${notificationId ?? ''}',
+            ),
+          ],
+        );
+      } catch (error) {
+        debugPrint('Notification quarantine failed for $packageName: $error');
+      }
+      return false;
+    }
+    if (outcome == InboxImportOutcome.saved) _onNewTransactionCallback?.call();
+    return outcome == InboxImportOutcome.saved;
+  }
 
   // Never open Android Settings during app startup. Notification access is
   // special access and requires a user action; prompting during initialization
@@ -4692,13 +4815,16 @@ class NotificationTrackerService {
         debugPrint('SMS permission check failed: $error');
       }
       if (!shouldReadNotification(packageName,
-          smsPermissionGranted: smsGranted)) {
+          smsPermissionGranted: smsGranted, body: event.content)) {
         return;
       }
-      final sender = event.title ?? 'Unknown';
-      final body = event.content ?? '';
-      final isSaved = await DatabaseService.instance.processIncomingSms(sender, body);
-      if (isSaved) _onNewTransactionCallback?.call();
+      await handleNotification(
+        packageName,
+        title: event.title,
+        content: event.content,
+        notificationId: event.id,
+        smsPermissionGranted: smsGranted,
+      );
     }, onError: (Object error, StackTrace stackTrace) {
       // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
       // بتتكتب ومحدش بيقراها.
