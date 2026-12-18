@@ -767,13 +767,7 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-app-lock'),
             value: lock.settings.enabled,
-                        // لون واحد لحالة «شغال» في الشاشة كلها، ومش لون الفلوس: ده لون
-            // الإجراء من الثيم. والمسار تينت ٣٠٪ من نفس اللون، فالإبهام
-            // بيفضل واضح عليه (قبل كده كان إبهام على مسار بفرق لون ضعيف:
-            // ٢٫٣٣:١ للأخضر و٢٫٦٨:١ للعنبري).
-            activeColor: Theme.of(context).colorScheme.primary,
-            activeTrackColor:
-                Theme.of(context).colorScheme.primary.withOpacity(0.30),
+            activeColor: const Color(0xFF10B981),
             title: const Text('قفل التطبيق'),
             subtitle: Text(
               _lockSubtitle(),
