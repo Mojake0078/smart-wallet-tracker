@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [fix/financial-integrity-p0, 'work/checklist-*', 'release/*']
+    branches: [fix/financial-integrity-p0, 'work/**', 'release/*', main]
     # كوميت على الوثايق لوحده مش محتاج رن كامل. CHANGELOG.md مقصود إنه مش هنا:
     # `test/app_info_test.dart` بيقارنه بـpubspec، فلو اتخطّى الرن ممكن يكسر
     # السويت من غير ما حد يشوف.
@@ -26,8 +26,9 @@ concurrency:
 
 jobs:
   emulator:
-    # A test-menu dispatch builds only the private variant; the emulator suite
-    # runs on push exactly as before.
+    # الوظيفة بتشتغل على push زي ما كانت: الفحوصات اللي بتقرر إذا كان الكود
+    # سليم لازمة على فروع الشغل كمان. اللي اتضيّق هو خطوات الجهاز جوّاها،
+    # مش الوظيفة — عشان بوابات الفروع تفضل رخيصة من غير إيميوليتور.
     if: github.event_name != 'workflow_dispatch' || inputs.test_menu != true
     runs-on: ubuntu-latest
     permissions:
@@ -100,14 +101,83 @@ jobs:
           flutter test test/database_migration_test.dart --reporter expanded
           flutter test test/parser_accuracy_test.dart --reporter expanded
 
+      # السويت الكامل قبل اختبارات أندرويد، والاتنين `always()`: خطوة حمرا في
+      # واحدة منهم ما بتخفيش التانية. قبل كده كان ترتيبهم بيخلّي فشل أندرويد
+      # يمنع السويت من إنه يشتغل أصلاً، فالفروع كانت بترجع من غير حكم على Dart.
       - name: Full Flutter test suite
+        if: always()
         run: |
           set -euxo pipefail
           flutter test --reporter expanded
 
+      # الـJVM بتاع الاختبارات بس هو اللي بيتغيّر: Robolectric من 4.16 بيطلب
+      # JDK 21 لما الاختبارات بتستهدف SDK 36 (والتطبيق بيستهدفه). الخطوتين
+      # دول بيحطّوا 21 للخطوة اللي بينهم ويرجّعوا 17 بعدها، فالـflutter test
+      # وبناء الـAPK بيفضلوا على 17 بالبناء نفسه، مش بمسار مكتوب بإيدينا.
+      # ملاحظة: `env.JAVA_HOME_21_X64` مش موجود على الـrunner، فمحاولة سابقة
+      # بيه خلّت Gradle يشتغل على 17 من غير ما حد ياخد باله.
+      # always(): لو السويت اللي قبلها وقع، الخطوة دي كانت بتتخطّى والـJVM
+      # بيفضل 17، فالاختبارات بترجع تفشل بـDefaultSdkProvider بدل ما تقول
+      # حكمها الحقيقي. حكم أندرويد لازم يبقى مستقل عن حكم Dart.
+      - uses: actions/setup-java@v4
+        if: always()
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # `:app:` مش المشروع كله: `testDebugUnitTest` على المشروع كله بيشغّل
+      # كمان اختبارات وحدات البلجنات، وواحد منها (flutter_plugin_android_lifecycle)
+      # بيستعمل Mockito أقدم من Java 21 فبيفشل على الـJVM الجديد — مش كودنا
+      # ومش إحنا اللي بنصلحه. البوابة على موديول التطبيق: اللي بنشحنه هو ده.
       - name: Android SMS inbox unit tests
+        if: always()
         working-directory: android
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: |
+          set -uo pipefail
+          echo "JAVA_HOME=$JAVA_HOME"
+          java -version
+          # Maven Central بيرجّع 429 لما الرنزات بتتوازى، وده مش فشل في كودنا.
+          # إعادة محاولة بفاصل زمني على نفس الخطوة، والعدّ بيتطبع في الآخر
+          # عشان اللوج يقول اللي حصل مش إن الخطوة عدّت.
+          ok=0
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testDebugUnitTest --no-daemon; then ok=1; break; fi
+            echo "gradle attempt $attempt failed; backing off"
+            sleep $((attempt * 45))
+          done
+          if [ "$ok" != "1" ]; then
+            echo "ANDROID UNIT TESTS: gradle failed after 3 attempts"
+            exit 1
+          fi
+          # العدّ من تقارير الاختبار نفسها، عشان الخطوة تقول كم اختبار اشتغل
+          # بدل ما اللوج الأخضر يبقى هو الدليل الوحيد.
+          total=$(grep -ho 'tests=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
+          failed=$(grep -ho 'failures=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
+          echo "ANDROID UNIT TESTS: ${total:-0} tests, ${failed:-0} failed"
+
+      # مش بوابة: بيشغّل اختبارات كل الموديولات (منها البلجنات) عشان موديول
+      # بيكسر على 21 يظهر بالاسم في اللوج بدل ما حد يكتشفه على جهاز بعدين.
+      # continue-on-error مقصود: مفيش دمج بيعتمد على الخطوة دي.
+      - name: All-module Android unit tests (report only)
+        if: always()
+        continue-on-error: true
+        working-directory: android
+        run: |
+          set -uo pipefail
+          ./gradlew testDebugUnitTest --no-daemon --continue 2>&1 | tee /tmp/all-module-android.log || true
+          echo "ALL-MODULE ANDROID TESTS (report only)"
+          failed=$(grep -E '^> Task .*:testDebugUnitTest FAILED' /tmp/all-module-android.log | sed -E 's/^> Task (.*):testDebugUnitTest FAILED/\1/' | paste -sd, -)
+          counts=$(grep -E '[0-9]+ tests? completed, [0-9]+ failed' /tmp/all-module-android.log | tail -5)
+          echo "failed modules: ${failed:-none}"
+          echo "$counts"
+
+      # الرجوع لـ17 مشروط بـalways(): لو خطوة الاختبار فشلت، من غير كده
+      # الخطوة دي بتتخطّى وبناء الـAPK بيشتغل على 21.
+      - uses: actions/setup-java@v4
+        if: always()
+        with:
+          distribution: temurin
+          java-version: '17'
 
       - name: Build release APK
         if: always()
@@ -144,13 +214,15 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      # الإيميوليتور بياخد حوالي ٧ دقايق من كل رن (٥:١١ تشغيل + ٢:٠٠ لوجات)
-      # وهو أغلى حاجة على الـrunners. الـpush بيعمل كل الفحوصات اللي بتقرر
-      # إذا كان الكود سليم — analyze، البارسر المركّز، السويت الكامل،
-      # اختبارات الـSMS، وبناء الـrelease — وبيقف قبل الإيميوليتور.
-      # الإيميوليتور بيشتغل مع الـdispatch، يعني قبل بناء قائمة الاختبار.
+      # الإيميوليتور بياخد حوالي ٧ دقايق من كل رن (٥:١١ تشغيل + ٢:٠٠ لوجات).
+      # الخطوة دي بتشتغل كل مرة الوظيفة بتشتغل: الشرط القديم كان بيشترط
+      # dispatch، والوظيفة نفسها بتشتغل على push بس، فكانت الخطوة مستحيلة
+      # إنها تشتغل. من غيرها مفيش دليل جهاز على أي بناء اتنشر.
       - name: Emulator steps
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: >-
+          always() && (github.event_name == 'workflow_dispatch'
+          || github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/heads/release/'))
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -185,7 +257,10 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Capture final emulator diagnostics
-        if: always() && github.event_name == 'workflow_dispatch'
+        if: >-
+          always() && (github.event_name == 'workflow_dispatch'
+          || github.ref == 'refs/heads/main'
+          || startsWith(github.ref, 'refs/heads/release/'))
         timeout-minutes: 10
         run: |
           mkdir -p diagnostics
@@ -292,6 +367,12 @@ jobs:
       # بيثبت ويطلّع الـAPK على نفس الكوميت، بدل ما حد يفتكر يبعت رنّين.
       - name: Flutter analyze
         run: flutter analyze --no-fatal-infos lib/
+
+      # بوابة مسار استقبال الرسايل: التحليل + اختبارات المسار في سكربت واحد
+      # جوه المسار نفسه. خطوة لوحدها عشان فشلها يوقف الـAPK بحكم واضح في
+      # اللوج، مش مدفونة جوه خطوة تانية.
+      - name: Repair-ingest suite
+        run: ./tool/repair_ingest_suite.sh || exit 1
 
       - name: Full Flutter test suite
         run: |

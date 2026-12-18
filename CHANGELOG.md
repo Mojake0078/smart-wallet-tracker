@@ -26,6 +26,90 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.13.0] - 2026-12-17
+
+<!-- lang:ar -->
+### أورا: مركز واحد للإدخال والمراجعة
+- في الإعدادات بقى فيه مركز «أورا»: إضافة معاملة يدويًا، استيراد كشف حساب، وقايمة مراجعة للمعاملات اللي محتاجة قرار منك.
+
+### التقارير والبيانات
+- تقارير PDF وإكسل لفترة تختارها.
+- «جرد الحساب» لمطابقة اللي عندك على الحسابات.
+- دليل البنوك والمحافظ.
+- تصدير البيانات CSV و XLSX.
+
+### مصروفي النهاردة
+- كارت «تقدر تصرف النهاردة» على الرئيسية، وتوقّع آخر الشهر، ومسار الرصيد ٤٥ يوم.
+- يوم المرتب بيتحدد من رسايل المرتب اللي عندك، والتنبيه قبل يوم الراتب.
+
+### الدخل المتكرر
+- المرتب والإيجار وأي دخل بيتكرر بيتسجلوا كدخل متكرر، وبتوصلك تنبيهات قبل ميعادهم.
+
+### نظرة على الفترة
+- المعاملات المعلّقة، وإغلاق اليوم، والحاجات غير المعتادة في الفترة اللي تختارها.
+
+### الالتزامات
+- مستحقات الكروت، والأقساط، والجمعيات في مكان واحد.
+
+### ويدجت الرئيسية والإضافة السريعة
+- ويدجت على شاشة التليفون بملخص الشهر، وويدجت إضافة سريعة تسجّل معاملة من غير ما تفتح التطبيق.
+
+<!-- lang:en -->
+### ORA: one place to add and review
+- Settings now has an ORA hub: add a transaction by hand, import a statement, and a review queue for the transactions that need a decision from you.
+
+### Reports and data
+- PDF and Excel reports for a period you choose.
+- Account inventory, to reconcile what you have against your accounts.
+- A bank and wallet directory.
+- CSV and XLSX export of your data.
+
+### What you can spend today
+- A «what you can spend today» card on the home screen, an end-of-month projection, and a 45-day balance path.
+- Payday is read from the salary messages you already have, and you get a reminder before it.
+
+### Recurring income
+- Salary, rent and any income that repeats are recorded as recurring income, with reminders before each date.
+
+### A view of the period
+- Pending transactions, the day's close, and the unusual ones for the period you pick.
+
+### Obligations
+- Card dues, instalments and gameyas in one place.
+
+### Home and quick-add widgets
+- A home-screen widget with the month's summary, and a quick-add widget that records a transaction without opening the app.
+
+## [1.12.0] - 2026-12-17
+
+<!-- lang:ar -->
+### شاشة «كل العمليات»
+- شاشة واحدة لكل اللي اتسجل: بحث بالاسم أو الفئة أو المبلغ، وفلاتر أساسية وفرعية، والمعاملات متجمّعة تحت يومها بأسماء الأيام بالعربي.
+- البحث والفلاتر بيشتغلوا على كل اللي متخزّن، مش على الصفحة اللي على الشاشة، والإجمالي اللي فوق بيعدّ اللي الفلتر لاقاه كله حتى اللي لسه ما اتحمّلش. و«حمّل معاملات أقدم» بتجيب اللي قبله من غير ما تكرّر حاجة.
+- تحويل إنستاباي ورسومه بيتعرضوا في بطاقة واحدة لما الدليل يبان: وقت قريب، ومبلغ الرسوم في حدود المعقول، وحساب واحد لو الاتنين مكتوب عليهم حساب. لو الدليل مش كفاية، كل صف بيفضل لوحده.
+
+<!-- lang:en -->
+### The all-transactions screen
+- One screen for everything stored: search by merchant, category or amount, primary and secondary filters, and transactions grouped under their day with the weekday named in Arabic.
+- Search and filters run over the whole stored set, not the page that happens to be on screen, and the total at the top counts everything the filter matches, including rows not loaded yet. «حمّل معاملات أقدم» fetches what came before without repeating anything.
+- An InstaPay transfer and its fee show as one card when the evidence is there: close in time, a fee within reason, and the same account when both rows name one. When the evidence is not enough, each row stays on its own.
+
+## [1.11.1] - 2026-12-17
+
+<!-- lang:ar -->
+### أرقام الحساب المقنّعة
+- الحساب المكتوب بالقناع بقى بيتطابق بآخر أربع خانات من رقمه زي ما هو، والقناع بيتكتب X: «878XXX86XXX07» بقت «XX07». رسالة تحويل داخلة على الحساب ده بتنزل على الحساب بدل ما تقعد من غير حساب.
+
+### قواعد التصنيف
+- الصفوف اللي عنوانها نوع عملية («خصم من الحساب»، «إيداع») مابقتش بتتعلّم قاعدة، ومكتوب تحتها: «مش هتتعلم قاعدة من الصف ده: «خصم من الحساب» نوع عملية، مش اسم متجر. التصنيف هيتحفظ على المعاملة دي بس.» والحفظ من قايمة المراجعة بقى بيكتب القاعدة مع الصف في نفس الخطوة.
+
+<!-- lang:en -->
+### Masked account numbers
+- An account written with a mask now matches by the last four characters of its number as they are, with the X kept: «878XXX86XXX07» is «XX07». An inward remittance to that account reaches the account instead of staying unassigned.
+
+### Category rules
+- Rows whose title is an operation type («خصم من الحساب», «إيداع») no longer teach a rule, and the row says so: the category is saved for that transaction only. Saving from the review queue now writes the rule together with the row, in the same step.
+
 ## [1.11.0] - 2026-12-16
 
 <!-- lang:ar -->

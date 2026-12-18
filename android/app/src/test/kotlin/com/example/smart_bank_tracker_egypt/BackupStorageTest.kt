@@ -28,6 +28,11 @@ class BackupStorageTest {
 
     @Test
     fun `the folder is visible under Downloads`() {
+        // النص ده هو اللي بيتكتب على الجهاز فعلاً، ومصدره التطبيق نفسه
+        // (BackupStorage.DOWNLOADS_DIR) مش `Environment.DIRECTORY_DOWNLOADS`:
+        // القيمة التانية بتيجي من android.jar الوهمي في اختبار الـJVM، فكانت
+        // الاختبار بيقارن التطبيق بحاجة مش من التطبيق.
         assertEquals("Download/SmartWallet", BackupStorage.relativeFolder())
+        assertEquals("Download", BackupStorage.DOWNLOADS_DIR)
     }
 }
