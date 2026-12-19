@@ -11,6 +11,7 @@
 library;
 
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// نتيجة محاولة تعرف واحدة.
 class SpeechOutcome {
@@ -29,15 +30,45 @@ abstract class SpeechRecognizer {
   Future<SpeechOutcome> listenOnce();
 }
 
+/// بيطلب إذن الميكروفون، ويرجّع اتسمح ولا لأ.
+typedef MicrophonePermission = Future<bool> Function();
+
+/// طلب الإذن الحقيقي من النظام.
+///
+/// الميكروفون إذن خطير في أندرويد: وجوده في الـmanifest لوحده مش كفاية، لازم
+/// المستخدم يسمح وقت التشغيل. بنطلبه عند أول محاولة سماع، مش عند فتح الشاشة،
+/// عشان السؤال يبقى في السياق اللي بيفسّره.
+Future<bool> requestMicrophonePermission() async {
+  final PermissionStatus status = await Permission.microphone.status;
+  if (status.isGranted || status.isLimited) return true;
+  final PermissionStatus asked = await Permission.microphone.request();
+  return asked.isGranted || asked.isLimited;
+}
+
 /// التعرف الصوتي من خدمة الجهاز، أوفلاين.
 class PlatformSpeechRecognizer implements SpeechRecognizer {
-  const PlatformSpeechRecognizer();
+  const PlatformSpeechRecognizer({this.ensurePermission = requestMicrophonePermission});
+
+  /// طلب الإذن. الاختبار بيحط دالة مكانها عشان مايفتحش قناة النظام.
+  final MicrophonePermission ensurePermission;
 
   /// اسم القناة. الطرف الأندرويدي لازم يسمع نفس الاسم.
   static const MethodChannel channel = MethodChannel('ora/ingest_b/voice');
 
   @override
   Future<SpeechOutcome> listenOnce() async {
+    bool allowed;
+    try {
+      allowed = await ensurePermission();
+    } catch (error) {
+      // طلب الإذن نفسه فشل: مفيش سماع، والسبب بيتقال زي ما هو.
+      return const SpeechOutcome.failed(
+          'التطبيق محتاج إذن الميكروفون عشان يسمعك.');
+    }
+    if (!allowed) {
+      return const SpeechOutcome.failed(
+          'التطبيق محتاج إذن الميكروفون عشان يسمعك.');
+    }
     try {
       final String? text = await channel.invokeMethod<String>(
         'recognize',
