@@ -27,21 +27,53 @@ class StatementSlice {
 }
 
 /// بيعمل تحميل الكشف. الاختبارات بتحط واحد مزيّف، فالشاشة بتتجرّب من غير قاعدة.
+///
+/// [from] و[to] هما الفترة الفعلية اللي بتتحمّل: [to] مش داخلة. الشهر الميلادي
+/// معناه من أول الشهر لأول الشهر اللي بعده، وفترة المرتب معناها من يوم المرتب
+/// ليوم المرتب اللي بعده.
 typedef StatementLoader = Future<StatementSlice> Function(
-    int accountId, DateTime month);
+    int accountId, DateTime from, DateTime to);
 
 Future<StatementSlice> loadStatementFromDatabase(
-    int accountId, DateTime month) async {
+    int accountId, DateTime from, DateTime to) async {
   final DatabaseService db = DatabaseService.instance;
   final List<Map<String, dynamic>> rows = await db.transactionsPage(
     accountId: accountId,
-    month: month,
+    from: from,
+    to: to,
     limit: 200,
     offset: 0,
   );
   final int total =
-      await db.transactionsCount(accountId: accountId, month: month);
+      await db.transactionsCount(accountId: accountId, from: from, to: to);
   return StatementSlice(rows: rows, total: total);
+}
+
+/// الفترة اللي الكشف بيعرضها.
+///
+/// [monthStart] هو أول الشهر الميلادي اللي بنتحرك حواليه. مع [paydayDay] أكبر
+/// من ١، الفترة بتبقى من يوم المرتب في الشهر ده ليوم المرتب في الشهر اللي بعده
+/// (مثال: ٢٥ ديسمبر ← ٢٥ يناير، فاللي بيتعرض ٢٥ ديسمبر لحد ٢٤ يناير).
+({DateTime from, DateTime to}) statementRange(DateTime monthStart, int? paydayDay) {
+  final DateTime month = DateTime(monthStart.year, monthStart.month);
+  final int? day = paydayDay;
+  if (day == null || day <= 1) {
+    return (from: month, to: DateTime(month.year, month.month + 1));
+  }
+  final int lastDay = DateTime(month.year, month.month + 1, 0).day;
+  final int clamped = day > lastDay ? lastDay : day;
+  final DateTime from = DateTime(month.year, month.month, clamped);
+  final int nextLast = DateTime(month.year, month.month + 2, 0).day;
+  final int nextClamped = day > nextLast ? nextLast : day;
+  final DateTime to = DateTime(month.year, month.month + 1, nextClamped);
+  return (from: from, to: to);
+}
+
+/// «٢٥ ديسمبر ← ٢٤ يناير»: البداية، وآخر يوم داخل في الفترة (يعني [to] ناقص يوم).
+String statementRangeLabel(DateTime from, DateTime to) {
+  final DateTime last = to.subtract(const Duration(days: 1));
+  return '${from.day} ${kStatementMonths[from.month - 1]} ← '
+      '${last.day} ${kStatementMonths[last.month - 1]}';
 }
 
 const List<String> kStatementMonths = <String>[
@@ -67,6 +99,7 @@ class StatementPage extends StatefulWidget {
     this.bankName = '',
     this.loader,
     this.today,
+    this.paydayDay,
   });
 
   final int accountId;
@@ -80,6 +113,10 @@ class StatementPage extends StatefulWidget {
   /// للاختبار: الشهر اللي الشاشة بتفتح عليه.
   final DateTime? today;
 
+  /// يوم المرتب من الإعدادات (١..٣١). null أو ١ معناه إن مفيش فرق عن أول
+  /// الشهر، فالاختيار مابيظهرش أصلاً.
+  final int? paydayDay;
+
   @override
   State<StatementPage> createState() => _StatementPageState();
 }
@@ -87,6 +124,14 @@ class StatementPage extends StatefulWidget {
 class _StatementPageState extends State<StatementPage> {
   late DateTime _month;
   late Future<StatementSlice> _future;
+
+  /// البداية المختارة: أول الشهر (الافتراضي) أو يوم المرتب.
+  bool _fromPayday = false;
+
+  /// يوم المرتب اللي بيفرق فعلًا: ٢..٣١. غيره معناه مفيش اختيار.
+  int? get _payday => (widget.paydayDay != null && widget.paydayDay! > 1)
+      ? widget.paydayDay
+      : null;
 
   @override
   void initState() {
@@ -96,9 +141,13 @@ class _StatementPageState extends State<StatementPage> {
     _future = _load();
   }
 
+  ({DateTime from, DateTime to}) get _range =>
+      statementRange(_month, _fromPayday ? _payday : null);
+
   Future<StatementSlice> _load() {
     final StatementLoader loader = widget.loader ?? loadStatementFromDatabase;
-    return loader(widget.accountId, _month);
+    final ({DateTime from, DateTime to}) range = _range;
+    return loader(widget.accountId, range.from, range.to);
   }
 
   void _go(int months) {
@@ -123,7 +172,19 @@ class _StatementPageState extends State<StatementPage> {
               month: _month,
               onPrev: () => _go(-1),
               onNext: () => _go(1),
+              rangeLabel: _fromPayday
+                  ? statementRangeLabel(_range.from, _range.to)
+                  : null,
             ),
+            if (_payday != null)
+              _PeriodChoice(
+                payday: _payday!,
+                fromPayday: _fromPayday,
+                onChanged: (bool value) => setState(() {
+                  _fromPayday = value;
+                  _future = _load();
+                }),
+              ),
             Expanded(
               child: FutureBuilder<StatementSlice>(
                 future: _future,
@@ -174,11 +235,15 @@ class _MonthBar extends StatelessWidget {
     required this.month,
     required this.onPrev,
     required this.onNext,
+    this.rangeLabel,
   });
 
   final DateTime month;
   final VoidCallback onPrev;
   final VoidCallback onNext;
+
+  /// الفترة الفعلية لما تبدأ من يوم المرتب. null معناه شهر ميلادي.
+  final String? rangeLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -194,10 +259,26 @@ class _MonthBar extends StatelessWidget {
             onPressed: onPrev,
           ),
           Expanded(
-            child: Text(
-              '${kStatementMonths[month.month - 1]} ${month.year}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Text(
+                  '${kStatementMonths[month.month - 1]} ${month.year}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w700, fontSize: 15),
+                ),
+                if (rangeLabel != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      rangeLabel!,
+                      key: const Key('statement-range-label'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: muted, fontSize: 11),
+                    ),
+                  ),
+              ],
             ),
           ),
           IconButton(
@@ -205,6 +286,67 @@ class _MonthBar extends StatelessWidget {
             tooltip: 'الشهر اللي جاي',
             icon: Icon(Icons.chevron_left, color: muted),
             onPressed: onNext,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// اختيار بداية الفترة: أول الشهر أو يوم المرتب.
+///
+/// بيظهر بس لما يوم المرتب يبقى أكبر من ١ — لو ١، الفترتين نفس الحاجة،
+/// والاختيار اللي مابيفرقش حاجة زيادة على الشاشة.
+class _PeriodChoice extends StatelessWidget {
+  const _PeriodChoice({
+    required this.payday,
+    required this.fromPayday,
+    required this.onChanged,
+  });
+
+  final int payday;
+  final bool fromPayday;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final Color brand = AppColors.brand(context);
+    final Color muted = AppColors.secondaryText(context);
+    Widget chip({required Key key, required String label, required bool value}) {
+      final bool on = value == fromPayday;
+      return ChoiceChip(
+        key: key,
+        label: Text(label),
+        selected: on,
+        showCheckmark: false,
+        onSelected: (_) => onChanged(value),
+        labelStyle: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: on ? Colors.white : muted,
+        ),
+        selectedColor: brand,
+        backgroundColor: Colors.transparent,
+        side: BorderSide(color: on ? brand : muted.withValues(alpha: 0.4)),
+        visualDensity: VisualDensity.compact,
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: <Widget>[
+          chip(
+            key: const Key('statement-period-month'),
+            label: 'أول الشهر',
+            value: false,
+          ),
+          const SizedBox(width: 8),
+          chip(
+            key: const Key('statement-period-payday'),
+            label: 'من يوم المرتب ($payday)',
+            value: true,
           ),
         ],
       ),
