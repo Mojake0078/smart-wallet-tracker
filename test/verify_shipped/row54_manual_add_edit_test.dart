@@ -15,8 +15,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/add_entry_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/offline_queue.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/add_entry_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/offline_queue.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../db_isolation.dart';
