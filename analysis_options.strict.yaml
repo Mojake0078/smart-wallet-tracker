@@ -1,7 +1,9 @@
 # قواعد أشد من الافتراضية — ملف قياس، مش بوابة.
 #
-# الاستخدام:
-#   flutter analyze --options analysis_options.strict.yaml lib/
+# الاستخدام (Flutter 3.50.3 مالوش خيار --options، فالقياس بتبديل الملف):
+#   git worktree add /tmp/measure origin/main
+#   cp analysis_options.strict.yaml /tmp/measure/analysis_options.yaml
+#   cd /tmp/measure && flutter pub get && flutter analyze lib/
 #
 # الهدف: تشوف حجم الفجوة بين اللي بنقيسه دلوقتي واللي الكود يستحمله، من غير
 # ما نغيّر البوابة في CI قبل ما صاحب المشروع يقرر.
