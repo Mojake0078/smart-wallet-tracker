@@ -31,17 +31,21 @@ typedef StatementLoader = Future<StatementSlice> Function(
     int accountId, DateTime month);
 
 Future<StatementSlice> loadStatementFromDatabase(
-    int accountId, DateTime month) async {
-  final DatabaseService db = DatabaseService.instance;
-  final List<Map<String, dynamic>> rows = await db.transactionsPage(
-    accountId: accountId,
-    month: month,
-    limit: 200,
-    offset: 0,
-  );
-  final int total =
-      await db.transactionsCount(accountId: accountId, month: month);
-  return StatementSlice(rows: rows, total: total);
+    int accountId, DateTime month, {DatabaseService? db}) async {
+  final DatabaseService service = db ?? DatabaseService.instance;
+  // جوّه طابور الكتابة: الصفوف والعدد قراءتين، ووسط استيراد دفعة العدد بيطلع
+  // أكبر من الصفوف اللي في الإيد — «٥ من ٢٠٥» اللي مابيطابقش بعضه.
+  return service.serializedWrite(() async {
+    final List<Map<String, dynamic>> rows = await service.transactionsPage(
+      accountId: accountId,
+      month: month,
+      limit: 200,
+      offset: 0,
+    );
+    final int total =
+        await service.transactionsCount(accountId: accountId, month: month);
+    return StatementSlice(rows: rows, total: total);
+  });
 }
 
 const List<String> kStatementMonths = <String>[

@@ -79,15 +79,27 @@ class SurfacePublisher {
     required this.source,
     required this.files,
     DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
+    Future<T> Function<T>(Future<T> Function())? serialize,
+  })  : _clock = clock ?? DateTime.now,
+        _serialize = serialize;
 
   final SurfaceDataSource source;
   final SurfaceFiles files;
   final DateTime Function() _clock;
+  final Future<T> Function<T>(Future<T> Function())? _serialize;
 
   /// بيرجع اللي اتنشر، أو `null` لو القراءة فشلت والملف القديم سايب زي ما هو.
+  ///
+  /// القراءة (شهر كامل + الحسابات) بتحصل جوّه طابور الكتابة، عشان الودجت ما
+  /// يعرضش شهر ناقص نص استيراد. الملف نفسه بيتكتب بعد ما الطابور يسيب.
   Future<SurfaceSnapshot?> publish() async {
     final DateTime now = _clock();
+    final Future<T> Function<T>(Future<T> Function())? serialize = _serialize;
+    if (serialize == null) return _publish(now);
+    return serialize<SurfaceSnapshot?>(() => _publish(now));
+  }
+
+  Future<SurfaceSnapshot?> _publish(DateTime now) async {
     try {
       final List<Map<String, dynamic>> rows =
           await source.transactionsInMonth(now);
