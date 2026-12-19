@@ -9999,6 +9999,96 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  /// شيت الحساب: بيتفتح بالضغط على صف المحفظة أو الحساب في الرئيسية.
+  /// «كشف الحساب» بقي هنا بدل أيقونة تالتة في الصف: على 320dp الأيقونة كانت
+  /// بتزنق اسم المحفظة، والبند ٦٢ طالب الوصول من الضغط على الحساب.
+  Future<void> _showAccountSheet(Map<String, dynamic> account) async {
+    final String name = bankDisplayName(account['bank_name'].toString());
+    final String last4 = account['last4'].toString();
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 15)),
+                          const SizedBox(height: 2),
+                          Text('•••• $last4',
+                              style: TextStyle(
+                                  color: AppColors.secondaryText(context),
+                                  fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    MoneyText(
+                      formatMoney(account['balance'] as num),
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                key: const Key('account-sheet-statement'),
+                leading: Icon(Icons.receipt_long_outlined,
+                    color: AppColors.brand(context)),
+                title: const Text('كشف الحساب'),
+                subtitle: const Text('حركات الحساب شهر بشهر'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext _) => StatementPage(
+                        accountId: account['id'] as int,
+                        accountName: account['bank_name'].toString(),
+                        bankName: account['bank_name'].toString(),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                key: const Key('account-sheet-edit'),
+                leading: Icon(Icons.edit_outlined,
+                    color: AppColors.secondaryText(context)),
+                title: const Text('تعديل الحساب'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showEditAccountDialog(account);
+                },
+              ),
+              ListTile(
+                key: const Key('account-sheet-delete'),
+                leading: Icon(Icons.delete_outline, color: AppColors.debit(context)),
+                title: const Text('حذف الحساب'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _confirmDeleteAccount(account);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   /// تعديل حساب: لو الأرقام زي ما هي بنعدّل في مكانه، ولو اتغيرت بنقفل القديم
   /// ونفتح واحد جديد — بعد ما نقول للمستخدم بالحرف إيه اللي هيحصل.
   /// تعديل حساب موجود: الرصيد، الحد الائتماني للكارت، وكتابات الحساب.
@@ -10398,15 +10488,21 @@ class _DashboardScreenState extends State<DashboardScreen>
             final String name = acc['bank_name'].toString();
             final String display = bankDisplayName(name);
             final String last4 = acc['last4'].toString();
-            return Container(
+            return GestureDetector(
               key: Key('account-row-${acc['id']}'),
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
+              // الصف كله بيفتح شيت الحساب، و«كشف الحساب» جواه — مش أيقونة تالتة
+              // في الصف: على 320dp كانت بتزنق اسم المحفظة، والبند ٦٢ أصلاً
+              // طالب الوصول من الضغط على الحساب.
+              onTap: () => _showAccountSheet(acc),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
                 children: [
                   _bankLogoTile(name),
                   const SizedBox(width: 12),
@@ -10455,28 +10551,6 @@ class _DashboardScreenState extends State<DashboardScreen>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           IconButton(
-                            key: Key('account-statement-${acc['id']}'),
-                            tooltip: 'كشف الحساب',
-                            padding: EdgeInsets.zero,
-                            visualDensity: VisualDensity.compact,
-                            constraints: const BoxConstraints.tightFor(
-                                width: 30, height: 30),
-                            icon: Icon(Icons.receipt_long_outlined,
-                                size: 18,
-                                color: AppColors.secondaryText(context)),
-                            onPressed: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (BuildContext _) => StatementPage(
-                                    accountId: acc['id'] as int,
-                                    accountName: acc['bank_name'].toString(),
-                                    bankName: acc['bank_name'].toString(),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          IconButton(
                             key: Key('account-edit-${acc['id']}'),
                             tooltip: 'تعديل الحساب',
                             padding: EdgeInsets.zero,
@@ -10505,6 +10579,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ],
               ),
+            ),
             );
           }),
 
