@@ -5,8 +5,8 @@
 // أول ما الشهر يتغيّر، وما بيزيدش لما تكون خلصت.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_intake.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_quota.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/voice_intake.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/voice_quota.dart';
 
 import 'ingest_b_fakes.dart';
 
