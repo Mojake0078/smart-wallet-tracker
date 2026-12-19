@@ -4036,7 +4036,7 @@ class DatabaseService
       final restoredAccountIds = <int, int>{};
 
     if (decoded['accounts'] is List) {
-      for (var acc in decoded['accounts']) {
+      for (final Object? acc in decoded['accounts'] as List<Object?>) {
         if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
           final bankName = acc['bank_name'].toString();
           final accountType = (acc['account_type'] ?? 'bank_account').toString();
@@ -4082,7 +4082,7 @@ class DatabaseService
     }
 
     if (decoded['transactions'] is List) {
-      for (var tx in decoded['transactions']) {
+      for (final Object? tx in decoded['transactions'] as List<Object?>) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
           if (tx['account_id'] is num &&
               !restoredAccountIds.containsKey((tx['account_id'] as num).toInt())) {
@@ -6241,7 +6241,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final report = await DatabaseService.instance.runMandatory1000SmsBenchmark();
       await _refreshData();
       if (mounted) {
-        showDialog(
+        showDialog<void>(
           context: context,
           builder: (context) => Directionality(
             textDirection: TextDirection.rtl,
@@ -6493,7 +6493,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _showBackupRestoreModal() {
     final restoreController = TextEditingController();
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -6606,7 +6606,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kShowTestMenu، والده حزام
     // تاني لو حد نادى الدالة من مكان تاني.
     if (!kShowTestMenu) return;
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -6753,7 +6753,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final TextEditingController limitController = TextEditingController();
     final TextEditingController walletNumberController = TextEditingController();
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -10296,7 +10296,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
-                            '${_accountKindLabel(acc['account_type'])} •••• $last4',
+                            '${_accountKindLabel('${acc['account_type']}')} •••• $last4',
                             maxLines: 1,
                             style: TextStyle(
                                 color: AppColors.secondaryText(context),
@@ -10494,7 +10494,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        _getCardTypeLabel(card['account_type']),
+                        _getCardTypeLabel('${card['account_type']}'),
                         maxLines: 1,
                         style: const TextStyle(
                             color: Colors.white70, fontSize: 10),
