@@ -26,6 +26,22 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.17.0] - 2026-12-19
+
+<!-- lang:ar -->
+### بداية الفترة في كشف الحساب
+- كشف الحساب بقى فيه اختيار لبداية الفترة: أول الشهر الميلادي (الافتراضي)، أو يوم المرتب اللي كتبته في الإعدادات.
+- لما تختار يوم المرتب، الفترة بتبقى من يوم المرتب لليوم اللي قبله في الشهر اللي بعده (مثال: ٢٥ ديسمبر ← ٢٤ يناير)، والشاشة بتكتب الفترة صريحة تحت اسم الشهر.
+- لو يوم المرتب ١ أو مش محدد، الاختيار مابيظهرش أصلاً لأن مفيش فرق.
+- باقي التطبيق زي ما هو: «تصرف النهاردة» والتحليلات وأي حساب شهري بيفضلوا على الشهر الميلادي.
+
+<!-- lang:en -->
+### Period start in the statement
+- The statement screen now has a period-start choice: the calendar month (default), or the payday you set in settings.
+- With the payday chosen, the period runs from the payday to the day before it in the next month (for example 25 December to 24 January), and the screen writes the period out under the month name.
+- If the payday is 1 or not set, the choice does not appear at all because there is no difference.
+- The rest of the app is unchanged: "spent today", analytics and every monthly figure stay on the calendar month.
+
 ## [1.16.0] - 2026-12-19
 
 <!-- lang:ar -->
