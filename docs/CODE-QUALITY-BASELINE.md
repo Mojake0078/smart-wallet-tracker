@@ -33,7 +33,7 @@ cd /tmp/measure && flutter pub get && flutter analyze lib/
 (`for_in_of_invalid_type` × ٢، `argument_type_not_assignable` × ٢) و٤ تحذيرات
 `inference_failure_on_function_invocation`. الكوميت `6d1aebe` صلّحهم بثمانية أسطر
 في `lib/main.dart` (أنواع صريحة بس، من غير تغيير سلوك)، وهو على main من ساعتها.
-القياس فوق بيوري **صفر error وصفر warning** على الملف الأشد.
+القياس فوق بيورّي **صفر error وصفر warning** على الملف الأشد.
 
 ### توزيع الـ245 info على main
 
