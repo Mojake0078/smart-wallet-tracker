@@ -7912,11 +7912,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         // الكارت بيتحط تحت كارت الرصيد على طول، والـ٢٢ اللي بعده هي نفس
         // المسافة اللي كانت بين الرصيد وقسم البطاقات قبل ما الكارت يتولد.
         // لما مفيش خطط الكارت مش بيترسم، والمسافة بتفضل زي ما هي.
-        if (_plans.isNotEmpty)
-          InstalmentsHomeCard(
-            plans: _plans,
-            onTap: () => _openInstalments(),
-          ),
+        // الكارت دايماً موجود: من غيره أول خطة تقسيط ماليهاش طريق من
+        // الواجهة.
+        InstalmentsHomeCard(
+          plans: _plans,
+          onTap: () => _openInstalments(),
+        ),
         const SizedBox(height: 22),
         _sectionTitle('بطاقاتك وحساباتك'),
         const SizedBox(height: 12),
@@ -8988,6 +8989,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onEditPayday: _editPayday,
       onToggleTheme: widget.onToggleTheme,
       onBackupRestore: _showBackupRestoreModal,
+      onInstalments: () => _openInstalments(),
       onImportOldSms: _importOldSmsInbox,
       onSyncAccounts: _showAccountSync,
       unlinkedCount:
