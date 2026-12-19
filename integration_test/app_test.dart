@@ -664,15 +664,16 @@ void main() {
         initialBalance: 5000,
       );
       accountId = (await db.getAccounts()).single['id'] as int;
-      // يوم المرتب ٢٥، والحركتين على جنبين الحد: واحدة جوّه الشهر الميلادي
-      // بس (١٠ ديسمبر)، وواحدة جوّه فترة المرتب بس (٢٦ ديسمبر).
+      // يوم المرتب ٢٥. الحركتين على جنبين الحد فعلاً:
+      // - ١٠ ديسمبر: جوّه الشهر الميلادي (١–٣١ ديسمبر) وبرّه فترة المرتب.
+      // - ٥ يناير: برّه الشهر الميلادي وجوّه فترة المرتب (٢٥ ديسمبر ← ٢٥ يناير).
       await db.writeMeta(kPaydayMetaKey, '25');
       await db.processIncomingSms(
           'NBE', 'تم خصم مبلغ 111.00 جم من بطاقتك ***1234 لدى CARREFOUR',
           receivedAt: DateTime(2026, 12, 10, 12));
       await db.processIncomingSms(
           'NBE', 'تم خصم مبلغ 222.00 جم من بطاقتك ***1234 لدى CARREFOUR',
-          receivedAt: DateTime(2026, 12, 26, 12));
+          receivedAt: DateTime(2027, 1, 5, 12));
     });
 
     await startApp(tester);
@@ -700,7 +701,7 @@ void main() {
       what: 'the 10 December transaction never appeared in the calendar month',
     );
     expect(visibleTexts(tester).any((String t) => t.contains('222.00')), isFalse,
-        reason: '26 December is outside the calendar month');
+        reason: '5 January is outside the December calendar month');
     expect(find.byKey(const Key('statement-range-label')), findsNothing);
     await shot(binding, '08-statement-month', tester: tester);
 
@@ -710,10 +711,10 @@ void main() {
     await expectTextsEventually(
       tester,
       (List<String> texts) => texts.any((String t) => t.contains('222.00')),
-      what: 'the 26 December transaction never appeared in the payday period',
+      what: 'the 5 January transaction never appeared in the payday period',
     );
     expect(visibleTexts(tester).any((String t) => t.contains('111.00')), isFalse,
-        reason: '10 December is before the payday start');
+        reason: '10 December is before the 25 December payday start');
     expect(find.text('25 ديسمبر ← 24 يناير'), findsOneWidget);
     print('STATEMENT_PERIOD >>> ${visibleTexts(tester).take(12).join(" || ")}');
     await shot(binding, '09-statement-payday', tester: tester);
