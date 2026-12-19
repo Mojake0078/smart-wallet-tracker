@@ -15,7 +15,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'ora_recon.dart';
+import 'recon.dart';
 
 /// نتيجة محاولة تشغيل التذكير.
 enum OraReconReminderResult { granted, denied, permanentlyDenied, failed }

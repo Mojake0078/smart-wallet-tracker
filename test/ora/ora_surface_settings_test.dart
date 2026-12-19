@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/surface/surface_bridge.dart';
-import 'package:smart_bank_tracker_egypt/ora/surface/surface_settings_row.dart';
-import 'package:smart_bank_tracker_egypt/ora/surface/surface_store.dart';
+import 'package:smart_bank_tracker_egypt/tracks/surface/surface_bridge.dart';
+import 'package:smart_bank_tracker_egypt/tracks/surface/surface_settings_row.dart';
+import 'package:smart_bank_tracker_egypt/tracks/surface/surface_store.dart';
 
 class _FakeBridge implements SurfaceBridge {
   _FakeBridge({this.pinOpens = true});

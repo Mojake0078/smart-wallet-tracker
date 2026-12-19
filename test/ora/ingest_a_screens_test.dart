@@ -10,12 +10,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/add_entry_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/hub_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/import_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/ledger_writer.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/offline_queue.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/queue_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/add_entry_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/hub_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/import_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/ledger_writer.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/offline_queue.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/queue_screen.dart';
 
 import '../shot_helper.dart';
 
