@@ -103,7 +103,14 @@ void main() {
       expect(await confirmOnDisk(tester, files), isFalse);
       expect(find.text('الحفظ من الودجت بيمشي من غير سؤال'), findsOneWidget);
       // الإعداد اتغيّر، فالودجت بياخد العلم الجديد حالاً.
-      expect(bridge.refreshes, greaterThan(0));
+      //
+      // الكتابة على القرص والنداء على الودجت حقيقيين (برّه زون الـfake
+      // async)، و`settleDiskWork` وقت ثابت (~٦٠ مللي). تحت حمل الـCI
+      // الكتابة بتاخد أكتر من كده: في الرن 50507890740 وصل هنا و
+      // `refreshes` لسه صفر، ونفس الكوميت عدّى في الرن 50504794330.
+      // فبنستنى الشرط بحد أقصى بدل ما نفترض إن الوقت الثابت كفاية.
+      await waitForDisk(tester, () => bridge.refreshes > 0,
+          what: 'the widget refresh after saving the setting');
     });
 
     testWidgets('سطر الإضافة بيطلب تثبيت الودجت، ولو مش متاح بيقول السبب',
@@ -112,6 +119,8 @@ void main() {
 
       await tester.tap(find.byKey(const Key('ora-surface-pin')));
       await settleDiskWork(tester);
+      await waitForDisk(tester, () => bridge.pins > 0,
+          what: 'the pin request after saving the setting');
 
       expect(bridge.pins, 1);
       final Text notice =
@@ -135,6 +144,23 @@ Future<bool> confirmOnDisk(WidgetTester tester, SurfaceFiles files) async {
 /// `pumpAndSettle` لوحده مابيستناش شغل القرص: لو مفيش إطار متجدول بيرجع
 /// على طول، والصفحة بتفضل في حالة التحميل. وبنبضّ عدد إطارات ثابت بدل
 /// `pumpAndSettle` عشان ما نستناش حركة مابتنتهيش.
+/// بيستنى شرط بيعتمد على شغل قرص حقيقي، بحد أقصى، بدل وقت ثابت.
+///
+/// نفس فكرة `settleDiskWork` بس بتخرج أول ما الشرط يتحقق، فاختبار مش بيفشل
+/// لأن الجهاز كان مشغول.
+Future<void> waitForDisk(WidgetTester tester, bool Function() condition,
+    {required String what,
+    Duration timeout = const Duration(seconds: 5)}) async {
+  final Stopwatch watch = Stopwatch()..start();
+  while (watch.elapsed < timeout) {
+    if (condition()) return;
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)));
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  fail('timed out after ${timeout.inSeconds}s waiting for $what');
+}
+
 Future<void> settleDiskWork(WidgetTester tester) async {
   for (int i = 0; i < 6; i++) {
     await tester.runAsync(
