@@ -8,7 +8,7 @@ a time, after running analyze and the full suite.
 ## Files
 
 A track owns the files it creates. Put your work under `lib/ora/<track-id>/`
-and your tests under `test/ora/<track-id>_test.dart`, and name them so nobody
+and your tests under `test/tracks/<track-id>_test.dart`, and name them so nobody
 else has a reason to open them.
 
 Shared files are not yours to edit. The only way into them is a seam:
