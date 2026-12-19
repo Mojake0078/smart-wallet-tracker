@@ -175,20 +175,17 @@ class QueueSyncReport {
     this.saved = 0,
     this.duplicates = 0,
     this.failed = 0,
-    this.purged = 0,
   });
 
   final int saved;
   final int duplicates;
   final int failed;
 
-  /// عدد الإدخالات اللي اتشالت لأنها عدّت ٧ أيام من غير مزامنة.
-  final int purged;
-
   int get handled => saved + duplicates;
 }
 
-/// بيمسح اللي عدّى ٧ أيام، وبعدين بيسجل كل اللي فاضل في الطابور.
+/// بيسجل كل اللي فاضل في الطابور. مفيش مسح بالمدة: الإدخال اللي عدّى ٧ أيام
+/// بيتسجل زي أي إدخال، لأن المستخدم كتبه بنفسه ومش من حقه يضيع.
 ///
 /// اللي بيتسجل بيتشال من الطابور، واللي فشل بيفضل مكانه لحد المحاولة الجاية —
 /// الإدخال ما بيضيعش من الطابور بسبب خطأ في التسجيل.
@@ -196,7 +193,6 @@ Future<QueueSyncReport> syncQueuedEntries({
   required OfflineEntryQueue queue,
   required OraLedger ledger,
 }) async {
-  final QueuePurge purge = await queue.purgeExpired();
   int saved = 0;
   int duplicates = 0;
   int failed = 0;
@@ -225,6 +221,5 @@ Future<QueueSyncReport> syncQueuedEntries({
     saved: saved,
     duplicates: duplicates,
     failed: failed,
-    purged: purge.removed.length,
   );
 }

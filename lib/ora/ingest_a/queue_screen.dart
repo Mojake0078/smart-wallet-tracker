@@ -81,8 +81,8 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final String rule = 'الإدخالات اللي بتتحفظ والشبكة مش موجودة بتفضل هنا لحد ما '
-        'تتزامن، وبتتشال بعد ${kQueuedEntryLifetime.inDays} أيام من غير مزامنة.';
+    const String rule = 'الإدخالات اللي بتتحفظ والشبكة مش موجودة بتفضل هنا لحد ما '
+        'تتزامن. مفيش إدخال بيتشال بالمدة: اللي كتبته بيتسجل، مهما اتأخر.';
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -140,8 +140,6 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
       if (report.saved > 0) 'اتسجل ${report.saved}',
       if (report.duplicates > 0) '${report.duplicates} كانوا متسجلين قبل كده',
       if (report.failed > 0) '${report.failed} ما اتسجلوش وفضلوا في الطابور',
-      if (report.purged > 0)
-        '${report.purged} اتشالوا لأنهم عدّوا ${kQueuedEntryLifetime.inDays} أيام من غير مزامنة',
     ];
     if (parts.isEmpty) return 'مفيش حاجة اتزامنت.';
     return '${parts.join('، ')}.';
