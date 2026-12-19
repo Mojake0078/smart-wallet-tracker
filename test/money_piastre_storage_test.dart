@@ -102,8 +102,9 @@ void main() {
     );
     expect(piastresFromPounds(0.1 + 0.2), 30);
     expect(formatPiastres(2550), '25.50 ج.م');
-    expect(formatPiastres(-123457, withCurrency: false), '-1,234.57');
-    expect(formatPiastres(1, showPlus: true), '+0.01 ج.م');
+    expect(formatPiastres(-123457, withCurrency: false),
+        '\u2066\u22121,234.57\u2069');
+    expect(formatPiastres(1, showPlus: true), '\u2066+0.01\u2069 ج.م');
     expect(formatMoney(25.50), formatPiastres(2550));
     expect(formatMoney(1234.565), '1,234.57 ج.م');
   });
