@@ -4,11 +4,11 @@
   أندرويد)، وفوقهم التطبيق بيطلب تحديث فوري بعد كل نشر أرقام.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:description="@string/ora_summary_description"
-    android:initialLayout="@layout/ora_surface_summary"
+    android:description="@string/surface_summary_description"
+    android:initialLayout="@layout/surface_summary"
     android:minWidth="180dp"
     android:minHeight="110dp"
-    android:previewLayout="@layout/ora_surface_summary"
+    android:previewLayout="@layout/surface_summary"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="2"
     android:targetCellWidth="4"

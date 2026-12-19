@@ -29,7 +29,7 @@ import java.util.UUID
 class OraQuickSaveActivity : FragmentActivity() {
 
     companion object {
-        const val EXTRA_TYPE = "ora_quick_save_type"
+        const val EXTRA_TYPE = "surface_quick_save_type"
         const val TYPE_EXPENSE = "debit"
         const val TYPE_INCOME = "credit"
     }
@@ -46,31 +46,31 @@ class OraQuickSaveActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         type = intent.getStringExtra(EXTRA_TYPE) ?: TYPE_EXPENSE
-        setContentView(R.layout.ora_surface_quick_save)
+        setContentView(R.layout.surface_quick_save)
 
-        amountInput = findViewById(R.id.ora_save_amount)
-        noteInput = findViewById(R.id.ora_save_note)
-        accountSpinner = findViewById(R.id.ora_save_account)
-        errorText = findViewById(R.id.ora_save_error)
+        amountInput = findViewById(R.id.surface_save_amount)
+        noteInput = findViewById(R.id.surface_save_note)
+        accountSpinner = findViewById(R.id.surface_save_account)
+        errorText = findViewById(R.id.surface_save_error)
 
         val isIncome = type == TYPE_INCOME
-        findViewById<TextView>(R.id.ora_save_title).setText(
-            if (isIncome) R.string.ora_quick_income else R.string.ora_quick_expense,
+        findViewById<TextView>(R.id.surface_save_title).setText(
+            if (isIncome) R.string.surface_quick_income else R.string.surface_quick_expense,
         )
-        amountInput.hint = getString(R.string.ora_save_amount_hint)
-        noteInput.hint = getString(R.string.ora_save_note_hint)
+        amountInput.hint = getString(R.string.surface_save_amount_hint)
+        noteInput.hint = getString(R.string.surface_save_note_hint)
         amountInput.requestFocus()
 
         accounts = OraSurfaceFiles.readSnapshot(this)?.accounts ?: emptyList()
         bindAccounts()
 
-        findViewById<View>(R.id.ora_save_confirm).setOnClickListener { onSave() }
-        findViewById<View>(R.id.ora_save_cancel).setOnClickListener { finish() }
+        findViewById<View>(R.id.surface_save_confirm).setOnClickListener { onSave() }
+        findViewById<View>(R.id.surface_save_cancel).setOnClickListener { finish() }
     }
 
     private fun bindAccounts() {
         val labels = ArrayList<String>()
-        labels.add(getString(R.string.ora_save_no_account))
+        labels.add(getString(R.string.surface_save_no_account))
         for (account in accounts) labels.add(account.label)
         val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, labels)
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
@@ -93,7 +93,7 @@ class OraQuickSaveActivity : FragmentActivity() {
         errorText.visibility = View.GONE
         val amount = parseAmount(amountInput.text.toString())
         if (amount == null || amount <= 0.0) {
-            showError(getString(R.string.ora_save_bad_amount))
+            showError(getString(R.string.surface_save_bad_amount))
             return
         }
         val confirmWanted = OraSurfaceFiles.confirmBeforeSave(this)
@@ -104,7 +104,7 @@ class OraQuickSaveActivity : FragmentActivity() {
         if (!canConfirm()) {
             // مفيش بصمة ولا رقم سر على الجهاز: السؤال مستحيل، والإدخال
             // بيتحفظ مع سبب مكتوب بدل ما يقف.
-            save(amount, confirmed = false, unconfirmedReason = getString(R.string.ora_save_no_lock))
+            save(amount, confirmed = false, unconfirmedReason = getString(R.string.surface_save_no_lock))
             return
         }
         confirmThenSave(amount)
@@ -133,7 +133,7 @@ class OraQuickSaveActivity : FragmentActivity() {
             }
 
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                showError(getString(R.string.ora_save_not_confirmed))
+                showError(getString(R.string.surface_save_not_confirmed))
             }
 
             override fun onAuthenticationFailed() {
@@ -142,8 +142,8 @@ class OraQuickSaveActivity : FragmentActivity() {
         }
         val prompt = BiometricPrompt(this, executor, callback)
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(getString(R.string.ora_save_confirm_title))
-            .setSubtitle(getString(R.string.ora_save_confirm_subtitle))
+            .setTitle(getString(R.string.surface_save_confirm_title))
+            .setSubtitle(getString(R.string.surface_save_confirm_subtitle))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             info.setAllowedAuthenticators(authenticators())
         } else {
@@ -153,7 +153,7 @@ class OraQuickSaveActivity : FragmentActivity() {
         try {
             prompt.authenticate(info.build())
         } catch (_: Exception) {
-            showError(getString(R.string.ora_save_not_confirmed))
+            showError(getString(R.string.surface_save_not_confirmed))
         }
     }
 
@@ -168,13 +168,13 @@ class OraQuickSaveActivity : FragmentActivity() {
             // يتحسبوا بتوقيت المستخدم مش بتوقيت جرينتش.
             .put("created_at", LocalDateTime.now().toString())
         if (!OraSurfaceFiles.appendPending(this, entry)) {
-            showError(getString(R.string.ora_save_failed))
+            showError(getString(R.string.surface_save_failed))
             return
         }
         OraSurfaceWidgets.refresh(this)
         val message = when {
             !confirmed && unconfirmedReason != null -> unconfirmedReason
-            else -> getString(R.string.ora_save_ok)
+            else -> getString(R.string.surface_save_ok)
         }
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         setResult(RESULT_OK)

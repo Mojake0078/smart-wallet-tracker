@@ -30,34 +30,34 @@ class OraQuickAddWidgetProvider : AppWidgetProvider() {
     }
 
     private fun buildViews(context: Context): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.ora_surface_quick)
+        val views = RemoteViews(context.packageName, R.layout.surface_quick)
         val snapshot = OraSurfaceFiles.readSnapshot(context)
 
-        views.setTextViewText(R.id.ora_quick_expense, context.getString(R.string.ora_quick_expense))
-        views.setTextViewText(R.id.ora_quick_income, context.getString(R.string.ora_quick_income))
+        views.setTextViewText(R.id.surface_quick_expense, context.getString(R.string.surface_quick_expense))
+        views.setTextViewText(R.id.surface_quick_income, context.getString(R.string.surface_quick_income))
 
         views.setOnClickPendingIntent(
-            R.id.ora_quick_expense,
+            R.id.surface_quick_expense,
             quickSave(context, OraQuickSaveActivity.TYPE_EXPENSE, 2001),
         )
         views.setOnClickPendingIntent(
-            R.id.ora_quick_income,
+            R.id.surface_quick_income,
             quickSave(context, OraQuickSaveActivity.TYPE_INCOME, 2002),
         )
 
         val pending = OraSurfaceFiles.pendingCount(context)
         val line = when {
-            pending > 0 -> context.getString(R.string.ora_quick_pending, pending)
-            snapshot == null -> context.getString(R.string.ora_quick_never)
-            !snapshot.hasNumbers -> context.getString(R.string.ora_quick_no_data)
+            pending > 0 -> context.getString(R.string.surface_quick_pending, pending)
+            snapshot == null -> context.getString(R.string.surface_quick_never)
+            !snapshot.hasNumbers -> context.getString(R.string.surface_quick_no_data)
             else -> context.getString(
-                R.string.ora_quick_month,
+                R.string.surface_quick_month,
                 snapshot.month,
                 snapshot.expense,
             )
         }
-        views.setTextViewText(R.id.ora_quick_line, line)
-        views.setViewVisibility(R.id.ora_quick_line, View.VISIBLE)
+        views.setTextViewText(R.id.surface_quick_line, line)
+        views.setViewVisibility(R.id.surface_quick_line, View.VISIBLE)
         return views
     }
 
