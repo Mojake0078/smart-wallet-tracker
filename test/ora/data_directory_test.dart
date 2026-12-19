@@ -7,7 +7,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart' show kEgyptDirectory, kEgyptBanks, kEgyptWallets;
 import 'package:smart_bank_tracker_egypt/bank_logo.dart' show kBankLogos;
-import 'package:smart_bank_tracker_egypt/ora/data/ora_banks_abroad.dart';
+import 'package:smart_bank_tracker_egypt/tracks/data/banks_abroad.dart';
 
 final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
 

@@ -15,10 +15,10 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../app_theme.dart';
-import 'ora_labels.dart';
-import 'ora_period.dart';
-import 'ora_pdf_writer.dart';
-import 'ora_report_model.dart';
+import 'labels.dart';
+import 'period.dart';
+import 'pdf_writer.dart';
+import 'report_model.dart';
 
 const double _kPageWidth = 595.276;
 const double _kPageHeight = 841.89;

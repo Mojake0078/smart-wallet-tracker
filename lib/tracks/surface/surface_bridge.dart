@@ -18,7 +18,7 @@ abstract class SurfaceBridge {
 class MethodChannelSurfaceBridge implements SurfaceBridge {
   const MethodChannelSurfaceBridge();
 
-  static const MethodChannel channel = MethodChannel('smart_wallet/ora_surface');
+  static const MethodChannel channel = MethodChannel('smart_wallet/surface');
 
   @override
   Future<void> refreshWidgets() async {

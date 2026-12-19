@@ -11,11 +11,11 @@ import '../../app_colors.dart';
 import '../../app_icons.dart';
 import '../../digits.dart' show normalizeDigits;
 import '../../main.dart' show DatabaseService;
-import '../data/ora_data_source.dart';
-import '../data/ora_labels.dart';
-import '../data/ora_period.dart' show oraDateAr;
-import '../data/ora_recon.dart';
-import '../data/ora_recon_notifier.dart';
+import '../data/data_source.dart';
+import '../data/labels.dart';
+import '../data/period.dart' show oraDateAr;
+import '../data/recon.dart';
+import '../data/recon_notifier.dart';
 
 /// مخزن المفاتيح من قاعدة التطبيق، من غير أي تعديل على الجدول.
 class DatabaseOraMetaStore implements OraMetaStore {

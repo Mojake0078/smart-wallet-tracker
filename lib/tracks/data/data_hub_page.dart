@@ -1,6 +1,6 @@
 /// صف مسار البيانات في الإعدادات، والصفحة اللي بتفتح منه.
 ///
-/// المسار بيسجّل سطر واحد بس في `lib/ora/track_registry.dart`، والسطر ده
+/// المسار بيسجّل سطر واحد بس في `lib/tracks/track_registry.dart`، والسطر ده
 /// بيتضاف من مسار الدمج وقت القبول (زي ما `CONTRIBUTING-ORA-TRACKS.md` بيقول).
 /// الثابت `oraDataTrack` تحت جاهز، فالسطر في القايمة بيبقى:
 ///
@@ -14,10 +14,10 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../app_icons.dart';
 import '../track_registry.dart' show OraTrack;
-import 'ora_bank_directory_page.dart';
-import 'ora_export_page.dart';
-import 'ora_recon_page.dart';
-import 'ora_reports_page.dart';
+import 'bank_directory_page.dart';
+import 'export_page.dart';
+import 'recon_page.dart';
+import 'reports_page.dart';
 
 /// الصف اللي بيظهر في الإعدادات تحت سجل التغييرات.
 Widget oraDataSettingsRow(BuildContext context) {

@@ -15,8 +15,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../../piastres.dart';
-import 'ora_labels.dart';
-import 'ora_period.dart' show oraDateAr;
+import 'labels.dart';
+import 'period.dart' show oraDateAr;
 
 /// حكم الجرد على الحساب في اللحظة اللي اتاخد فيها.
 enum OraReconVerdict {

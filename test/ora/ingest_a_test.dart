@@ -8,11 +8,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' show DatabaseService;
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/amount_calculator.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/ledger_writer.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/offline_queue.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/pasted_message.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/statement_csv.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/amount_calculator.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/ledger_writer.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/offline_queue.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/pasted_message.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/statement_csv.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../db_isolation.dart';

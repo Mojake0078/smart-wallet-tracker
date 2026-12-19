@@ -3,7 +3,7 @@
 // القاعدة في CONTRIBUTING-ORA-TRACKS.md: المسار مابيعدّلش `track_registry.dart`
 // بنفسه. اللي هنا هو السطر الوحيد اللي مسار الدمج بيضيفه في `oraTracks`:
 //
-//   import 'ora/obligations/track.dart' show oraObligationsTrack;
+//   import 'tracks/obligations/track.dart' show oraObligationsTrack;
 //   const List<OraTrack> oraTracks = <OraTrack>[oraObligationsTrack];
 //
 // الصف بيظهر في الإعدادات تحت سجل التغييرات من خلال `oraSettingsRows`.

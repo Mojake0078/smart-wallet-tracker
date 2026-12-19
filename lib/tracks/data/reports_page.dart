@@ -14,14 +14,14 @@ import '../../app_colors.dart';
 import '../../app_icons.dart';
 import '../../app_info.dart' show appVersion;
 import '../../money_format.dart';
-import '../data/ora_data_source.dart';
-import '../data/ora_export.dart';
-import '../data/ora_file_save.dart';
-import '../data/ora_labels.dart';
-import '../data/ora_pdf.dart';
-import '../data/ora_period.dart';
-import '../data/ora_report_files.dart';
-import '../data/ora_report_model.dart';
+import '../data/data_source.dart';
+import '../data/export.dart';
+import '../data/file_save.dart';
+import '../data/labels.dart';
+import '../data/pdf.dart';
+import '../data/period.dart';
+import '../data/report_files.dart';
+import '../data/report_model.dart';
 
 class OraReportsPage extends StatefulWidget {
   const OraReportsPage({
