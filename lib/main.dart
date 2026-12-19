@@ -3207,6 +3207,8 @@ class DatabaseService
     required DateTime? month,
     required int? accountId,
     required bool unlinkedOnly,
+    DateTime? from,
+    DateTime? to,
   }) {
     final List<String> clauses = <String>[];
     final List<Object?> args = <Object?>[];
@@ -3220,7 +3222,14 @@ class DatabaseService
       clauses.add('type = ?');
       args.add(type);
     }
-    if (month != null) {
+    if (from != null && to != null) {
+      // فترة حرة (كشف الحساب لما البداية تكون يوم المرتب): من [from] لـ[to]
+      // من غير ما تحتويه. باقي الشاشات بتفضل على الشهر الميلادي.
+      clauses.add('COALESCE(received_at, created_at) >= ?');
+      args.add(from.toIso8601String());
+      clauses.add('COALESCE(received_at, created_at) < ?');
+      args.add(to.toIso8601String());
+    } else if (month != null) {
       clauses.add("strftime('%Y-%m', COALESCE(received_at, created_at)) = ?");
       args.add('${month.year}-${month.month.toString().padLeft(2, '0')}');
     }
@@ -3244,6 +3253,8 @@ class DatabaseService
     int? accountId,
     bool unlinkedOnly = false,
     String sort = 'newest',
+    DateTime? from,
+    DateTime? to,
     required int limit,
     required int offset,
   }) async {
@@ -3252,7 +3263,9 @@ class DatabaseService
         type: type,
         month: month,
         accountId: accountId,
-        unlinkedOnly: unlinkedOnly);
+        unlinkedOnly: unlinkedOnly,
+        from: from,
+        to: to);
     return db.rawQueryPounds(
       'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
       'LIMIT ? OFFSET ?',
@@ -3267,13 +3280,17 @@ class DatabaseService
     DateTime? month,
     int? accountId,
     bool unlinkedOnly = false,
+    DateTime? from,
+    DateTime? to,
   }) async {
     final db = await database;
     final (String where, List<Object?> args) = _txWhere(
         type: type,
         month: month,
         accountId: accountId,
-        unlinkedOnly: unlinkedOnly);
+        unlinkedOnly: unlinkedOnly,
+        from: from,
+        to: to);
     final List<Map<String, Object?>> rows =
         await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
     return (rows.first['c'] as int?) ?? 0;
@@ -10063,6 +10080,9 @@ class _DashboardScreenState extends State<DashboardScreen>
                         accountId: account['id'] as int,
                         accountName: account['bank_name'].toString(),
                         bankName: account['bank_name'].toString(),
+                        // يوم المرتب من الإعدادات: الكشف بس هو اللي بيستخدمه،
+                        // وباقي الشاشات بتفضل على الشهر الميلادي.
+                        paydayDay: _paydayDay,
                       ),
                     ),
                   );
