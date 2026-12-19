@@ -58,15 +58,20 @@ void main() {
     ));
     final sync = find.byKey(const Key('settings-sync-accounts'));
     await tester.ensureVisible(sync);
+    // الصفحة بقت أطول (صفوف جديدة)، فالسكرول محتاج فريم يقف قبل الدوس وإلا
+    // الدوس بيقع على مكان الصف القديم والحوار مابيفتحش.
+    await tester.pumpAndSettle();
     await tester.tap(sync);
     await tester.pumpAndSettle();
+    expect(find.byType(AccountSyncDialog), findsOneWidget,
+        reason: 'الحوار مافتحش، فالباقي كله هيقع على finder غلط');
     expect(confirmed, isEmpty);
     expect(find.text('اربط بس'), findsOneWidget);
     expect(
         find.widgetWithText(FilledButton, 'اربط وعدّل الرصيد'), findsOneWidget);
     expect(find.text('900.00'), findsOneWidget);
-    expect(find.text('-150.00'), findsOneWidget);
-    expect(find.text('-250.00'), findsOneWidget);
+    expect(find.textContaining('\u2212150.00'), findsOneWidget);
+    expect(find.textContaining('\u2212250.00'), findsOneWidget);
     expect(find.textContaining('750.00'), findsOneWidget);
     expect(find.textContaining('ممكن تتحسب مرتين'), findsOneWidget);
     if (Platform.environment['ACCOUNT_SYNC_CAPTURE'] == '1') {
