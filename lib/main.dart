@@ -4072,7 +4072,13 @@ class DatabaseService
     return <String, Object?>{'tables': tables, 'schema': schema};
   }
 
-  Future<String> exportBackupJson() async {
+  /// صورة كاملة للبيانات في لحظة واحدة: بتدخل نفس طابور الكتابة، فبتستنى
+  /// أي استيراد أو تعديل اتطلب قبلها يخلص. من غير كده باك أب أوتوماتيك
+  /// بيبدأ وقت استيراد رسائل بيقرا نص الحالة (اتشاف على المحاكي: ٢ صفوف
+  /// من ١٢٠)، والمستخدم يفتكر إن نسخته كاملة.
+  Future<String> exportBackupJson() => serializedWrite(_exportBackupJson);
+
+  Future<String> _exportBackupJson() async {
     final Database db = await database;
     final accs = await getAccounts();
     final txs = await getTransactions();
