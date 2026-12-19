@@ -10,7 +10,7 @@ library;
 import '../../account_types.dart' show kAccountTypes;
 import '../../bank_directory.dart' show bankDisplayName;
 import '../../money_format.dart' show formatMoney;
-import 'ora_period.dart' show oraDateAr;
+import 'period.dart' show oraDateAr;
 
 /// المبلغ: نفس تنسيق التطبيق، والعملة جنب الرقم.
 String oraMoney(double value, {bool withCurrency = true, bool signed = false}) =>

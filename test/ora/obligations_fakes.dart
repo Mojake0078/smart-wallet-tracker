@@ -3,13 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/instalments.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/card_due.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/gameya.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/loans.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/paid_marks.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/reminders.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/split_bill.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/store.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/card_due.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/gameya.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/loans.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/paid_marks.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/reminders.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/split_bill.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/store.dart';
 
 /// مخزن في الذاكرة: نفس العقد، من غير قاعدة.
 class FakeRepo implements ObligationsRepository {

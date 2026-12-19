@@ -21,12 +21,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/budgets.dart';
 import 'package:smart_bank_tracker_egypt/review_queue.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_anomaly_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_day_close.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_day_close_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_pending_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_period_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_snapshot.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_anomaly_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_day_close.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_day_close_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_pending_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_period_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_snapshot.dart';
 
 import 'shot_helper.dart';
 

@@ -12,8 +12,8 @@ import '../../app_colors.dart';
 import '../../app_icons.dart';
 import '../../bank_directory.dart' show kEgyptDirectory, BankEntry;
 import '../../bank_logo.dart' show kBankLogos, BankLogo;
-import '../data/ora_banks_abroad.dart';
-import '../data/ora_labels.dart' show oraCount, oraCountLabel;
+import '../data/banks_abroad.dart';
+import '../data/labels.dart' show oraCount, oraCountLabel;
 
 class OraBankDirectoryPage extends StatefulWidget {
   const OraBankDirectoryPage({super.key});

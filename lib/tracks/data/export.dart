@@ -8,9 +8,9 @@ library;
 import 'dart:convert';
 
 import '../../categories.dart' show categoryFor;
-import 'ora_labels.dart';
-import 'ora_period.dart';
-import 'ora_xlsx.dart';
+import 'labels.dart';
+import 'period.dart';
+import 'xlsx.dart';
 
 /// أعمدة ملف الحركات، بنفس الترتيب في CSV وExcel.
 const List<String> kOraTransactionHeaders = <String>[

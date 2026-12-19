@@ -12,7 +12,7 @@ import 'app_lock.dart';
 import 'money_truth.dart';
 import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
-import 'ora/track_registry.dart';
+import 'tracks/track_registry.dart';
 import 'user_name.dart';
 import 'arabic_plural.dart';
 

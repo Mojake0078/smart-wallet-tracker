@@ -8,17 +8,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/analytics_range.dart';
 import 'package:smart_bank_tracker_egypt/budgets.dart';
 import 'package:smart_bank_tracker_egypt/review_queue.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_anomaly.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_anomaly_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_day_close.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_day_close_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_pending.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_pending_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_period_report.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_period_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_snapshot.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_source.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_track.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_anomaly.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_anomaly_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_day_close.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_day_close_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_pending.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_pending_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_period_report.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_period_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_snapshot.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_source.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_track.dart';
 
 int _nextId = 1;
 
