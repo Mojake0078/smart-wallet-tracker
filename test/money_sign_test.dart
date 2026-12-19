@@ -19,7 +19,7 @@ void main() {
 
     test('سالب: U+2212 مش hyphen، وقدام الرقم جوه العزل', () {
       final String text = formatMoney(-4851);
-      expect(text, '$lri$minus4,851.00$pdi ج.م');
+      expect(text, '$lri${minus}4,851.00$pdi ج.م');
       expect(text.contains('-'), isFalse,
           reason: 'hyphen (U+002D) ممنوع في المبالغ');
     });
@@ -30,11 +30,11 @@ void main() {
     });
 
     test('مبلغ كبير: الفواصل في مكانها والعزل حواليه', () {
-      expect(formatMoney(-2000000), '$lri$minus2,000,000.00$pdi ج.م');
+      expect(formatMoney(-2000000), '$lri${minus}2,000,000.00$pdi ج.م');
     });
 
     test('بدون عملة: العزل بس، من غير «ج.م»', () {
-      expect(formatMoney(-62, withCurrency: false), '$lri$minus62.00$pdi');
+      expect(formatMoney(-62, withCurrency: false), '$lri${minus}62.00$pdi');
     });
 
     test('من غير إشارة مطلوبة: مفيش عزل ولا إشارة', () {
@@ -44,7 +44,7 @@ void main() {
 
   group('formatPiastres — نفس القواعد على العدد الصحيح', () {
     test('سالب', () {
-      expect(formatPiastres(-485100), '$lri$minus4,851.00$pdi ج.م');
+      expect(formatPiastres(-485100), '$lri${minus}4,851.00$pdi ج.م');
     });
 
     test('صفر', () {
