@@ -7,6 +7,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'data/ora_data_hub_page.dart' show oraDataTrack;
+import 'ingest_b/track.dart' show ingestBTrack;
 import 'ingest_a/ingest_a_track.dart' show oraIngestATrack;
 import 'insight/insight_track.dart' show insightTrack;
 import 'obligations/track.dart' show oraObligationsTrack;
@@ -37,6 +38,7 @@ class OraTrack {
 ///   const OraTrack(id: 'budgets', arabicTitle: 'الميزانيات', ...),
 final List<OraTrack> oraTracks = <OraTrack>[
   oraIngestATrack,
+  ingestBTrack,
   insightTrack,
   oraDataTrack,
   oraObligationsTrack,
