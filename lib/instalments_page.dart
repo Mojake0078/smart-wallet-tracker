@@ -1684,9 +1684,45 @@ class InstalmentsHomeCard extends StatelessWidget {
       for (final InstalmentPlan p in plans)
         if (p.isActive && p.remainingCount > 0) p,
     ];
-    // من غير خطط مفيش كارت: الحالة دي مفتوحة في المواصفة (٨.١٩)، ومش
-    // بنخترع دعوة لخطة أولى من عندنا.
-    if (running.isEmpty) return const SizedBox.shrink();
+    // من غير خطط: كارت صغير بيدعو لأول خطة. القرار إن المدخل يبقى موجود
+    // دايماً (قرار صاحب المشروع، 2026-12-19) بدل ما الصفحة تبقى مستحيلة الوصول.
+    if (running.isEmpty) {
+      return GestureDetector(
+        key: const Key('inst-home-empty'),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            color: InstTokens.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: InstTokens.border),
+          ),
+          child: Row(
+            children: const <Widget>[
+              Icon(Icons.event_repeat, size: 17, color: InstTokens.green),
+              SizedBox(width: 7),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('الاشتراكات والأقساط',
+                        style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            color: InstTokens.text)),
+                    SizedBox(height: 2),
+                    Text('ابدأ أول خطة تقسيط أو تابع اشتراكاتك',
+                        style: TextStyle(
+                            fontSize: 10.5, color: InstTokens.muted)),
+                  ],
+                ),
+              ),
+              Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
+            ],
+          ),
+        ),
+      );
+    }
     final InstalmentTotals totals = instalmentTotals(running);
     return GestureDetector(
       key: const Key('inst-home-card'),
