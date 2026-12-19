@@ -1083,7 +1083,7 @@ void main() {
   });
 
   group('البند 24 و26 — سجلات قديمة ومراجع حسابات مفقودة', () {
-    test('24a: a backup transaction pointing at a missing account is rejected', () async {
+    test('24a: a backup transaction pointing at a missing account restores as "no account"', () async {
       final db = await freshDb();
       addTearDown(db.closeForTesting);
       const backup = '''
@@ -1093,9 +1093,17 @@ void main() {
           "category": "مصاريف عامة", "raw_sms": "orphan sms", "created_at": "2026-12-10T12:00:00.000"}]
       }
       ''';
-      await expectLater(db.restoreBackupJson(backup), throwsA(isA<FormatException>()));
-      expect(await db.getAccounts(), isEmpty);
-      expect(await db.getTransactions(), isEmpty);
+      // القرار (بند 24): الحركة اللي حسابها مش موجود بتتستورد «من غير حساب»،
+      // مش بترمي الاستعادة كلها. الحساب اللي في النسخة بيتستورد عادي.
+      expect(await db.restoreBackupJson(backup), 1);
+      final rows = await db.getTransactions();
+      expect(rows, hasLength(1));
+      expect(rows.single['account_id'], isNull,
+          reason: 'حركة حسابها مش موجود بتقعد من غير حساب');
+      final accounts = await db.getAccounts();
+      expect(accounts, hasLength(1));
+      expect((accounts.single['balance'] as num).toDouble(), 1250.0,
+          reason: 'رصيد الحساب مايتغيرش بحركة مش بتاعته');
     });
 
     test('26a: a legacy row without sender or dedupe key restores and does not duplicate', () async {

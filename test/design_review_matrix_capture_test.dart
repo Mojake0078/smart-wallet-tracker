@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/commitments.dart' show forecastClock;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -173,6 +174,13 @@ Future<void> _scrollTo(WidgetTester tester, Finder target,
 }
 
 void main() {
+  // ساعة مثبّتة على يوم توليد اللقطات: كارت «تقدير تصرف النهاردة» بيحسب
+  // الأيام الباقية في الشهر من تاريخ النهاردة، فلقطة بلا ساعة ثابتة بتتغيّر
+  // كل يوم لوحدها (كان بيبان كأن الشاشة اتغيّرت وهي ما اتغيّرتش). نفس
+  // الطريقة اللي في account_sheet_closing_capture_test وanalytics_capture_test.
+  setUp(() => forecastClock = () => DateTime(2026, 12, 18));
+  tearDown(() => forecastClock = DateTime.now);
+
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;

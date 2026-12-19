@@ -4,7 +4,7 @@
 // والبيانات مكتوبة هنا مش مسحوبة من قاعدة: اللقطة بتصوّر الشاشة، مش بتصوّر
 // بيانات المستخدم.
 //
-// الملف ده في `test/` مش في `test/ora/` عن قصد: `shot_helper` بيقرا المسار
+// الملف ده في `test/` مش في `test/tracks/` عن قصد: `shot_helper` بيقرا المسار
 // من جذر المشروع (`test/<path>`) و`matchesGoldenFile` بيقراه من مجلد ملف
 // الاختبار، فالاتنين ما يتفقوش غير لما الملف يبقى جنب `test/shots` مباشرة —
 // ونفس مكان باقي ملفات اللقطات في المشروع.
@@ -21,12 +21,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/budgets.dart';
 import 'package:smart_bank_tracker_egypt/review_queue.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_anomaly_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_day_close.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_day_close_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_pending_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_period_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_snapshot.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_anomaly_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_day_close.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_day_close_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_pending_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_period_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_snapshot.dart';
 
 import 'shot_helper.dart';
 
