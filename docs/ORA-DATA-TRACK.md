@@ -33,7 +33,7 @@ const List<OraTrack> oraTracks = <OraTrack>[
 
 ## الاختبارات
 
-`flutter test test/ora/` — 69 اختبار: أرقام التقرير، ملف PDF حقيقي بيترسم،
+`flutter test test/tracks/` — 69 اختبار: أرقام التقرير، ملف PDF حقيقي بيترسم،
 ملف إكسل مقروء، CSV، أحكام الجرد، الدفتر، التذكير، بيانات البنوك، البحث،
 والشاشات نفسها (ضغط الأزرار والحوارات)، ولقطات في `test/failures/ora-data/`.
 
