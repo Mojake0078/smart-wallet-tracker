@@ -6,10 +6,10 @@ library;
 
 import 'dart:typed_data';
 
-import 'ora_export.dart';
-import 'ora_labels.dart';
-import 'ora_report_model.dart';
-import 'ora_xlsx.dart';
+import 'export.dart';
+import 'labels.dart';
+import 'report_model.dart';
+import 'xlsx.dart';
 
 /// إكسل التقرير: ملخص، تصنيفات، متاجر، حسابات، حركات، وملاحظات.
 Uint8List buildOraReportXlsx(

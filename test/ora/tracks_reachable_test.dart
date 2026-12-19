@@ -7,11 +7,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
-import 'package:smart_bank_tracker_egypt/ora/data/ora_data_hub_page.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/hub_screen.dart';
-import 'package:smart_bank_tracker_egypt/ora/insight/insight_track.dart';
-import 'package:smart_bank_tracker_egypt/ora/obligations/obligations_home_page.dart';
-import 'package:smart_bank_tracker_egypt/ora/track_registry.dart';
+import 'package:smart_bank_tracker_egypt/tracks/data/data_hub_page.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/hub_screen.dart';
+import 'package:smart_bank_tracker_egypt/tracks/insight/insight_track.dart';
+import 'package:smart_bank_tracker_egypt/tracks/obligations/obligations_home_page.dart';
+import 'package:smart_bank_tracker_egypt/tracks/track_registry.dart';
 import 'package:smart_bank_tracker_egypt/settings_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 

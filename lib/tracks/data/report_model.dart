@@ -11,8 +11,8 @@ import 'package:flutter/foundation.dart' show immutable;
 import '../../analytics_range.dart' show DateRange;
 import '../../categories.dart' show categoryFor;
 import '../../spending.dart';
-import 'ora_labels.dart';
-import 'ora_period.dart';
+import 'labels.dart';
+import 'period.dart';
 
 /// سطر في جدول جوه التقرير: تصنيف أو متجر.
 @immutable
