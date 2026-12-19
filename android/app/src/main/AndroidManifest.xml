@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -81,25 +82,25 @@
         <receiver
             android:name=".OraSummaryWidgetProvider"
             android:exported="true"
-            android:label="@string/ora_summary_widget_label">
+            android:label="@string/surface_summary_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/ora_surface_summary_info" />
+                android:resource="@xml/surface_summary_info" />
         </receiver>
 
         <receiver
             android:name=".OraQuickAddWidgetProvider"
             android:exported="true"
-            android:label="@string/ora_quick_widget_label">
+            android:label="@string/surface_quick_widget_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/ora_surface_quick_info" />
+                android:resource="@xml/surface_quick_info" />
         </receiver>
 
         <!-- ورقة الإضافة السريعة: نافذة صغيرة فوق الشاشة الرئيسية، مش شاشة
@@ -110,7 +111,7 @@
             android:excludeFromRecents="true"
             android:launchMode="singleTop"
             android:noHistory="true"
-            android:theme="@style/OraSurfaceDialog" />
+            android:theme="@style/SurfaceDialog" />
 
         <meta-data
             android:name="flutterEmbedding"

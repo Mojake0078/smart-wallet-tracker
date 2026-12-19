@@ -101,10 +101,25 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    final Stopwatch sw = Stopwatch()..start();
     await tester.pumpWidget(const app.SmartBankTrackerApp());
+    // الرئيسية بقت أطول: كارت «الاشتراكات والأقساط» بقى بيظهر دايماً فوق قسم
+    // المعاملات، فأول صف بقى تحت الشاشة ومش بيتولد قبل التمرير. القياس هنا
+    // لسه زمن أول صف، بس من لحظة ما القسم يبان — مش من لحظة فتح التطبيق.
+    var ready = false;
+    for (var i = 0; i < 300 && !ready; i++) {
+      await tester
+          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump(const Duration(milliseconds: 10));
+      drainPlatformExceptions(tester);
+      ready = find.textContaining('أحدث المعاملات').evaluate().isNotEmpty;
+    }
+    expect(ready, isTrue, reason: 'قسم المعاملات ماظهرش أصلاً');
+    final Stopwatch sw = Stopwatch()..start();
     var found = false;
     for (var i = 0; i < 600 && !found; i++) {
+      await tester.drag(
+          find.byType(Scrollable).first, const Offset(0, -120),
+          warnIfMissed: false);
       await tester
           .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 10));

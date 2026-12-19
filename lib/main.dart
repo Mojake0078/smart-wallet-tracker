@@ -55,9 +55,10 @@ import 'text_direction.dart';
 import 'money_truth.dart';
 import 'payday_dialog.dart';
 import 'spend_today_card.dart';
+import 'statement_page.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
-import 'ora/surface/surface_sync.dart';
+import 'tracks/surface/surface_sync.dart';
 import 'raw_messages_export.dart';
 import 'income_reminders.dart';
 import 'instalments.dart';
@@ -591,6 +592,40 @@ class DatabaseService
     return _database!;
   }
 
+  /// طابور الكتابة: كل كتابة في القاعدة بتعدّي من هنا واحد ورا التاني،
+  /// ولو القاعدة كانت مشغولة (كاتب تاني، أو نسخة احتياطية) بتعيد المحاولة
+  /// بفاصل قصير بدل ما ترمي «database is locked» في وش المستخدم.
+  ///
+  /// ده مش بديل عن WAL: WAL بيمنع تعارض القارئ مع الكاتب، والطابور بيمنع
+  /// تعارض كاتبين جوه نفس العملية.
+  static Future<void> _writeTail = Future<void>.value();
+
+  static const List<int> _writeRetryDelaysMs = <int>[40, 120, 300, 700, 1500];
+
+  Future<T> serializedWrite<T>(Future<T> Function() action) {
+    final Completer<T> done = Completer<T>();
+    _writeTail = _writeTail.then((_) async {
+      Object? lastError;
+      for (int attempt = 0; attempt <= _writeRetryDelaysMs.length; attempt++) {
+        try {
+          done.complete(await action());
+          return;
+        } catch (error) {
+          lastError = error;
+          final String text = '$error'.toLowerCase();
+          final bool busy = text.contains('locked') || text.contains('busy');
+          if (!busy || attempt == _writeRetryDelaysMs.length) break;
+          await Future<void>.delayed(
+              Duration(milliseconds: _writeRetryDelaysMs[attempt]));
+        }
+      }
+      done.completeError(lastError!);
+    });
+    // الخطأ بيتسلّم للمستدعي، والطابور بيكمّل للكتابة اللي بعده.
+    _writeTail = _writeTail.catchError((Object _) {});
+    return done.future;
+  }
+
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
       version: 20,
@@ -605,6 +640,18 @@ class DatabaseService
         // PRAGMA لازم rawQuery: على Android، execute بيرمي
         // «Queries can be performed using SQLiteDatabase query or rawQuery
         // methods only» وده بيمنع فتح قاعدة البيانات على الجهاز خالص.
+        //
+        // WAL: القارئ مايتقفلش وقت الكتابة، والكتابة بتبقى أسرع لأن الـfsync
+        // بيتعمل مرة على الـ-wal مش على القاعدة كلها. القرار ده من صاحب المشروع
+        // (2026-12-19) بعد ما قياس الضغط طلّع إن الكاتب التاني بياخد
+        // «database is locked» فوراً في وضع journal.
+        // قاعدة in-memory (وبعض اختبارات الفتح المتكرر) مابتدعمش WAL؛
+        // الفشل هنا مش فشل فتح، فبنكمّل بالوضع الافتراضي.
+        try {
+          await db.rawQuery('PRAGMA journal_mode = WAL');
+        } catch (error) {
+          debugPrint('WAL unavailable, keeping the default journal: $error');
+        }
         await db.rawQuery('PRAGMA busy_timeout = 5000');
       },
       onCreate: (db, version) async {
@@ -2403,9 +2450,11 @@ class DatabaseService
     String rawSms, {
     DateTime? receivedAt,
     bool? isHistoricalImport,
-  }) async {
-    return _storeSms(sender, rawSms,
-        receivedAt: receivedAt, isHistoricalImport: isHistoricalImport);
+  }) {
+    // كل رسالة بتتحفظ من خلال طابور الكتابة: استيرادان في نفس اللحظة
+    // بيتنفذوا واحد ورا التاني بدل ما يتخانقوا على القاعدة.
+    return serializedWrite(() => _storeSms(sender, rawSms,
+        receivedAt: receivedAt, isHistoricalImport: isHistoricalImport));
   }
 
   Future<bool> _simulateSms(String sender, String body) async {
@@ -3993,12 +4042,52 @@ class DatabaseService
     });
   }
 
-  Future<String> exportBackupJson() async {
+  /// الجداول اللي مالهاش مفتاح خاص في النسخة (كل حاجة غير الحسابات
+  /// والمعاملات): بياناتها + DDL بتاعها.
+  ///
+  /// app_meta مقصود إنه برّه: فيه علامة آخر استيراد من صندوق الرسائل،
+  /// ولو رجعت قديمة التطبيق هيعيد استيراد رسايل قديمة على إنها جديدة.
+  /// simulator_transactions كذلك: بيانات اختبار مش بيانات المستخدم.
+  static const Set<String> kBackupExcludedTables = <String>{
+    'accounts',
+    'transactions',
+    'app_meta',
+    'simulator_transactions',
+  };
+
+  Future<Map<String, Object?>> exportRemainingTables(Database db) async {
+    final List<Map<String, Object?>> objects = await db.rawQuery(
+      "SELECT name, sql FROM sqlite_master WHERE type = 'table' "
+      "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%' "
+      'ORDER BY name',
+    );
+    final Map<String, Object?> tables = <String, Object?>{};
+    final Map<String, Object?> schema = <String, Object?>{};
+    for (final Map<String, Object?> object in objects) {
+      final String name = object['name'] as String;
+      if (kBackupExcludedTables.contains(name)) continue;
+      if (object['sql'] is String) schema[name] = object['sql'];
+      tables[name] = await db.rawQuery('SELECT * FROM "$name" ORDER BY rowid');
+    }
+    return <String, Object?>{'tables': tables, 'schema': schema};
+  }
+
+  /// صورة كاملة للبيانات في لحظة واحدة: بتدخل نفس طابور الكتابة، فبتستنى
+  /// أي استيراد أو تعديل اتطلب قبلها يخلص. من غير كده باك أب أوتوماتيك
+  /// بيبدأ وقت استيراد رسائل بيقرا نص الحالة (اتشاف على المحاكي: ٢ صفوف
+  /// من ١٢٠)، والمستخدم يفتكر إن نسخته كاملة.
+  Future<String> exportBackupJson() => serializedWrite(_exportBackupJson);
+
+  Future<String> _exportBackupJson() async {
+    final Database db = await database;
     final accs = await getAccounts();
     final txs = await getTransactions();
     final backupMap = {
       'app': 'SmartBankTrackerEgypt',
-      'version': '1.1.0',
+      // 2.0.0: الجداول التانية بقت جوّه النسخة. الملفات القديمة (1.1.0) لسه
+      // بتتقرأ زي ما هي، والاستعادة بتتعامل مع الغياب كإنه «مفيش بيانات
+      // إضافية» مش كخطأ.
+      'version': '2.0.0',
       // معنى `accounts.balance` للكارت: من 1.8.0 هو اللي عليه (مديونية).
       // الاستعادة بتقرا العلامة دي، والملف اللي مالوش العلامة بيتعامل
       // على إنه نسخة قديمة والكارت بيتحوّل زي الترقية بالظبط.
@@ -4006,11 +4095,17 @@ class DatabaseService
       'exported_at': DateTime.now().toIso8601String(),
       'accounts': accs,
       'transactions': txs,
+      // كل جدول تاني، وDDL بتاعه: الاستعادة على تثبيت جديد بتعمل الجدول
+      // الغايب من الـDDL ده قبل ما تكتب صفوفه (جداول أورا بتتعمل بالطلب).
+      ...await exportRemainingTables(db),
     };
     return const JsonEncoder.withIndent('  ').convert(backupMap);
   }
 
-  Future<int> restoreBackupJson(String jsonString) async {
+  Future<int> restoreBackupJson(String jsonString) =>
+      serializedWrite(() => _restoreBackupJson(jsonString));
+
+  Future<int> _restoreBackupJson(String jsonString) async {
     final decoded = jsonDecode(jsonString);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid backup root');
@@ -4036,7 +4131,7 @@ class DatabaseService
       final restoredAccountIds = <int, int>{};
 
     if (decoded['accounts'] is List) {
-      for (var acc in decoded['accounts']) {
+      for (final Object? acc in decoded['accounts'] as List<Object?>) {
         if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
           final bankName = acc['bank_name'].toString();
           final accountType = (acc['account_type'] ?? 'bank_account').toString();
@@ -4082,14 +4177,13 @@ class DatabaseService
     }
 
     if (decoded['transactions'] is List) {
-      for (var tx in decoded['transactions']) {
+      for (final Object? tx in decoded['transactions'] as List<Object?>) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
-          if (tx['account_id'] is num &&
-              !restoredAccountIds.containsKey((tx['account_id'] as num).toInt())) {
-            throw const FormatException(
-              'Backup transaction references an account that is missing from the backup',
-            );
-          }
+          // المعاملة اللي بتشاور على حساب مش موجود في النسخة **بتتستورد من
+          // غير حساب** بدل ما ترمي الاستعادة كلها (قرار صاحب المشروع، ١٩ ديسمبر:
+          // الخيار ٢). الصف بيتكتب، والحساب بيفضل غير محدد، وبيظهر في
+          // «معاملات من غير حساب»، والرصيد مابيتحركش عليه — الاستعادة
+          // مابتلمسش أي رصيد أصلاً.
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
@@ -4135,6 +4229,14 @@ class DatabaseService
                     tx['manual_account_choice'] == 1 ? 1 : 0,
                 'sync_balance_excluded':
                     tx['sync_balance_excluded'] == 1 ? 1 : 0,
+                // الحقول اللي كانت بتضيع في الاستعادة قبل 2.0.0. الملفات
+                // القديمة مش فيها المفاتيح دي، وnull هو اللي كانت بترجع بيه
+                // بالظبط، فالتوافق محفوظ.
+                'category_rule': tx['category_rule'],
+                'account_tail': tx['account_tail'],
+                'counterparty': tx['counterparty'],
+                'reference': tx['reference'],
+                'keyword_word': tx['keyword_word'],
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
@@ -4143,6 +4245,42 @@ class DatabaseService
         }
       }
     }
+    // الجداول التانية (2.0.0): الميزانيات، الاشتراكات، الأقساط، التصنيفات
+    // المخصصة، قواعد التصنيف، الكلمات، جداول أورا… الملفات القديمة مش فيها
+    // المفتاح ده، فبترجع زي ما كانت.
+    if (decoded['tables'] is Map) {
+      final Map<dynamic, dynamic> schema =
+          decoded['schema'] is Map ? decoded['schema'] as Map : <dynamic, dynamic>{};
+      for (final MapEntry<dynamic, dynamic> entry
+          in (decoded['tables'] as Map).entries) {
+        final String table = '${entry.key}';
+        final Object? rows = entry.value;
+        if (rows is! List || DatabaseService.kBackupExcludedTables.contains(table)) {
+          continue;
+        }
+        final List<Map<String, Object?>> existing = await txn.rawQuery(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+          <Object?>[table],
+        );
+        if (existing.isEmpty) {
+          final Object? ddl = schema[table];
+          if (ddl is! String) continue; // جدول مالوش DDL محفوظ: منخمّنش
+          await txn.execute(ddl);
+        }
+        for (final Object? row in rows) {
+          if (row is! Map) continue;
+          // الصفوف بتتكتب بأعمدتها زي ما اتخزنت (الفلوس قروش في القاعدة)،
+          // والصف الموجود بيفوز على صف النسخة: بيانات المستخدم الحالية أصدق.
+          final Map<String, Object?> values = <String, Object?>{
+            for (final MapEntry<dynamic, dynamic> field in row.entries)
+              '${field.key}': field.value,
+          };
+          await txn.insert(table, values,
+              conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
+    }
+
       return restoredCount;
     });
   }
@@ -6241,7 +6379,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       final report = await DatabaseService.instance.runMandatory1000SmsBenchmark();
       await _refreshData();
       if (mounted) {
-        showDialog(
+        showDialog<void>(
           context: context,
           builder: (context) => Directionality(
             textDirection: TextDirection.rtl,
@@ -6493,7 +6631,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   void _showBackupRestoreModal() {
     final restoreController = TextEditingController();
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -6606,7 +6744,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     // مفيش أي طريق للمحاكي في نسخة release: الزر نفسه kShowTestMenu، والده حزام
     // تاني لو حد نادى الدالة من مكان تاني.
     if (!kShowTestMenu) return;
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -6753,7 +6891,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final TextEditingController limitController = TextEditingController();
     final TextEditingController walletNumberController = TextEditingController();
 
-    showModalBottomSheet(
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
@@ -7912,11 +8050,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         // الكارت بيتحط تحت كارت الرصيد على طول، والـ٢٢ اللي بعده هي نفس
         // المسافة اللي كانت بين الرصيد وقسم البطاقات قبل ما الكارت يتولد.
         // لما مفيش خطط الكارت مش بيترسم، والمسافة بتفضل زي ما هي.
-        if (_plans.isNotEmpty)
-          InstalmentsHomeCard(
-            plans: _plans,
-            onTap: () => _openInstalments(),
-          ),
+        // الكارت دايماً موجود: من غيره أول خطة تقسيط ماليهاش طريق من
+        // الواجهة.
+        InstalmentsHomeCard(
+          plans: _plans,
+          onTap: () => _openInstalments(),
+        ),
         const SizedBox(height: 22),
         _sectionTitle('بطاقاتك وحساباتك'),
         const SizedBox(height: 12),
@@ -8988,6 +9127,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       onEditPayday: _editPayday,
       onToggleTheme: widget.onToggleTheme,
       onBackupRestore: _showBackupRestoreModal,
+      onInstalments: () => _openInstalments(),
       onImportOldSms: _importOldSmsInbox,
       onSyncAccounts: _showAccountSync,
       unlinkedCount:
@@ -9865,6 +10005,96 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+  /// شيت الحساب: بيتفتح بالضغط على صف المحفظة أو الحساب في الرئيسية.
+  /// «كشف الحساب» بقي هنا بدل أيقونة تالتة في الصف: على 320dp الأيقونة كانت
+  /// بتزنق اسم المحفظة، والبند ٦٢ طالب الوصول من الضغط على الحساب.
+  Future<void> _showAccountSheet(Map<String, dynamic> account) async {
+    final String name = bankDisplayName(account['bank_name'].toString());
+    final String last4 = account['last4'].toString();
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                child: Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.bold, fontSize: 15)),
+                          const SizedBox(height: 2),
+                          Text('•••• $last4',
+                              style: TextStyle(
+                                  color: AppColors.secondaryText(context),
+                                  fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    MoneyText(
+                      formatMoney(account['balance'] as num),
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 15),
+                    ),
+                  ],
+                ),
+              ),
+              ListTile(
+                key: const Key('account-sheet-statement'),
+                leading: Icon(Icons.receipt_long_outlined,
+                    color: AppColors.brand(context)),
+                title: const Text('كشف الحساب'),
+                subtitle: const Text('حركات الحساب شهر بشهر'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (BuildContext _) => StatementPage(
+                        accountId: account['id'] as int,
+                        accountName: account['bank_name'].toString(),
+                        bankName: account['bank_name'].toString(),
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                key: const Key('account-sheet-edit'),
+                leading: Icon(Icons.edit_outlined,
+                    color: AppColors.secondaryText(context)),
+                title: const Text('تعديل الحساب'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _showEditAccountDialog(account);
+                },
+              ),
+              ListTile(
+                key: const Key('account-sheet-delete'),
+                leading: Icon(Icons.delete_outline, color: AppColors.debit(context)),
+                title: const Text('حذف الحساب'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _confirmDeleteAccount(account);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   /// تعديل حساب: لو الأرقام زي ما هي بنعدّل في مكانه، ولو اتغيرت بنقفل القديم
   /// ونفتح واحد جديد — بعد ما نقول للمستخدم بالحرف إيه اللي هيحصل.
   /// تعديل حساب موجود: الرصيد، الحد الائتماني للكارت، وكتابات الحساب.
@@ -10264,15 +10494,21 @@ class _DashboardScreenState extends State<DashboardScreen>
             final String name = acc['bank_name'].toString();
             final String display = bankDisplayName(name);
             final String last4 = acc['last4'].toString();
-            return Container(
+            return GestureDetector(
               key: Key('account-row-${acc['id']}'),
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Row(
+              // الصف كله بيفتح شيت الحساب، و«كشف الحساب» جواه — مش أيقونة تالتة
+              // في الصف: على 320dp كانت بتزنق اسم المحفظة، والبند ٦٢ أصلاً
+              // طالب الوصول من الضغط على الحساب.
+              onTap: () => _showAccountSheet(acc),
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
                 children: [
                   _bankLogoTile(name),
                   const SizedBox(width: 12),
@@ -10296,7 +10532,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                           fit: BoxFit.scaleDown,
                           alignment: AlignmentDirectional.centerStart,
                           child: Text(
-                            '${_accountKindLabel(acc['account_type'])} •••• $last4',
+                            '${_accountKindLabel('${acc['account_type']}')} •••• $last4',
                             maxLines: 1,
                             style: TextStyle(
                                 color: AppColors.secondaryText(context),
@@ -10349,6 +10585,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   ),
                 ],
               ),
+            ),
             );
           }),
 
@@ -10494,7 +10731,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       fit: BoxFit.scaleDown,
                       alignment: AlignmentDirectional.centerStart,
                       child: Text(
-                        _getCardTypeLabel(card['account_type']),
+                        _getCardTypeLabel('${card['account_type']}'),
                         maxLines: 1,
                         style: const TextStyle(
                             color: Colors.white70, fontSize: 10),

@@ -505,7 +505,10 @@ void main() {
   });
 
 
-  test('backup restore rejects transactions linked to missing accounts atomically', () async {
+  test('backup restore imports a transaction whose account is missing, unassigned',
+      () async {
+    // قرار صاحب المشروع (١٩ ديسمبر ٢٠٢٦، الخيار ٢): الصف بيتستورد ويظهر «من غير حساب»،
+    // والاستعادة كلها مابترميش. الاختبار ده كان بيتوقع رفض ذري قبل القرار.
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
 
@@ -534,12 +537,15 @@ void main() {
     }
     ''';
 
-    await expectLater(
-      db.restoreBackupJson(backup),
-      throwsA(isA<FormatException>()),
-    );
-    expect(await db.getAccounts(), isEmpty);
-    expect(await db.getTransactions(), isEmpty);
+    expect(await db.restoreBackupJson(backup), 1);
+    final List<Map<String, dynamic>> accounts = await db.getAccounts();
+    final List<Map<String, dynamic>> rows = await db.getTransactions();
+    expect(accounts, hasLength(1));
+    expect(rows, hasLength(1));
+    expect(rows.single['account_id'], isNull,
+        reason: 'الحساب ٩٩٩ مش في النسخة، فالصف من غير حساب');
+    expect((accounts.single['balance'] as num).toDouble(), 1250.0,
+        reason: 'الرصيد ما اتحركش');
   });
 
   test('backup export and restore preserves accounts and transaction links', () async {
