@@ -26,7 +26,8 @@ String formatMoney(
   // fractions of a piastre (e.g. 25.495 is still 25 when displaying no cents).
   if (!decimals) {
     final String whole = value.toDouble().abs().toStringAsFixed(0);
-    return _formatMoneyParts(whole, '', value < 0, withCurrency, showPlus);
+    return _formatMoneyParts(whole, '', value < 0, withCurrency, showPlus,
+        isZero: value == 0);
   }
   return formatPiastres(
     piastresFromPounds(value),
@@ -47,11 +48,13 @@ String formatPiastres(
   final String whole = '${absolute ~/ 100 + (!decimals && absolute % 100 >= 50 ? 1 : 0)}';
   final String cents = (absolute % 100).toString().padLeft(2, '0');
   return _formatMoneyParts(whole, decimals ? '.$cents' : '',
-      value < 0, withCurrency, showPlus);
+      value < 0, withCurrency, showPlus,
+      isZero: value == 0);
 }
 
 String _formatMoneyParts(String whole, String fraction, bool negative,
-    bool withCurrency, bool showPlus) {
+    bool withCurrency, bool showPlus,
+    {required bool isZero}) {
   final StringBuffer grouped = StringBuffer();
   for (int i = 0; i < whole.length; i++) {
     if (i > 0 && (whole.length - i) % 3 == 0) {
@@ -59,9 +62,17 @@ String _formatMoneyParts(String whole, String fraction, bool negative,
     }
     grouped.write(whole[i]);
   }
-  final String sign = negative ? '-' : (showPlus ? '+' : '');
   final String number = '$grouped$fraction';
-  return withCurrency ? '$sign$number ج.م' : '$sign$number';
+  // الصفر مالوش إشارة: «+0.00» و«−0.00» مالهمش معنى في كشف حساب.
+  if (isZero) return withCurrency ? '$number ج.م' : number;
+  // U+2212 (minus sign) مش hyphen: أوضح، وبيصطف مع + في نفس العمود.
+  final String sign = negative ? '\u2212' : (showPlus ? '+' : '');
+  if (sign.isEmpty) return withCurrency ? '$number ج.م' : number;
+  // عزل LTR (LRI…PDI) حوالين المبلغ: الإشارة حرف محايد، فجوه فقرة RTL بتنزل
+  // يمين الرقم وتتقري «4,851-» بدل «−4,851». العزل بيخلّي الرقم هو اللي
+  // بيحدد مكان الإشارة.
+  final String body = '\u2066$sign$number\u2069';
+  return withCurrency ? '$body ج.م' : body;
 }
 
 /// خط المبالغ: خط التطبيق (IBM Plex Sans Arabic)، بنفس الوزن اللي الطلب بيحدده.
