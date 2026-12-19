@@ -35,8 +35,9 @@ jobs:
         run: |
           flutter --version
           flutter pub get --enforce-lockfile
+      # بوابة: فشل السويت بيفشّل الرن. كان فيه continue-on-error هنا،
+      # فرن تشخيصي بيبان أخضر والسويت كلها واقعة.
       - name: Flutter test
-        continue-on-error: true
         run: |
           {
             echo "## flutter test"
@@ -49,7 +50,7 @@ jobs:
       - name: Show APK
         run: |
           ls -l build/app/outputs/flutter-apk/
-          sha256sum build/app/outputs/flutter-apk/app-release.apk || true
+          sha256sum build/app/outputs/flutter-apk/app-release.apk
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@v4
