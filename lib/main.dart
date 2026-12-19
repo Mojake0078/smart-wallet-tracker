@@ -55,6 +55,7 @@ import 'text_direction.dart';
 import 'money_truth.dart';
 import 'payday_dialog.dart';
 import 'spend_today_card.dart';
+import 'statement_page.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
 import 'ora/surface/surface_sync.dart';
@@ -10320,6 +10321,28 @@ class _DashboardScreenState extends State<DashboardScreen>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
+                          IconButton(
+                            key: Key('account-statement-${acc['id']}'),
+                            tooltip: 'كشف الحساب',
+                            padding: EdgeInsets.zero,
+                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints.tightFor(
+                                width: 30, height: 30),
+                            icon: Icon(Icons.receipt_long_outlined,
+                                size: 18,
+                                color: AppColors.secondaryText(context)),
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (BuildContext _) => StatementPage(
+                                    accountId: acc['id'] as int,
+                                    accountName: acc['bank_name'].toString(),
+                                    bankName: acc['bank_name'].toString(),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
                           IconButton(
                             key: Key('account-edit-${acc['id']}'),
                             tooltip: 'تعديل الحساب',
