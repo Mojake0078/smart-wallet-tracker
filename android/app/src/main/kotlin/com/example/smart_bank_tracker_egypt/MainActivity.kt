@@ -5,6 +5,7 @@ import java.io.File
 
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
+import com.example.smart_bank_tracker_egypt.ora.OraIngestBVoice
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
@@ -20,6 +21,8 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // قناة الصوت لمسار «سجّل مصروف»: الـContext من الـActivity، مش من الـengine.
+        OraIngestBVoice.attach(flutterEngine, this)
         // النسخة الاحتياطية التلقائية: الكتابة في «التنزيلات/SmartWallet»،
         // مكان بره مساحة التطبيق بيفضل بعد إلغاء التثبيت.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "smart_wallet/backup_storage")
