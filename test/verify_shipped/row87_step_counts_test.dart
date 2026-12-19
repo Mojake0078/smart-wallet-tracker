@@ -74,6 +74,11 @@ void main() {
           scrollable: find.byType(Scrollable).first);
       await _settle(tester, frames: 2);
     }
+    // «موجود في الشجرة» مش معناها «ظاهر». الزر بيتبني قبل ما يبان (cacheExtent)،
+    // وعلى شاشة 411×914 بيفضل تحت البار السفلي، فالدوس بيروح للبار. بنقرّبه
+    // الأول؛ التمرير مش خطوة تنقّل، الخطوة لسه دوسة واحدة على الزر.
+    await tester.ensureVisible(openAll);
+    await tester.pumpAndSettle();
     await tester.tap(openAll);
     await _settle(tester, frames: 4);
     expect(
