@@ -3993,12 +3993,46 @@ class DatabaseService
     });
   }
 
+  /// الجداول اللي مالهاش مفتاح خاص في النسخة (كل حاجة غير الحسابات
+  /// والمعاملات): بياناتها + DDL بتاعها.
+  ///
+  /// app_meta مقصود إنه برّه: فيه علامة آخر استيراد من صندوق الرسائل،
+  /// ولو رجعت قديمة التطبيق هيعيد استيراد رسايل قديمة على إنها جديدة.
+  /// simulator_transactions كذلك: بيانات اختبار مش بيانات المستخدم.
+  static const Set<String> kBackupExcludedTables = <String>{
+    'accounts',
+    'transactions',
+    'app_meta',
+    'simulator_transactions',
+  };
+
+  Future<Map<String, Object?>> exportRemainingTables(Database db) async {
+    final List<Map<String, Object?>> objects = await db.rawQuery(
+      "SELECT name, sql FROM sqlite_master WHERE type = 'table' "
+      "AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'android_%' "
+      'ORDER BY name',
+    );
+    final Map<String, Object?> tables = <String, Object?>{};
+    final Map<String, Object?> schema = <String, Object?>{};
+    for (final Map<String, Object?> object in objects) {
+      final String name = object['name'] as String;
+      if (kBackupExcludedTables.contains(name)) continue;
+      if (object['sql'] is String) schema[name] = object['sql'];
+      tables[name] = await db.rawQuery('SELECT * FROM "$name" ORDER BY rowid');
+    }
+    return <String, Object?>{'tables': tables, 'schema': schema};
+  }
+
   Future<String> exportBackupJson() async {
+    final Database db = await database;
     final accs = await getAccounts();
     final txs = await getTransactions();
     final backupMap = {
       'app': 'SmartBankTrackerEgypt',
-      'version': '1.1.0',
+      // 2.0.0: الجداول التانية بقت جوّه النسخة. الملفات القديمة (1.1.0) لسه
+      // بتتقرأ زي ما هي، والاستعادة بتتعامل مع الغياب كإنه «مفيش بيانات
+      // إضافية» مش كخطأ.
+      'version': '2.0.0',
       // معنى `accounts.balance` للكارت: من 1.8.0 هو اللي عليه (مديونية).
       // الاستعادة بتقرا العلامة دي، والملف اللي مالوش العلامة بيتعامل
       // على إنه نسخة قديمة والكارت بيتحوّل زي الترقية بالظبط.
@@ -4006,6 +4040,9 @@ class DatabaseService
       'exported_at': DateTime.now().toIso8601String(),
       'accounts': accs,
       'transactions': txs,
+      // كل جدول تاني، وDDL بتاعه: الاستعادة على تثبيت جديد بتعمل الجدول
+      // الغايب من الـDDL ده قبل ما تكتب صفوفه (جداول أورا بتتعمل بالطلب).
+      ...await exportRemainingTables(db),
     };
     return const JsonEncoder.withIndent('  ').convert(backupMap);
   }
@@ -4135,6 +4172,14 @@ class DatabaseService
                     tx['manual_account_choice'] == 1 ? 1 : 0,
                 'sync_balance_excluded':
                     tx['sync_balance_excluded'] == 1 ? 1 : 0,
+                // الحقول اللي كانت بتضيع في الاستعادة قبل 2.0.0. الملفات
+                // القديمة مش فيها المفاتيح دي، وnull هو اللي كانت بترجع بيه
+                // بالظبط، فالتوافق محفوظ.
+                'category_rule': tx['category_rule'],
+                'account_tail': tx['account_tail'],
+                'counterparty': tx['counterparty'],
+                'reference': tx['reference'],
+                'keyword_word': tx['keyword_word'],
               },
               conflictAlgorithm: ConflictAlgorithm.ignore,
             );
@@ -4143,6 +4188,42 @@ class DatabaseService
         }
       }
     }
+    // الجداول التانية (2.0.0): الميزانيات، الاشتراكات، الأقساط، التصنيفات
+    // المخصصة، قواعد التصنيف، الكلمات، جداول أورا… الملفات القديمة مش فيها
+    // المفتاح ده، فبترجع زي ما كانت.
+    if (decoded['tables'] is Map) {
+      final Map<dynamic, dynamic> schema =
+          decoded['schema'] is Map ? decoded['schema'] as Map : <dynamic, dynamic>{};
+      for (final MapEntry<dynamic, dynamic> entry
+          in (decoded['tables'] as Map).entries) {
+        final String table = '${entry.key}';
+        final Object? rows = entry.value;
+        if (rows is! List || DatabaseService.kBackupExcludedTables.contains(table)) {
+          continue;
+        }
+        final List<Map<String, Object?>> existing = await txn.rawQuery(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+          <Object?>[table],
+        );
+        if (existing.isEmpty) {
+          final Object? ddl = schema[table];
+          if (ddl is! String) continue; // جدول مالوش DDL محفوظ: منخمّنش
+          await txn.execute(ddl);
+        }
+        for (final Object? row in rows) {
+          if (row is! Map) continue;
+          // الصفوف بتتكتب بأعمدتها زي ما اتخزنت (الفلوس قروش في القاعدة)،
+          // والصف الموجود بيفوز على صف النسخة: بيانات المستخدم الحالية أصدق.
+          final Map<String, Object?> values = <String, Object?>{
+            for (final MapEntry<dynamic, dynamic> field in row.entries)
+              '${field.key}': field.value,
+          };
+          await txn.insert(table, values,
+              conflictAlgorithm: ConflictAlgorithm.ignore);
+        }
+      }
+    }
+
       return restoredCount;
     });
   }
