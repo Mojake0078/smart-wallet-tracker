@@ -86,7 +86,7 @@ void main() {
         where: 'id = ?', whereArgs: <Object?>[transactionId]);
     final Map<String, Object?> row = rows.single;
     expect(row['title'], 'القهوة');
-    expect(row['amount'], 50.0);
+    expect(row['amount'], 5000); // piastres
     expect(row['category'], 'coffee');
     expect(row['type'], 'debit');
     expect(row['account_id'], accountId);
@@ -96,7 +96,7 @@ void main() {
 
     final List<Map<String, Object?>> accounts = await raw.query('accounts',
         where: 'id = ?', whereArgs: <Object?>[accountId]);
-    expect(accounts.single['balance'], 950.0);
+    expect(accounts.single['balance'], 95000); // piastres
 
     // صف المراجعة اتعلم إنه اتسجل، فمش بيفضل مستني.
     final List<Map<String, Object?>> review = await raw.query('sms_review_queue',
@@ -142,7 +142,7 @@ void main() {
     final List<Map<String, Object?>> accounts = await raw.query('accounts',
         where: 'id = ?', whereArgs: <Object?>[accountId]);
     // رصيد الحساب ما اتحركش، لأن المستخدم ما ربطش المعاملة بحساب.
-    expect(accounts.single['balance'], 1000.0);
+    expect(accounts.single['balance'], 100000); // piastres
   });
 
   test('حصة الصوت بتتخزن في قاعدة التطبيق نفسها', () async {
