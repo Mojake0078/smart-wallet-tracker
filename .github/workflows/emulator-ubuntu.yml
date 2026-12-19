@@ -20,6 +20,10 @@ on:
 # push على نفس الفرع بيلغي الرن الأقدم: اللي بيتنشر هو آخر كوميت، واللي قبله
 # بيتحرق على الفاضي. اسم الحدث جوه المجموعة عشان dispatch (بناء قائمة
 # الاختبار اللي بنستناه) مايتلغيش من push على نفس الفرع.
+#
+# قاعدة الدمج: أي دمج بيتحسب على رن **مكتمل على نفس الهيد**. cancel-in-progress
+# بيلغي الرن القديم لما تيجي دفعة جديدة، فالكوميت الوسطاني ما بيتفحصش — وده
+# مقبول بس بشرط إن الدمج يستنى رن كامل على آخر كوميت، مش على رن ملغي.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
@@ -155,21 +159,33 @@ jobs:
           failed=$(grep -ho 'failures=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
           echo "ANDROID UNIT TESTS: ${total:-0} tests, ${failed:-0} failed"
 
-      # مش بوابة: بيشغّل اختبارات كل الموديولات (منها البلجنات) عشان موديول
-      # بيكسر على 21 يظهر بالاسم في اللوج بدل ما حد يكتشفه على جهاز بعدين.
-      # continue-on-error مقصود: مفيش دمج بيعتمد على الخطوة دي.
-      - name: All-module Android unit tests (report only)
+      # بوابة: أي موديول بتاعنا يفشل = الرن أحمر.
+      #
+      # استثناء واحد بالاسم: flutter_plugin_android_lifecycle. اختباره هو
+      # (FlutterLifecycleAdapterTest#getActivityLifecycle) بيفشل بـMockito +
+      # JDK على الهوست، مش كودنا، وبيفشل بشكل متقطع: في الرن 50485228067
+      # فشل، وفي 50483299708 و50494395697 عدّى بنفس الكود. استثناء البلجن
+      # التالت ده بس — مفيش استثناء لأي اختبار بتاعنا.
+      - name: All-module Android unit tests
         if: always()
-        continue-on-error: true
         working-directory: android
         run: |
           set -uo pipefail
-          ./gradlew testDebugUnitTest --no-daemon --continue 2>&1 | tee /tmp/all-module-android.log || true
-          echo "ALL-MODULE ANDROID TESTS (report only)"
+          status=0
+          ./gradlew testDebugUnitTest --no-daemon --continue \
+            -x :flutter_plugin_android_lifecycle:testDebugUnitTest \
+            2>&1 | tee /tmp/all-module-android.log || status=$?
+          # سطور التقرير تحت مش بوابة: grep من غير نتيجة مش فشل، والحكم
+          # على كود gradle نفسه (status) مش على اللوج.
           failed=$(grep -E '^> Task .*:testDebugUnitTest FAILED' /tmp/all-module-android.log | sed -E 's/^> Task (.*):testDebugUnitTest FAILED/\1/' | paste -sd, -)
           counts=$(grep -E '[0-9]+ tests? completed, [0-9]+ failed' /tmp/all-module-android.log | tail -5)
-          echo "failed modules: ${failed:-none}"
+          echo "ALL-MODULE ANDROID TESTS: failed modules: ${failed:-none}"
           echo "$counts"
+          if [ "$status" != "0" ]; then
+            echo "ALL-MODULE ANDROID TESTS: GATE FAILED (gradle exit $status)"
+            exit "$status"
+          fi
+          echo "ALL-MODULE ANDROID TESTS: GATE PASSED"
 
       # الرجوع لـ17 مشروط بـalways(): لو خطوة الاختبار فشلت، من غير كده
       # الخطوة دي بتتخطّى وبناء الـAPK بيشتغل على 21.
@@ -187,7 +203,7 @@ jobs:
         if: always()
         run: |
           ls -l build/app/outputs/flutter-apk/
-          sha256sum build/app/outputs/flutter-apk/app-release.apk || true
+          sha256sum build/app/outputs/flutter-apk/app-release.apk
 
       - name: Upload APK
         if: always()
@@ -195,7 +211,7 @@ jobs:
         with:
           name: apk
           path: build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 1
 
       - name: Host facts
@@ -219,6 +235,7 @@ jobs:
       # dispatch، والوظيفة نفسها بتشتغل على push بس، فكانت الخطوة مستحيلة
       # إنها تشتغل. من غيرها مفيش دليل جهاز على أي بناء اتنشر.
       - name: Emulator steps
+        id: emulator
         if: >-
           always() && (github.event_name == 'workflow_dispatch'
           || github.ref == 'refs/heads/main'
@@ -237,6 +254,17 @@ jobs:
           script: bash .github/scripts/emulator-steps.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # الأخضر بلا جهاز مش أخضر: الرن بيكتب في الـsummary هل المحاكي اشتغل
+      # فعلًا ولا اتخطّى، عشان أي تقرير يقول «أخضر» يبان جنبه أنهي واحد.
+      - name: Device coverage
+        if: always()
+        run: |
+          case "${{ steps.emulator.outcome }}" in
+            success) echo "DEVICE: RAN (integration tests on the emulator)" >> "$GITHUB_STEP_SUMMARY" ;;
+            skipped) echo "DEVICE: SKIPPED (branch push — no emulator on this run)" >> "$GITHUB_STEP_SUMMARY" ;;
+            *)       echo "DEVICE: FAILED (${{ steps.emulator.outcome }})" >> "$GITHUB_STEP_SUMMARY" ;;
+          esac
 
       - name: Post-emulator diagnostics
         if: always()
@@ -280,7 +308,7 @@ jobs:
         with:
           name: emulator-diagnostics
           path: diagnostics/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
       - name: Upload golden failures
@@ -312,7 +340,7 @@ jobs:
         with:
           name: logs
           path: logs/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 3
 
   # Private build for the project owner: the same app with the manual-test menu visible.
@@ -444,7 +472,7 @@ jobs:
           sha256sum out/*.apk | tee out/sha256.txt
           # التوقيع نفسه لازم يبان في اللوج، مش في كلامي.
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs \
-            "out/smart-wallet-TESTMENU-${SHORT}.apk" | tee out/signing.txt || true
+            "out/smart-wallet-TESTMENU-${SHORT}.apk" | tee out/signing.txt
 
       - name: Upload the test-menu APK
         uses: actions/upload-artifact@v4

@@ -46,6 +46,7 @@
 - The full Flutter test suite passed in the latest CI run.
 - Android Release APK build and artifact upload passed.
 - Coverage includes duplicate last-four account numbers across different banks, available-credit handling, Arabic/Persian numerals, and identical message bodies from different senders.
+- **Merge rule:** a merge into `main` only counts against a CI run that **completed on the same commit** (not a cancelled or skipped run), and any green reported is labelled with the run's `DEVICE: RAN` or `DEVICE: SKIPPED` line.
 - **Emulator verification is not yet signed off:** installation, app launch, SMS import, balance correctness, duplicate prevention, and the resulting logs/screenshots still need confirmation.
 
 ## 5. Expected user benefits
