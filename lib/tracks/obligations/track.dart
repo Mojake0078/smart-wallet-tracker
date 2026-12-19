@@ -1,6 +1,6 @@
 // نقطة دخول المسار في التطبيق.
 //
-// القاعدة في CONTRIBUTING-ORA-TRACKS.md: المسار مابيعدّلش `track_registry.dart`
+// القاعدة في CONTRIBUTING-TRACKS.md: المسار مابيعدّلش `track_registry.dart`
 // بنفسه. اللي هنا هو السطر الوحيد اللي مسار الدمج بيضيفه في `oraTracks`:
 //
 //   import 'tracks/obligations/track.dart' show oraObligationsTrack;

@@ -7,7 +7,7 @@ a time, after running analyze and the full suite.
 
 ## Files
 
-A track owns the files it creates. Put your work under `lib/ora/<track-id>/`
+A track owns the files it creates. Put your work under `lib/tracks/<track-id>/`
 and your tests under `test/tracks/<track-id>_test.dart`, and name them so nobody
 else has a reason to open them.
 
@@ -17,7 +17,7 @@ Shared files are not yours to edit. The only way into them is a seam:
 |---|---|---|
 | `lib/main.dart` | `_buildSettingsTab()` passes everything the settings screen needs | do not edit it; if you need a value from the dashboard, ask the integration lane to add it to the seam once |
 | `lib/settings_page.dart` | `...oraSettingsRows(context)` after the changelog row | do not edit it; your row appears through the registry |
-| `lib/ora/track_registry.dart` | `const List<OraTrack> oraTracks` | the integration lane adds your one line here when your track is accepted |
+| `lib/tracks/track_registry.dart` | `const List<OraTrack> oraTracks` | the integration lane adds your one line here when your track is accepted |
 
 If a track needs a route, a bottom-bar entry or a home-screen entry, that is the
 same rule: the integration lane adds one line at the seam, your code lives in

@@ -16,7 +16,7 @@
 
 ## السطر اللي مسار الدمج بيضيفه
 
-في `lib/ora/track_registry.dart`:
+في `lib/tracks/track_registry.dart`:
 
 ```dart
 const List<OraTrack> oraTracks = <OraTrack>[
