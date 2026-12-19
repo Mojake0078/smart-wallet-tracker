@@ -591,6 +591,40 @@ class DatabaseService
     return _database!;
   }
 
+  /// طابور الكتابة: كل كتابة في القاعدة بتعدّي من هنا واحد ورا التاني،
+  /// ولو القاعدة كانت مشغولة (كاتب تاني، أو نسخة احتياطية) بتعيد المحاولة
+  /// بفاصل قصير بدل ما ترمي «database is locked» في وش المستخدم.
+  ///
+  /// ده مش بديل عن WAL: WAL بيمنع تعارض القارئ مع الكاتب، والطابور بيمنع
+  /// تعارض كاتبين جوه نفس العملية.
+  static Future<void> _writeTail = Future<void>.value();
+
+  static const List<int> _writeRetryDelaysMs = <int>[40, 120, 300, 700, 1500];
+
+  Future<T> serializedWrite<T>(Future<T> Function() action) {
+    final Completer<T> done = Completer<T>();
+    _writeTail = _writeTail.then((_) async {
+      Object? lastError;
+      for (int attempt = 0; attempt <= _writeRetryDelaysMs.length; attempt++) {
+        try {
+          done.complete(await action());
+          return;
+        } catch (error) {
+          lastError = error;
+          final String text = '$error'.toLowerCase();
+          final bool busy = text.contains('locked') || text.contains('busy');
+          if (!busy || attempt == _writeRetryDelaysMs.length) break;
+          await Future<void>.delayed(
+              Duration(milliseconds: _writeRetryDelaysMs[attempt]));
+        }
+      }
+      done.completeError(lastError!);
+    });
+    // الخطأ بيتسلّم للمستدعي، والطابور بيكمّل للكتابة اللي بعده.
+    _writeTail = _writeTail.catchError((Object _) {});
+    return done.future;
+  }
+
   static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
       path,
       version: 20,
@@ -605,6 +639,18 @@ class DatabaseService
         // PRAGMA لازم rawQuery: على Android، execute بيرمي
         // «Queries can be performed using SQLiteDatabase query or rawQuery
         // methods only» وده بيمنع فتح قاعدة البيانات على الجهاز خالص.
+        //
+        // WAL: القارئ مايتقفلش وقت الكتابة، والكتابة بتبقى أسرع لأن الـfsync
+        // بيتعمل مرة على الـ-wal مش على القاعدة كلها. القرار ده من محمد
+        // (2026-12-19) بعد ما قياس الضغط طلّع إن الكاتب التاني بياخد
+        // «database is locked» فوراً في وضع journal.
+        // قاعدة in-memory (وبعض اختبارات الفتح المتكرر) مابتدعمش WAL؛
+        // الفشل هنا مش فشل فتح، فبنكمّل بالوضع الافتراضي.
+        try {
+          await db.rawQuery('PRAGMA journal_mode = WAL');
+        } catch (error) {
+          debugPrint('WAL unavailable, keeping the default journal: $error');
+        }
         await db.rawQuery('PRAGMA busy_timeout = 5000');
       },
       onCreate: (db, version) async {
@@ -2403,9 +2449,11 @@ class DatabaseService
     String rawSms, {
     DateTime? receivedAt,
     bool? isHistoricalImport,
-  }) async {
-    return _storeSms(sender, rawSms,
-        receivedAt: receivedAt, isHistoricalImport: isHistoricalImport);
+  }) {
+    // كل رسالة بتتحفظ من خلال طابور الكتابة: استيرادان في نفس اللحظة
+    // بيتنفذوا واحد ورا التاني بدل ما يتخانقوا على القاعدة.
+    return serializedWrite(() => _storeSms(sender, rawSms,
+        receivedAt: receivedAt, isHistoricalImport: isHistoricalImport));
   }
 
   Future<bool> _simulateSms(String sender, String body) async {
@@ -4010,7 +4058,10 @@ class DatabaseService
     return const JsonEncoder.withIndent('  ').convert(backupMap);
   }
 
-  Future<int> restoreBackupJson(String jsonString) async {
+  Future<int> restoreBackupJson(String jsonString) =>
+      serializedWrite(() => _restoreBackupJson(jsonString));
+
+  Future<int> _restoreBackupJson(String jsonString) async {
     final decoded = jsonDecode(jsonString);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Invalid backup root');
