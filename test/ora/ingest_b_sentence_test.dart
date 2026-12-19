@@ -4,8 +4,8 @@
 // والأرقام الهندية بتتحوّل، والجملة اللي ناقصة بترجع ناقصة (عشان تروح
 // المراجعة) بدل ما تتخمّن.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/draft.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/sentence_parser.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/draft.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/sentence_parser.dart';
 
 final DateTime _now = DateTime(2026, 12, 17, 15, 30);
 

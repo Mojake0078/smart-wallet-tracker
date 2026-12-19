@@ -6,10 +6,10 @@
 // ترانزاكشن واحدة، ومفيش دفتر تاني.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' show DatabaseService;
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/draft.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/ingest_store.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/sentence_parser.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_quota.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/draft.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/ingest_store.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/sentence_parser.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/voice_quota.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../db_isolation.dart';

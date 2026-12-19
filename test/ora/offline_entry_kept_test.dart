@@ -6,8 +6,8 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/ledger_writer.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/offline_queue.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/ledger_writer.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/offline_queue.dart';
 
 class _CountingLedger implements OraLedger {
   final List<LedgerEntry> written = <LedgerEntry>[];
