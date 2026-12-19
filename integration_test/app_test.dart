@@ -600,7 +600,8 @@ void main() {
     // «الإصدار». الرقم بيتقري من kAppVersion مش من الاسم في الـmanifest.
     final Finder versionRow = find.byKey(const Key('settings-version'));
     for (var i = 0; i < 20 && versionRow.evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.drag(
+          find.byKey(const Key('settings-list')), const Offset(0, -320));
       await settle(tester, frames: 3);
     }
     expect(versionRow, findsOneWidget, reason: 'the version row is missing');
@@ -612,7 +613,8 @@ void main() {
     final Finder lastTrackRow =
         find.byKey(const Key('settings-ora-obligations'));
     for (var i = 0; i < 20 && lastTrackRow.evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+      await tester.drag(
+          find.byKey(const Key('settings-list')), const Offset(0, -320));
       await settle(tester, frames: 3);
     }
     expect(lastTrackRow, findsOneWidget, reason: 'the last track row is missing');
@@ -629,7 +631,8 @@ void main() {
     for (final List<String> t in tracks) {
       final Finder row = find.byKey(Key(t[1]));
       for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -320));
+        await tester.drag(
+          find.byKey(const Key('settings-list')), const Offset(0, -320));
         await settle(tester, frames: 3);
       }
       expect(row, findsOneWidget, reason: 'row ${t[1]} is missing');

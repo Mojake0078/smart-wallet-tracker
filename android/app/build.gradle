@@ -67,12 +67,16 @@ android {
     // بعضها، وممنوع تماماً إنه يوقّع أي حاجة بتتشحن: البناء العادي بيفضل
     // على signingConfigs.debug زي ما هو، والفرق بيتحدد بمتغير بيئة بيحطه
     // الـworkflow لبناء الاختبار وحده (TESTMENU_SIGNING=true).
+    //
+    // المفتاح نفسه مابقاش في الريبو. الـworkflow بيفكّه من GitHub secret
+    // للملف المؤقت android/test-signing/testmenu.jks وقت البناء بس،
+    // وكلمات السر بتيجي من البيئة. مفيش أي سر مكتوب هنا.
     signingConfigs {
         testMenu {
-            storeFile file("../test-signing/testmenu.jks")
-            storePassword "testmenu-only"
-            keyAlias "testmenu"
-            keyPassword "testmenu-only"
+            storeFile file(System.getenv("TESTMENU_KEYSTORE") ?: "../test-signing/testmenu.jks")
+            storePassword System.getenv("TESTMENU_STORE_PASSWORD") ?: ""
+            keyAlias System.getenv("TESTMENU_KEY_ALIAS") ?: "testmenu"
+            keyPassword System.getenv("TESTMENU_KEY_PASSWORD") ?: ""
         }
     }
 

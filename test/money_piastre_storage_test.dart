@@ -8,8 +8,8 @@ import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/money_format.dart';
 import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:smart_bank_tracker_egypt/piastres.dart';
-import 'package:smart_bank_tracker_egypt/ora/data/ora_recon.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_a/ledger_writer.dart';
+import 'package:smart_bank_tracker_egypt/tracks/data/recon.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_a/ledger_writer.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -102,8 +102,9 @@ void main() {
     );
     expect(piastresFromPounds(0.1 + 0.2), 30);
     expect(formatPiastres(2550), '25.50 ج.م');
-    expect(formatPiastres(-123457, withCurrency: false), '-1,234.57');
-    expect(formatPiastres(1, showPlus: true), '+0.01 ج.م');
+    expect(formatPiastres(-123457, withCurrency: false),
+        '\u2066\u22121,234.57\u2069');
+    expect(formatPiastres(1, showPlus: true), '\u2066+0.01\u2069 ج.م');
     expect(formatMoney(25.50), formatPiastres(2550));
     expect(formatMoney(1234.565), '1,234.57 ج.م');
   });

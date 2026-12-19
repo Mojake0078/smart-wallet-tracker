@@ -363,6 +363,24 @@ jobs:
           flutter --version
           flutter pub get --enforce-lockfile
 
+      # المفتاح مش في الريبو: بيتفك من GitHub secret لملف مؤقت وقت البناء بس،
+      # والملف ده في .gitignore. لو السر مش متسجل، البناء بيقف هنا بخطأ واضح
+      # بدل ما يطلع APK بتوقيع مختلف في كل رن.
+      - name: Write the test-menu keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.TESTMENU_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEYSTORE_B64:-}" ]; then
+            echo "TESTMENU_KEYSTORE_B64 is not set in the repo secrets" >&2
+            exit 1
+          fi
+          mkdir -p android/test-signing
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/test-signing/testmenu.jks
+          chmod 600 android/test-signing/testmenu.jks
+          ls -l android/test-signing/testmenu.jks
+
+
       # بناء قائمة الاختبار بيجرّب السويت بنفسه قبل ما يبني: الرن الواحد بقى
       # بيثبت ويطلّع الـAPK على نفس الكوميت، بدل ما حد يفتكر يبعت رنّين.
       - name: Flutter analyze
@@ -393,11 +411,13 @@ jobs:
 
       - name: Build the test-menu release APK
         # TESTMENU_SIGNING يخلّي gradle يوقّع بمفتاح android/test-signing/testmenu.jks
-        # الثابت بدل debug.keystore اللي بيتولّد من جديد كل رن، فنسخ الاختبار
-        # تركّب فوق بعضها. المفتاح ده لنسخ الاختبار بس وممنوع يوقّع أي حاجة
-        # بتتشحن: البناء العادي مالوش علاقة بالمتغير ده.
+        # اللي بيتفك من السر فوق بدل debug.keystore اللي بيتولّد من جديد كل رن،
+        # فنسخ الاختبار تركّب فوق بعضها. المفتاح ده لنسخ الاختبار بس وممنوع
+        # يوقّع أي حاجة بتتشحن: البناء العادي مالوش علاقة بالمتغير ده.
         env:
           TESTMENU_SIGNING: 'true'
+          TESTMENU_STORE_PASSWORD: ${{ secrets.TESTMENU_STORE_PASSWORD }}
+          TESTMENU_KEY_PASSWORD: ${{ secrets.TESTMENU_KEY_PASSWORD }}
         run: flutter build apk --release --dart-define=SHOW_TEST_MENU=true
 
       - name: Prove the menu is inside this APK
