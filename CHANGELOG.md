@@ -45,8 +45,8 @@ the same order, so the screen numbers them the same way in either language.
 ## [1.15.0] - 2026-12-18
 
 <!-- lang:ar -->
-### مسارات أورا في الإعدادات
-- أربع شاشات من أورا بقت بتفتح من صفوف في آخر الإعدادات، كل صف بعنوانه ووصفه:
+### مسارات التطبيق في الإعدادات
+- أربع شاشات من مسارات التطبيق بقت بتفتح من صفوف في آخر الإعدادات، كل صف بعنوانه ووصفه:
   - «استقبال المدخلات»: إضافة حركة، استيراد كشف حساب، الإدخالات المنتظرة.
   - «الفهم والتحليل»: أعلى من المعتاد، تحليلات الفترة، قفل اليوم، رسائل من مصدر مجهول.
   - «التقارير والبيانات»: تقارير PDF وإكسل، جرد الحساب، دليل البنوك والمحافظ، تصدير البيانات.
@@ -55,8 +55,8 @@ the same order, so the screen numbers them the same way in either language.
 - **internal**: اختبار بيتأكد إن كل مسار مسجّل بيفتح من الإعدادات، ولقطات الجهاز للشاشات الأربعة.
 
 <!-- lang:en -->
-### ORA tracks in Settings
-- Four ORA screens now open from rows at the end of Settings, each with its own title and summary:
+### App tracks in Settings
+- Four app-track screens now open from rows at the end of Settings, each with its own title and summary:
   - Ingest: add a transaction, import a statement, pending entries.
   - Insight: above your usual, period analysis, day close, messages from an unknown source.
   - Data: PDF and Excel reports, account reconciliation, the banks and wallets guide, data export.
@@ -68,7 +68,7 @@ the same order, so the screen numbers them the same way in either language.
 
 <!-- lang:ar -->
 ### الثيم الكحلي
-- ثيم كحلي جديد بألوان أورا، بيتفعّل من الإعدادات ← المظهر، وبيفضل ثابت بعد أي تحديث للبيانات.
+- ثيم كحلي جديد بألوان الهوية، بيتفعّل من الإعدادات ← المظهر، وبيفضل ثابت بعد أي تحديث للبيانات.
 
 ### التايم لاين في العمليات
 - قايمة العمليات بقت بتوصل المعاملات بخط ونقطة لكل صف، فتتقرا كسلسلة مش صفوف متفرقة.
@@ -83,7 +83,7 @@ the same order, so the screen numbers them the same way in either language.
 
 <!-- lang:en -->
 ### The navy theme
-- A new navy theme in ORA's colours, switched on from Settings, Appearance, and it stays put after data updates.
+- A new navy theme in the brand colours, switched on from Settings, Appearance, and it stays put after data updates.
 
 ### The timeline in the transactions list
 - The transactions list now joins its rows with a line and a dot per row, so it reads as a sequence rather than separate rows.
@@ -99,8 +99,8 @@ the same order, so the screen numbers them the same way in either language.
 ## [1.13.0] - 2026-12-17
 
 <!-- lang:ar -->
-### أورا: مركز واحد للإدخال والمراجعة
-- في الإعدادات بقى فيه مركز «أورا»: إضافة معاملة يدويًا، استيراد كشف حساب، وقايمة مراجعة للمعاملات اللي محتاجة قرار منك.
+### مركز واحد للإدخال والمراجعة
+- في الإعدادات بقى فيه مركز واحد: إضافة معاملة يدويًا، استيراد كشف حساب، وقايمة مراجعة للمعاملات اللي محتاجة قرار منك.
 
 ### التقارير والبيانات
 - تقارير PDF وإكسل لفترة تختارها.
@@ -125,8 +125,8 @@ the same order, so the screen numbers them the same way in either language.
 - ويدجت على شاشة التليفون بملخص الشهر، وويدجت إضافة سريعة تسجّل معاملة من غير ما تفتح التطبيق.
 
 <!-- lang:en -->
-### ORA: one place to add and review
-- Settings now has an ORA hub: add a transaction by hand, import a statement, and a review queue for the transactions that need a decision from you.
+### One place to add and review
+- Settings now has one hub: add a transaction by hand, import a statement, and a review queue for the transactions that need a decision from you.
 
 ### Reports and data
 - PDF and Excel reports for a period you choose.
