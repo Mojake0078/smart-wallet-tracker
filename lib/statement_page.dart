@@ -108,7 +108,7 @@ class _StatementPageState extends State<StatementPage> {
     });
   }
 
-  void _retry() => setState(() => _future = _load());
+  void _retry() => setState(() { _future = _load(); });
 
   @override
   Widget build(BuildContext context) {
@@ -242,7 +242,7 @@ class _StatementBody extends StatelessWidget {
     final BankCardTheme theme =
         cardThemeFor(bankThemeIdFor(bankName));
     final double cardWidth = MediaQuery.sizeOf(context).width - 32;
-    final String two(int v) => v.toString().padLeft(2, '0');
+    String two(int v) => v.toString().padLeft(2, '0');
 
     return ListView(
       key: const Key('statement-list'),
