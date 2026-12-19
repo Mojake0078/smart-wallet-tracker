@@ -145,14 +145,12 @@ class OfflineEntryQueue {
 
   Future<List<QueuedEntry>> all() => _read();
 
-  /// الإدخالات اللي لسه في الطابور (اللي عدّى عليها ٧ أيام بيتشال في [purgeExpired]).
-  Future<List<QueuedEntry>> pending() async {
-    final List<QueuedEntry> entries = await _read();
-    final DateTime now = _now();
-    return entries
-        .where((QueuedEntry entry) => entry.expiresAt.isAfter(now))
-        .toList();
-  }
+  /// كل الإدخالات اللي في الطابور، مهما عدّى عليها وقت.
+  ///
+  /// قبل قرار المستخدم (١٩ ديسمبر ٢٠٢٦) كانت الدالة دي بتخفي أي إدخال عدّى
+  /// عليه ٧ أيام، فكان الإدخال بيتشال من غير ما يتسجل. دلوقتي الإدخال بيفضل
+  /// ظاهر لحد ما يتزامن فعلاً.
+  Future<List<QueuedEntry>> pending() => _read();
 
   Future<void> remove(String id) async {
     final List<QueuedEntry> entries = await _read();
@@ -161,6 +159,9 @@ class OfflineEntryQueue {
   }
 
   /// بينضّف اللي عدّى عليه [kQueuedEntryLifetime] من غير مزامنة.
+  ///
+  /// **مش مستخدمة في التطبيق بعد قرار المستخدم (١٩ ديسمبر ٢٠٢٦)**: الإدخال
+  /// اللي المستخدم كتبه مايتشالش بالمدة. سايبينها للاختبارات القديمة بس.
   Future<QueuePurge> purgeExpired() async {
     final List<QueuedEntry> entries = await _read();
     final DateTime now = _now();
