@@ -170,22 +170,26 @@ jobs:
         if: always()
         working-directory: android
         run: |
+          # الحكم على كود gradle نفسه (status)، مش على اللوج: الحاوية دي بتشغّل
+          # bash -e افتراضيًا، فـgrep من غير نتيجة (مفيش موديول فاشل = الحالة
+          # الكويسة) كان بيقتل الخطوة قبل ما تطبع أي حاجة. الرن 50528647086
+          # طلع أحمر كده وgradle نفسه كان BUILD SUCCESSFUL.
           set -uo pipefail
           status=0
           ./gradlew testDebugUnitTest --no-daemon --continue \
             -x :flutter_plugin_android_lifecycle:testDebugUnitTest \
             2>&1 | tee /tmp/all-module-android.log || status=$?
-          # سطور التقرير تحت مش بوابة: grep من غير نتيجة مش فشل، والحكم
-          # على كود gradle نفسه (status) مش على اللوج.
+          if [ "$status" = "0" ]; then
+            echo "ALL-MODULE ANDROID TESTS: GATE PASSED"
+          else
+            echo "ALL-MODULE ANDROID TESTS: GATE FAILED (gradle exit $status)"
+          fi
+          set +e
           failed=$(grep -E '^> Task .*:testDebugUnitTest FAILED' /tmp/all-module-android.log | sed -E 's/^> Task (.*):testDebugUnitTest FAILED/\1/' | paste -sd, -)
           counts=$(grep -E '[0-9]+ tests? completed, [0-9]+ failed' /tmp/all-module-android.log | tail -5)
           echo "ALL-MODULE ANDROID TESTS: failed modules: ${failed:-none}"
           echo "$counts"
-          if [ "$status" != "0" ]; then
-            echo "ALL-MODULE ANDROID TESTS: GATE FAILED (gradle exit $status)"
-            exit "$status"
-          fi
-          echo "ALL-MODULE ANDROID TESTS: GATE PASSED"
+          exit "$status"
 
       # الرجوع لـ17 مشروط بـalways(): لو خطوة الاختبار فشلت، من غير كده
       # الخطوة دي بتتخطّى وبناء الـAPK بيشتغل على 21.
@@ -261,10 +265,12 @@ jobs:
         if: always()
         run: |
           case "${{ steps.emulator.outcome }}" in
-            success) echo "DEVICE: RAN (integration tests on the emulator)" >> "$GITHUB_STEP_SUMMARY" ;;
-            skipped) echo "DEVICE: SKIPPED (branch push — no emulator on this run)" >> "$GITHUB_STEP_SUMMARY" ;;
-            *)       echo "DEVICE: FAILED (${{ steps.emulator.outcome }})" >> "$GITHUB_STEP_SUMMARY" ;;
+            success) line="DEVICE: RAN (integration tests on the emulator)" ;;
+            skipped) line="DEVICE: SKIPPED (branch push — no emulator on this run)" ;;
+            *)       line="DEVICE: FAILED (${{ steps.emulator.outcome }})" ;;
           esac
+          echo "$line"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Post-emulator diagnostics
         if: always()
