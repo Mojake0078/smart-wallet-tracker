@@ -5,8 +5,8 @@
 // الفاتورة اللي فيها أكتر من إجمالي أو مفيش إجمالي خالص بترجع مش جاهزة، عشان
 // تروح المراجعة بدل ما رقم غلط يتحفظ.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/draft.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/invoice_parser.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/draft.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/invoice_parser.dart';
 
 final DateTime _now = DateTime(2026, 12, 17, 15, 30);
 

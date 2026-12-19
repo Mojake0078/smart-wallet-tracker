@@ -8,9 +8,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/track.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_intake.dart';
-import 'package:smart_bank_tracker_egypt/ora/track_registry.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/track.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/voice_intake.dart';
+import 'package:smart_bank_tracker_egypt/tracks/track_registry.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

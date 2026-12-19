@@ -5,12 +5,12 @@
 // بتمنع التسجيل لما تخلص، ورسالة محرّك القراءة الغايب بتظهر بالعربي.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/draft.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/ingest_b_page.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/ingest_draft_page.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/invoice_image.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_intake.dart';
-import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_quota.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/draft.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/ingest_b_page.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/ingest_draft_page.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/invoice_image.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/voice_intake.dart';
+import 'package:smart_bank_tracker_egypt/tracks/ingest_b/voice_quota.dart';
 
 import 'ingest_b_fakes.dart';
 
