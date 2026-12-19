@@ -1684,9 +1684,39 @@ class InstalmentsHomeCard extends StatelessWidget {
       for (final InstalmentPlan p in plans)
         if (p.isActive && p.remainingCount > 0) p,
     ];
-    // من غير خطط مفيش كارت: الحالة دي مفتوحة في المواصفة (٨.١٩)، ومش
-    // بنخترع دعوة لخطة أولى من عندنا.
-    if (running.isEmpty) return const SizedBox.shrink();
+    // من غير خطط: سطر واحد مضغوط بيدعو لأول خطة. القرار إن المدخل يبقى موجود
+    // دايماً (قرار صاحب المشروع، 2026-12-19) بدل ما الصفحة تبقى مستحيلة الوصول، وفي
+    // نفس الوقت ما يدفعش أول صف معاملة تحت الشاشة (قراره 2026-12-19: سطر واحد).
+    if (running.isEmpty) {
+      return GestureDetector(
+        key: const Key('inst-home-empty'),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 7, 12, 7),
+          decoration: BoxDecoration(
+            color: InstTokens.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: InstTokens.border),
+          ),
+          child: Row(
+            children: const <Widget>[
+              Icon(Icons.event_repeat, size: 15, color: InstTokens.green),
+              SizedBox(width: 6),
+              Expanded(
+                child: Text('الاشتراكات والأقساط · ابدأ أول خطة',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: InstTokens.text)),
+              ),
+              Icon(AppIcons.caretLeft, size: 14, color: InstTokens.dim),
+            ],
+          ),
+        ),
+      );
+    }
     final InstalmentTotals totals = instalmentTotals(running);
     return GestureDetector(
       key: const Key('inst-home-card'),
