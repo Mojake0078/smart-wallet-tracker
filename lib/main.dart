@@ -4084,12 +4084,11 @@ class DatabaseService
     if (decoded['transactions'] is List) {
       for (var tx in decoded['transactions']) {
         if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
-          if (tx['account_id'] is num &&
-              !restoredAccountIds.containsKey((tx['account_id'] as num).toInt())) {
-            throw const FormatException(
-              'Backup transaction references an account that is missing from the backup',
-            );
-          }
+          // المعاملة اللي بتشاور على حساب مش موجود في النسخة **بتتستورد من
+          // غير حساب** بدل ما ترمي الاستعادة كلها (قرار محمد، ١٩ ديسمبر:
+          // الخيار ٢). الصف بيتكتب، والحساب بيفضل غير محدد، وبيظهر في
+          // «معاملات من غير حساب»، والرصيد مابيتحركش عليه — الاستعادة
+          // مابتلمسش أي رصيد أصلاً.
           final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
           final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
           final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
