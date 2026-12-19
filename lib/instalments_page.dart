@@ -1684,40 +1684,34 @@ class InstalmentsHomeCard extends StatelessWidget {
       for (final InstalmentPlan p in plans)
         if (p.isActive && p.remainingCount > 0) p,
     ];
-    // من غير خطط: كارت صغير بيدعو لأول خطة. القرار إن المدخل يبقى موجود
-    // دايماً (قرار صاحب المشروع، 2026-12-19) بدل ما الصفحة تبقى مستحيلة الوصول.
+    // من غير خطط: سطر واحد مضغوط بيدعو لأول خطة. القرار إن المدخل يبقى موجود
+    // دايماً (قرار صاحب المشروع، 2026-12-19) بدل ما الصفحة تبقى مستحيلة الوصول، وفي
+    // نفس الوقت ما يدفعش أول صف معاملة تحت الشاشة (قراره 2026-12-19: سطر واحد).
     if (running.isEmpty) {
       return GestureDetector(
         key: const Key('inst-home-empty'),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          padding: const EdgeInsets.fromLTRB(14, 7, 12, 7),
           decoration: BoxDecoration(
             color: InstTokens.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: InstTokens.border),
           ),
           child: Row(
             children: const <Widget>[
-              Icon(Icons.event_repeat, size: 17, color: InstTokens.green),
-              SizedBox(width: 7),
+              Icon(Icons.event_repeat, size: 15, color: InstTokens.green),
+              SizedBox(width: 6),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text('الاشتراكات والأقساط',
-                        style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: InstTokens.text)),
-                    SizedBox(height: 2),
-                    Text('ابدأ أول خطة تقسيط أو تابع اشتراكاتك',
-                        style: TextStyle(
-                            fontSize: 10.5, color: InstTokens.muted)),
-                  ],
-                ),
+                child: Text('الاشتراكات والأقساط · ابدأ أول خطة',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: InstTokens.text)),
               ),
-              Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
+              Icon(AppIcons.caretLeft, size: 14, color: InstTokens.dim),
             ],
           ),
         ),
