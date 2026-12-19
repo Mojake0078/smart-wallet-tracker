@@ -79,7 +79,7 @@ class ReviewQueueSink implements IngestSink {
     required DateTime at,
   }) async {
     final InboxSms row = _row(source, body, at);
-    await _database.recordRejectedMessages(<InboxSms>[row]);
+    await _database.quarantineRejectedMessages(<InboxSms>[row]);
     final List<ReviewMessage> pending = await _database.pendingReviewMessages();
     for (final ReviewMessage message in pending) {
       if (message.messageKey == row.id) return message.id;
