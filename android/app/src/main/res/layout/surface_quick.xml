@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- ودجت الإضافة السريعة: زرارين بيفتحوا ورقة صغيرة، من غير فتح التطبيق. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/ora_quick_root"
+    android:id="@+id/surface_quick_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:layoutDirection="rtl"
-    android:background="@drawable/ora_surface_bg"
+    android:background="@drawable/surface_bg"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -15,14 +15,14 @@
         android:orientation="horizontal">
 
         <TextView
-            android:id="@+id/ora_quick_expense"
+            android:id="@+id/surface_quick_expense"
             android:layout_width="0dp"
             android:layout_height="44dp"
             android:layout_weight="1"
-            android:background="@drawable/ora_surface_primary"
+            android:background="@drawable/surface_primary"
             android:gravity="center"
-            android:text="@string/ora_quick_expense"
-            android:textColor="@color/ora_surface_on_accent"
+            android:text="@string/surface_quick_expense"
+            android:textColor="@color/surface_on_accent"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -31,24 +31,24 @@
             android:layout_height="1dp" />
 
         <TextView
-            android:id="@+id/ora_quick_income"
+            android:id="@+id/surface_quick_income"
             android:layout_width="0dp"
             android:layout_height="44dp"
             android:layout_weight="1"
-            android:background="@drawable/ora_surface_secondary_button"
+            android:background="@drawable/surface_secondary_button"
             android:gravity="center"
-            android:text="@string/ora_quick_income"
-            android:textColor="@color/ora_surface_text"
+            android:text="@string/surface_quick_income"
+            android:textColor="@color/surface_text"
             android:textSize="14sp"
             android:textStyle="bold" />
     </LinearLayout>
 
     <TextView
-        android:id="@+id/ora_quick_line"
+        android:id="@+id/surface_quick_line"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:maxLines="1"
-        android:textColor="@color/ora_surface_secondary"
+        android:textColor="@color/surface_secondary"
         android:textSize="11sp" />
 </LinearLayout>
