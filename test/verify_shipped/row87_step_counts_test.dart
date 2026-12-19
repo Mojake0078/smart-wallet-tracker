@@ -65,7 +65,16 @@ void main() {
 
   testWidgets('كل العمليات: دوسة واحدة من الرئيسية', (WidgetTester tester) async {
     await boot(tester);
-    await tester.tap(find.byKey(const Key('tx-open-all')));
+    // زر «الكل» بيفضل دوسة واحدة، بس مكانه في الصفحة بيتغيّر مع أي كارت جديد
+    // فوقه، فبنوصله بالتمرير بدل ما نفترض إنه ظاهر في أول شاشة. التمرير مش
+    // خطوة تنقّل: الخطوة لسه دوسة واحدة على الزر.
+    final Finder openAll = find.byKey(const Key('tx-open-all'));
+    if (openAll.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(openAll, 300,
+          scrollable: find.byType(Scrollable).first);
+      await _settle(tester, frames: 2);
+    }
+    await tester.tap(openAll);
     await _settle(tester, frames: 4);
     expect(
       find.byKey(const Key('tx-list')).evaluate().isNotEmpty ||
