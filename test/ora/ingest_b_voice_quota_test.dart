@@ -10,6 +10,9 @@ import 'package:smart_bank_tracker_egypt/ora/ingest_b/voice_quota.dart';
 
 import 'ingest_b_fakes.dart';
 
+/// الاختبارات دي عن القناة مش عن الإذن: بنعدّي الإذن عشان نوصل للقناة.
+Future<bool> _micGranted() async => true;
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -84,7 +87,7 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null);
       });
-      final SpeechOutcome outcome = await const PlatformSpeechRecognizer().listenOnce();
+      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(ensurePermission: _micGranted).listenOnce();
       expect(outcome.hasText, isFalse);
       expect(outcome.error, contains('مش متاح'));
     });
@@ -101,7 +104,7 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null);
       });
-      final SpeechOutcome outcome = await const PlatformSpeechRecognizer().listenOnce();
+      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(ensurePermission: _micGranted).listenOnce();
       expect(outcome.text, 'صرفت ٥٠ على القهوة');
       expect(outcome.error, isNull);
     });
@@ -116,7 +119,7 @@ void main() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null);
       });
-      final SpeechOutcome outcome = await const PlatformSpeechRecognizer().listenOnce();
+      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(ensurePermission: _micGranted).listenOnce();
       expect(outcome.hasText, isFalse);
       expect(outcome.error, contains('حزمة اللغة العربية'));
     });

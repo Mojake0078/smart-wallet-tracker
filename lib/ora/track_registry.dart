@@ -1,3 +1,4 @@
+import 'ingest_b/track.dart';
 // نقطة التسجيل اللي كل مسار بيحط فيها سطره الوحيد.
 //
 // القاعدة: المسار بيملك ملفاته الجديدة، وبيلمس الملفات المشتركة من هنا بس.
@@ -29,7 +30,7 @@ class OraTrack {
 ///
 /// سطر واحد لكل مسار، وبيتضاف من مسار الدمج وقت ما المسار يتقبل:
 ///   const OraTrack(id: 'budgets', arabicTitle: 'الميزانيات', ...),
-const List<OraTrack> oraTracks = <OraTrack>[];
+const List<OraTrack> oraTracks = <OraTrack>[ingestBTrack];
 
 /// الصفوف اللي الإعدادات بتحطها تحت صفوفها. فاضية لحد ما أول مسار يتسجل.
 List<Widget> oraSettingsRows(BuildContext context) {
