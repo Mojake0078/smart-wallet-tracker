@@ -26,6 +26,7 @@ class SettingsPage extends StatelessWidget {
     this.onEditPayday,
     required this.onToggleTheme,
     required this.onBackupRestore,
+    this.onInstalments,
     required this.onImportOldSms,
     required this.onSyncAccounts,
     this.unlinkedCount = 0,
@@ -73,6 +74,10 @@ class SettingsPage extends StatelessWidget {
   final VoidCallback? onEditPayday;
   final VoidCallback onToggleTheme;
   final VoidCallback onBackupRestore;
+
+  /// مدخل «الاشتراكات والأقساط». دايماً شغال، حتى لو مفيش خطة واحدة:
+  /// من غيره أول خطة تقسيط ماليهاش طريق من الواجهة.
+  final VoidCallback? onInstalments;
   final VoidCallback onImportOldSms;
   final VoidCallback onSyncAccounts;
   final int unlinkedCount;
@@ -570,6 +575,18 @@ class SettingsPage extends StatelessWidget {
             ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onEditPayday,
+          ),
+          const Divider(height: 1),
+          ListTile(
+            key: const Key('settings-instalments'),
+            leading: const Icon(AppIcons.calendarDots,
+                color: Color(0xFF10B981)),
+            title: const Text('الاشتراكات والأقساط'),
+            subtitle: Text('خطط التقسيط والاشتراكات، أو ابدأ خطة جديدة',
+                style: TextStyle(
+                    color: AppColors.secondaryText(context), fontSize: 11)),
+            trailing: const Icon(AppIcons.caretLeft),
+            onTap: onInstalments,
           ),
           const Divider(height: 1),
           ListTile(
