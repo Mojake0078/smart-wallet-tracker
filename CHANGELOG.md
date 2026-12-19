@@ -26,6 +26,50 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.16.0] - 2026-12-19
+
+<!-- lang:ar -->
+### كشف حساب لحساب واحد
+- شاشة كشف حساب لحساب واحد: حركات الحساب كلها في مكان واحد بدل ما تدوّر عليها في «كل العمليات».
+
+### سجّل مصروف بالكلام
+- تقدر تقول «صرفت ٤٥ جنيه بنزين» أو تكتبها، والتطبيق يقراها ويجهّز الإدخال، وبيتأكد منك قبل ما يتسجّل.
+- قراءة الجمل والفواتير بتشتغل على الجهاز من غير إنترنت، وفيه حد شهري لعدد مرات التسجيل بالصوت.
+
+### النسخ الاحتياطي
+- النسخة الاحتياطية بقت بنسخة 2.0.0 وبتشيل كل الجداول وكل أعمدة الحركات، فالاستعادة بترجّع كل حاجة مش جزء منها.
+
+### الإدخال من غير إنترنت
+- الإدخال بيتسجل على الجهاز دايمًا، ومابقاش بيتشال بعد ٧ أيام. اللي بتكتبه وانت أوفلاين بيفضل موجود، ويترفع مرة واحدة لما النت يرجع، ومابيتكررش لو الرفع اتعاد.
+
+### الاستعادة والأقساط
+- استعادة حركة لحساب مش موجود بقت تدخل «من غير حساب» بدل ما توقف الاستعادة كلها.
+- تقدر تسجّل قسط من غير ما تعمل خطة أقساط الأول.
+
+### إشارة المبلغ
+- الإشارة السالبة بقت قدام المبلغ في كل الشاشات، والصفر مابيتكتبش بإشارة.
+
+<!-- lang:en -->
+### Statement for one account
+- A statement screen for a single account: that account's transactions in one place instead of hunting through "All transactions".
+
+### Adding an expense by speaking
+- Say "I spent 45 pounds on petrol" or type it, and the app reads it and prepares the entry, asking you to confirm before it is saved.
+- Sentence and receipt reading run on the device with no internet, and there is a monthly limit on voice entries.
+
+### Backup
+- A backup is now version 2.0.0 and carries every table and every transaction column, so a restore brings back everything rather than part of it.
+
+### Writing with no internet
+- An entry is always saved on the device and is no longer dropped after 7 days. What you write offline stays, uploads once when the connection returns, and is not duplicated when an upload is retried.
+
+### Restore and instalments
+- Restoring a transaction for a missing account now lands in "no account" instead of stopping the whole restore.
+- You can record an instalment without creating a plan first.
+
+### Amount sign
+- The minus sign now sits before the amount on every screen, and zero is never written with a sign.
+
 ## [1.15.1] - 2026-12-18
 
 <!-- lang:ar -->
