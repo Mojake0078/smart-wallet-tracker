@@ -26,3 +26,7 @@ test/failures/
 # merge/patch leftovers
 *.orig
 *.rej
+
+# مفتاح توقيع نسخ الاختبار ممنوع يدخل الريبو: بيتفك من GitHub secret وقت
+# البناء بس (android/test-signing/testmenu.jks). الـREADME بيشرح الطريقة.
+android/test-signing/*.jks
