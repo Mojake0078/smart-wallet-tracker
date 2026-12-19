@@ -5,7 +5,6 @@
 // الطابور وبينتظر المزامنة (شوف `offline_queue.dart`).
 library;
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
@@ -131,18 +130,6 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
     );
   }
 
-  Future<bool> _checkOnline() async {
-    try {
-      final List<ConnectivityResult> results =
-          await Connectivity().checkConnectivity();
-      return !results.contains(ConnectivityResult.none);
-    } catch (_) {
-      // مش عارفين حالة الشبكة (منصة مش مدعومة): بنسجل على طول بدل ما نحبس
-      // إدخال المستخدم في الطابور بسبب سؤال مالوش جواب.
-      return true;
-    }
-  }
-
   OfflineEntryQueue get _queue =>
       widget.queue ??
       OfflineEntryQueue(
@@ -229,17 +216,15 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
     );
 
     setState(() => _saving = true);
-    // الطابور الأول: الإدخال بيتكتب على القرص قبل أي محاولة تسجيل، فلو التطبيق
-    // اتقفل في النص ما يضيعش.
+    // الدفتر المحلي هو المصدر: بنسجل فيه على طول، أونلاين أو أوفلاين. الطابور
+    // بقى نسخة أمان بس — لو الكتابة فشلت أو التطبيق اتقفل في النص، الإدخال
+    // موجود على القرص ومش بيضيع، والمزامنة بتحاول تاني.
     final QueuedEntry queued = await _queue.add(entry.toJson());
-    final bool online = await (widget.isOnline ?? _checkOnline)();
     LedgerResult? result;
-    if (online) {
-      try {
-        result = await _ledger.write(entry);
-      } catch (_) {
-        result = null;
-      }
+    try {
+      result = await _ledger.write(entry);
+    } catch (_) {
+      result = null;
     }
     if (result != null && (result.saved || result.duplicate)) {
       await _queue.remove(queued.id);

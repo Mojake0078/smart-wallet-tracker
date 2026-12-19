@@ -129,7 +129,6 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
           now: widget.now ?? DateTime.now,
         );
     final OraLedger ledger = widget.ledger ?? const DatabaseLedger();
-    final bool online = await (widget.isOnline ?? _alwaysOnline)();
 
     int saved = 0;
     int duplicates = 0;
@@ -154,11 +153,9 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
         dedupeKey: 'ora-ingest-a|csv|${_file?.name ?? ''}|${line.lineNumber}|'
             '${line.amount!.toStringAsFixed(2)}|${_dateText(line.date!)}',
       );
+      // الدفتر المحلي هو المصدر: بنسجل على طول، أونلاين أو أوفلاين. الطابور
+      // نسخة أمان للصف اللي الكتابة بتاعته فشلت.
       final QueuedEntry queuedEntry = await queue.add(entry.toJson());
-      if (!online) {
-        queued++;
-        continue;
-      }
       try {
         final LedgerResult result = await ledger.write(entry);
         if (result.saved) {
@@ -181,8 +178,6 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
       _resultText = _summary(saved, duplicates, queued, failed);
     });
   }
-
-  Future<bool> _alwaysOnline() async => true;
 
   String _summary(int saved, int duplicates, int queued, int failed) {
     final List<String> parts = <String>[
