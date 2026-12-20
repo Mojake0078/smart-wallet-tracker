@@ -13,6 +13,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import '../../reminder_zone.dart';
 
 import 'card_due.dart';
 
@@ -70,9 +71,9 @@ class LocalObligationReminderScheduler implements ObligationReminderScheduler {
         tz.setLocalLocation(tz.getLocation(info.identifier));
       } catch (error) {
         debugPrint('CARD_REMINDER_ZONE_FALLBACK >>> $error');
-        final int hours = DateTime.now().timeZoneOffset.inHours;
-        final String name = hours >= 0 ? 'Etc/GMT-$hours' : 'Etc/GMT+${-hours}';
-        tz.setLocalLocation(tz.getLocation(name));
+        // صفر مالوش اسم بالصيغة دي، و`Etc/GMT-0` مش موجود في داتا الحزمة —
+        // الاسم بيتحسب في reminder_zone.dart.
+        setLocalZoneFromOffsetHours(DateTime.now().timeZoneOffset.inHours);
       }
       await _plugin.initialize(
         settings: const InitializationSettings(
