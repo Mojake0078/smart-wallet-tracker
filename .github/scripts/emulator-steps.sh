@@ -253,6 +253,16 @@ RL_RC=${PIPESTATUS[0]}
 say "- restore-large exit: $RL_RC at $(date -u +%H:%M:%S)"
 say "- restore-large line: $(grep -h 'RESULT_RESTORE_LARGE' logs/restore-large.log | tail -1 || echo '(none)')"
 
+# كشف الحساب أثناء الاستيراد: نفس الاختبار اللي على الهوست، على جهاز فعلي.
+# تقرير مش بوابة، والسطر اللي بيتقرا هو RESULT_STATEMENT_CONCURRENCY.
+say "- statement-concurrency start: $(date -u +%H:%M:%S)"
+: > logs/statement-concurrency.log
+stdbuf -oL -eL timeout -k 30 300 flutter test integration_test/statement_concurrency_test.dart \
+  -d "$DEV" --no-pub 2>&1 | tee -a logs/statement-concurrency.log
+SC_RC=${PIPESTATUS[0]}
+say "- statement-concurrency exit: $SC_RC at $(date -u +%H:%M:%S)"
+say "- statement-concurrency line: $(grep -h 'RESULT_STATEMENT_CONCURRENCY' logs/statement-concurrency.log | tail -1 || echo '(none)')"
+
 say "- shots=$(ls shots | wc -l | tr -d ' ')"
 
 # keep the device's own view of what happened: a crash or an OOM shows here
@@ -268,7 +278,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_RESTORE_LARGE|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_RESTORE_LARGE|RESULT_STATEMENT_CONCURRENCY|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
