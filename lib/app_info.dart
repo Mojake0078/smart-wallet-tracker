@@ -69,7 +69,7 @@ bool isArabicLanguage(String languageCode) =>
 
 /// نفس `version:` في pubspec.yaml بالحرف.
 
-const String kAppVersion = '1.17.0';
+const String kAppVersion = '1.17.1';
 
 /// النسخة اللي التطبيق بيعرضها فعلاً.
 class AppVersion {

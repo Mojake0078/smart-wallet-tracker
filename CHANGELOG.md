@@ -26,6 +26,18 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.17.1] - 2026-12-20
+
+<!-- lang:ar -->
+### قراءة متسلسلة في كشف الحساب والتقارير
+- عدد الحركات في كشف الحساب بقى يطابق الصفوف اللي بتتعرض حتى لو الاستيراد شغال في نفس اللحظة (كان بيطلع «٥ من ٢٠٥»).
+- التقرير الشهري والتحليلات وأرقام الودجت بقوا بيقروا بعد ما الكتابة اللي في الطابور تخلص، مش في نصها.
+
+<!-- lang:en -->
+### Serialized reads in the statement and reports
+- The statement's transaction count now matches the rows on screen even while an import is running (it used to show "5 of 205").
+- The monthly report, analytics and widget figures now read after the queued write finishes instead of in the middle of it.
+
 ## [1.17.0] - 2026-12-19
 
 <!-- lang:ar -->
