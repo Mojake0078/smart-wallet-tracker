@@ -35,18 +35,23 @@ typedef StatementLoader = Future<StatementSlice> Function(
     int accountId, DateTime from, DateTime to);
 
 Future<StatementSlice> loadStatementFromDatabase(
-    int accountId, DateTime from, DateTime to) async {
-  final DatabaseService db = DatabaseService.instance;
-  final List<Map<String, dynamic>> rows = await db.transactionsPage(
-    accountId: accountId,
-    from: from,
-    to: to,
-    limit: 200,
-    offset: 0,
-  );
-  final int total =
-      await db.transactionsCount(accountId: accountId, from: from, to: to);
-  return StatementSlice(rows: rows, total: total);
+    int accountId, DateTime from, DateTime to, {DatabaseService? db}) async {
+  final DatabaseService service = db ?? DatabaseService.instance;
+  // جوّه طابور الكتابة: الصفوف والعدد قراءتين، ووسط استيراد دفعة العدد بيطلع
+  // أكبر من الصفوف اللي في الإيد — «٥ من ٢٠٥» اللي مابيطابقش بعضه.
+  // الفترة ([from] و[to]) هي بتاعة 1.17.0: الشهر الميلادي أو فترة المرتب.
+  return service.serializedWrite(() async {
+    final List<Map<String, dynamic>> rows = await service.transactionsPage(
+      accountId: accountId,
+      from: from,
+      to: to,
+      limit: 200,
+      offset: 0,
+    );
+    final int total =
+        await service.transactionsCount(accountId: accountId, from: from, to: to);
+    return StatementSlice(rows: rows, total: total);
+  });
 }
 
 /// الفترة اللي الكشف بيعرضها.
