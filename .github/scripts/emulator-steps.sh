@@ -263,6 +263,12 @@ SC_RC=${PIPESTATUS[0]}
 say "- statement-concurrency exit: $SC_RC at $(date -u +%H:%M:%S)"
 say "- statement-concurrency line: $(grep -h 'RESULT_STATEMENT_CONCURRENCY' logs/statement-concurrency.log | tail -1 || echo '(none)')"
 
+# استقبال SMS والتطبيق مقفول (بند: رسايل بتيجي والتطبيق مش شغال).
+# بيسيب سطور «rows with amount …» في الملخص، مش بوابة.
+say ""
+say "**background sms**"
+bash .github/scripts/background-sms-test.sh 2>&1 | tee -a logs/background-sms.log || true
+
 say "- shots=$(ls shots | wc -l | tr -d ' ')"
 
 # keep the device's own view of what happened: a crash or an OOM shows here
