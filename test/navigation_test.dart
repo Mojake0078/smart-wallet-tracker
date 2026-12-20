@@ -202,11 +202,22 @@ void main() {
 
     // سجل التغييرات لسه موجود، بس مش آخر صف: صفوف مسارات ORA بتتحط بعده من
     // نقطة التسجيل، فاللي بيتقاس على شريط التبويبات هو آخر صف في الصفحة فعلاً.
+    //
+    // آخر صف بيتاخد من الشجرة نفسها (آخر ListTile جوه القايمة) مش بالاسم:
+    // لما اتضاف مسار جديد تحت، الاسم القديم بقى صف في النص وطلع فوق الشاشة،
+    // والاختبار كان بيقول إنه «تحت الشريط» وهو مش تحت الشريط أصلاً.
     final Finder changelog = find.byKey(const Key('settings-changelog'));
     expect(changelog, findsOneWidget);
-    final Finder lastRow = find.byKey(const Key('settings-ora-obligations'));
-    expect(lastRow, findsOneWidget,
-        reason: 'آخر صف في الإعدادات هو آخر صف مسار مسجّل');
+    final Finder lastRow =
+        find.descendant(of: list, matching: find.byType(ListTile)).last;
+    expect(lastRow, findsOneWidget, reason: 'لازم يكون فيه صف أخير');
+    // الحالة اللي بنقيسها: إحنا في آخر الصفحة فعلًا. من غير الشرط ده، «آخر صف
+    // ظاهر» ممكن يعدّي وإحنا في نص الصفحة.
+    final ScrollableState scrollable = tester.state<ScrollableState>(
+        find.descendant(of: list, matching: find.byType(Scrollable)).first);
+    expect(scrollable.position.pixels,
+        moreOrLessEquals(scrollable.position.maxScrollExtent, epsilon: 0.5),
+        reason: 'الاختبار لازم يكون في آخر الصفحة قبل ما يقيس');
     final Rect rect = tester.getRect(lastRow);
     final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     // الشريط بيقعد في آخر ~٨٠ بكسل من الشاشة.
