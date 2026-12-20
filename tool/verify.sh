@@ -221,7 +221,10 @@ refs="$(find test/shots test/goldens -name '*.png' 2>/dev/null | wc -l | tr -d '
 # إعادة تثبيت أساس موجود بتحصل على main بعد الدمج (بعد رندر CI)، مش على الفرع.
 SHOT_DRIFT=""
 if git rev-parse --git-dir >/dev/null 2>&1; then
-  git fetch --quiet --depth=1 origin main >/dev/null 2>&1 || true
+  # الشيك أوت في CI بيجيب الفرع لوحده (depth 1)، فـ`git fetch origin main`
+  # بيسيب FETCH_HEAD ومابيعملش ref/remotes/origin/main. الـrefspec الصريح
+  # بيعمل المرجع، وإلا الفحص يبقى BLOCKED على طول.
+  git fetch --quiet --depth=1 origin '+refs/heads/main:refs/remotes/origin/main' >/dev/null 2>&1 || true
   if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
     while IFS= read -r shot; do
       [ -n "$shot" ] || continue
