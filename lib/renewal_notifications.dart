@@ -95,16 +95,21 @@ class LocalRenewalNotifier implements RenewalNotifier {
     if (_ready) return true;
     try {
       tzdata.initializeTimeZones();
+      // معرّف المنطقة من الجهاز هو الأولوية: هو اللي بيعرف التوقيت الصيفي.
+      // الإزاحة فولباك بس (وبتقع على UTC لو مش ساعة كاملة) — التفاصيل في
+      // reminder_zone.dart.
+      String? identifier;
       try {
-        // flutter_timezone 5 بترجّع TimezoneInfo مش نص، والمعرّف هو اللي
-        // timezone بيقبلها.
-        final TimezoneInfo info = await FlutterTimezone.getLocalTimezone();
-        tz.setLocalLocation(tz.getLocation(info.identifier));
+        identifier = (await FlutterTimezone.getLocalTimezone()).identifier;
       } catch (error) {
         debugPrint('REMINDER_ZONE_FALLBACK >>> $error');
-        // صفر مالوش اسم بالصيغة دي، و`Etc/GMT-0` مش موجود في داتا الحزمة —
-        // الاسم بيتحسب في reminder_zone.dart.
-        setLocalZoneFromOffsetHours(DateTime.now().timeZoneOffset.inHours);
+      }
+      final LocalZone zone = setLocalZone(
+        identifier: identifier,
+        offset: DateTime.now().timeZoneOffset,
+      );
+      if (!zone.exact) {
+        debugPrint('REMINDER_ZONE_NOT_EXACT >>> التذكيرات على ${zone.name}');
       }
       await _plugin.initialize(
         settings: const InitializationSettings(
