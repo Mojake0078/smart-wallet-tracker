@@ -234,7 +234,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: golden-failures
-          path: test/failures/
+          # test/tracks/failures: لقطات المسارات بتتقارن من test/tracks، وفشلها
+          # بيتكتب هناك، وكان بيضيع من الـartifact.
+          path: |
+            test/failures/
+            test/tracks/failures/
           if-no-files-found: warn
           retention-days: 3
 
@@ -351,7 +355,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: golden-failures-testmenu
-          path: test/failures/
+          path: |
+            test/failures/
+            test/tracks/failures/
           if-no-files-found: warn
           retention-days: 3
 

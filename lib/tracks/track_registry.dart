@@ -12,6 +12,7 @@ import 'ingest_a/ingest_a_track.dart' show oraIngestATrack;
 import 'insight/insight_track.dart' show insightTrack;
 import 'obligations/track.dart' show oraObligationsTrack;
 import 'surface/surface_track.dart';
+import 'wealth/wealth_track.dart' show wealthTrack;
 
 /// مسار واحد في شغل ORA: اسمه الداخلي، وعنوانه العربي اللي بيظهر للمستخدم،
 /// وطريقة بناء صفه في الإعدادات (أو null لو المسار مالوش صف).
@@ -43,6 +44,7 @@ final List<OraTrack> oraTracks = <OraTrack>[
   oraDataTrack,
   oraObligationsTrack,
   oraSurfaceTrack,
+  wealthTrack,
 ];
 
 /// الصفوف اللي الإعدادات بتحطها تحت صفوفها. فاضية لحد ما أول مسار يتسجل.
