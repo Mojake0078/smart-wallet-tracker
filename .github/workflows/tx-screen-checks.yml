@@ -3,8 +3,7 @@
 # الوركفلو ده مالوش علاقة بمسار الإصدار: مفيش فيه بناء APK ولا محاكي،
 # وبيشتغل على push للبرانش ده بس. الهدف منه إن اللي بيحكم على الكود هو CI
 # مش رندر الجهاز اللي كتب الكود: التحليل والـsuite كامل بيتشغّلوا هنا،
-# ولقطات الفشل (test/failures) واللقطات المرجعية (test/shots) بيترفعوا
-# كأرتيفاكت عشان الأساس الجديد يتاخد من رندر CI نفسه.
+# ولقطات الفشل (test/failures) بتترفع كأرتيفاكت.
 name: tx-screen-checks
 on:
   push:
@@ -71,14 +70,13 @@ jobs:
           echo "test exit: $?"
           tail -40 test.log
 
-      - name: Upload failures, goldens and logs
+      - name: Upload failures and logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: tx-screen-checks
           path: |
             test/failures
-            test/shots
             test.log
             analyze.log
           if-no-files-found: warn

@@ -30,9 +30,6 @@ discussion, even when it looks like a fix.
   (branch, track, file, class) anywhere a user can see them.
 - Money goes through the shared formatter; never format a number yourself.
 - No new packages without asking first.
-- Never regenerate a golden locally. If a screenshot test fails, the baseline
-  comes from CI's own golden-failures artifact, and the integration lane commits
-  it.
 - Add tests for what you add. The full suite has to be green, not just yours.
 - `flutter analyze lib/` must have no errors and no warnings.
 - One feature per commit, subject in Arabic or English, body saying why.

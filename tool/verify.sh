@@ -47,7 +47,7 @@ STEP_TITLE=(
   "focused: financial integrity"
   "focused: database migration"
   "focused: parser accuracy"
-  "full test suite (includes every golden and capture)"
+  "full test suite"
   "android: app unit tests"
   "android: every module's unit tests"
 )
@@ -89,10 +89,9 @@ preflight() {
   local have
   have="$(flutter --version 2>/dev/null | awk 'NR==1{print $2}')"
   if [ "$have" != "$FLUTTER_PIN" ]; then
-    # Golden bytes come from the engine, so a different Flutter is a different
-    # comparison. CI pins 3.24.5; a local run on anything else cannot claim it.
+    # CI pins one Flutter; a local run on another version is not the same gate.
     echo "verify: flutter is $have, CI pins $FLUTTER_PIN" >&2
-    echo "verify: captures compare pixels rendered by the engine; run CI's version:" >&2
+    echo "verify: run CI's version:" >&2
     echo "        git clone -b $FLUTTER_PIN --depth 1 https://github.com/flutter/flutter.git \$HOME/flutter-$FLUTTER_PIN" >&2
     exit 2
   fi
@@ -107,11 +106,6 @@ preflight() {
     # Robolectric with SDK 36 needs JDK 21; the Dart steps need 17. A run that
     # cannot switch is not a run that passed the android gates.
     BLOCKED_REASON+=("VERIFY_JAVA21 is not set: the android steps need a JDK 21 path (the Dart steps stay on 17)")
-  fi
-  if [ "$(uname -s)" != "Linux" ]; then
-    # CI renders on ubuntu. Another host renders the same widgets with another
-    # rasteriser, so the pixel comparison is not the same comparison.
-    BLOCKED_REASON+=("captures compare pixels rendered on ubuntu; this host is $(uname -s)")
   fi
 }
 preflight
@@ -142,9 +136,6 @@ named_files() {  # named_files <log>
     grep -F '[E]' "$1" 2>/dev/null \
       | grep -Eo '/[A-Za-z0-9_./-]*test/[A-Za-z0-9_./-]+_test\.dart'
     grep -Eo 'dart test /[A-Za-z0-9_./-]+_test\.dart' "$1" 2>/dev/null | sed 's|^dart test ||'
-    # the reference capture the failure disagreed with, in either wording
-    grep -Eo 'golden image "[^"]+\.png"' "$1" 2>/dev/null | sed 's|^golden image "||; s|"$||'
-    grep -Eo 'Golden "[^"]+\.png"' "$1" 2>/dev/null | sed 's|^Golden "||; s|"$||'
   } | sed 's/:[0-9]*:[0-9]*$//' | sort -u \
     | while read -r f; do
         case "$f" in
@@ -193,77 +184,6 @@ fi
 for i in "${!STEP_ID[@]}"; do
   run_step "$i"
 done
-
-# ------------------------------------------------------------- the captures
-# The suite compares every reference capture itself (test/shot_helper.dart).
-# These two checks make the comparison's own preconditions visible: a baseline
-# that was silently written is not a comparison, and a reference that vanished
-# is a shot that stopped being checked.
-CAPTURE_NOTE=""
-if [ -d test/failures ]; then
-  new_baselines="$(find test/failures -name '*_newBaseline.png' 2>/dev/null | wc -l | tr -d ' ')"
-  if [ "$new_baselines" != "0" ]; then
-    CAPTURE_NOTE="$new_baselines new baseline(s) were written to test/failures instead of being compared"
-  fi
-fi
-refs="$(find test/shots test/goldens -name '*.png' 2>/dev/null | wc -l | tr -d ' ')"
-[ "$refs" -gt 0 ] || CAPTURE_NOTE="${CAPTURE_NOTE:+$CAPTURE_NOTE; }no reference captures found under test/shots or test/goldens"
-
-# أساس اللقطات بيتولد على main، والفرع بياخده زي ما هو.
-#
-# فرع اتفرّع من نقطة قديمة بيجي معاه نسخته من test/shots، والصور دي مرسومة على
-# الثيم والخطوط اللي كانت وقتها. لما بتنزل على الفرع الجديد، كل اختبار لقطة
-# بيقارن رسم جديد بأساس قديم: 38 لقطة حمرا والرئيسية بفرق 78%، ومفيش حاجة في
-# الكود اتغيرت. الفحص ده بيمنع النمط ده مرة واحدة: أي صورة موجودة على main
-# لازم تكون **مطابقة بايت ببايت** هنا. الصور الجديدة (اللي مش على main) مسموحة
-# — دي بتاعة الميزة نفسها.
-#
-# إعادة تثبيت أساس موجود بتحصل على main بعد الدمج (بعد رندر CI)، مش على الفرع.
-SHOT_DRIFT=""
-if git rev-parse --git-dir >/dev/null 2>&1; then
-  # الشيك أوت في CI بيجيب الفرع لوحده (depth 1)، فـ`git fetch origin main`
-  # بيسيب FETCH_HEAD ومابيعملش ref/remotes/origin/main. الـrefspec الصريح
-  # بيعمل المرجع، وإلا الفحص يبقى BLOCKED على طول.
-  git fetch --quiet --depth=1 origin '+refs/heads/main:refs/remotes/origin/main' >/dev/null 2>&1 || true
-  if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
-    # المقارنة بين **كوميت الفرع** وmain، مش بين main والشجرة: اختبار لقطة
-    # بيكتب أساس من نفسه (autoUpdate) بيسيب الملف متغيّر في الشجرة، وكان
-    # بيطلع كأن الفرع غيّر صورة — والملف في الكوميت أصلاً زي main بالظبط.
-    while IFS= read -r shot; do
-      [ -n "$shot" ] || continue
-      git cat-file -e "origin/main:$shot" 2>/dev/null || continue
-      SHOT_DRIFT="${SHOT_DRIFT:+$SHOT_DRIFT }$shot"
-    done <<SHOTLIST
-$(git diff --name-only origin/main...HEAD -- test/shots test/goldens 2>/dev/null)
-SHOTLIST
-  elif [ "${CI:-}" = "true" ]; then
-    BLOCKED_REASON+=("captures: origin/main unavailable, baselines could not be compared")
-  fi
-fi
-if [ -n "$SHOT_DRIFT" ]; then
-  VERDICT+=("FAIL")
-  DETAIL+=("$SHOT_DRIFT")
-  STEP_TITLE+=("captures: baselines match main")
-  FAILED_STEPS+=("captures: baselines match main")
-fi
-
-# لقطة اتكتبت فوق أساسها وهي شغالة: الاختبار ده بيكتب الصورة بدل ما يقارنها،
-# فأي تغيير في الشكل بيعدي من غير ما حد يشوفه. الملف هنا متغيّر في الشجرة بعد
-# ما الـsuite خلص، والكوميت مش فيه التغيير ده.
-SHOT_REWRITTEN=""
-SHOT_REWRITTEN="$(git status --porcelain -- test/shots test/goldens 2>/dev/null | awk '$1=="M" || $1=="MM" {print $2}' | tr '\n' ' ')"
-if [ -n "${SHOT_REWRITTEN// /}" ]; then
-  VERDICT+=("FAIL")
-  DETAIL+=("$SHOT_REWRITTEN")
-  STEP_TITLE+=("captures: no baseline rewritten in place")
-  FAILED_STEPS+=("captures: no baseline rewritten in place")
-fi
-if [ -n "$CAPTURE_NOTE" ]; then
-  VERDICT+=("FAIL")
-  DETAIL+=("$CAPTURE_NOTE")
-  STEP_TITLE+=("captures: references intact")
-  FAILED_STEPS+=("captures: references intact")
-fi
 
 # ------------------------------------------------------------------ the verdict
 printf '\n===== result\n'

@@ -229,28 +229,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload golden failures
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: golden-failures
-          # test/tracks/failures: لقطات المسارات بتتقارن من test/tracks، وفشلها
-          # بيتكتب هناك، وكان بيضيع من الـartifact.
-          path: |
-            test/failures/
-            test/tracks/failures/
-          if-no-files-found: warn
-          retention-days: 3
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: screenshots
-          path: shots/
-          if-no-files-found: warn
-          retention-days: 3
-
       - name: Trim logs
         if: always()
         timeout-minutes: 5
@@ -347,19 +325,6 @@ jobs:
           set -euxo pipefail
           flutter test --reporter expanded
 
-      # لو السويت وقع على صورة مرجعية، الصور اللي اتولدت لازم تطلع من الرن
-      # نفسه: الصورة المرجعية بتتاخد من CI مش من جهاز (نفس قاعدة وظيفة
-      # emulator). الاسم مختلف عشان الوظيفتين مايتصادموش لو اشتغلوا في رن واحد.
-      - name: Upload golden failures
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: golden-failures-testmenu
-          path: |
-            test/failures/
-            test/tracks/failures/
-          if-no-files-found: warn
-          retention-days: 3
 
       - name: Build the test-menu release APK
         # TESTMENU_SIGNING يخلّي gradle يوقّع بمفتاح android/test-signing/testmenu.jks

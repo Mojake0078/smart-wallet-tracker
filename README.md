@@ -64,8 +64,6 @@ flutter build apk --release
 
 الملف الناتج في `build/app/outputs/flutter-apk/app-release.apk`. البناء العادي بيوقّع بمفتاح الـdebug لحد ما مفتاح النشر يتحط، فأي نسخة جديدة مش هتركب فوق اللي قبلها من غير ما تشيلها الأول. ونسخة الاختبار اللي بتتبني بـ`--dart-define=SHOW_TEST_MENU=true` بتوقّع بمفتاح اختبار ثابت (`android/test-signing/testmenu.jks`)، فنسخ الاختبار بتركب فوق بعضها وبياناتها بتفضل.
 
-اختبارات الشاشات بتقارن صور مرجعية في `test/shots` و`test/goldens`، والصور المرجعية بتتاخد من تشغيل CI مش من جهاز، عشان الرسم يبقى واحد في كل مرة.
-
 ## النسخة
 
 1.14.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 و1.9.1 = 1009001 و1.10.0 = 1010000 و1.11.0 = 1011000 و1.11.1 = 1011001 و1.12.0 = 1012000 و1.13.0 = 1013000 و1.14.0 = 1014000 و1.15.0 = 1015000 و1.15.1 = 1015001 — ومش مكتوب في مكان تاني.
@@ -137,8 +135,6 @@ flutter build apk --release
 ```
 
 The output is `build/app/outputs/flutter-apk/app-release.apk`. The ordinary build is signed with the debug key until a release key is added, so a new build will not install over the previous one without uninstalling it first. The test build, made with `--dart-define=SHOW_TEST_MENU=true`, is signed with a fixed test key (`android/test-signing/testmenu.jks`), so test builds install over each other and keep their data.
-
-The screen tests compare reference images in `test/shots` and `test/goldens`, and those reference images are taken on CI rather than on a machine, so the rendering is the same every time.
 
 ## Version
 
