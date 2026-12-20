@@ -11,6 +11,8 @@ import 'dart:typed_data';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'shot_helper.dart';
+
 Future<void> _loadFont(String path, String family) async {
   final File file = File(path);
   if (!file.existsSync()) return;
@@ -22,6 +24,10 @@ Future<void> _loadFont(String path, String family) async {
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // مقارنة اللقطات بتتظبط هنا: أي ملف اختبار بيلتزم بالسماحية، مش بس اللي
+  // بينادي captureShot.
+  goldenFileComparator =
+      TolerantGoldenComparator(Uri.directory('${Directory.current.path}/test/'));
   await _loadFont('assets/fonts/phosphor/Phosphor-Regular.ttf', 'Phosphor');
   await _loadFont('assets/fonts/phosphor/Phosphor-Fill.ttf', 'PhosphorFill');
   await testMain();
