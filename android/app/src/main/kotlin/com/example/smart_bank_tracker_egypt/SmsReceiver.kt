@@ -6,6 +6,8 @@ import android.content.Intent
 import android.provider.Telephony
 import android.telephony.SmsMessage
 import android.util.Log
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.embedding.engine.dart.DartExecutor
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -127,6 +129,10 @@ class SmsReceiver : BroadcastReceiver() {
      */
     internal fun persist(context: Context, parts: List<SmsPart>) {
         persistSmsBatch(context.filesDir, parts)
+        // التطبيق المقفول مابيسمعش الحدث، فالدفعة بتقعد على الجهاز لحد الفتح
+        // الجاي. المحرّك ده بيفتح الملف ويستورده في نفس اللحظة — بنفس
+        // drainInbox اللي التطبيق بيستخدمها.
+        SmsBackgroundEngine.start(context)
     }
 
     private fun SmsMessage.toPart(): SmsPart? {
@@ -140,5 +146,40 @@ class SmsReceiver : BroadcastReceiver() {
 
         // One worker serializes writes from consecutive SMS broadcasts.
         private val diskExecutor = Executors.newSingleThreadExecutor()
+    }
+}
+
+
+/**
+ * محرّك Flutter من غير واجهة: بيتشغّل مرة واحدة في عمر العملية، وبيستدعي
+ * `smsBackgroundMain` اللي بتستورد الطابور الدائم وتأكّده.
+ *
+ * ليه محرّك واحد وبيتبني مرة واحدة: كل بث SMS ممكن يفتح واحد جديد، والقاعدة
+ * واحدة، فالتزامن بينهم مش مفيد.
+ */
+internal object SmsBackgroundEngine {
+
+    private val lock = Any()
+    private var engine: FlutterEngine? = null
+
+    fun start(context: Context) {
+        synchronized(lock) {
+            if (engine != null) return
+            val appContext = context.applicationContext
+            val created = try {
+                FlutterEngine(appContext)
+            } catch (error: Exception) {
+                Log.e("SmartWalletSmsReceiver", "Unable to start the background SMS engine", error)
+                return
+            }
+            SmsInboxChannel.attach(created.dartExecutor.binaryMessenger, appContext)
+            created.dartExecutor.executeDartEntrypoint(
+                DartExecutor.DartEntrypoint(
+                    "package:smart_bank_tracker_egypt/sms_background.dart",
+                    "smsBackgroundMain",
+                ),
+            )
+            engine = created
+        }
     }
 }
