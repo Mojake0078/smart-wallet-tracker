@@ -208,6 +208,56 @@ if [ -d test/failures ]; then
 fi
 refs="$(find test/shots test/goldens -name '*.png' 2>/dev/null | wc -l | tr -d ' ')"
 [ "$refs" -gt 0 ] || CAPTURE_NOTE="${CAPTURE_NOTE:+$CAPTURE_NOTE; }no reference captures found under test/shots or test/goldens"
+
+# أساس اللقطات بيتولد على main، والفرع بياخده زي ما هو.
+#
+# فرع اتفرّع من نقطة قديمة بيجي معاه نسخته من test/shots، والصور دي مرسومة على
+# الثيم والخطوط اللي كانت وقتها. لما بتنزل على الفرع الجديد، كل اختبار لقطة
+# بيقارن رسم جديد بأساس قديم: 38 لقطة حمرا والرئيسية بفرق 78%، ومفيش حاجة في
+# الكود اتغيرت. الفحص ده بيمنع النمط ده مرة واحدة: أي صورة موجودة على main
+# لازم تكون **مطابقة بايت ببايت** هنا. الصور الجديدة (اللي مش على main) مسموحة
+# — دي بتاعة الميزة نفسها.
+#
+# إعادة تثبيت أساس موجود بتحصل على main بعد الدمج (بعد رندر CI)، مش على الفرع.
+SHOT_DRIFT=""
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  # الشيك أوت في CI بيجيب الفرع لوحده (depth 1)، فـ`git fetch origin main`
+  # بيسيب FETCH_HEAD ومابيعملش ref/remotes/origin/main. الـrefspec الصريح
+  # بيعمل المرجع، وإلا الفحص يبقى BLOCKED على طول.
+  git fetch --quiet --depth=1 origin '+refs/heads/main:refs/remotes/origin/main' >/dev/null 2>&1 || true
+  if git rev-parse --verify --quiet origin/main >/dev/null 2>&1; then
+    # المقارنة بين **كوميت الفرع** وmain، مش بين main والشجرة: اختبار لقطة
+    # بيكتب أساس من نفسه (autoUpdate) بيسيب الملف متغيّر في الشجرة، وكان
+    # بيطلع كأن الفرع غيّر صورة — والملف في الكوميت أصلاً زي main بالظبط.
+    while IFS= read -r shot; do
+      [ -n "$shot" ] || continue
+      git cat-file -e "origin/main:$shot" 2>/dev/null || continue
+      SHOT_DRIFT="${SHOT_DRIFT:+$SHOT_DRIFT }$shot"
+    done <<SHOTLIST
+$(git diff --name-only origin/main...HEAD -- test/shots test/goldens 2>/dev/null)
+SHOTLIST
+  elif [ "${CI:-}" = "true" ]; then
+    BLOCKED_REASON+=("captures: origin/main unavailable, baselines could not be compared")
+  fi
+fi
+if [ -n "$SHOT_DRIFT" ]; then
+  VERDICT+=("FAIL")
+  DETAIL+=("$SHOT_DRIFT")
+  STEP_TITLE+=("captures: baselines match main")
+  FAILED_STEPS+=("captures: baselines match main")
+fi
+
+# لقطة اتكتبت فوق أساسها وهي شغالة: الاختبار ده بيكتب الصورة بدل ما يقارنها،
+# فأي تغيير في الشكل بيعدي من غير ما حد يشوفه. الملف هنا متغيّر في الشجرة بعد
+# ما الـsuite خلص، والكوميت مش فيه التغيير ده.
+SHOT_REWRITTEN=""
+SHOT_REWRITTEN="$(git status --porcelain -- test/shots test/goldens 2>/dev/null | awk '$1=="M" || $1=="MM" {print $2}' | tr '\n' ' ')"
+if [ -n "${SHOT_REWRITTEN// /}" ]; then
+  VERDICT+=("FAIL")
+  DETAIL+=("$SHOT_REWRITTEN")
+  STEP_TITLE+=("captures: no baseline rewritten in place")
+  FAILED_STEPS+=("captures: no baseline rewritten in place")
+fi
 if [ -n "$CAPTURE_NOTE" ]; then
   VERDICT+=("FAIL")
   DETAIL+=("$CAPTURE_NOTE")
