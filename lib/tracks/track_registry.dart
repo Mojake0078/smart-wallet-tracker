@@ -7,6 +7,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'ingest_b/track.dart' show ingestBTrack;
+import 'assistant/assistant_track.dart' show assistantTrack;
 import 'data/data_hub_page.dart' show oraDataTrack;
 import 'ingest_a/ingest_a_track.dart' show oraIngestATrack;
 import 'insight/insight_track.dart' show insightTrack;
