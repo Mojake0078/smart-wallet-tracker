@@ -13,9 +13,9 @@ const Map<String, String> allowed = <String, String>{
       'بترسم الشيت على خلفية محايدة مش خلفية التطبيق — تصميم مقصود',
   'subscriptions_capture_test.dart':
       'بتصوّر شكل Material 2 القديم (useMaterial3: false)',
-  'reference_design_test.dart':
+  'reference_design_layout_test.dart':
       'رندر مرجعي للتصميم بمقاساته المقاسة، مش شاشة من التطبيق',
-  'transaction_card_test.dart':
+  'transaction_card_layout_test.dart':
       'كارت المعاملة المرجعي بمقاساته المقاسة، مش شاشة من التطبيق',
   'logo_evidence_test.dart': 'إثبات لوجوهات البنوك على خلفيات، مش شاشة',
 };
