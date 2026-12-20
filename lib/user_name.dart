@@ -98,7 +98,7 @@ class UserNameText {
   static const String dialogBody = 'بيظهر في التحية على الشاشة الرئيسية. '
       'بيتخزن على تليفونك بس، ومش بيتبعت لأي حد.';
   static const String fieldLabel = 'الاسم';
-  static const String fieldHint = 'مثال: أحمد';
+  static const String fieldHint = 'اكتب اسمك';
   static const String save = 'حفظ';
   static const String skip = 'تخطي';
   static const String clear = 'مسح الاسم';

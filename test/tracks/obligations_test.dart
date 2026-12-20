@@ -492,13 +492,13 @@ void main() {
           id: 1,
           title: 'عشاء الجمعة',
           total: 450,
-          payer: 'أحمد',
+          payer: 'سامي',
           reference: '4821',
           createdAt: DateTime(2026, 12, 15),
           shares: const <SplitShare>[
             SplitShare(person: 'أحمد', amount: 150),
             SplitShare(person: 'محمود', amount: 150),
-            SplitShare(person: 'أحمد', amount: 150),
+            SplitShare(person: 'سامي', amount: 150),
           ],
         );
 
