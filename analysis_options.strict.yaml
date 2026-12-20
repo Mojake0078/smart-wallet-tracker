@@ -1,0 +1,42 @@
+# قواعد أشد من الافتراضية — ملف قياس، مش بوابة.
+#
+# الاستخدام (Flutter 3.50.3 مالوش خيار --options، فالقياس بتبديل الملف):
+#   git worktree add /tmp/measure origin/main
+#   cp analysis_options.strict.yaml /tmp/measure/analysis_options.yaml
+#   cd /tmp/measure && flutter pub get && flutter analyze lib/
+#
+# الهدف: تشوف حجم الفجوة بين اللي بنقيسه دلوقتي واللي الكود يستحمله، من غير
+# ما نغيّر البوابة في CI قبل ما صاحب المشروع يقرر.
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - web/**
+  language:
+    strict-casts: true
+    strict-inference: true
+    strict-raw-types: true
+
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # اللي شغال دلوقتي
+    prefer_const_constructors: false
+    avoid_print: true
+    # إضافة: أخطاء بتتخفي ورا dynamic أو أنواع مفتوحة
+    avoid_dynamic_calls: true
+    unrelated_type_equality_checks: true
+    always_declare_return_types: true
+    # إضافة: صيانة وتنظيف
+    prefer_final_locals: true
+    unnecessary_statements: true
+    avoid_unused_constructor_parameters: true
+    literal_only_boolean_expressions: true
+    no_adjacent_strings_in_list: true
+    test_types_in_equals: true
+    throw_in_finally: true
+    # إضافة: موارد بتتساب مفتوحة
+    cancel_subscriptions: true
+    close_sinks: true
+    avoid_slow_async_io: true
