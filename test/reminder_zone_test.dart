@@ -78,6 +78,22 @@ void main() {
     });
   });
 
+
+    test('الفولباك القديم كان بيأخر التذكير ٣٠ دقيقة بصمت', () {
+      // اللي كان بيحصل: +5:30 → inHours = 5 → Etc/GMT-5 (+05:00)، فالتذكير
+      // ٩ الصبح بيتحفظ 4:00Z بدل 3:30Z — نص ساعة تأخير من غير أي رسالة.
+      final tz.Location old =
+          tz.getLocation('Etc/GMT-5');
+      final tz.TZDateTime oldAt = tz.TZDateTime(old, 2026, 12, 21, 9);
+      final tz.Location kolkata = tz.getLocation('Asia/Kolkata');
+      final tz.TZDateTime rightAt = tz.TZDateTime(kolkata, 2026, 12, 21, 9);
+      expect(oldAt.toUtc(), DateTime.utc(2026, 12, 21, 4));
+      expect(rightAt.toUtc(), DateTime.utc(2026, 12, 21, 3, 30));
+      expect(oldAt.toUtc().difference(rightAt.toUtc()),
+          const Duration(minutes: 30),
+          reason: 'دي الـ٣٠ دقيقة اللي كانت بتضيع في سكوت');
+    });
+
   group('معرّف المنطقة من الجهاز', () {
     test('UTC بمعرّفه بيتحط (UTC = Etc/UTC في الحزمة)', () {
       final LocalZone zone = setLocalZone(identifier: 'UTC', offset: Duration.zero);
