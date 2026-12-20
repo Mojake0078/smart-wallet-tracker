@@ -158,6 +158,16 @@ String bankLatinCode(String raw) {
 /// name matches no bank on it.
 int? bankNumberFor(String raw) => bankEntryFor(raw)?.number;
 
+/// البنك اللي رقمه ده على السجل، أو null لو الرقم مش عليه. الرقم هو اللي
+/// بترجع له الحاجات اللي بتتكتب بالرقم مش بالاسم (زي قايمة إشعارات البنوك)،
+/// عشان الاسم يتغيّر والرقم مايتغيّرش.
+BankEntry? bankEntryByNumber(int number) {
+  for (final BankEntry entry in _allEntries) {
+    if (entry.number == number) return entry;
+  }
+  return null;
+}
+
 /// Two or three Latin letters for the monogram state: the Latin code stored
 /// with the name when it fits («CIB»), otherwise the bank's own code from the
 /// register. A name we cannot place gets '', and the square falls to the first
