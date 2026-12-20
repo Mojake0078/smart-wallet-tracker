@@ -242,6 +242,17 @@ if [ "$DRIVE_RC" -ne 0 ]; then
   say "- fallback exit: $FB_RC at $(date -u +%H:%M:%S)"
 fi
 
+# بند ٣٠: تحقق الاستعادة على بيانات كبيرة (٢٠ ألف صف) على نفس الجهاز.
+# تقرير مش بوابة: الرن ده بيقيس، والقرار في البوابة لسه زي ما هو لحد ما
+# الأرقام تثبت. السطر اللي بيتقرا هو RESULT_RESTORE_LARGE.
+say "- restore-large start: $(date -u +%H:%M:%S)"
+: > logs/restore-large.log
+stdbuf -oL -eL timeout -k 30 1200 flutter test integration_test/restore_large_test.dart \
+  -d "$DEV" --no-pub 2>&1 | tee -a logs/restore-large.log
+RL_RC=${PIPESTATUS[0]}
+say "- restore-large exit: $RL_RC at $(date -u +%H:%M:%S)"
+say "- restore-large line: $(grep -h 'RESULT_RESTORE_LARGE' logs/restore-large.log | tail -1 || echo '(none)')"
+
 say "- shots=$(ls shots | wc -l | tr -d ' ')"
 
 # keep the device's own view of what happened: a crash or an OOM shows here
@@ -257,7 +268,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_RESTORE_LARGE|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
