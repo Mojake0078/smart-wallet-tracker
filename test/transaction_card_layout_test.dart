@@ -3,25 +3,12 @@
 //
 // The message text below is quoted verbatim from his own messages (WhatsApp,
 // 10 Dec 2026, 00:25). Nothing here is imported by lib/main.dart.
-import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_card_theme.dart';
 import 'package:smart_bank_tracker_egypt/transaction_card.dart';
 import 'shot_helper.dart';
-
-Future<void> _font(String path, String family) async {
-  final File f = File(path);
-  if (!f.existsSync()) {
-    throw StateError('font missing: $path');
-  }
-  final FontLoader l = FontLoader(family)
-    ..addFont(Future<ByteData>.value(ByteData.view(Uint8List.fromList(f.readAsBytesSync()).buffer)));
-  await l.load();
-}
 
 /// The three cards, each grounded in one real message.
 final List<TransactionCardData> kTx = <TransactionCardData>[
@@ -68,11 +55,6 @@ void main() {
     // خط التطبيق: الكارت بيرسم بنمط الثيم، فلازم الخط يكون مسجّل وإلا
     // بيقع على خط الاختبار الافتراضي اللي بيرسم مربعات سودة.
     await loadAlexandria();
-    const String noto = '/usr/share/fonts/truetype/noto';
-    await _font('$noto/NotoSansArabic-Regular.ttf', 'AppFont');
-    await _font('$noto/NotoSansArabic-Bold.ttf', 'AppFont');
-    await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'LatinFill');
-    await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'LatinFill');
   });
 
   testWidgets('transaction cards: nothing clipped, nothing overlapping', (WidgetTester tester) async {
@@ -83,11 +65,10 @@ void main() {
 
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        fontFamily: 'AppFont',
-        fontFamilyFallback: const <String>['LatinFill'],
-        scaffoldBackgroundColor: const Color(0xFF0C1618),
-      ),
+      // ثيم التطبيق الحقيقي، مش ThemeData مبني بالإيد: الكارت ده هو
+      // TransactionCard الحقيقي المستورد من lib/، فالمقاسات لازم تتقاس
+      // على نفس الثيم اللي الشاشة بتستخدمه.
+      theme: harnessTheme(Brightness.dark),
       home: Scaffold(
         body: SingleChildScrollView(
           child: Padding(
@@ -138,9 +119,6 @@ void main() {
       expect(merchantIn, isTrue, reason: 'card $i: merchant line outside the card');
       expect(rawIn, isTrue, reason: 'card $i: original message clipped');
       expect(amountAboveMerchant, isTrue, reason: 'card $i: amount overlaps the facts');
-    }
-
-    if (File('test/shots/render-tx-360.png').existsSync()) {
     }
   });
 }
