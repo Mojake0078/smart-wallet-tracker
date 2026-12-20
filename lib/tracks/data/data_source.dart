@@ -19,9 +19,18 @@ class OraData {
 }
 
 /// قراءة الحركات والحسابات من التطبيق.
-Future<OraData> loadOraData() async {
-  final DatabaseService db = DatabaseService.instance;
-  final List<Map<String, dynamic>> transactions = await db.getTransactions();
-  final List<Map<String, dynamic>> accounts = await db.getAccounts();
-  return OraData(transactions: transactions, accounts: accounts);
+///
+/// **جوّه طابور الكتابة** (`serializedWrite`): التقرير بيقرا مجموعتين
+/// (حركات + حسابات) وبيتبني عليهم رقم. قراءة بره الطابور وسط استيراد ١٢٠
+/// رسالة بتشوف الحركات اللي وصلت لحد اللحظة والحسابات اللي قبلها، فالتقرير
+/// بيطلع برقم مش بتاع أي حالة حقيقية — نفس اللي حصل في نسخة الاحتياطي
+/// (صفّين من ١٢٠). الطابور بيخلي القراءة تستنى دفعة الكتابة تخلص.
+Future<OraData> loadOraData({DatabaseService? db}) async {
+  final DatabaseService service = db ?? DatabaseService.instance;
+  return service.serializedWrite(() async {
+    final List<Map<String, dynamic>> transactions =
+        await service.getTransactions();
+    final List<Map<String, dynamic>> accounts = await service.getAccounts();
+    return OraData(transactions: transactions, accounts: accounts);
+  });
 }
