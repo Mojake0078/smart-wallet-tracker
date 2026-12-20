@@ -29,8 +29,6 @@ import 'app_info.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'bank_picker.dart';
-import 'budgets.dart';
-import 'budgets_page.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
@@ -59,6 +57,8 @@ import 'statement_page.dart';
 import 'monthly_report_page.dart';
 import 'operation_label.dart';
 import 'tracks/surface/surface_sync.dart';
+import 'tracks/budgets/budget_home_page.dart';
+import 'tracks/budgets/budget_rules.dart' as budget_rules;
 import 'raw_messages_export.dart';
 import 'income_reminders.dart';
 import 'instalments.dart';
@@ -3654,13 +3654,13 @@ class DatabaseService
   }
 
   /// ميزانيات الشهر المحفوظة.
-  Future<List<CategoryBudget>> getCategoryBudgets() async {
+  Future<List<budget_rules.BudgetLimit>> getCategoryBudgets() async {
     final db = await database;
     final List<Map<String, Object?>> rows =
         await db.queryPounds('category_budgets', orderBy: 'category_id');
-    return <CategoryBudget>[
+    return <budget_rules.BudgetLimit>[
       for (final Map<String, Object?> row in rows)
-        CategoryBudget(
+        budget_rules.BudgetLimit(
           categoryId: '${row['category_id']}',
           monthlyLimit: (row['monthly_limit'] as num?)?.toDouble() ?? 0,
         ),
@@ -5254,7 +5254,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   // للتطبيق بعد إغلاقه بيفتح على الشهر، وده أوضح من إعداد مخفي محدش شافه.
   AnalyticsRange _analyticsRange = AnalyticsRange.thisMonth;
   // الميزانيات والاشتراكات بتتحمّل مع التحليلات، مش مع فتح التطبيق.
-  List<CategoryBudget> _budgets = <CategoryBudget>[];
+  List<budget_rules.BudgetLimit> _budgets = <budget_rules.BudgetLimit>[];
   Set<String> _dismissedSubs = <String>{};
   List<Map<String, dynamic>> _savedSubs = <Map<String, dynamic>>[];
   List<InstalmentPlan> _plans = <InstalmentPlan>[];
@@ -7580,7 +7580,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!mounted) return;
       setState(() {
         _analyticsTransactions = loaded[0]! as List<Map<String, dynamic>>;
-        _budgets = loaded[1]! as List<CategoryBudget>;
+        _budgets = loaded[1]! as List<budget_rules.BudgetLimit>;
         _dismissedSubs = loaded[2]! as Set<String>;
         _savedSubs = loaded[3]! as List<Map<String, dynamic>>;
         _analyticsLoaded = true;
@@ -8375,9 +8375,14 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// كارت الميزانيات والاشتراكات في التحليلات: الحالة بس، والتفاصيل في صفحاتها.
   Widget _planningCard() {
-    final List<BudgetStatus> statuses =
-        budgetStatuses(_budgets, _analyticsTransactions);
-    final int over = overBudget(statuses).length;
+    // نفس قواعد شاشة الميزانيات (tracks/budgets) عشان الرقم هنا والرقم هناك
+    // مايختلفوش: مصدر واحد للحساب.
+    final budget_rules.BudgetHealth health = budget_rules.budgetHealth(
+      _budgets,
+      _analyticsTransactions,
+      now: DateTime.now(),
+    );
+    final int over = health.over;
     final List<SubscriptionSuggestion> suggestions = detectSubscriptions(
       _analyticsTransactions,
       dismissed: _dismissedSubs,
@@ -8414,11 +8419,11 @@ class _DashboardScreenState extends State<DashboardScreen>
           ),
           const SizedBox(height: 4),
           Text(
-            statuses.isEmpty
+            health.budgeted == 0
                 ? 'مفيش ميزانية محددة. الميزانية لتصنيف واحد، والمصروف بيتحسب عليه هو بس.'
                 : (over == 0
-                    ? '${statuses.length} ميزانية، كلها في الحد.'
-                    : '$over من ${statuses.length} ميزانية عدّت الحد.'),
+                    ? '${health.budgeted} ميزانية، كلها في الحد.'
+                    : '$over من ${health.budgeted} ميزانية عدّت الحد.'),
             key: const Key('analytics-budget-summary'),
             style: TextStyle(
                 fontSize: 12, color: AppColors.secondaryText(context)),
@@ -8487,19 +8492,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     ));
   }
 
+  /// شاشة الميزانيات: واحدة بس في التطبيق، واللي في tracks/budgets.
   Future<void> _openBudgets() async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (BuildContext ctx) => BudgetsPage(
-        budgets: _budgets,
-        transactions: _analyticsTransactions,
-        onSave: (String categoryId, double limit) async {
-          await DatabaseService.instance.setCategoryBudget(categoryId, limit);
-          final List<CategoryBudget> fresh =
-              await DatabaseService.instance.getCategoryBudgets();
-          if (mounted) setState(() => _budgets = fresh);
-        },
-      ),
+      builder: (BuildContext ctx) => const BudgetHomePage(),
     ));
+    if (!mounted) return;
+    final List<budget_rules.BudgetLimit> fresh =
+        await DatabaseService.instance.getCategoryBudgets();
+    if (mounted) setState(() => _budgets = fresh);
   }
 
   /// صفحة الاشتراكات والأقساط: تابين فوق بعض، والبيانات من نفس القاعدة.

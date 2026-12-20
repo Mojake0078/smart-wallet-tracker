@@ -8,9 +8,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_theme.dart';
-import 'package:smart_bank_tracker_egypt/budgets.dart';
-import 'package:smart_bank_tracker_egypt/budgets_page.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/money_format.dart';
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_home_page.dart';
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_store.dart';
 import 'package:smart_bank_tracker_egypt/monthly_report_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -23,7 +24,7 @@ Future<void> _insert(app.DatabaseService db, {required double amount, required S
     'account_id': null,
     'title': 'سوبر ماركت',
     'type': 'debit',
-    'amount': amount,
+    'amount': (amount * 100).round(),
     'category': category,
     'raw_sms': 'x',
     'source_sender': 'CIB',
@@ -31,6 +32,15 @@ Future<void> _insert(app.DatabaseService db, {required double amount, required S
     'dedupe_key': 'v35-$category',
     'created_at': '2026-12-05T20:00:00.000',
   });
+}
+
+/// وقت حقيقي شوية عشان شغل القاعدة يخلص (زي باقي هارنسات الريبو).
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 16; i++) {
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+    await tester.pump(const Duration(milliseconds: 60));
+  }
 }
 
 void main() {
@@ -48,42 +58,37 @@ void main() {
   });
 
   testWidgets('شاشة عربية: اتجاه RTL وأرقام لاتينية', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1080, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await _insert(db, amount: 600, category: 'food');
     });
-    final List<Map<String, dynamic>> rows =
-        (await tester.runAsync(() => db.getTransactions()))!;
 
+    // شاشة الميزانيات الوحيدة (tracks/budgets): بتفتح على قاعدة التطبيق نفسها.
     await tester.pumpWidget(MaterialApp(
       theme: harnessTheme(Brightness.dark),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: BudgetsPage(
-          budgets: const <CategoryBudget>[
-            CategoryBudget(categoryId: 'food', monthlyLimit: 1000),
-          ],
-          transactions: rows,
-          onSave: (String id, double limit) async {},
-        ),
+      home: BudgetHomePage(
+        store: BudgetStore(open: () => db.database),
+        now: DateTime(2026, 12, 20),
       ),
     ));
-    await tester.pumpAndSettle();
+    await settle(tester);
 
-    final BuildContext ctx = tester.element(find.byType(BudgetsPage));
+    // الاتجاه جوه الشاشة نفسها: الشاشة بتلف نفسها بـDirectionality(rtl).
+    final BuildContext ctx =
+        tester.element(find.byKey(const Key('budgets-home')));
     expect(Directionality.of(ctx), TextDirection.rtl);
 
     final String amountText =
-        tester.widget<Text>(find.byKey(const Key('budget-amount-food'))).data!;
+        tester.widget<MoneyText>(find.byKey(const Key('budget-amount-food'))).data;
     expect(RegExp(r'[0-9]').hasMatch(amountText), isTrue,
         reason: 'الأرقام لاتينية: $amountText');
     expect(RegExp(r'[٠-٩]').hasMatch(amountText), isFalse,
         reason: 'مفيش أرقام هندية-عربية: $amountText');
     // والعنوان عربي جنب الأرقام اللاتينية.
-    expect(
-      tester.widget<Text>(find.byKey(const Key('budget-row-food'))).data,
-      'أكل',
-    );
+    expect(find.text('أكل'), findsOneWidget);
   });
 
   testWidgets('التقرير بيتنقل بين العربي والإنجليزي', (WidgetTester tester) async {

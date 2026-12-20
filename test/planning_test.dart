@@ -2,9 +2,8 @@
 // لقاعدة البيانات ويرجع.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/budgets.dart';
-import 'package:smart_bank_tracker_egypt/budgets_page.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/subscriptions.dart';
 import 'package:smart_bank_tracker_egypt/subscriptions_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -34,7 +33,7 @@ void main() {
     expect((await db.getCategoryBudgets()).length, 2);
 
     await db.setCategoryBudget('food', 2000);
-    final List<CategoryBudget> budgets = await db.getCategoryBudgets();
+    final List<BudgetLimit> budgets = await db.getCategoryBudgets();
     expect(budgets.firstWhere((b) => b.categoryId == 'food').monthlyLimit, 2000);
 
     await db.setCategoryBudget('food', 0);
@@ -62,52 +61,6 @@ void main() {
     expect(await db.dismissedSubscriptions(), contains('SPOTIFY'));
     // الرفض مابيشيلش اشتراك مثبت.
     expect((await db.savedSubscriptions()).length, 1);
-  });
-
-  testWidgets('صفحة الميزانيات: إضافة ميزانية من المنتقي', (WidgetTester tester) async {
-    final List<MapEntry<String, double>> saved = <MapEntry<String, double>>[];
-    await tester.pumpWidget(MaterialApp(
-      home: BudgetsPage(
-        budgets: const <CategoryBudget>[],
-        transactions: <Map<String, dynamic>>[
-          tx('food', 300),
-          tx('restaurants', 900),
-        ],
-        onSave: (String id, double limit) async {
-          saved.add(MapEntry<String, double>(id, limit));
-        },
-      ),
-    ));
-    expect(find.byKey(const Key('budget-empty')), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('budget-add')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('budget-category-picker')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('budget-pick-food')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('budget-amount')), '1000');
-    await tester.tap(find.byKey(const Key('budget-save')));
-    await tester.pumpAndSettle();
-
-    expect(saved.single.key, 'food');
-    expect(saved.single.value, 1000);
-    expect(find.byKey(const Key('budget-row-food')), findsOneWidget);
-    // 300 من الأكل، والمطاعم مش داخلة.
-    expect(find.textContaining('300.00 / 1,000.00'), findsOneWidget);
-  });
-
-  testWidgets('صفحة الميزانيات: اللي عدّى الحد بيبان', (WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: BudgetsPage(
-        budgets: const <CategoryBudget>[
-          CategoryBudget(categoryId: 'food', monthlyLimit: 200),
-        ],
-        transactions: <Map<String, dynamic>>[tx('food', 300)],
-        onSave: (String id, double limit) async {},
-      ),
-    ));
-    expect(find.textContaining('عدّيت الحد'), findsOneWidget);
-    expect(find.byKey(const Key('budget-uncategorized')), findsNothing);
   });
 
   testWidgets('صفحة الاشتراكات: تثبيت ورفض', (WidgetTester tester) async {
