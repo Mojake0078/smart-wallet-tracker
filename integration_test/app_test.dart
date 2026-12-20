@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/money_truth.dart' show kPaydayMetaKey;
 import 'package:smart_bank_tracker_egypt/sms_benchmark_fixtures.dart';
 
 // pumpAndSettle waits for the frame queue to go idle. This app shows busy
@@ -646,4 +647,79 @@ void main() {
     }
   });
 
+
+  // 1.17.0: بداية الفترة في كشف الحساب. على الجهاز، بمحاكي حقيقي:
+  // يوم مرتب ٢٥ → الفترة ٢٥ ديسمبر ← ٢٤ يناير، وحركة ٢٦ ديسمبر تدخل فيها،
+  // وحركة ١٠ ديسمبر تخرج منها. مع «أول الشهر» العكس.
+  testWidgets('statement period: payday start shows 25 Dec to 24 Jan',
+      (tester) async {
+    final db = app.DatabaseService.instance;
+    late int accountId;
+    await tester.runAsync(() async {
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'NBE',
+        accountType: 'bank_account',
+        last4: '1234',
+        initialBalance: 5000,
+      );
+      accountId = (await db.getAccounts()).single['id'] as int;
+      // يوم المرتب ٢٥. الحركتين على جنبين الحد فعلاً:
+      // - ١٠ ديسمبر: جوّه الشهر الميلادي (١–٣١ ديسمبر) وبرّه فترة المرتب.
+      // - ٥ يناير: برّه الشهر الميلادي وجوّه فترة المرتب (٢٥ ديسمبر ← ٢٥ يناير).
+      await db.writeMeta(kPaydayMetaKey, '25');
+      await db.processIncomingSms(
+          'NBE', 'تم خصم مبلغ 111.00 جم من بطاقتك ***1234 لدى CARREFOUR',
+          receivedAt: DateTime(2026, 12, 10, 12));
+      await db.processIncomingSms(
+          'NBE', 'تم خصم مبلغ 222.00 جم من بطاقتك ***1234 لدى CARREFOUR',
+          receivedAt: DateTime(2027, 1, 5, 12));
+    });
+
+    await startApp(tester);
+    print('STAGE open-account-sheet');
+    final Finder row = find.byKey(Key('account-row-$accountId'));
+    await pumpUntil(tester, () => row.evaluate().isNotEmpty,
+        timeout: const Duration(seconds: 30));
+    await tester.ensureVisible(row);
+    await settle(tester);
+    await tester.tap(row);
+    await settle(tester);
+    expect(find.byKey(const Key('account-sheet-statement')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('account-sheet-statement')));
+    await settle(tester);
+    await pumpUntil(
+        tester,
+        () => find.byKey(const Key('statement-period-payday')).evaluate().isNotEmpty,
+        timeout: const Duration(seconds: 30));
+    print('STAGE statement-open');
+
+    // أول الشهر (افتراضي): ١١١ ظاهرة، ٢٢٢ مش ظاهرة.
+    await expectTextsEventually(
+      tester,
+      (List<String> texts) => texts.any((String t) => t.contains('111.00')),
+      what: 'the 10 December transaction never appeared in the calendar month',
+    );
+    expect(visibleTexts(tester).any((String t) => t.contains('222.00')), isFalse,
+        reason: '5 January is outside the December calendar month');
+    expect(find.byKey(const Key('statement-range-label')), findsNothing);
+    await shot(binding, '08-statement-month', tester: tester);
+
+    // من يوم المرتب: ٢٢٢ ظاهرة، ١١١ مش ظاهرة، والفترة مكتوبة صريحة.
+    await tester.tap(find.byKey(const Key('statement-period-payday')));
+    await settle(tester);
+    await expectTextsEventually(
+      tester,
+      (List<String> texts) => texts.any((String t) => t.contains('222.00')),
+      what: 'the 5 January transaction never appeared in the payday period',
+    );
+    expect(visibleTexts(tester).any((String t) => t.contains('111.00')), isFalse,
+        reason: '10 December is before the 25 December payday start');
+    expect(find.text('25 ديسمبر ← 24 يناير'), findsOneWidget);
+    print('STATEMENT_PERIOD >>> ${visibleTexts(tester).take(12).join(" || ")}');
+    await shot(binding, '09-statement-payday', tester: tester);
+
+    // نرجّع الإعداد لحاله عشان الاختبارات اللي بعده ما تتأثرش.
+    await tester.runAsync(() => db.writeMeta(kPaydayMetaKey, ''));
+  }, timeout: const Timeout(Duration(minutes: 6)));
 }
