@@ -89,115 +89,27 @@ jobs:
           flutter --version
           flutter pub get --enforce-lockfile
 
-      # The analyzer claim has to be provable from a run, not from a local
-      # session. This gates: a warning in lib/ is a real warning.
-      - name: Flutter analyze
-        run: flutter analyze --no-fatal-infos lib/
-
-      # This job exists to install the APK, run the integration test and
-      # capture screenshots. Unit suites run in their own workflow and gate
-      # there, so a red unit test must not stop the emulator from starting.
-      - name: Focused parser tests
-        run: |
-          set -euxo pipefail
-          flutter test test/bank_formats_test.dart --reporter expanded
-          flutter test test/financial_integrity_test.dart --reporter expanded
-          flutter test test/database_migration_test.dart --reporter expanded
-          flutter test test/parser_accuracy_test.dart --reporter expanded
-
-      # السويت الكامل قبل اختبارات أندرويد، والاتنين `always()`: خطوة حمرا في
-      # واحدة منهم ما بتخفيش التانية. قبل كده كان ترتيبهم بيخلّي فشل أندرويد
-      # يمنع السويت من إنه يشتغل أصلاً، فالفروع كانت بترجع من غير حكم على Dart.
-      - name: Full Flutter test suite
-        if: always()
-        run: |
-          set -euxo pipefail
-          flutter test --reporter expanded
-
-      # الـJVM بتاع الاختبارات بس هو اللي بيتغيّر: Robolectric من 4.16 بيطلب
-      # JDK 21 لما الاختبارات بتستهدف SDK 36 (والتطبيق بيستهدفه). الخطوتين
-      # دول بيحطّوا 21 للخطوة اللي بينهم ويرجّعوا 17 بعدها، فالـflutter test
-      # وبناء الـAPK بيفضلوا على 17 بالبناء نفسه، مش بمسار مكتوب بإيدينا.
-      # ملاحظة: `env.JAVA_HOME_21_X64` مش موجود على الـrunner، فمحاولة سابقة
-      # بيه خلّت Gradle يشتغل على 17 من غير ما حد ياخد باله.
-      # always(): لو السويت اللي قبلها وقع، الخطوة دي كانت بتتخطّى والـJVM
-      # بيفضل 17، فالاختبارات بترجع تفشل بـDefaultSdkProvider بدل ما تقول
-      # حكمها الحقيقي. حكم أندرويد لازم يبقى مستقل عن حكم Dart.
+      # البوابات كلها في tool/verify.sh: نفس الأوامر ونفس الترتيب على الجهاز
+      # وعلى CI. خطوة واحدة هنا بتشغّل التسعة، فمفيش قايمة تانية تتفرّق عنها.
+      # One path: the nine gates live in tool/verify.sh, and this job runs that file.
+      #
+      # نافذة JDK: خطوات Dart على 17، وخطوات أندرويد على 21 (Robolectric مع
+      # SDK 36). الاتنين متسطّبين قبل الخطوة، والسكربت بياخد مسار 21 وبيبدّل
+      # بنفسه؛ ولو المسار مش موجود بيتحوّل لـBLOCKED، مش لأخضر.
       - uses: actions/setup-java@v4
-        if: always()
         with:
           distribution: temurin
           java-version: '21'
 
-      # `:app:` مش المشروع كله: `testDebugUnitTest` على المشروع كله بيشغّل
-      # كمان اختبارات وحدات البلجنات، وواحد منها (flutter_plugin_android_lifecycle)
-      # بيستعمل Mockito أقدم من Java 21 فبيفشل على الـJVM الجديد — مش كودنا
-      # ومش إحنا اللي بنصلحه. البوابة على موديول التطبيق: اللي بنشحنه هو ده.
-      - name: Android SMS inbox unit tests
-        if: always()
-        working-directory: android
-        run: |
-          set -uo pipefail
-          echo "JAVA_HOME=$JAVA_HOME"
-          java -version
-          # Maven Central بيرجّع 429 لما الرنزات بتتوازى، وده مش فشل في كودنا.
-          # إعادة محاولة بفاصل زمني على نفس الخطوة، والعدّ بيتطبع في الآخر
-          # عشان اللوج يقول اللي حصل مش إن الخطوة عدّت.
-          ok=0
-          for attempt in 1 2 3; do
-            if ./gradlew :app:testDebugUnitTest --no-daemon; then ok=1; break; fi
-            echo "gradle attempt $attempt failed; backing off"
-            sleep $((attempt * 45))
-          done
-          if [ "$ok" != "1" ]; then
-            echo "ANDROID UNIT TESTS: gradle failed after 3 attempts"
-            exit 1
-          fi
-          # العدّ من تقارير الاختبار نفسها، عشان الخطوة تقول كم اختبار اشتغل
-          # بدل ما اللوج الأخضر يبقى هو الدليل الوحيد.
-          total=$(grep -ho 'tests=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
-          failed=$(grep -ho 'failures=\"[0-9]*\"' ../build/app/test-results/testDebugUnitTest/*.xml | grep -o '[0-9]*' | paste -sd+ | bc)
-          echo "ANDROID UNIT TESTS: ${total:-0} tests, ${failed:-0} failed"
-
-      # بوابة: أي موديول بتاعنا يفشل = الرن أحمر.
-      #
-      # استثناء واحد بالاسم: flutter_plugin_android_lifecycle. اختباره هو
-      # (FlutterLifecycleAdapterTest#getActivityLifecycle) بيفشل بـMockito +
-      # JDK على الهوست، مش كودنا، وبيفشل بشكل متقطع: في الرن 50485228067
-      # فشل، وفي 50483299708 و50494395697 عدّى بنفس الكود. استثناء البلجن
-      # التالت ده بس — مفيش استثناء لأي اختبار بتاعنا.
-      - name: All-module Android unit tests
-        if: always()
-        working-directory: android
-        run: |
-          # الحكم على كود gradle نفسه (status)، مش على اللوج: الحاوية دي بتشغّل
-          # bash -e افتراضيًا، فـgrep من غير نتيجة (مفيش موديول فاشل = الحالة
-          # الكويسة) كان بيقتل الخطوة قبل ما تطبع أي حاجة. الرن 50528647086
-          # طلع أحمر كده وgradle نفسه كان BUILD SUCCESSFUL.
-          set -uo pipefail
-          status=0
-          ./gradlew testDebugUnitTest --no-daemon --continue \
-            -x :flutter_plugin_android_lifecycle:testDebugUnitTest \
-            2>&1 | tee /tmp/all-module-android.log || status=$?
-          if [ "$status" = "0" ]; then
-            echo "ALL-MODULE ANDROID TESTS: GATE PASSED"
-          else
-            echo "ALL-MODULE ANDROID TESTS: GATE FAILED (gradle exit $status)"
-          fi
-          set +e
-          failed=$(grep -E '^> Task .*:testDebugUnitTest FAILED' /tmp/all-module-android.log | sed -E 's/^> Task (.*):testDebugUnitTest FAILED/\1/' | paste -sd, -)
-          counts=$(grep -E '[0-9]+ tests? completed, [0-9]+ failed' /tmp/all-module-android.log | tail -5)
-          echo "ALL-MODULE ANDROID TESTS: failed modules: ${failed:-none}"
-          echo "$counts"
-          exit "$status"
-
-      # الرجوع لـ17 مشروط بـalways(): لو خطوة الاختبار فشلت، من غير كده
-      # الخطوة دي بتتخطّى وبناء الـAPK بيشتغل على 21.
       - uses: actions/setup-java@v4
-        if: always()
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Verify (the same script as local)
+        run: bash tool/verify.sh --ci
+        env:
+          VERIFY_JAVA21: ${{ env.JAVA_HOME_21_X64 }}
 
       - name: Build release APK
         if: always()

@@ -9,6 +9,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Future<void> _loadFont(String path, String family) async {
@@ -22,6 +23,10 @@ Future<void> _loadFont(String path, String family) async {
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
+  // المؤشر ثابت: خانة النص بترسم مؤشرها في طور متحرك، فاللقطة بتختلف من رن
+  // لرن بفرق بكسلات (378 بكسل في name-01) من غير أي تغيير في الكود. تثبيت
+  // المؤشر بيخلّي الإطار دالة في الشجرة، والمقارنة تفضل صارمة.
+  EditableText.debugDeterministicCursor = true;
   await _loadFont('assets/fonts/phosphor/Phosphor-Regular.ttf', 'Phosphor');
   await _loadFont('assets/fonts/phosphor/Phosphor-Fill.ttf', 'PhosphorFill');
   await testMain();
