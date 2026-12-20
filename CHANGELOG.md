@@ -26,6 +26,16 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.17.2] - 2026-12-20
+
+<!-- lang:ar -->
+### بوابة اللقطات بقت صارمة
+- فحص اللقطات المرجعية بقى يقارن الصور بدل ما يكتبها، فمافيش تغيير في الشكل بيعدّي من غير ما حد يشوفه. التطبيق نفسه زي 1.17.1.
+
+<!-- lang:en -->
+### A stricter screenshot gate
+- The screenshot check now compares against the reference image instead of rewriting it, so no visual change can pass unseen. The app itself is unchanged from 1.17.1.
+
 ## [1.17.1] - 2026-12-20
 
 <!-- lang:ar -->
