@@ -1,3 +1,4 @@
+// harness-theme-exempt: رندر مرجعي للتصميم بمقاساته المقاسة، مش شاشة من التطبيق
 // Render of the project owner's wallet screen, built on numbers measured from his own
 // flat reference image (/downloads/image-2be625e3.jpg), not on guesses.
 //
