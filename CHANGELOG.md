@@ -26,6 +26,26 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [1.18.0] - 2026-12-23
+
+<!-- lang:ar -->
+### التذكيرات بتتظبط على المنطقة الزمنية الصح
+- التذكيرات بقت بتتهيّأ على الأجهزة اللي توقيتها UTC. قبل كده كانت بتفشل في كل تشغيل وبتسيب سطر في السجل، والتطبيق بيكمّل كأنه تمام.
+- التطبيق بقى ياخد معرّف المنطقة الزمنية من الجهاز نفسه، فالتوقيت الصيفي بيتحسب صح، والمناطق اللي فرقها نص ساعة (زي الهند +5:30 ونيبال +5:45) مابقاش التذكير بيتحفظ فيها على الساعة الغلط.
+- لو الجهاز ماعطاش معرّف منطقة معروف، الرجوع بقى لإزاحة الساعة الكاملة بس؛ ولو الإزاحة كسرية بيتسجل تحذير واضح بدل ما التذكير يتجدول في ساعة غلط من غير ما حد يعرف.
+- **internal**: حارس الثيم بقى بيمشي على `test/` بالكامل (٣٩ ملف زيادة)، وبيمسك أي ملف بيبني `ThemeData` لوحده؛ والاستثناء بقى بعلامة جوه الملف ومعاها سببها. و`docs/tree-guards.md` بيعدّد الحراس اللي بتقرا الشجرة (١٢).
+- **internal**: اختبارات جديدة: ١٣ حالة للمنطقة الزمنية، ٤ لسويتش الثيم بالسلوك، ٢ لحارس الثيم.
+- **internal**: رفع اللوجات في البوابة بقى بيتخطّى لما الإيميوليتر يكون متخطّي، فمابقاش الرن بيفشل على خطوة مالهاش لازمة.
+
+<!-- lang:en -->
+### Reminders land in the right time zone
+- Reminders now set up on devices whose time zone is UTC. Before this they failed on every run and left a line in the log while the app carried on as if all was well.
+- The app takes the time zone identifier from the device itself, so daylight saving is respected and half-hour zones (India +5:30, Nepal +5:45) no longer save a reminder at the wrong hour.
+- When the device gives no known zone identifier, the fallback is a whole-hour offset only; a fractional offset now writes a clear warning instead of scheduling at a wrong hour in silence.
+- **internal**: the theme guard now walks all of `test/` (39 more files) and catches any file that builds its own `ThemeData`; an exemption is an in-file marker with its reason. `docs/tree-guards.md` lists the twelve tree-reading guards.
+- **internal**: new tests: 13 for the time zone, 4 for the dark switch by behaviour, 2 for the theme guard.
+- **internal**: the gate now skips the logs upload when the emulator was skipped, so a run no longer fails on a step with nothing to do.
+
 ## [1.17.2] - 2026-12-20
 
 <!-- lang:ar -->
