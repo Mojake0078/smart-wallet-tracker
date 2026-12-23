@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'bank_directory.dart';
+import 'app_icons.dart';
 import 'categories.dart';
+import 'design_tokens.dart';
 import 'message_text.dart';
 import 'money_format.dart';
 import 'review_queue.dart';
@@ -146,10 +148,10 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                     Container(
                       key: Key('review-duplicate-${message.id}'),
                       margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.surfaceContainerLow,
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -237,7 +239,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
             key: const Key('review-ignored-section'),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: ExpansionTile(
               shape: const Border(),
@@ -421,6 +423,31 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
+            Container(
+              key: const Key('review-reassurance'),
+              margin: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: DesignTokens.of(context).reviewSurface,
+                borderRadius: BorderRadius.circular(AppRadius.row),
+                border: Border.all(
+                    color: DesignTokens.of(context).reviewBorder),
+              ),
+              child: Row(
+                children: <Widget>[
+                  Icon(AppIcons.shieldCheck,
+                      size: 20, color: DesignTokens.of(context).gold),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'مش هنحفظ حاجة قبل تأكيدك. كل رسالة هنا محتاجة قرارك.',
+                      style:
+                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ],
+              ),
+            ),
             _possibleDuplicateSection(context),
             _ignoredSection(context),
             Expanded(
@@ -448,7 +475,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                   child: Text('مفيش رسايل محتاجة مراجعة.'));
             }
             return ListView.builder(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               itemCount: messages.length,
               itemBuilder: (BuildContext context, int index) {
                 final ReviewMessage message = messages[index];
@@ -458,7 +485,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(18),
+                    borderRadius: BorderRadius.circular(AppRadius.card),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

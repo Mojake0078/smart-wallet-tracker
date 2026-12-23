@@ -34,6 +34,7 @@ import 'budgets_page.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
+import 'design_tokens.dart';
 import 'digits.dart';
 import 'contact_screen.dart';
 import 'crash_log_screen.dart';
@@ -7387,7 +7388,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           setState(() => _currentIndex = index);
           if (index == 1) unawaited(_ensureAnalyticsLoaded());
         },
-        selectedItemColor: const Color(0xFF10B981),
+        selectedItemColor: AppColors.brand(context),
         type: BottomNavigationBarType.fixed,
         // أيقونة التبويب المختار بتبقى بوزن ممتلئ (Fill) والتانية Regular:
         // الحركة دي بتقول «إنت هنا» من غير ما نغيّر اللون بس.
@@ -7892,7 +7893,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _sectionTitle(String title) => Text(title,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
+      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600));
 
   /// شارة البنك في صف المعاملة: لوجو البنك نفسه على بلاطة.
   ///
@@ -7918,7 +7919,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
     return ListView(
       controller: _homeScroll,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
         // الرقم الأول في الشاشة: تقدر تصرف كام النهاردة. إجمالي الرصيد تحته
         // لأنه الحقيقة اللي الرقم مبني عليها، مش السؤال اللي المستخدم بيسأله.
@@ -7933,15 +7934,18 @@ class _DashboardScreenState extends State<DashboardScreen>
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF064E3B), Color(0xFF0F766E)],
+            gradient: LinearGradient(
+              colors: [
+                DesignTokens.of(context).hero,
+                DesignTokens.of(context).heroEnd,
+              ],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(AppRadius.hero),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF064E3B).withOpacity(0.35),
+                color: DesignTokens.of(context).hero.withValues(alpha: 0.35),
                 blurRadius: 16,
                 offset: const Offset(0, 8),
               ),
@@ -8261,7 +8265,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     final List<int> percents = roundedPercents(amounts);
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
         PeriodSelector(
           range: _analyticsRange,
@@ -11233,7 +11237,7 @@ class _AccountTypeChip extends StatelessWidget {
         ? const Color(0xFF10B981).withOpacity(0.55)
         : (dark ? Colors.white.withOpacity(0.12) : const Color(0xFFE2E8F0));
     final Color text = selected
-        ? (dark ? const Color(0xFF34D399) : const Color(0xFF047857))
+        ? (dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56))
         : AppColors.secondaryText(context);
     return InkWell(
       onTap: onTap,
@@ -11289,7 +11293,7 @@ class _TailChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+              color: dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56),
             ),
           ),
           const SizedBox(width: 4),
@@ -11301,7 +11305,7 @@ class _TailChip extends StatelessWidget {
               child: Icon(
                 Icons.close,
                 size: 15,
-                color: dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                color: dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56),
               ),
             ),
           ),

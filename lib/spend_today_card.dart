@@ -9,6 +9,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_theme.dart';
 import 'commitments.dart';
+import 'design_tokens.dart';
 import 'money_format.dart';
 import 'money_truth.dart';
 import 'month_compare.dart';
@@ -33,35 +34,35 @@ class SpendTodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final Color ink = Theme.of(context).colorScheme.onSurface;
-    final Color secondary = AppColors.secondaryText(context);
+    final DesignTokens tokens = DesignTokens.of(context);
+    final Color ink = tokens.onHero;
+    final Color secondary = tokens.onHeroMuted;
     final MonthEndProjection? end = monthEnd;
 
     return Container(
       key: const Key('spend-today-card'),
       decoration: BoxDecoration(
-        color: Theme.of(context).cardColor,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: kBrandGreen.withOpacity(dark ? 0.5 : 0.28),
-          width: 1.2,
+        gradient: LinearGradient(
+          colors: <Color>[tokens.hero, tokens.heroEnd],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
         ),
+        borderRadius: BorderRadius.circular(AppRadius.hero),
         boxShadow: <BoxShadow>[
           BoxShadow(
-            color: kBrandGreen.withOpacity(dark ? 0.10 : 0.10),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
+            color: tokens.hero.withValues(alpha: 0.30),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(AppRadius.hero),
           onTap: onExplain,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -87,7 +88,7 @@ class SpendTodayCard extends StatelessWidget {
                     key: const Key('spend-today-amount'),
                     textDirection: TextDirection.ltr,
                     style: TextStyle(
-                      fontSize: 32,
+                      fontSize: 40,
                       fontWeight: FontWeight.bold,
                       color: ink,
                     ),
@@ -121,11 +122,10 @@ class SpendTodayCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: AppColors.brand(context),
+                          color: tokens.gold,
                         ),
                       ),
-                      const Icon(AppIcons.caretLeft,
-                          size: 14, color: kBrandGreen),
+                      Icon(AppIcons.caretLeft, size: 14, color: tokens.gold),
                     ],
                   ),
                 ],
@@ -153,15 +153,15 @@ class _DaysLeftPill extends StatelessWidget {
       key: const Key('spend-today-days'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: kBrandGreen.withOpacity(0.14),
+        color: DesignTokens.of(context).gold.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,
-          color: Color(0xFF047857),
+          color: DesignTokens.of(context).onHero,
         ),
       ),
     );
@@ -176,7 +176,7 @@ class _SpentBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color secondary = AppColors.secondaryText(context);
+    final Color secondary = DesignTokens.of(context).onHeroMuted;
     final bool over = data.spentSoFar > data.usualSpendForPeriod &&
         data.usualSpendForPeriod > 0;
     return Column(
@@ -188,9 +188,9 @@ class _SpentBar extends StatelessWidget {
             key: const Key('spend-today-bar'),
             value: data.spentShare,
             minHeight: 6,
-            backgroundColor: kBrandGreen.withOpacity(0.16),
+            backgroundColor: DesignTokens.of(context).onHero.withValues(alpha: 0.18),
             valueColor: AlwaysStoppedAnimation<Color>(
-                over ? AppColors.debit(context) : kBrandGreen),
+                over ? AppColors.debit(context) : DesignTokens.of(context).chartIncome),
           ),
         ),
         const SizedBox(height: 6),
@@ -213,7 +213,7 @@ class _GapNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color secondary = AppColors.secondaryText(context);
+    final Color secondary = DesignTokens.of(context).onHeroMuted;
     final List<String> lines = <String>[
       if (gaps.contains(MoneyTruthGap.noAccounts))
         'مفيش حساب مفتوح، فمش عارف رصيدك. ضيف حسابك الأول.',
@@ -408,7 +408,7 @@ class SpendTodaySheet extends StatelessWidget {
                   '÷ ${data.period.daysLeft} يوم باقي',
                   '',
                   formatMoney(data.perDay),
-                  kBrandGreen,
+                  AppColors.brand(context),
                   secondary,
                   bold: true,
                   key: const Key('spend-sheet-per-day'),
@@ -441,7 +441,7 @@ class SpendTodaySheet extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: kBrandGreen.withOpacity(0.08),
+                      color: kBrandGreen.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
@@ -479,7 +479,7 @@ class SpendTodaySheet extends StatelessWidget {
                   child: FilledButton.icon(
                     key: const Key('spend-sheet-open-path'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: kBrandGreen,
+                      backgroundColor: AppColors.brand(context),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),

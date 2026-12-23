@@ -421,7 +421,7 @@ const List<AppCategory> kCategories = <AppCategory>[
     nameAr: 'زكاة',
     nameEn: 'Zakat',
     icon: AppIcons.handsPraying,
-    color: Color(0xFF047857),
+    color: Color(0xFF0B7C56),
     kind: CategoryKind.expense,
   ),
   AppCategory(

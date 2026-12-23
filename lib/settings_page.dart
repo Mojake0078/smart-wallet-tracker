@@ -9,6 +9,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
+import 'design_tokens.dart';
 import 'money_truth.dart';
 import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
@@ -466,7 +467,7 @@ class SettingsPage extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(AppRadius.card),
         clipBehavior: Clip.antiAlias,
         child: Column(children: children),
       ),
@@ -476,7 +477,7 @@ class SettingsPage extends StatelessWidget {
   Widget _sectionTitle(BuildContext context, String title) => Padding(
         padding: const EdgeInsets.only(right: 4, bottom: 8, top: 4),
         child: Text(title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
       );
 
   @override
@@ -502,8 +503,55 @@ class SettingsPage extends StatelessWidget {
       // مفتاح للقايمة نفسها: اختبار الجهاز بيلفّ لحد صفوف «الاختبار» اللي
       // تحت الشاشة، ومحتاج Scrollable معيّن يلفّه بدل ما يخمّن.
       key: const Key('settings-list'),
-      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset),
       children: <Widget>[
+        Container(
+          key: const Key('settings-privacy-hero'),
+          padding: const EdgeInsets.all(20),
+          margin: const EdgeInsets.only(bottom: 20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: <Color>[
+                DesignTokens.of(context).hero,
+                DesignTokens.of(context).heroEnd,
+              ],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.hero),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(AppIcons.shieldCheck,
+                  size: 32, color: DesignTokens.of(context).gold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'بياناتك على موبايلك بس',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: DesignTokens.of(context).onHero,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'مفيش سيرفر ومفيش حساب على الإنترنت. الثيمات: فاتح دافئ، غامق تحليلي، وكحلي ليلي.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: DesignTokens.of(context).onHeroMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
         _sectionTitle(context, 'المظهر واللغة'),
         _card(context, <Widget>[
           ListTile(
@@ -521,7 +569,7 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-dark-mode'),
             value: isDarkMode,
-            activeColor: const Color(0xFF10B981),
+            activeColor: AppColors.brand(context),
             title: const Text('الوضع الليلي'),
             subtitle: Text(
               isDarkMode ? 'غامق دلوقتي' : 'فاتح دلوقتي',
@@ -752,7 +800,7 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-app-lock'),
             value: lock.settings.enabled,
-            activeColor: const Color(0xFF10B981),
+            activeColor: AppColors.brand(context),
             title: const Text('قفل التطبيق'),
             subtitle: Text(
               _lockSubtitle(),
