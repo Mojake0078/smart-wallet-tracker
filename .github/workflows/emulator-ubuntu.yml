@@ -231,7 +231,8 @@ jobs:
         run: bash .github/scripts/trim-logs.sh logs
 
       - name: Upload logs
-        if: always()
+        # على push لفرع مفيش إيميوليتور، فمفيش logs/ — الرفع بيتخطّى بدل ما يفشل الرن.
+        if: always() && steps.emulator.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: logs

@@ -14,6 +14,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import '../../reminder_zone.dart';
 
 import 'recon.dart';
 
@@ -55,14 +56,21 @@ class LocalOraReconNotifier implements OraReconNotifier {
     if (_ready) return true;
     try {
       tzdata.initializeTimeZones();
+      // معرّف المنطقة من الجهاز هو الأولوية: هو اللي بيعرف التوقيت الصيفي.
+      // الإزاحة فولباك بس (وبتقع على UTC لو مش ساعة كاملة) — التفاصيل في
+      // reminder_zone.dart.
+      String? identifier;
       try {
-        final TimezoneInfo info = await FlutterTimezone.getLocalTimezone();
-        tz.setLocalLocation(tz.getLocation(info.identifier));
+        identifier = (await FlutterTimezone.getLocalTimezone()).identifier;
       } catch (error) {
-        debugPrint('ORA_RECON_ZONE_FALLBACK >>> $error');
-        final int hours = DateTime.now().timeZoneOffset.inHours;
-        final String name = hours >= 0 ? 'Etc/GMT-$hours' : 'Etc/GMT+${-hours}';
-        tz.setLocalLocation(tz.getLocation(name));
+        debugPrint('REMINDER_ZONE_FALLBACK >>> $error');
+      }
+      final LocalZone zone = setLocalZone(
+        identifier: identifier,
+        offset: DateTime.now().timeZoneOffset,
+      );
+      if (!zone.exact) {
+        debugPrint('REMINDER_ZONE_NOT_EXACT >>> التذكيرات على ${zone.name}');
       }
       await _plugin.initialize(
         settings: const InitializationSettings(
