@@ -8,7 +8,7 @@ S="${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 say() { echo "$*" >> "$S"; echo "$*"; }
 
 # Preserve useful diagnostics even when a guarded step aborts early.
-trap 'rc=$?; say "- emulator script exit: $rc"; mkdir -p logs shots; adb devices > logs/exit-devices.txt 2>&1 || true; adb logcat -d -v threadtime 2>logs/exit-logcat-error.txt | tail -n 12000 > logs/exit-logcat.txt || true; adb exec-out screencap -p > shots/exit-screen.png 2>/dev/null || true; exit "$rc"' EXIT
+trap 'rc=$?; say "- emulator script exit: $rc"; mkdir -p logs shots; adb devices > logs/exit-devices.txt 2>&1 || true; adb exec-out screencap -p > shots/exit-screen.png 2>/dev/null || true; exit "$rc"' EXIT
 
 say "## Emulator run"
 say ""
@@ -105,11 +105,10 @@ adb shell am start -W -n "$PKG/.MainActivity" >> "$S" 2>&1 || true
 sleep 12
 probe_pid=$(adb shell pidof "$PKG" 2>/dev/null | tr -d '\r')
 say "- launch probe: pid=${probe_pid:-none}"
-adb logcat -d -v threadtime > logs/launch-logcat.txt 2>&1 || true
 if [ -z "$probe_pid" ]; then
   say "- ABORT: app did not stay up after launch"
   say '```'
-  grep -aE "AndroidRuntime|FATAL|flutter|EGL|gralloc|ActivityManager" logs/launch-logcat.txt | tail -40 >> "$S" || true
+  adb logcat -d -v threadtime 2>/dev/null | grep -aE "AndroidRuntime|FATAL|flutter|EGL|gralloc|ActivityManager" | tail -40 >> "$S" || true
   say '```'
   exit 1
 fi
@@ -273,7 +272,7 @@ say "- shots=$(ls shots | wc -l | tr -d ' ')"
 
 # keep the device's own view of what happened: a crash or an OOM shows here
 adb devices > logs/devices.txt 2>&1 || true
-adb logcat -d -v threadtime 2>/dev/null | tail -n 20000 > logs/logcat.txt || true
+# مفيش logcat خام في المخرجات: اللي بيتحفظ هو سطور الحكم والأرقام بس.
 
 say ""
 say "**flutter drive log tail**"
@@ -293,15 +292,28 @@ say '```'
 ls -l shots/ >> "$S" 2>&1 || echo "(no shots)" >> "$S"
 say '```'
 
+# الرن ده مالوش صلاحية كتابة في الريبو، ومابيتكتبش أي ref من هنا.
+# الصور واللوجات بتروح artifacts بس. لو حد رجّع توكن بالغلط، بنفشل بصوت
+# عالي بدل ما ندفع force على فرع.
 if [ -n "${GITHUB_TOKEN:-}" ]; then
-  git config user.email "actions@github.com"
-  git config user.name "github-actions"
-  git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-  git add -f shots/ logs/ || true
-  git commit -m "ci: integration test screenshots [skip ci]" || true
-  git push origin HEAD:refs/heads/ci-shots --force 2>&1 | tail -3
+  say "- FAILED: a GITHUB_TOKEN reached the emulator script; this workflow must run read-only"
+  exit 1
 else
-  say "- no GITHUB_TOKEN, screenshots stay in the artifact only"
+  say "- read-only run: screenshots and logs stay in the artifact only"
+fi
+
+say ""
+say "**verdict**"
+say "- flutter drive (screenshots + assertions on device): exit $DRIVE_RC -> $([ "$DRIVE_RC" -eq 0 ] && echo PASS || echo FAIL)"
+say "- fallback flutter test app_test (assertions only, no screenshots): exit $FB_RC -> $([ "$FB_RC" -eq 125 ] && echo NOT-RUN || ([ "$FB_RC" -eq 0 ] && echo PASS || echo FAIL))"
+say "- restore-large: exit $RL_RC -> $([ "$RL_RC" -eq 0 ] && echo PASS || echo FAIL)"
+say "- statement-concurrency: exit $SC_RC -> $([ "$SC_RC" -eq 0 ] && echo PASS || echo FAIL)"
+if [ "$DRIVE_RC" -eq 0 ]; then
+  say "- device coverage path: flutter drive on the device (assertions + screenshots)"
+elif [ "$FB_RC" -eq 0 ]; then
+  say "- device coverage path: fallback flutter test on the device (assertions only, NO screenshots) — not the same as a drive pass"
+else
+  say "- device coverage path: none — no integration test executed on the device"
 fi
 
 # a red step is the point: a drive that died must not leave the job green
