@@ -116,8 +116,16 @@ if [ "${#BLOCKED_REASON[@]}" -gt 0 ] && [ "$MODE" != "ci" ]; then
 fi
 
 # ----------------------------------------------------------------- the runner
-LOGDIR="$(mktemp -d)"
-trap 'rm -rf "$LOGDIR"' EXIT
+# VERIFY_LOG_DIR (CI sets it under runner.temp) keeps the per-step logs so the
+# workflow can upload them as an artifact when a gate fails; without it the
+# logs are a temp dir removed on exit, exactly as before.
+if [ -n "${VERIFY_LOG_DIR:-}" ]; then
+  LOGDIR="$VERIFY_LOG_DIR"
+  mkdir -p "$LOGDIR"
+else
+  LOGDIR="$(mktemp -d)"
+  trap 'rm -rf "$LOGDIR"' EXIT
+fi
 
 VERDICT=()
 DETAIL=()
@@ -209,4 +217,34 @@ for i in "${!STEP_TITLE[@]}"; do
     printf '  %s\n' ${DETAIL[$i]}
   fi
 done
+
+# Diagnostics: name the failing gates and tests where they can be read
+# without admin log access — the run's Step Summary and error annotations.
+# This only reports; the exit code above is unchanged.
+for i in "${!STEP_TITLE[@]}"; do
+  if [ "${VERDICT[$i]}" != "PASS" ]; then
+    printf '::error title=verify gate failed::%s (%s)\n' "${STEP_TITLE[$i]}" "${STEP_ID[$i]}"
+  fi
+done
+if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+  {
+    printf '## verify: NOT GREEN (%d of %d steps did not pass)\n\n' "$failed" "${#STEP_TITLE[@]}"
+    for i in "${!STEP_TITLE[@]}"; do
+      printf -- '- %s (%s): **%s**\n' "${STEP_TITLE[$i]}" "${STEP_ID[$i]}" "${VERDICT[$i]}"
+    done
+    if [ "${#BLOCKED_REASON[@]}" -gt 0 ]; then
+      printf '\nblocked:\n'
+      printf -- '- %s\n' "${BLOCKED_REASON[@]}"
+    fi
+    for i in "${!STEP_TITLE[@]}"; do
+      if [ "${VERDICT[$i]}" != "PASS" ] && [ -n "${DETAIL[$i]}" ]; then
+        printf '\nnamed in %s:\n' "${STEP_TITLE[$i]}"
+        printf -- '- `%s`\n' ${DETAIL[$i]}
+      fi
+    done
+    printf '\n### failing tests (reporter [E] lines)\n\n```\n'
+    grep -h -F '[E]' "$LOGDIR"/*.log 2>/dev/null | head -50
+    printf '```\n'
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
 exit 1
