@@ -7,7 +7,8 @@ on:
         type: boolean
         default: false
   push:
-    branches: [fix/financial-integrity-p0, 'work/**', 'release/*', main]
+    # كل فروع الشغل: البوابة هي القايمة دي.
+    branches: ['fix/**', 'port/**', 'work/**', 'release/*', main]
     # كوميت على الوثايق لوحده مش محتاج رن كامل. CHANGELOG.md مقصود إنه مش هنا:
     # `test/app_info_test.dart` بيقارنه بـpubspec، فلو اتخطّى الرن ممكن يكسر
     # السويت من غير ما حد يشوف.
@@ -35,11 +36,17 @@ jobs:
     # مش الوظيفة — عشان بوابات الفروع تفضل رخيصة من غير إيميوليتور.
     if: github.event_name != 'workflow_dispatch' || inputs.test_menu != true
     runs-on: ubuntu-latest
+    # القراءة بس: الرن مابيكتبش في الريبو ولا في أي ref. المخرجات بتروح
+    # artifacts، و`ci-shots` مابقتش هدف للكتابة من هنا.
     permissions:
-      contents: write
+      contents: read
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          # من غير ما التوكن يتكتب في .git/config، فأي `git push` جوّه الخطوات
+          # بيفشل بدل ما ينجح بالتوكن.
+          persist-credentials: false
 
       - name: Enable KVM (udev rule)
         run: |
@@ -168,8 +175,6 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -camera-back none -camera-front none -no-metrics
           script: bash .github/scripts/emulator-steps.sh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       # الأخضر بلا جهاز مش أخضر: الرن بيكتب في الـsummary هل المحاكي اشتغل
       # فعلًا ولا اتخطّى، عشان أي تقرير يقول «أخضر» يبان جنبه أنهي واحد.
@@ -177,7 +182,7 @@ jobs:
         if: always()
         run: |
           case "${{ steps.emulator.outcome }}" in
-            success) line="DEVICE: RAN (integration tests on the emulator)" ;;
+            success) line="DEVICE: RAN — which path (drive or fallback) and each test's verdict are in the **verdict** block above; a green job alone does not mean flutter drive passed" ;;
             skipped) line="DEVICE: SKIPPED (branch push — no emulator on this run)" ;;
             *)       line="DEVICE: FAILED (${{ steps.emulator.outcome }})" ;;
           esac
@@ -219,15 +224,6 @@ jobs:
             timeout 120 adb logcat -d -v threadtime 2>&1 | tail -n 12000 || true
             find logs shots -maxdepth 2 -type f -printf '%p %s bytes\\n' 2>&1 || true
           } > diagnostics/final-emulator-diagnostics.txt
-
-      - name: Upload diagnostic bundle
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: emulator-diagnostics
-          path: diagnostics/
-          if-no-files-found: error
-          retention-days: 7
 
       - name: Trim logs
         if: always()
