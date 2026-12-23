@@ -36,6 +36,9 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
     required this.heroEnd,
     required this.onHero,
     required this.onHeroMuted,
+    required this.onHeroGold,
+    required this.onHeroIncome,
+    required this.onHeroExpense,
     required this.gold,
     required this.goldDecorative,
     required this.reviewSurface,
@@ -50,6 +53,13 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
   final Color heroEnd;
   final Color onHero;
   final Color onHeroMuted;
+
+  /// درجات فاتحة فوق البطل بس: الدهبي الغامق #856927 فوق التدرج الأخضر
+  /// تباينه 1.05–2.25:1، فالنص والأيقونة فوق البطل بياخدوا الدرجات دي
+  /// المقاسة فوق طرفي التدرج في الثيمات الثلاثة (≥4.5:1، اختبار التوكنز).
+  final Color onHeroGold;
+  final Color onHeroIncome;
+  final Color onHeroExpense;
 
   /// دهبي النص والأيقونة: مقاس التباين في كل ثيم.
   final Color gold;
@@ -67,9 +77,12 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
   /// دهبي نص #856927 (4.69:1 على الخلفية، 5.10:1 على السطح).
   static const DesignTokens light = DesignTokens(
     hero: Color(0xFF173F35),
-    heroEnd: Color(0xFF0F766E),
+    heroEnd: Color(0xFF0C5F57),
     onHero: Color(0xFFF7F3EC),
-    onHeroMuted: Color(0xFFB9D2C7),
+    onHeroMuted: Color(0xFFD7E8DE),
+    onHeroGold: Color(0xFFFDE68A),
+    onHeroIncome: Color(0xFFA7F3D0),
+    onHeroExpense: Color(0xFFFECACA),
     gold: Color(0xFF856927),
     goldDecorative: Color(0xFFC49A3A),
     reviewSurface: Color(0xFFFFF6E0),
@@ -85,7 +98,10 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
     hero: Color(0xFF132024),
     heroEnd: Color(0xFF173F35),
     onHero: Color(0xFFE8F1EE),
-    onHeroMuted: Color(0xFF9AB3AC),
+    onHeroMuted: Color(0xFFD7E8DE),
+    onHeroGold: Color(0xFFFDE68A),
+    onHeroIncome: Color(0xFFA7F3D0),
+    onHeroExpense: Color(0xFFFECACA),
     gold: Color(0xFFECC448),
     goldDecorative: Color(0xFFC49A3A),
     reviewSurface: Color(0xFF2A2413),
@@ -101,7 +117,10 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
     hero: Color(0xFF1C2E44),
     heroEnd: Color(0xFF121B2A),
     onHero: Color(0xFFEEF3F9),
-    onHeroMuted: Color(0xFF99B1D7),
+    onHeroMuted: Color(0xFFB9CBE8),
+    onHeroGold: Color(0xFFFDE68A),
+    onHeroIncome: Color(0xFFA7F3D0),
+    onHeroExpense: Color(0xFFFECACA),
     gold: Color(0xFFECC448),
     goldDecorative: Color(0xFFC49A3A),
     reviewSurface: Color(0xFF263240),
@@ -122,6 +141,9 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
     Color? heroEnd,
     Color? onHero,
     Color? onHeroMuted,
+    Color? onHeroGold,
+    Color? onHeroIncome,
+    Color? onHeroExpense,
     Color? gold,
     Color? goldDecorative,
     Color? reviewSurface,
@@ -136,6 +158,9 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
       heroEnd: heroEnd ?? this.heroEnd,
       onHero: onHero ?? this.onHero,
       onHeroMuted: onHeroMuted ?? this.onHeroMuted,
+      onHeroGold: onHeroGold ?? this.onHeroGold,
+      onHeroIncome: onHeroIncome ?? this.onHeroIncome,
+      onHeroExpense: onHeroExpense ?? this.onHeroExpense,
       gold: gold ?? this.gold,
       goldDecorative: goldDecorative ?? this.goldDecorative,
       reviewSurface: reviewSurface ?? this.reviewSurface,
@@ -156,6 +181,9 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
       heroEnd: c(heroEnd, other.heroEnd),
       onHero: c(onHero, other.onHero),
       onHeroMuted: c(onHeroMuted, other.onHeroMuted),
+      onHeroGold: c(onHeroGold, other.onHeroGold),
+      onHeroIncome: c(onHeroIncome, other.onHeroIncome),
+      onHeroExpense: c(onHeroExpense, other.onHeroExpense),
       gold: c(gold, other.gold),
       goldDecorative: c(goldDecorative, other.goldDecorative),
       reviewSurface: c(reviewSurface, other.reviewSurface),

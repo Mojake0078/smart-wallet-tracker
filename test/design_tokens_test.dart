@@ -3,8 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/app_theme.dart';
-import '../lib/design_tokens.dart';
+import 'package:smart_bank_tracker_egypt/app_theme.dart';
+import 'package:smart_bank_tracker_egypt/design_tokens.dart';
 
 double _lum(Color c) {
   double f(double v) =>
@@ -32,14 +32,37 @@ void main() {
     }
   });
 
-  test('نص البطل مقروء في الثيمات الثلاثة', () {
+  test('كل نص فوق البطل مقروء على طرفي التدرج في الثيمات الثلاثة', () {
     for (final DesignTokens t in <DesignTokens>[
       DesignTokens.light,
       DesignTokens.dark,
       DesignTokens.navy,
     ]) {
-      expect(contrast(t.onHero, t.hero), greaterThan(4.5));
-      expect(contrast(t.onHero, t.heroEnd), greaterThan(3.0));
+      for (final Color fg in <Color>[
+        t.onHero,
+        t.onHeroMuted,
+        t.onHeroGold,
+        t.onHeroIncome,
+        t.onHeroExpense,
+      ]) {
+        expect(contrast(fg, t.hero), greaterThan(4.5));
+        expect(contrast(fg, t.heroEnd), greaterThan(4.5));
+      }
+    }
+  });
+
+  test('أزواج primary وsecondary والمراجعة فوق 4.5:1', () {
+    for (final ThemeData theme in <ThemeData>[
+      AppTheme.light(),
+      AppTheme.dark(),
+      AppTheme.navy(),
+    ]) {
+      final ColorScheme s = theme.colorScheme;
+      expect(contrast(s.onPrimary, s.primary), greaterThan(4.5));
+      expect(contrast(s.onSecondary, s.secondary), greaterThan(4.5));
+      final DesignTokens t = theme.extension<DesignTokens>()!;
+      expect(contrast(t.gold, t.reviewSurface), greaterThan(4.5));
+      expect(contrast(s.onSurface, t.reviewSurface), greaterThan(4.5));
     }
   });
 

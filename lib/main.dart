@@ -8298,10 +8298,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -8387,10 +8389,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       dismissed: _dismissedSubs,
     );
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -8734,10 +8738,12 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? 'الحركات اللي في الفترة دي كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.'
             : null);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

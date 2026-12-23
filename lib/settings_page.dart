@@ -523,7 +523,7 @@ class SettingsPage extends StatelessWidget {
           child: Row(
             children: <Widget>[
               Icon(AppIcons.shieldCheck,
-                  size: 32, color: DesignTokens.of(context).gold),
+                  size: 32, color: DesignTokens.of(context).onHeroGold),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

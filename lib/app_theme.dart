@@ -5,10 +5,9 @@
 // ألوانه من ColorScheme — فكان اللون الأخضر بتاع صاحب المشروع مش واصل لأغلب
 // الودجتس، و`cardColor` (اللي اتشال من Flutter) هو اللي شايل لون الكروت.
 //
-// دلوقتي: ColorScheme واحد لكل وضع، متولّد من أخضر الهوية، وبعدين
-// مثبّت على نفس القيم اللي التطبيق كان شغال بيها بالظبط (الهوية #10B981،
-// سطح الصفحة والكارت زي ما هما) — يعني الشكل ما بيتغيّرش، بس بقى فيه
-// مصدر واحد للحقيقة وMaterial بيقراه.
+// من 2.0.0: نظام تصميم واحد بثلاثة ثيمات (فاتح دافئ، غامق تحليلي،
+// كحلي ليلي) — نفس المكونات والمسافات والزوايا من design_tokens.dart،
+// واللون بس اللي يتغير. درجات النص في الفاتح أغمق ومقاسة التباين.
 import 'package:flutter/material.dart';
 
 import 'design_tokens.dart';
@@ -106,6 +105,8 @@ class AppTheme {
     final ColorScheme colors = seeded.copyWith(
       primary: NavyPalette.accent,
       onPrimary: NavyPalette.onAccent,
+      secondary: NavyPalette.accent,
+      onSecondary: NavyPalette.onAccent,
       surface: NavyPalette.page,
       surfaceContainerLow: NavyPalette.surface,
       surfaceContainerHigh: NavyPalette.surfaceHigh,

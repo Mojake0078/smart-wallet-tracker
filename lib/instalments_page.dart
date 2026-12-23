@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
 import 'categories.dart';
+import 'design_tokens.dart';
 import 'instalment_provider_picker.dart';
 import 'instalment_providers.dart';
 import 'instalments.dart';
@@ -426,8 +427,8 @@ class InstSectionTitle extends StatelessWidget {
           Expanded(
             child: Text(title,
                 style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
                     color: InstTokens.text)),
           ),
           if (action != null) action!,
@@ -747,7 +748,7 @@ class _AqsatTab extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(AppSpace.screen, 0, AppSpace.screen, 24),
       children: <Widget>[
         if (pendingMessage != null) ...<Widget>[
           Container(
@@ -828,7 +829,7 @@ class _AqsatTab extends StatelessWidget {
           ),
           const SizedBox(height: 12),
         ],
-        _summaryCard(totals, running),
+        _summaryCard(context, totals, running),
         const SizedBox(height: 12),
         _dueCard(totals, next, now),
         const SizedBox(height: 16),
@@ -855,7 +856,7 @@ class _AqsatTab extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: InstTokens.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadius.card),
               border: Border.all(color: InstTokens.border),
             ),
             child: Text(
@@ -875,16 +876,20 @@ class _AqsatTab extends StatelessWidget {
     );
   }
 
-  Widget _summaryCard(InstalmentTotals totals, List<InstalmentPlan> running) {
+  Widget _summaryCard(
+      BuildContext context, InstalmentTotals totals, List<InstalmentPlan> running) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: <Color>[InstTokens.greenDeep, InstTokens.teal],
+        gradient: LinearGradient(
+          colors: <Color>[
+            DesignTokens.of(context).hero,
+            DesignTokens.of(context).heroEnd,
+          ],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(AppRadius.hero),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -937,7 +942,7 @@ class _AqsatTab extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: InstTokens.surface,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -997,7 +1002,7 @@ class _PlanTile extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         decoration: BoxDecoration(
           color: InstTokens.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.card),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1090,7 +1095,7 @@ class _AllPlansPage extends StatelessWidget {
               const InstTopBar(title: 'الأقساط النشطة'),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(AppSpace.screen, 0, AppSpace.screen, 24),
                   children: <Widget>[
                     for (final InstalmentPlan plan in plans) ...<Widget>[
                       _PlanTile(
@@ -1136,10 +1141,10 @@ class _SubsTab extends StatelessWidget {
               .compareTo(b.nextCharge ?? DateTime(2100)));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      padding: const EdgeInsets.fromLTRB(AppSpace.screen, 0, AppSpace.screen, 24),
       children: <Widget>[
         Container(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               colors: <Color>[InstTokens.greenDeep, InstTokens.teal],
@@ -1179,7 +1184,7 @@ class _SubsTab extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             color: InstTokens.surface,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
           ),
           child: Column(
             children: <Widget>[
@@ -1246,7 +1251,7 @@ class _SubsTab extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
             decoration: BoxDecoration(
               color: InstTokens.surface,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(AppRadius.card),
             ),
             child: Row(
               children: <Widget>[
@@ -1364,7 +1369,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(AppSpace.screen, 0, AppSpace.screen, 24),
                   children: <Widget>[
                     Container(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
@@ -1455,7 +1460,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: InstTokens.surface,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Column(
                         children: <Widget>[
@@ -1496,7 +1501,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                       padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
                       decoration: BoxDecoration(
                         color: InstTokens.surfaceAlt,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Row(
                         children: <Widget>[
@@ -1528,7 +1533,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                       padding: const EdgeInsets.fromLTRB(14, 11, 14, 11),
                       decoration: BoxDecoration(
                         color: InstTokens.surface,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Row(
                         children: <Widget>[
@@ -1577,7 +1582,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
                           color: InstTokens.surface,
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(AppRadius.card),
                           border: Border.all(color: InstTokens.border),
                         ),
                         child: const Text(
@@ -1725,7 +1730,7 @@ class InstalmentsHomeCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
           color: InstTokens.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(AppRadius.card),
           border: Border.all(color: InstTokens.border),
         ),
         child: Column(
@@ -2022,7 +2027,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
               const InstTopBar(title: 'خطة جديدة', subtitle: 'قسط جديد أو اشتراك'),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  padding: const EdgeInsets.fromLTRB(AppSpace.screen, 0, AppSpace.screen, 24),
                   children: <Widget>[
                     // طريقتين بس، وكل واحدة زرار حقيقي: اللمسة بتغيّر النموذج
                     // اللي تحت. مفيش بلاطة مزينة بتقول «مختار» وهي مش مختارة.
@@ -2263,7 +2268,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                       decoration: BoxDecoration(
                         color: InstTokens.green.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                         border:
                             Border.all(color: InstTokens.green.withOpacity(0.35)),
                       ),
@@ -2375,7 +2380,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                       padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                       decoration: BoxDecoration(
                         color: InstTokens.surface,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(AppRadius.card),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

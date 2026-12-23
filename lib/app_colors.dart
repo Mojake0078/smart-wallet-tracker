@@ -14,7 +14,8 @@ class AppColors {
   static bool _isDark(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark;
 
-  /// لون الدخل والإضافة: 5.2:1 على الخلفية الفاتحة، و8.7:1 على الغامقة.
+  /// لون الدخل والإضافة: #0B7C56 في الفاتح (4.71:1 على الخلفية، 5.12:1 على
+  /// السطح)، و#34D399 في الغامق والكحلي.
   static Color credit(BuildContext context) =>
       _isDark(context) ? const Color(0xFF34D399) : const Color(0xFF0B7C56);
 
@@ -24,7 +25,7 @@ class AppColors {
 
   /// أخضر الهوية كـ*نص أو أيقونة*. الأخضر الفاتح (#10B981) على الفاتح
   /// تباينه 2.54:1، فمش صالح للنص ولا للأيقونة (الحد 3:1 لغير النص).
-  /// في الفاتح بنستخدم درجة أغمق (5.48:1)، وفي الغامق الفاتح (8.67:1).
+  /// في الفاتح بنستخدم درجة أغمق #0B7C56 (4.71:1 على الخلفية)، وفي الغامق الفاتح.
   static Color brand(BuildContext context) =>
       _isDark(context) ? const Color(0xFF34D399) : const Color(0xFF0B7C56);
 

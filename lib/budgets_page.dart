@@ -2,6 +2,8 @@
 import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
+import 'app_icons.dart';
+import 'design_tokens.dart';
 import 'budgets.dart';
 import 'categories.dart';
 import 'money_format.dart';
@@ -127,7 +129,7 @@ class _BudgetsPageState extends State<BudgetsPage> {
           label: const Text('ميزانية'),
         ),
         body: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(AppSpace.screen, 16, AppSpace.screen, 96),
           children: <Widget>[
             if (statuses.isEmpty)
               Padding(
@@ -141,11 +143,13 @@ class _BudgetsPageState extends State<BudgetsPage> {
               ),
             for (final BudgetStatus status in statuses) ...<Widget>[
               Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(
+                      color: Theme.of(context).colorScheme.outlineVariant),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,33 +172,59 @@ class _BudgetsPageState extends State<BudgetsPage> {
                           style: TextStyle(
                               fontSize: 12,
                               color: status.over
-                                  ? const Color(0xFFB3453F)
+                                  ? AppColors.debit(context)
                                   : AppColors.secondaryText(context)),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
                       child: LinearProgressIndicator(
                         value: status.ratio,
-                        minHeight: 6,
+                        minHeight: 8,
                         backgroundColor: AppColors.secondaryText(context)
                             .withOpacity(0.15),
                         valueColor: AlwaysStoppedAnimation<Color>(
-                            status.over ? const Color(0xFFB3453F) : status.category.color),
+                            status.over
+                                ? AppColors.debit(context)
+                                : (status.ratio >= 0.8
+                                    ? DesignTokens.of(context).warning
+                                    : DesignTokens.of(context).chartIncome)),
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      status.over
-                          ? 'عدّيت الحد بـ${formatMoney(status.spent - status.limit, withCurrency: false)}'
-                          : 'فاضل ${formatMoney(status.remaining, withCurrency: false)}',
-                      style: TextStyle(
-                          fontSize: 11,
+                    const SizedBox(height: 8),
+                    Row(
+                      children: <Widget>[
+                        Icon(
+                          status.over
+                              ? AppIcons.warning
+                              : (status.ratio >= 0.8
+                                  ? AppIcons.warning
+                                  : AppIcons.checkCircle),
+                          size: 16,
                           color: status.over
-                              ? const Color(0xFFB3453F)
-                              : AppColors.secondaryText(context)),
+                              ? AppColors.debit(context)
+                              : (status.ratio >= 0.8
+                                  ? DesignTokens.of(context).warning
+                                  : AppColors.credit(context)),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            status.over
+                                ? 'عدّيت الحد بـ${formatMoney(status.spent - status.limit, withCurrency: false)}'
+                                : 'فاضل ${formatMoney(status.remaining, withCurrency: false)}'
+                                    '${status.ratio >= 0.8 ? ' — قربت من الحد' : ' — داخل الحد'}',
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: status.over
+                                    ? AppColors.debit(context)
+                                    : AppColors.secondaryText(context)),
+                          ),
+                        ),
+                      ],
                     ),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,

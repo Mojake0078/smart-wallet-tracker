@@ -1,6 +1,6 @@
 # 💳 محفظتي الذكية
 
-تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بوضع ليلي ونهاري، وكل بياناتك على تليفونك.
+تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بثلاثة ثيمات: فاتح دافئ وغامق تحليلي وكحلي ليلي، وكل بياناتك على تليفونك.
 
 النسخة الحالية: **2.0.0**.
 
@@ -74,7 +74,7 @@ flutter build apk --release
 
 # Smart Wallet (محفظتي الذكية)
 
-An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with a dark and a light theme, and all your data stays on your phone.
+An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with three themes — warm light, analytical dark, and navy night — and all your data stays on your phone.
 
 Current version: **2.0.0**.
 

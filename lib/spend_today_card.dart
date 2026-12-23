@@ -110,7 +110,7 @@ class SpendTodayCard extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 12,
                               color: data.isShort
-                                  ? AppColors.debit(context)
+                                  ? tokens.onHeroExpense
                                   : secondary,
                             ),
                           ),
@@ -122,10 +122,10 @@ class SpendTodayCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
-                          color: tokens.gold,
+                          color: tokens.onHeroGold,
                         ),
                       ),
-                      Icon(AppIcons.caretLeft, size: 14, color: tokens.gold),
+                      Icon(AppIcons.caretLeft, size: 14, color: tokens.onHeroGold),
                     ],
                   ),
                 ],
@@ -153,7 +153,7 @@ class _DaysLeftPill extends StatelessWidget {
       key: const Key('spend-today-days'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: DesignTokens.of(context).gold.withValues(alpha: 0.18),
+        color: DesignTokens.of(context).onHeroGold.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
@@ -190,7 +190,9 @@ class _SpentBar extends StatelessWidget {
             minHeight: 6,
             backgroundColor: DesignTokens.of(context).onHero.withValues(alpha: 0.18),
             valueColor: AlwaysStoppedAnimation<Color>(
-                over ? AppColors.debit(context) : DesignTokens.of(context).chartIncome),
+                over
+                    ? DesignTokens.of(context).onHeroExpense
+                    : DesignTokens.of(context).onHeroIncome),
           ),
         ),
         const SizedBox(height: 6),
@@ -479,8 +481,8 @@ class SpendTodaySheet extends StatelessWidget {
                   child: FilledButton.icon(
                     key: const Key('spend-sheet-open-path'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.brand(context),
-                      foregroundColor: Colors.white,
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Theme.of(context).colorScheme.onPrimary,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                     ),
                     onPressed: onOpenPath,
