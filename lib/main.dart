@@ -34,6 +34,7 @@ import 'budgets_page.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
+import 'arabic_plural.dart';
 import 'design_tokens.dart';
 import 'digits.dart';
 import 'contact_screen.dart';
@@ -6418,7 +6419,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('تم'),
+                  child: const Text('تمام'),
                 ),
               ],
             ),
@@ -6505,7 +6506,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('raw-export-dialog'),
         title: const Text('تصدير الرسايل الخام'),
         content: Text(
-            '${file.messageCount} رسالة (منهم $simulated من المحاكاة) في '
+            '${arabicCount(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} (منهم $simulated من المحاكاة) في '
             '${file.parts.length == 1 ? 'ملف واحد' : '${file.parts.length} ملفات'}، '
             'حوالي $sizeText.\n\n'
             'الملف بيتحفظ على جهازك، والتطبيق مابيرفعوش ولا بيبعته لحاجة. '
@@ -6540,7 +6541,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
-                  'خرجت ${file.messageCount} رسالة في «$name». التطبيق مابعتش حاجة.')),
+                  'خرجت ${arabicCount(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في «$name». التطبيق مابعتش حاجة.')),
         );
         return;
       }
@@ -6560,7 +6561,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(
-                'خرجت ${file.messageCount} رسالة في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
+                'خرجت ${arabicCount(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
       );
     } catch (e) {
       debugPrint('RAW_EXPORT_FAILED >>> $e');
@@ -7766,7 +7767,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       height: 48,
                       child: FilledButton(
                         onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('تم'),
+                        child: const Text('تمام'),
                       ),
                     ),
                   ],
@@ -7891,9 +7892,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       ],
     );
   }
-
-  Widget _sectionTitle(String title) => Text(title,
-      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600));
 
   /// شارة البنك في صف المعاملة: لوجو البنك نفسه على بلاطة.
   ///
@@ -8078,7 +8076,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onTap: () => _openInstalments(),
         ),
         const SizedBox(height: 22),
-        _sectionTitle('بطاقاتك وحساباتك'),
+        SectionHeader(title: 'بطاقاتك وحساباتك'),
         const SizedBox(height: 12),
         // المحفظة بقت جزء من الرئيسية: الكاروسيل وصفوف الحسابات وزر الإضافة
         // كلهم هنا، مش في تبويب لوحدهم.
@@ -8289,7 +8287,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onOpenCalendar: _openCommitmentsCalendar,
         ),
         const SizedBox(height: 22),
-        _sectionTitle('تحليل المصاريف'),
+        SectionHeader(title: 'تحليل المصاريف'),
         const SizedBox(height: 4),
         Text(
           '${_analyticsRange.labelAr} — توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
@@ -8356,7 +8354,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(height: 18),
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
-        _sectionTitle('المصاريف بالترتيب'),
+        SectionHeader(title: 'المصاريف بالترتيب'),
         const SizedBox(height: 10),
         AnalyticsBreakdown(transactions: rangeDebits),
         const SizedBox(height: 22),
@@ -8365,7 +8363,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         // إيه «٣ شهور» لما الفترة أسبوع؟)، فبتفضل زي ما هي، بس بعنوان وسطر
         // بيقولوا ده بصراحة. السكوت هنا هو اللي كان بيخلي الهيدر يقول «أمس»
         // والكارت تحته يقول «صافي ديسمبر» من غير ما حد يفهم ليه.
-        _sectionTitle('مقارنة الشهور'),
+        SectionHeader(title: 'مقارنة الشهور'),
         const SizedBox(height: 4),
         Text(
           'مقارنة شهرية كاملة، مش بتتأثر بالفترة المختارة فوق.',
@@ -8996,8 +8994,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('reparse-preview-dialog'),
         title: const Text('إعادة قراءة كل الرسائل'),
         content: Text(plan.changed == 0
-            ? '${plan.total} رسالة محفوظة، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
-            : '${plan.total} رسالة محفوظة. ${plan.changed} صف هيتصلح '
+            ? '${arabicCount(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
+            : '${arabicCount(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}. ${plan.changed} صف هيتصلح '
                 '(النوع والتصنيف وآخر الأرقام والمرجع). '
                 'مفيش صف بيتزاد أو بيتمسح، والرصيد مابيتحركش.'),
         actions: <Widget>[
@@ -10516,7 +10514,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12)),
           )
         else ...[
-          _sectionTitle('الحسابات والمحافظ المرتبطة'),
+          SectionHeader(title: 'الحسابات والمحافظ المرتبطة'),
           const SizedBox(height: 12),
         ],
         // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
@@ -10621,7 +10619,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
         if (closedAccounts.isNotEmpty) ...[
           const SizedBox(height: 10),
-          _sectionTitle('حسابات مقفولة'),
+          SectionHeader(title: 'حسابات مقفولة'),
           const SizedBox(height: 4),
           Text('أرقامها اتغيرت، ومعاملاتها القديمة محفوظة عليها.',
               style: TextStyle(

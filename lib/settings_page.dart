@@ -467,18 +467,20 @@ class SettingsPage extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.card),
+        // الحد مش زينة: لون الكارت واللون اللي وراه قريبين جدًا في التلات
+        // ثيمات (1.08–1.17)، فمن غير حد الكارت بيبان ملزوق في الصفحة.
+        // outlineVariant بيوصل الفرق لـ1.25 (فاتح) و1.69 (غامق) و1.87 (كحلي).
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant, width: 1),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Column(children: children),
       ),
     );
   }
 
-  Widget _sectionTitle(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.only(right: 4, bottom: 8, top: 4),
-        child: Text(title,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -552,7 +554,7 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
-        _sectionTitle(context, 'المظهر واللغة'),
+        SectionHeader(title: 'المظهر واللغة'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-user-name'),
@@ -587,7 +589,7 @@ class SettingsPage extends StatelessWidget {
             activeColor: const Color(0xFFECC448),
             title: const Text('الثيم الكحلي'),
             subtitle: Text(
-              navySkin ? 'شغال دلوقتي' : 'ألوان أورا الكحلية، غامق',
+              navySkin ? 'شغال دلوقتي' : 'ألوان كحلية، غامق',
               style: TextStyle(
                   color: AppColors.secondaryText(context), fontSize: 11),
             ),
@@ -607,7 +609,7 @@ class SettingsPage extends StatelessWidget {
             onTap: () => _showLanguageSheet(context),
           ),
         ]),
-        _sectionTitle(context, 'بياناتك'),
+        SectionHeader(title: 'بياناتك'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-payday'),
@@ -795,7 +797,7 @@ class SettingsPage extends StatelessWidget {
           ],
         ]),
         if (lock != null) ...<Widget>[
-        _sectionTitle(context, 'القفل والخصوصية'),
+        SectionHeader(title: 'القفل والخصوصية'),
         _card(context, <Widget>[
           SwitchListTile(
             key: const Key('settings-app-lock'),
@@ -825,7 +827,7 @@ class SettingsPage extends StatelessWidget {
           ),
         ]),
         ],
-        _sectionTitle(context, 'المساعدة'),
+        SectionHeader(title: 'المساعدة'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-contact'),
@@ -850,7 +852,7 @@ class SettingsPage extends StatelessWidget {
             onTap: onCrashLog,
           ),
         ]),
-        _sectionTitle(context, 'عن التطبيق'),
+        SectionHeader(title: 'عن التطبيق'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-version'),
@@ -884,7 +886,7 @@ class SettingsPage extends StatelessWidget {
           ...oraSettingsRows(context),
         ]),
         if (showTestTools) ...<Widget>[
-          _sectionTitle(context, 'الاختبار'),
+          SectionHeader(title: 'الاختبار'),
           _card(context, <Widget>[
             ListTile(
               key: const Key('settings-test-list'),

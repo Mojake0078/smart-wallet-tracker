@@ -241,6 +241,22 @@ if [ "$DRIVE_RC" -ne 0 ]; then
   say "- fallback exit: $FB_RC at $(date -u +%H:%M:%S)"
 fi
 
+# مصفوفة التصميم: تلات ثيمات × الست شاشات، بتتطلب من الـdispatch بس.
+# الاسم في اللقطة بيقول الثيم والشاشة، ومجموع اللقطات بيتطبع عشان الرن
+# الناقص يبان من غير ما حد يفتح الصور كلها.
+MATRIX_RC=125
+if [ "${CAPTURE_MATRIX:-false}" = "true" ]; then
+  say "- matrix drive start: $(date -u +%H:%M:%S)"
+  : > logs/drive-matrix.log
+  stdbuf -oL -eL timeout -k 30 1500 flutter drive \
+    --driver=test_driver/integration_test.dart \
+    --target=integration_test/design_matrix_test.dart \
+    -d "$DEV" --no-pub --verbose 2>&1 | tee -a logs/drive-matrix.log
+  MATRIX_RC=${PIPESTATUS[0]}
+  say "- matrix drive exit: $MATRIX_RC at $(date -u +%H:%M:%S)"
+  say "- matrix shots: $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ')"
+fi
+
 # بند ٣٠: تحقق الاستعادة على بيانات كبيرة (٢٠ ألف صف) على نفس الجهاز.
 # تقرير مش بوابة: الرن ده بيقيس، والقرار في البوابة لسه زي ما هو لحد ما
 # الأرقام تثبت. السطر اللي بيتقرا هو RESULT_RESTORE_LARGE.
@@ -283,7 +299,7 @@ say '```'
 say ""
 say "**result lines**"
 say '```'
-cat logs/drive.log logs/fallback.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_RESTORE_LARGE|RESULT_STATEMENT_CONCURRENCY|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
+cat logs/drive.log logs/fallback.log logs/drive-matrix.log 2>/dev/null | grep -E 'RESULT_1000|RESULT_14|RESULT_RESTORE_LARGE|RESULT_STATEMENT_CONCURRENCY|SYNC_BEFORE|SYNC_AFTER|SCREENSHOT_FAILED|SHOT_OK|CONVERT_SURFACE_FAILED|STAGE' >> "$S" || echo "(none)" >> "$S"
 say '```'
 
 say ""
@@ -308,6 +324,9 @@ say "- flutter drive (screenshots + assertions on device): exit $DRIVE_RC -> $([
 say "- fallback flutter test app_test (assertions only, no screenshots): exit $FB_RC -> $([ "$FB_RC" -eq 125 ] && echo NOT-RUN || ([ "$FB_RC" -eq 0 ] && echo PASS || echo FAIL))"
 say "- restore-large: exit $RL_RC -> $([ "$RL_RC" -eq 0 ] && echo PASS || echo FAIL)"
 say "- statement-concurrency: exit $SC_RC -> $([ "$SC_RC" -eq 0 ] && echo PASS || echo FAIL)"
+if [ "${CAPTURE_MATRIX:-false}" = "true" ]; then
+  say "- design matrix (three themes × six screens): exit $MATRIX_RC -> $([ "$MATRIX_RC" -eq 0 ] && echo PASS || echo FAIL) — $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ') shots"
+fi
 if [ "$DRIVE_RC" -eq 0 ]; then
   say "- device coverage path: flutter drive on the device (assertions + screenshots)"
 elif [ "$FB_RC" -eq 0 ]; then

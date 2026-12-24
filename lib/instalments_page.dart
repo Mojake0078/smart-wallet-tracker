@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
+import 'arabic_plural.dart';
 import 'categories.dart';
 import 'design_tokens.dart';
 import 'instalment_provider_picker.dart';
@@ -904,7 +905,11 @@ class _AqsatTab extends StatelessWidget {
                   size: 29,
                   color: Colors.white),
               const Spacer(),
-              InstPill('${totals.activeCount} أقساط نشطة',
+              InstPill(arabicCount(totals.activeCount,
+                      one: 'قسط نشط',
+                      two: 'قسطان نشطان',
+                      few: 'أقساط نشطة',
+                      many: 'قسط نشط'),
                   color: Colors.white, onGradient: true),
             ],
           ),
@@ -1401,7 +1406,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: InstTokens.text)),
-                                    Text('$_paid من ${plan.instalmentCount} قسط مدفوع',
+                                    Text('$_paid من ${arabicCount(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')} مدفوع',
                                         key: const Key('inst-detail-paid'),
                                         style: const TextStyle(
                                             fontSize: 10.5,
@@ -1478,7 +1483,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           _factRow(
                             _fact('القسط الشهري', instEgp(plan.monthlyAmount)),
                             _fact('عدد الأقساط',
-                                '${plan.instalmentCount} قسط'),
+                                arabicCount(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')),
                           ),
                           const SizedBox(height: 12),
                           _factRow(
@@ -1748,7 +1753,11 @@ class InstalmentsHomeCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: InstTokens.text)),
                 ),
-                InstPill('${totals.activeCount} أقساط نشطة',
+                InstPill(arabicCount(totals.activeCount,
+                        one: 'قسط نشط',
+                        two: 'قسطان نشطان',
+                        few: 'أقساط نشطة',
+                        many: 'قسط نشط'),
                     color: InstTokens.green, dot: true),
                 const SizedBox(width: 4),
                 const Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
@@ -2360,7 +2369,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                             Text(
                               financed.lastDifference.abs() < 0.005
                                   ? 'آخر قسط = القسط الشهري بالظبط.'
-                                  : 'آخر قسط ${financed.lastInstalment.toStringAsFixed(2)} ج.م، '
+                                  : 'آخر قسط ${formatMoney(financed.lastInstalment)}، '
                                       'بياخد فرق القرش عشان مجموع الأقساط يساوي الإجمالي بالظبط.',
                               key: const Key('inst-add-last-diff'),
                               style: const TextStyle(

@@ -10,6 +10,7 @@ import 'app_colors.dart';
 import 'bank_directory.dart';
 import 'app_icons.dart';
 import 'categories.dart';
+import 'arabic_plural.dart';
 import 'design_tokens.dart';
 import 'message_text.dart';
 import 'money_format.dart';
@@ -246,7 +247,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
               leading: Icon(Icons.inventory_2_outlined,
                   size: 20, color: AppColors.secondaryText(context)),
               title: Text(
-                '${rows.length} رسالة محفوظة من غير ما تظهر في القايمة',
+                '${arabicCount(rows.length, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')} من غير ما تظهر في القايمة',
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               ),
               subtitle: Text(

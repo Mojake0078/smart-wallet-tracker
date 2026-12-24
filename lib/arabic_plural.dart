@@ -21,6 +21,24 @@ String arabicPlural(
   return many;
 }
 
+/// عدد + معدوده بأي كلمة: «5 رسائل»، «رسالتين»، «رسالة واحدة»، «15 رسالة».
+///
+/// الواحد والاتنين بيتكتبوا من غير رقم لأن العربي بيقولهم كده («رسالتين»،
+/// مش «2 رسالتين»)، و3–10 بيتكتبوا بالجمع، و11 فأكتر بالمفرد.
+String arabicCount(
+  int count, {
+  required String one,
+  required String two,
+  required String few,
+  required String many,
+}) {
+  final int n = count.abs();
+  if (n == 1) return one;
+  if (n == 2) return two;
+  if (n >= 3 && n <= 10) return '$n $few';
+  return '$n $many';
+}
+
 /// «3 معاملات»، «1 معاملة»، «2 معاملتان»، «15 معاملة» — المعدود لوحده.
 String arabicTransactionsCount(int count) =>
     '$count ${arabicPlural(count, one: 'معاملة', two: 'معاملتان', few: 'معاملات', many: 'معاملة')}';
