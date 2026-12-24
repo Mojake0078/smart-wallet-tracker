@@ -13,6 +13,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'money_format.dart';
 import 'monthly_report.dart';
+import 'app_name.dart';
 import 'arabic_plural.dart';
 
 /// ساعة الشهر الافتراضي في الاختبارات. الشاشة بتقرا «النهاردة» عشان تختار
@@ -97,7 +98,9 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
           bytes, monthlyReportFileName(_report));
       await doShare(
         <XFile>[XFile(file.path, mimeType: 'image/png')],
-        _arabic ? 'تقرير الشهر — محفظتي الذكية' : 'Monthly report — Smart Wallet',
+        _arabic
+            ? 'تقرير الشهر — $kAppName'
+            : 'Monthly report — $kAppNameEn',
       );
     } finally {
       if (mounted) setState(() => _sharing = false);
@@ -253,7 +256,7 @@ class MonthlyReportCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              _t('محفظتي الذكية', 'Smart Wallet'),
+              _t(kAppName, kAppNameEn),
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 2),

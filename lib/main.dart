@@ -100,6 +100,7 @@ import 'unlinked_transactions.dart';
 import 'unlinked_transactions_page.dart';
 import 'user_name.dart';
 import 'whats_new.dart';
+import 'app_name.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -5092,7 +5093,7 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
       valueListenable: kNavySkin,
       builder: (BuildContext context, bool navy, Widget? _) => MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'محفظتي الذكية',
+      title: kAppName,
       // من غير كده نصوص النظام جوه التطبيق (قائمة النسخ واللصق، وتسميات
       // قارئ الشاشة) بتظهر بالإنجليزي رغم إن الواجهة كلها عربي.
       locale: const Locale('ar'),
