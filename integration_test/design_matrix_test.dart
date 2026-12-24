@@ -53,11 +53,22 @@ Future<void> pumpUntil(
   throw Exception('timed out waiting for $what');
 }
 
-/// بترجّع true لو اللقطة اتاخدت فعلًا.
+/// بصمة سريعة على البايتات: الاختبار نفسه بيقارن بيها اللقطات، مش عين اللي
+/// بيفتح الصور.
+String digestOf(List<int> bytes) {
+  int hash = 0x811c9dc5;
+  for (final int b in bytes) {
+    hash ^= b;
+    hash = (hash * 0x01000193) & 0xFFFFFFFF;
+  }
+  return '${hash.toRadixString(16).padLeft(8, "0")}-${bytes.length}';
+}
+
+/// بترجّع بايتات اللقطة، أو null لو ماخدتش.
 ///
 /// التحويل بيتكرر قبل كل لقطة: على أندرويد `takeScreenshot` بعد تحويل واحد
-/// بيرجّع نفس الصورة القديمة، فالرن الأول طلع فيه ٥ لقطات مكرّرة بالبايت.
-Future<bool> shot(
+/// بيرجّع الصورة اللي قبلها، فالرن الأول طلع فيه ٥ لقطات مكرّرة بالبايت.
+Future<List<int>?> shot(
   IntegrationTestWidgetsFlutterBinding binding,
   WidgetTester tester,
   String name,
@@ -70,12 +81,12 @@ Future<bool> shot(
   }
   await settle(tester, frames: 4);
   try {
-    await binding.takeScreenshot(name);
-    print('SHOT_OK $name');
-    return true;
+    final List<int> bytes = await binding.takeScreenshot(name);
+    print('SHOT_OK $name ${digestOf(bytes)}');
+    return bytes;
   } catch (e) {
     print('SCREENSHOT_FAILED $name: $e');
-    return false;
+    return null;
   }
 }
 
@@ -102,11 +113,20 @@ Future<void> startApp(WidgetTester tester) async {
 /// سحب بعده بيروح عليه، والصور بتطلع عليه هو. بنقوله «مش دلوقتي» وبنكمّل —
 /// الصف في الرئيسية بيفضل يقول الحقيقة، فالحالة اللي بتتصوّر هي حالة التطبيق.
 Future<void> dismissDialogs(WidgetTester tester) async {
-  for (int i = 0; i < 6; i++) {
+  for (int i = 0; i < 8; i++) {
     final Finder notNow = find.byKey(const Key('sms-access-not-now'));
-    if (notNow.evaluate().isEmpty) return;
-    await tester.tap(notNow.first, warnIfMissed: false);
-    await settle(tester);
+    if (notNow.evaluate().isNotEmpty) {
+      await tester.tap(notNow.first, warnIfMissed: false);
+      await settle(tester);
+      continue;
+    }
+    final Finder skipName = find.byKey(const Key('user-name-skip'));
+    if (skipName.evaluate().isNotEmpty) {
+      await tester.tap(skipName.first, warnIfMissed: false);
+      await settle(tester);
+      continue;
+    }
+    return;
   }
 }
 
@@ -201,17 +221,27 @@ Future<void> applyTheme(WidgetTester tester, String theme) async {
         const Key('settings-dark-mode'));
   }
   if (darkSwitch.evaluate().isNotEmpty) {
-    final bool on = tester.widget<SwitchListTile>(darkSwitch.first).value;
     final bool wantDark = theme != 'light';
-    if (on != wantDark) {
+    // السويتش بيتقرا بعد الدوس: الرن الأول طلع «فاتح» وهو غامق لأن الدوس
+    // راح على حوار فوق الشاشة، والصور كانت بتتصوّر على الثيم الغلط.
+    for (int attempt = 0; attempt < 3; attempt++) {
+      final bool on = tester.widget<SwitchListTile>(darkSwitch.first).value;
+      if (on == wantDark) break;
       await tester.tap(darkSwitch.first, warnIfMissed: false);
       await settle(tester);
     }
+    final bool applied =
+        tester.widget<SwitchListTile>(darkSwitch.first).value == wantDark;
+    print('MATRIX_THEME_APPLIED $theme dark=$applied');
+    if (!applied) print('THEME_NOT_APPLIED $theme');
   } else {
     print('THEME_SWITCH_MISSING $theme');
   }
   await goTab(tester, 0);
 }
+
+/// بصمات اللقطات: مفتاحها `<الثيم>-<الشاشة>`، والقيمة بصمة البايتات.
+final Map<String, String> kDigests = <String, String>{};
 
 Future<void> capture(
   WidgetTester tester,
@@ -221,7 +251,10 @@ Future<void> capture(
   List<String> taken,
 ) async {
   final String name = 'matrix-$theme-$screen';
-  if (await shot(binding, tester, name)) taken.add(name);
+  final List<int>? bytes = await shot(binding, tester, name);
+  if (bytes == null) return;
+  taken.add(name);
+  kDigests['$theme-$screen'] = digestOf(bytes);
 }
 
 void main() {
@@ -333,5 +366,22 @@ void main() {
     expect(taken.length, kThemes.length * kScreens.length,
         reason: 'المصفوفة ناقصة: ${taken.length} لقطة من '
             '${kThemes.length * kScreens.length}');
+
+    // ونفس الشاشة في تلت ثيمات مالهاش تتطابق بالبايت: الصورة المكرّرة معناها
+    // إن السطح رجّع فريم قديم، يعني الثيم ماطبّقش واللقطة مش دليل.
+    final List<String> repeated = <String>[];
+    for (final String screen in kScreens) {
+      final Map<String, String> seen = <String, String>{};
+      for (final String theme in kThemes) {
+        final String? digest = kDigests['$theme-$screen'];
+        if (digest == null) continue;
+        final String? other = seen[digest];
+        if (other != null) repeated.add('$screen: $other == $theme');
+        seen[digest] = theme;
+      }
+    }
+    print('MATRIX_DUPLICATES ${repeated.length}: ${repeated.join(" | ")}');
+    expect(repeated, isEmpty,
+        reason: 'لقطات متطابقة بالبايت: ${repeated.join(", ")}');
   });
 }
