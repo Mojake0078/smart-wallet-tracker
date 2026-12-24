@@ -31,6 +31,28 @@ const List<String> _mockedChannels = <String>[
 const String _realBankSms =
     'تم خصم مبلغ 100.00 جم من بطاقتك ***4512 لدى CARREFOUR. رصيدك الحالي 900.00 جم';
 
+
+/// السحب الحقيقي في القائمة لحد ما مركز العنصر يدخل الشاشة ويبقى قابلًا
+/// للمس. `ensureVisible` ما بيحرّكش القائمة هنا لأن العنصر مبني أصلًا
+/// في منطقة الـcacheExtent تحت الطية.
+Future<void> _reveal(WidgetTester tester, Finder target, String listKey) async {
+  for (int i = 0; i < 30; i++) {
+    if (target.evaluate().isNotEmpty) {
+      final Size view = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final Offset center = tester.getCenter(target.first);
+      if (center.dy > 60 && center.dy < view.height - 60 &&
+          target.hitTestable().evaluate().isNotEmpty) {
+        return;
+      }
+      final double dy = center.dy >= view.height - 60 ? -350 : 350;
+      await tester.drag(find.byKey(Key(listKey)), Offset(0, dy));
+    } else {
+      await tester.drag(find.byKey(Key(listKey)), const Offset(0, -350));
+    }
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -82,7 +104,7 @@ void main() {
       await settle(tester);
 
       final String at = '${size.width.toInt()}dp';
-      await tester.ensureVisible(find.byKey(const Key('sms-access-row')));
+      await _reveal(tester, find.byKey(const Key('sms-access-row')), 'home-list');
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('sms-access-row')), findsOneWidget,
           reason: 'the row has to be reachable at $at');

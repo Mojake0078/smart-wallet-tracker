@@ -86,6 +86,28 @@ Widget _host(Widget child, {bool dark = false}) => MaterialApp(
       ),
     );
 
+
+/// السحب الحقيقي في القائمة لحد ما مركز العنصر يدخل الشاشة ويبقى قابلًا
+/// للمس. `ensureVisible` ما بيحرّكش القائمة هنا لأن العنصر مبني أصلًا
+/// في منطقة الـcacheExtent تحت الطية.
+Future<void> _reveal(WidgetTester tester, Finder target, String listKey) async {
+  for (int i = 0; i < 30; i++) {
+    if (target.evaluate().isNotEmpty) {
+      final Size view = tester.view.physicalSize / tester.view.devicePixelRatio;
+      final Offset center = tester.getCenter(target.first);
+      if (center.dy > 60 && center.dy < view.height - 60 &&
+          target.hitTestable().evaluate().isNotEmpty) {
+        return;
+      }
+      final double dy = center.dy >= view.height - 60 ? -350 : 350;
+      await tester.drag(find.byKey(Key(listKey)), Offset(0, dy));
+    } else {
+      await tester.drag(find.byKey(Key(listKey)), const Offset(0, -350));
+    }
+    await tester.pump(const Duration(milliseconds: 120));
+  }
+}
+
 void main() {
   group('بلوك الرئيسية', () {
     testWidgets('بيعرض الرقم، وباقي الأيام، واللي اتصرف من المعتاد',
@@ -390,7 +412,7 @@ void main() {
       await tester.pumpWidget(settings());
       await tester.pumpAndSettle();
       final Finder row = find.byKey(const Key('settings-payday'));
-      await tester.ensureVisible(row);
+      await _reveal(tester, row, 'settings-list');
       await tester.pumpAndSettle();
       expect(row, findsOneWidget);
       expect(
@@ -402,7 +424,7 @@ void main() {
     testWidgets('بيوم مرتب: الصف بيعرضه', (WidgetTester tester) async {
       await tester.pumpWidget(settings(paydayDay: 25));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('settings-payday')));
+      await _reveal(tester, find.byKey(const Key('settings-payday')), 'settings-list');
       await tester.pumpAndSettle();
       expect(find.text('25 من كل شهر'), findsOneWidget);
     });
