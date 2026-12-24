@@ -71,9 +71,11 @@ List<Color?> _ancestorColors(WidgetTester tester) => tester
 /// للمس. `ensureVisible` ما بيحرّكش القائمة هنا لأن العنصر مبني أصلًا
 /// في منطقة الـcacheExtent تحت الطية.
 Future<void> _reveal(WidgetTester tester, Finder target, String listKey) async {
-  // تمرير محسوب لموضع العنصر نفسه: السحب اليدوي بزخمه كان بيعدّي العنصر
-  // وبيكمّل حركة بعد الفحص، فاللمسة بتقع بره الشاشة.
-  for (int i = 0; i < 10; i++) {
+  // خطوات صغيرة محسوبة: القفزة الواحدة لموضع العنصر كانت بتعدّيه أو
+  // بتوصّل لآخر القائمة فالعنصر يخرج من الشجرة (cacheExtent بيبنيه تحت
+  // الطية وبعدين يفكّه). بنمشي 180 كل مرة لحد ما مركزه يدخل الشاشة،
+  // وأول ما يدخل بنوقف — مفيش تمرير زيادة يضيّعه.
+  for (int i = 0; i < 40; i++) {
     final Finder scrollable = find.descendant(
       of: find.byKey(Key(listKey)),
       matching: find.byType(Scrollable),
@@ -81,19 +83,14 @@ Future<void> _reveal(WidgetTester tester, Finder target, String listKey) async {
     if (scrollable.evaluate().isEmpty) return;
     final ScrollPosition position =
         tester.state<ScrollableState>(scrollable.first).position;
-    if (target.evaluate().isEmpty) {
-      position.jumpTo((position.pixels + 500)
-          .clamp(position.minScrollExtent, position.maxScrollExtent));
-      await tester.pumpAndSettle();
-      continue;
-    }
     final Size view = tester.view.physicalSize / tester.view.devicePixelRatio;
-    final Offset center = tester.getCenter(target.first);
-    if (center.dy > 60 && center.dy < view.height - 60 &&
-        target.hitTestable().evaluate().isNotEmpty) {
-      return;
+    double step = 180;
+    if (target.evaluate().isNotEmpty) {
+      final Offset center = tester.getCenter(target.first);
+      if (center.dy > 60 && center.dy < view.height - 60) return;
+      step = center.dy >= view.height / 2 ? 180 : -180;
     }
-    final double next = (position.pixels + center.dy - view.height / 2)
+    final double next = (position.pixels + step)
         .clamp(position.minScrollExtent, position.maxScrollExtent);
     if ((next - position.pixels).abs() < 1) return;
     position.jumpTo(next);
