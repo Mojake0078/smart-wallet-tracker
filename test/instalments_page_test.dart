@@ -60,7 +60,7 @@ void main() {
 
     expect(find.byKey(const Key('inst-total-monthly')), findsOneWidget);
     expect(find.text('2,850'), findsWidgets); // 1,250 + 1,600
-    expect(find.text('2 أقساط نشطة'), findsOneWidget);
+    expect(find.text('قسطان نشطان'), findsOneWidget);
     expect(find.byKey(const Key('inst-plan-1')), findsOneWidget);
     expect(find.byKey(const Key('inst-plan-2')), findsOneWidget);
     expect(find.text('7 من 18'), findsOneWidget);
@@ -77,7 +77,7 @@ void main() {
 
     // الإجمالي من الخطة اللي لسه شغالة بس.
     expect(find.text('1,250'), findsWidgets);
-    expect(find.text('1 أقساط نشطة'), findsOneWidget);
+    expect(find.text('قسط نشط'), findsOneWidget);
     expect(find.byKey(const Key('inst-finished-open')), findsOneWidget);
   });
 

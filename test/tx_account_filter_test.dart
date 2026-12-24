@@ -142,7 +142,7 @@ void main() {
             () => db.getAccounts()))!
         .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
     await _tapChip(tester, Key('tx-account-$cibId'));
-    await tester.tap(find.text('تم'));
+    await tester.tap(find.text('تمام'));
     // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
     // pumpAndSettle بس.
     await _settle(tester, frames: 4);
@@ -158,7 +158,7 @@ void main() {
     // «الكل» بترجّع القايمة زي ما كانت.
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, const Key('tx-account-all'));
-    await tester.tap(find.text('تم'));
+    await tester.tap(find.text('تمام'));
     // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
     // pumpAndSettle بس.
     await _settle(tester, frames: 4);
@@ -209,7 +209,7 @@ void main() {
     await _scrollToTransactions(tester);
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
-    await tester.tap(find.text('تم'));
+    await tester.tap(find.text('تمام'));
     // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
     // pumpAndSettle بس.
     await _settle(tester, frames: 4);
@@ -262,7 +262,7 @@ void main() {
     await _tapFilter(tester, const Key('tx-filter-button'));
     expect(find.byKey(const Key('tx-account-unlinked')), findsOneWidget);
     await _tapChip(tester, const Key('tx-account-unlinked'));
-    await tester.tap(find.text('تم'));
+    await tester.tap(find.text('تمام'));
     // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
     // pumpAndSettle بس.
     await _settle(tester, frames: 4);
@@ -276,7 +276,7 @@ void main() {
     // اختيار حساب بعدها بيلغي «من غير حساب» بدل ما يختار الاتنين.
     await _tapFilter(tester, const Key('tx-filter-button'));
     await _tapChip(tester, Key('tx-account-$cibId'));
-    await tester.tap(find.text('تم'));
+    await tester.tap(find.text('تمام'));
     // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
     // pumpAndSettle بس.
     await _settle(tester, frames: 4);
