@@ -169,7 +169,7 @@ void main() {
     final Finder list = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (var i = 0;
-        i < 12 &&
+        i < 32 &&
             find.byKey(const Key('settings-clear-messages')).evaluate().isEmpty;
         i++) {
       await tester.drag(list.first, const Offset(0, -240));
@@ -224,7 +224,7 @@ void main() {
     final Finder list = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (var i = 0;
-        i < 12 &&
+        i < 32 &&
             find.byKey(const Key('settings-clear-messages')).evaluate().isEmpty;
         i++) {
       await tester.drag(list.first, const Offset(0, -240));

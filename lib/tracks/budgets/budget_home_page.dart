@@ -266,9 +266,10 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
           )),
         const SizedBox(height: 8),
         Row(children: <Widget>[
-          Text(limit <= 0 ? 'مفيش حدود محددة لسه' : 'انصرف ${formatMoney(spent, decimals: false)} من ${formatMoney(limit, decimals: false)}',
-              style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
-          const Spacer(),
+          Expanded(child: Text(limit <= 0 ? 'مفيش حدود محددة لسه' : 'انصرف ${formatMoney(spent, decimals: false)} من ${formatMoney(limit, decimals: false)}',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted))),
+          const SizedBox(width: 8),
           if (limit > 0)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),

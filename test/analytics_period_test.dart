@@ -226,7 +226,7 @@ void main() {
     // مقارنة الشهور لسه في آخر الصفحة، بس بعنوان وسطر بيقولوا إنها شهرية ومش
     // متأثرة بالفترة. القايمة بتتبني باللي ظاهر، فبننزل لها الأول.
     for (var i = 0; i < 3; i++) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -1600));
       await tester.pump();
       await pumpRealTime(tester, rounds: 3);
     }
@@ -278,7 +278,7 @@ void main() {
     // صفوف التصنيفات (1,241 أكل + 64 مواصلات = 1,305) تحت كارت الالتزامات،
     // والقايمة بتتبني باللي ظاهر بس، فبننزل لها الأول.
     for (var i = 0; i < 4; i++) {
-      await tester.drag(find.byType(ListView).last, const Offset(0, -900));
+      await tester.drag(find.byType(ListView).last, const Offset(0, -1600));
       await tester.pump();
       await pumpRealTime(tester, rounds: 3);
     }

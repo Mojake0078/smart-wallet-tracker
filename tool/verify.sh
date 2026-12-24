@@ -245,6 +245,9 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     printf '\n### failing tests (reporter [E] lines)\n\n```\n'
     grep -h -F '[E]' "$LOGDIR"/*.log 2>/dev/null | head -50
     printf '```\n'
+    printf '\n### failure details (exception lines)\n\n```\n'
+    grep -h -E 'EXCEPTION|overflowed|Expected:|Actual:|Which:|Test failed|Finder|findsOneWidget|findsNothing|hit test|not hit|StateError|RangeError|Null check|FAILED|FAILURE|error:' "$LOGDIR"/*.log 2>/dev/null | head -120
+    printf '```\n'
   } >> "$GITHUB_STEP_SUMMARY"
 fi
 exit 1

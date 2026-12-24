@@ -156,7 +156,7 @@ void main() {
     final Finder list = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (var i = 0;
-        i < 10 &&
+        i < 28 &&
             find.byKey(const Key('settings-reparse-all')).evaluate().isEmpty;
         i++) {
       await tester.drag(list.first, const Offset(0, -240));

@@ -485,6 +485,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
               ));
             }
             return ListView.builder(
+              cacheExtent: 1400,
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               itemCount: messages.length,
               itemBuilder: (BuildContext context, int index) {
@@ -499,8 +500,8 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                             child: Icon(icon, size: 17, color: tokens.gold)),
                         const SizedBox(width: 10),
                         Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.secondaryText(context))),
-                        const Spacer(),
-                        Text(value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        const SizedBox(width: 12),
+                        Expanded(child: Text(value, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
                       ]),
                     );
                 return Container(

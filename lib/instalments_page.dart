@@ -963,9 +963,10 @@ class _AqsatTab extends StatelessWidget {
           InstStackedStrip(shares: totals.shares, colors: <Color>[for (final InstalmentPlan p in running) p.color]),
           const SizedBox(height: 10),
           Row(children: <Widget>[
-            Text('متبقي ${instEgp(totals.remainingSum)}', key: const Key('inst-total-remaining'),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tokens.onHero)),
-            const Spacer(),
+            Expanded(child: Text('متبقي ${instEgp(totals.remainingSum)}', key: const Key('inst-total-remaining'),
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tokens.onHero))),
+            const SizedBox(width: 8),
             if (totals.forecastMonths > 0)
               Text('بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} شهور',
                   key: const Key('inst-forecast'),
