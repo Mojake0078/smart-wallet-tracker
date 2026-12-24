@@ -96,31 +96,32 @@ class SpendTodayCard extends StatelessWidget {
                 const SizedBox(height: 10),
                 Row(children: <Widget>[
                   if (totalBalance != null) ...<Widget>[
-                    Text('إجمالي الرصيد المتاح', style: TextStyle(fontSize: 12, color: secondary)),
+                    Flexible(child: Text('إجمالي الرصيد المتاح', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: secondary))),
                     const SizedBox(width: 8),
-                    MoneyText(formatMoney(totalBalance!),
+                    Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+                      child: MoneyText(formatMoney(totalBalance!),
                         textDirection: TextDirection.ltr,
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: ink)),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: ink)))),
                   ],
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   if (accountChip != null && accountChip!.isNotEmpty)
-                    Container(
+                    Flexible(child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
                         color: tokens.onHero.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(color: tokens.onHero.withValues(alpha: 0.25)),
                       ),
-                      child: Text(accountChip!, textDirection: TextDirection.ltr,
+                      child: Text(accountChip!, textDirection: TextDirection.ltr, maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink)),
-                    ),
+                    )),
                 ]),
                 const SizedBox(height: 12),
                 Row(children: <Widget>[
-                  _DaysLeftPill(data: data),
-                  const Spacer(),
-                  Text('من فين الرقم؟',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tokens.onHeroGold)),
+                  Flexible(child: _DaysLeftPill(data: data)),
+                  const SizedBox(width: 8),
+                  Flexible(child: Text('من فين الرقم؟', maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tokens.onHeroGold))),
                   Icon(AppIcons.caretLeft, size: 14, color: tokens.onHeroGold),
                 ]),
                 if (data.hasNumber) ...<Widget>[
@@ -162,6 +163,8 @@ class _DaysLeftPill extends StatelessWidget {
       ),
       child: Text(
         text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w600,

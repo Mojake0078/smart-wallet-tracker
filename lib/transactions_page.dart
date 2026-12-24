@@ -576,16 +576,19 @@ class _TransactionsPageState extends State<TransactionsPage> {
           Text(_totalLabel, key: const Key('tx-total-label'),
               style: TextStyle(fontSize: 12.5, color: secondary)),
           const SizedBox(height: 4),
-          MoneyText(formatMoney(_totalValue), key: const Key('tx-total-value'),
+          FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+            child: MoneyText(formatMoney(_totalValue), key: const Key('tx-total-value'),
               textDirection: TextDirection.ltr,
-              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800))),
         ])),
-        Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
-          Text('إجمالي العمليات', style: TextStyle(fontSize: 11.5, color: secondary)),
+        const SizedBox(width: 12),
+        Flexible(child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
+          Text('إجمالي العمليات', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: secondary)),
           const SizedBox(height: 2),
           Text(arabicTransactionsCount(_total), key: const Key('tx-total-count'),
+              maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        ]),
+        ])),
       ]),
     );
   }

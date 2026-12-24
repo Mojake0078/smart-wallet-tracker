@@ -551,7 +551,7 @@ class SettingsPage extends StatelessWidget {
                     Icon(Icons.check_circle, size: 15, color: AppColors.brand(context)),
                     const SizedBox(width: 4),
                   ],
-                  Text(label, style: TextStyle(fontSize: 12.5, fontWeight: active ? FontWeight.w800 : FontWeight.w600)),
+                  Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: active ? FontWeight.w800 : FontWeight.w600))),
                 ]),
               ]),
             ),

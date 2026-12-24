@@ -248,8 +248,9 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
         Row(children: <Widget>[
           Icon(AppIcons.wallet, size: 18, color: tokens.onHeroGold),
           const SizedBox(width: 8),
-          Text('المتبقي من ميزانيات ${monthLabel(_now)}',
-              style: TextStyle(fontSize: 12.5, color: tokens.onHeroMuted)),
+          Expanded(child: Text('المتبقي من ميزانيات ${monthLabel(_now)}',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12.5, color: tokens.onHeroMuted))),
         ]),
         const SizedBox(height: 8),
         FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
@@ -503,14 +504,15 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
           if (limit > 0) ...<Widget>[
             const SizedBox(height: 8),
             Row(children: <Widget>[
-              MoneyText(
+              Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+                child: MoneyText(
                 over ? 'زاد ${formatMoney(row.spentTotal - limit, decimals: false)}' : 'متبقي ${formatMoney(limit - row.spentTotal, decimals: false)}',
                 textDirection: TextDirection.ltr,
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800,
                     color: over ? AppColors.debit(context) : AppColors.credit(context)),
-              ),
-              const Spacer(),
-              Container(
+              ))),
+              const SizedBox(width: 8),
+              Flexible(child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: (over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context))).withValues(alpha: 0.13),
@@ -520,11 +522,12 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                   Icon(over ? AppIcons.warning : (row.ratio >= 0.8 ? AppIcons.warning : AppIcons.shieldCheck), size: 13,
                       color: over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context))),
                   const SizedBox(width: 4),
-                  Text(over ? 'عدّى الحد' : (row.ratio >= 0.8 ? 'قرب يخلص' : 'في المسار'),
+                  Flexible(child: Text(over ? 'عدّى الحد' : (row.ratio >= 0.8 ? 'قرب يخلص' : 'في المسار'),
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
-                          color: over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context)))),
+                          color: over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context))))),
                 ]),
-              ),
+              )),
             ]),
             const SizedBox(height: 8),
             ClipRRect(
