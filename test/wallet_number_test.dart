@@ -140,8 +140,14 @@ void main() {
 
     Future<void> openEdit(WidgetTester tester, int id) async {
       final Finder edit = find.byKey(Key('account-edit-$id'));
+      await tester.scrollUntilVisible(edit, 300,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('home-list')),
+                  matching: find.byType(Scrollable))
+              .first);
+      await tester.pumpAndSettle();
       expect(edit, findsOneWidget, reason: 'زرار تعديل الحساب مش على الشاشة');
-      await tester.ensureVisible(edit);
       await tester.tap(edit);
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(

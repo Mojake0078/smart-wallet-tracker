@@ -45,7 +45,15 @@ void main() {
       drainPlatformExceptions(tester);
     }
 
-    await tester.tap(find.text('إضافة حساب أو بطاقة بنكية'));
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('home-add-account')), 300,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const Key('home-list')),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home-add-account')));
     await tester.pump(const Duration(milliseconds: 300));
 
     final Finder tailInput = find.byKey(const Key('account-tail-input'));

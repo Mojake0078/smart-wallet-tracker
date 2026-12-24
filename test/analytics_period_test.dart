@@ -107,6 +107,11 @@ Future<void> _openAnalytics(WidgetTester tester) async {
 }
 
 Future<void> _openSheet(WidgetTester tester) async {
+  await tester.drag(
+      find.byKey(const Key('analytics-list')), const Offset(0, 3000));
+  await tester.pump();
+  await tester.ensureVisible(find.byKey(const Key('analytics-period-bar')));
+  await tester.pump();
   await tester.tap(find.byKey(const Key('analytics-period-bar')));
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 400));
@@ -164,6 +169,14 @@ void main() {
     // التحميل خلص: مفيش مؤشر لودنج في التحليلات.
     expect(find.byType(CircularProgressIndicator), findsNothing);
     // كارت الميزانيات شهري، والسطر اللي بيقول كده ظاهر جنبه.
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('analytics-planning-note')), 300,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const Key('analytics-list')),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pump();
     expect(find.byKey(const Key('analytics-planning-note')), findsOneWidget);
     expect(find.text('شهري، مش بيتأثر بالفترة المختارة فوق.'), findsOneWidget);
 
@@ -198,6 +211,14 @@ void main() {
     expect(find.text(_money('-', '1,000')), findsOneWidget);
     expect(find.text(_money('+', '4,200')), findsOneWidget);
     // السطر تحت العنوان بيقول الفترة، عشان الرقم اللي تحت يبقى مفهوم.
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('analytics-spend-subtitle')), 300,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const Key('analytics-list')),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pump();
     expect(find.textContaining('اليوم — توزيع إجمالي الخصومات'), findsOneWidget);
 
     // «هذا الأسبوع» من السبت 12: 1000 + 300 مصروف.

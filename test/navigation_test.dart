@@ -88,6 +88,13 @@ void main() {
     await _boot(tester);
 
     await _openTab(tester, 'التحليلات');
+    await tester.scrollUntilVisible(find.text('تحليل المصاريف'), 300,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const Key('analytics-list')),
+                matching: find.byType(Scrollable))
+            .first);
+    await tester.pump();
     expect(find.text('تحليل المصاريف'), findsOneWidget);
     // الرسم مابقاش في الرئيسية.
     await _openTab(tester, 'الرئيسية');
