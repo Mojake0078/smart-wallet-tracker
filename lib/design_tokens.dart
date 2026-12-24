@@ -3,6 +3,8 @@
 // ومفيش لون جديد يتكتب جوه شاشة.
 import 'package:flutter/material.dart';
 
+import 'money_format.dart';
+
 /// مسافات النظام: 4/8/12/16/20/24/32.
 class AppSpace {
   AppSpace._();
@@ -307,7 +309,7 @@ class DesignStatCard extends StatelessWidget {
         ]),
         const SizedBox(height: 6),
         FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
-          child: Text(value, key: valueKey, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color))),
+          child: MoneyText(value, key: valueKey, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color))),
         const SizedBox(height: 8),
         SizedBox(height: 14, width: double.infinity, child: CustomPaint(painter: _SparkPainter(color))),
       ]),

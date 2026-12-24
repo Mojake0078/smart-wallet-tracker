@@ -899,7 +899,7 @@ class _AqsatTab extends StatelessWidget {
         _dueCard(totals, next, now),
         const SizedBox(height: 16),
         InstSectionTitle(
-          'أقساط جاية',
+          'الأقساط النشطة',
           action: running.length > 3
               ? GestureDetector(
                   key: const Key('inst-see-all'),

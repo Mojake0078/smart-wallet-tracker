@@ -8121,19 +8121,21 @@ class _DashboardScreenState extends State<DashboardScreen>
         Row(children: <Widget>[
           Expanded(child: DesignStatCard(
             label: 'دخل الشهر',
-            value: '+${formatMoney(income, decimals: false)}',
+            value: 'إضافة: +${formatMoney(income, decimals: false)}',
             icon: AppIcons.trendUp,
             color: AppColors.credit(context),
           )),
           const SizedBox(width: 12),
           Expanded(child: DesignStatCard(
             label: 'مصروف الشهر',
-            value: '-${formatMoney(expense, decimals: false)}',
+            value: 'خصم: -${formatMoney(expense, decimals: false)}',
             icon: Icons.trending_down,
             color: AppColors.debit(context),
           )),
         ]),
-        const SizedBox(height: 14),
+        const SizedBox(height: 6),
+        const Center(child: Text('من الحسابات المربوطة فقط', style: TextStyle(fontSize: 11))),
+        const SizedBox(height: 10),
         _reviewHomeCard(),
         const SizedBox(height: 6),
         Wrap(
@@ -8384,7 +8386,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onOpenCalendar: _openCommitmentsCalendar,
         ),
         const SizedBox(height: 22),
-        SectionHeader(title: 'أكبر التصنيفات', actionLabel: 'عرض الكل', onAction: _openAllTransactions),
+        SectionHeader(title: 'تحليل المصاريف', actionLabel: 'عرض الكل', onAction: _openAllTransactions),
         const SizedBox(height: 4),
         Text(
           '${_analyticsRange.labelAr} — توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
@@ -8451,7 +8453,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(height: 18),
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
-        SectionHeader(title: 'الترتيب بالتفصيل'),
+        SectionHeader(title: 'أكبر التصنيفات'),
         const SizedBox(height: 10),
         AnalyticsBreakdown(transactions: rangeDebits),
         const SizedBox(height: 22),
