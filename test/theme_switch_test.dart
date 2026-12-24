@@ -76,13 +76,7 @@ void main() {
     expect(_themeAt(tester, find.byType(SettingsPage)).brightness,
         Brightness.light);
 
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('settings-dark-mode')), 200,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('settings-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
@@ -98,23 +92,11 @@ void main() {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('settings-dark-mode')), 200,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('settings-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('settings-dark-mode')), 200,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('settings-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
@@ -127,13 +109,7 @@ void main() {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('settings-dark-mode')), 200,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('settings-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     final Color lightScheme = _themeAt(tester, find.byType(SettingsPage))
         .colorScheme
@@ -141,13 +117,7 @@ void main() {
     expect(_ancestorColors(tester), contains(lightScheme),
         reason: 'كارت الإعدادات بياخد لونه من الثيم، مش رقم مكتوب');
 
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('settings-dark-mode')), 200,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('settings-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
@@ -185,13 +155,7 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('settings-dark-mode')), 200,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('settings-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
