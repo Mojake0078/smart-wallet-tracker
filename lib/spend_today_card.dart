@@ -5,6 +5,7 @@
 // مصدره هو رقم هيشك فيه، والرقم اللي بيشك فيه أسوأ من مفيش رقم.
 import 'package:flutter/material.dart';
 
+import 'analytics_tools.dart';
 import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_theme.dart';
@@ -147,8 +148,8 @@ class _DaysLeftPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final String text = data.period.paydayKnown
-        ? 'باقي ${data.period.daysLeft} يوم'
-        : 'باقي ${data.period.daysLeft} يوم لآخر الشهر';
+        ? 'باقي ${daysCount(data.period.daysLeft)}'
+        : 'باقي ${daysCount(data.period.daysLeft)} لآخر الشهر';
     return Container(
       key: const Key('spend-today-days'),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -407,7 +408,7 @@ class SpendTodaySheet extends StatelessWidget {
                 ),
                 _line(
                   context,
-                  '÷ ${data.period.daysLeft} يوم باقي',
+                  '÷ ${daysCount(data.period.daysLeft)} باقي',
                   '',
                   formatMoney(data.perDay),
                   AppColors.brand(context),

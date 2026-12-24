@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
+import 'app_theme.dart';
 import 'app_lock.dart';
 import 'design_tokens.dart';
 import 'money_truth.dart';
@@ -499,9 +500,11 @@ class SettingsPage extends StatelessWidget {
     // متغيّر محلي عشان التحليل يعرف إنه مش null جوّه القسم.
     final AppLockController? lock = this.lock;
     // آخر صف لازم يطلع كامل فوق شريط التبويبات: مسافة سفلية بتساوي الـsafe
-    // area + ارتفاع الشريط، عشان «سجل التغييرات» مايفضلش مقصوص على أي شاشة.
+    // area + ارتفاع الشريط (kNavBarHeight، نفس الرقم اللي الشريط نفسه بيقيس
+    // بيه) + 8 تنفّس، عشان «سجل التغييرات» مايفضلش مقصوص على أي شاشة ولا
+    // على أي مقاس خط.
     final double bottomInset =
-        16 + MediaQuery.viewPaddingOf(context).bottom + 72;
+        16 + MediaQuery.viewPaddingOf(context).bottom + kNavBarHeight + 8;
     return ListView(
       // مفتاح للقايمة نفسها: اختبار الجهاز بيلفّ لحد صفوف «الاختبار» اللي
       // تحت الشاشة، ومحتاج Scrollable معيّن يلفّه بدل ما يخمّن.
@@ -572,7 +575,6 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-dark-mode'),
             value: isDarkMode,
-            activeColor: AppColors.brand(context),
             title: const Text('الوضع الليلي'),
             subtitle: Text(
               isDarkMode ? 'غامق دلوقتي' : 'فاتح دلوقتي',
@@ -587,7 +589,6 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-navy-skin'),
             value: navySkin,
-            activeColor: const Color(0xFFECC448),
             title: const Text('الثيم الكحلي'),
             subtitle: Text(
               navySkin ? 'شغال دلوقتي' : 'ألوان كحلية، غامق',
@@ -803,7 +804,6 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-app-lock'),
             value: lock.settings.enabled,
-            activeColor: AppColors.brand(context),
             title: const Text('قفل التطبيق'),
             subtitle: Text(
               _lockSubtitle(),

@@ -15,6 +15,12 @@ import 'design_tokens.dart';
 /// أخضر الهوية اللي صاحب المشروع اختاره. البذرة اللي الثيمين بيتولّدوا منها.
 const Color kBrandGreen = Color(0xFF10B981);
 
+/// ارتفاع شريط التبويبات السفلي: ٥٦ للعنصر + ١٦ للتسمية تحته.
+///
+/// الشاشات اللي بتلف جوه الشريط بتستخدمه في مسافة الـscroll السفلية، عشان
+/// آخر صف مايتقصوصش ورا الشريط على أي مقاس خط.
+const double kNavBarHeight = 72;
+
 /// الثيم الكحلي اللي صاحب المشروع عجبه في الصور المرجعية.
 ///
 /// كل لون هنا مأخوذ بالبكسل من الصور الأربعة اللي بعتها (سجل المحادثة
@@ -267,14 +273,25 @@ class AppTheme {
         color: colors.primary,
         linearTrackColor: colors.primary.withValues(alpha: 0.16),
       ),
+      // السويتش: شكل واحد في التلات ثيمات، واللون بس هو اللي بيتغيّر.
+      // النوب (الدائرة) ليه لون صريح في الحالتين: قبل كده كان بيسيب
+      // الافتراضي، والشاشات اللي كانت بتحطّ `activeColor` كانت بتلوّنه
+      // بنفس لون التراك — في الغامق والكحلي كان النوب بيختفي خالص.
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) =>
-              states.contains(WidgetState.selected) ? colors.onPrimary : null,
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? colors.onPrimary
+              : colors.onSurfaceVariant,
         ),
         trackColor: WidgetStateProperty.resolveWith<Color?>(
-          (Set<WidgetState> states) =>
-              states.contains(WidgetState.selected) ? colors.primary : null,
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? colors.primary
+              : colors.surfaceContainerHigh,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? colors.primary
+              : colors.outlineVariant,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(

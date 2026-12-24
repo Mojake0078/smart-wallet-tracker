@@ -14,25 +14,84 @@ import 'instalment_providers.dart';
 import 'instalments.dart';
 import 'money_format.dart';
 
-/// ألوان المواصفة (قسم ١.١) بأسمائها.
+/// ألوان شاشة الأقساط، مقروءة من الثيم الحالي مش من بالتة ثابتة.
+///
+/// قبل 2.0.1 كانت الشاشة شايلة بالتة غامقة ثابتة (نفس درجات المواصفة)،
+/// فكانت بتفضل غامقة حتى في الثيم الفاتح. دلوقتي [apply] بيقرا اللون من
+/// ColorScheme وتوكنز التصميم، والشاشة بتنديها في أول build — فالشكل واحد
+/// والتلاتة بيغيّروا اللون بس.
+///
+/// ليه مش getter بياخد context؟ لأن الشاشة فيها ~١٥٠ استخدام للألوان جوه
+/// تعبيرات const، وأي حل بياخد context كان هيحوّل معظمها لغير const. الحل
+/// هنا بيحدّث القيم مرة واحدة في أعلى الشجرة، وكل استخدام تحتيه بيقرا
+/// القيمة المحدّثة.
 class InstTokens {
   InstTokens._();
 
-  static const Color bg = Color(0xFF0B1315);
-  static const Color surface = Color(0xFF132024);
-  static const Color surfaceAlt = Color(0xFF0F1B1E);
-  static const Color border = Color(0xFF1E2E33);
-  static const Color green = Color(0xFF10B981);
-  static const Color greenDeep = Color(0xFF064E3B);
-  static const Color teal = Color(0xFF0F766E);
-  static const Color text = Color(0xFFF3F6F6);
-  static const Color muted = Color(0xFF9CA3AF);
-  static const Color dim = Color(0xFF6B7280);
-  static const Color red = Color(0xFFEF4444);
-  static const Color amber = Color(0xFFF59E0B);
-  static const Color blue = Color(0xFF3B82F6);
-  static const Color violet = Color(0xFF8B5CF6);
-  static const Color onPrimary = Color(0xFF04110D);
+  /// خلفية الشاشة.
+  static Color bg = const Color(0xFF0B1315);
+
+  /// سطح الكارت.
+  static Color surface = const Color(0xFF132024);
+
+  /// سطح أغمق درجة.
+  static Color surfaceAlt = const Color(0xFF0F1B1E);
+
+  /// الحدود والفواصل.
+  static Color border = const Color(0xFF1E2E33);
+
+  /// لون الحركة.
+  static Color green = const Color(0xFF10B981);
+
+  /// أخضر غامق للتدرّج.
+  static Color greenDeep = const Color(0xFF064E3B);
+
+  /// كحلي أخضر للتدرّج.
+  static Color teal = const Color(0xFF0F766E);
+
+  /// تدرّج البطل في الثيم الحالي، والنص فوقه.
+  static Color hero = const Color(0xFF064E3B);
+  static Color heroEnd = const Color(0xFF0F766E);
+  static Color onHero = const Color(0xFFF3F6F6);
+  static Color onHeroMuted = const Color(0xFFB7C4C2);
+
+  /// النص الأساسي والثانوي والخافت.
+  static Color text = const Color(0xFFF3F6F6);
+  static Color muted = const Color(0xFF9CA3AF);
+  static Color dim = const Color(0xFF6B7280);
+
+  /// خطأ، وتحذير، ومعلومة.
+  static Color red = const Color(0xFFEF4444);
+  static Color amber = const Color(0xFFF59E0B);
+  static Color blue = const Color(0xFF3B82F6);
+
+  /// النص فوق لون الحركة.
+  static Color onPrimary = const Color(0xFF04110D);
+
+  /// بيقرا الألوان من الثيم الحالي. بتتنادى في أول build في الشاشات.
+  static void apply(BuildContext context) {
+    final ColorScheme c = Theme.of(context).colorScheme;
+    final DesignTokens d = DesignTokens.of(context);
+    final bool dark = c.brightness == Brightness.dark;
+    bg = c.surface;
+    surface = c.surfaceContainerLow;
+    surfaceAlt = c.surfaceContainer;
+    border = c.outlineVariant;
+    green = c.primary;
+    greenDeep = dark ? const Color(0xFF064E3B) : const Color(0xFF0B5B41);
+    teal = dark ? const Color(0xFF0F766E) : const Color(0xFF115E59);
+    hero = d.hero;
+    heroEnd = d.heroEnd;
+    onHero = d.onHero;
+    onHeroMuted = d.onHeroMuted;
+    text = c.onSurface;
+    muted = c.onSurfaceVariant;
+    dim = c.onSurfaceVariant.withValues(alpha: 0.72);
+    red = c.error;
+    amber = d.warning;
+    blue = dark ? const Color(0xFF7FB2FF) : const Color(0xFF1D4ED8);
+    onPrimary = c.onPrimary;
+  }
 }
 
 /// رقم المبلغ زي المواصفة: فاصلة كل تلات خانات، وخانتين عشريتين بس لو
@@ -52,19 +111,22 @@ class InstAmount extends StatelessWidget {
     this.value, {
     super.key,
     required this.size,
-    this.color = InstTokens.text,
+    this.color,
     this.weight = FontWeight.w700,
     this.suffix = ' ج.م',
   });
 
   final num value;
   final double size;
-  final Color color;
+
+  /// لون الرقم؛ فاضي = لون النص الأساسي في الثيم الحالي.
+  final Color? color;
   final FontWeight weight;
   final String suffix;
 
   @override
   Widget build(BuildContext context) {
+    final Color ink = color ?? InstTokens.text;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
@@ -74,7 +136,7 @@ class InstAmount extends StatelessWidget {
           style: TextStyle(
               fontSize: size,
               fontWeight: weight,
-              color: color,
+              color: ink,
               height: 1.35),
         ),
         Text(
@@ -82,7 +144,7 @@ class InstAmount extends StatelessWidget {
           style: TextStyle(
               fontSize: size * 0.55,
               fontWeight: FontWeight.w600,
-              color: color.withOpacity(0.75),
+              color: ink.withOpacity(0.75),
               height: 1.35),
         ),
       ],
@@ -360,13 +422,13 @@ class InstTopBar extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(title,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         color: InstTokens.text)),
                 if (subtitle != null)
                   Text(subtitle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 10.5, color: InstTokens.muted)),
               ],
             ),
@@ -427,7 +489,7 @@ class InstSectionTitle extends StatelessWidget {
         children: <Widget>[
           Expanded(
             child: Text(title,
-                style: const TextStyle(
+                style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: InstTokens.text)),
@@ -449,7 +511,7 @@ class InstFootnote extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
         child: Text(text,
-            style: const TextStyle(
+            style: TextStyle(
                 fontSize: 9.5, color: InstTokens.dim, height: 1.35)),
       );
 }
@@ -655,6 +717,8 @@ class _InstalmentsPageState extends State<InstalmentsPage> {
 
   @override
   Widget build(BuildContext context) {
+    // الألوان من الثيم الحالي قبل الرسم: الشاشة كانت غامقة في التلات ثيمات.
+    InstTokens.apply(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -675,7 +739,7 @@ class _InstalmentsPageState extends State<InstalmentsPage> {
                       color: InstTokens.green.withOpacity(0.14),
                       borderRadius: BorderRadius.circular(11),
                     ),
-                    child: const Icon(Icons.add,
+                    child: Icon(Icons.add,
                         size: 19, color: InstTokens.green),
                   ),
                 ),
@@ -764,14 +828,14 @@ class _AqsatTab extends StatelessWidget {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    const Icon(Icons.sms_outlined,
+                    Icon(Icons.sms_outlined,
                         size: 14, color: InstTokens.amber),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
                         pendingMessage!,
                         key: const Key('inst-message-text'),
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w600,
                             color: InstTokens.amber),
@@ -794,7 +858,7 @@ class _AqsatTab extends StatelessWidget {
                             shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(9)),
                           ),
-                          child: const Text('ضيفه للخطة',
+                          child: Text('ضيفه للخطة',
                               style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w700,
@@ -812,10 +876,10 @@ class _AqsatTab extends StatelessWidget {
                           style: TextButton.styleFrom(
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(9),
-                              side: const BorderSide(color: InstTokens.border),
+                              side: BorderSide(color: InstTokens.border),
                             ),
                           ),
-                          child: const Text('مش مصروف',
+                          child: Text('مش مصروف',
                               style: TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
@@ -840,7 +904,7 @@ class _AqsatTab extends StatelessWidget {
               ? GestureDetector(
                   key: const Key('inst-see-all'),
                   onTap: () => onOpenAll(running),
-                  child: const Text('عرض الكل',
+                  child: Text('عرض الكل',
                       style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
@@ -865,7 +929,7 @@ class _AqsatTab extends StatelessWidget {
               'الحالة دي لسه مفتوحة في المواصفة (٨.٣): مش بتدخل في الإجماليات '
               'ومش بتختفي، لحد ما يتقرر تعرض إزاي.',
               key: const Key('inst-finished-open'),
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 10.5, color: InstTokens.muted, height: 1.35),
             ),
           ),
@@ -952,7 +1016,7 @@ class _AqsatTab extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text('مستحق الشهر ده',
+          Text('مستحق الشهر ده',
               style: TextStyle(fontSize: 10.5, color: InstTokens.muted)),
           const SizedBox(height: 2),
           InstAmount(totals.monthlySum,
@@ -967,14 +1031,14 @@ class _AqsatTab extends StatelessWidget {
               ),
               child: Row(
                 children: <Widget>[
-                  const Icon(Icons.access_time,
+                  Icon(Icons.access_time,
                       size: 13, color: InstTokens.amber),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'التالي: ${next.providerName} — ${instEgp(next.monthlyAmount)} يوم ${shortArabicDate(next.nextDueDate)} (${relativeDaysLabel(next.nextDueDate, now)})',
                       key: const Key('inst-next-due'),
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
                           color: InstTokens.amber),
@@ -1024,7 +1088,7 @@ class _PlanTile extends StatelessWidget {
                         child: Text(plan.providerName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 12.5,
                                 fontWeight: FontWeight.w700,
                                 color: InstTokens.text)),
@@ -1040,7 +1104,7 @@ class _PlanTile extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       InstAmount(plan.monthlyAmount, size: 13.5),
-                      const Text(' / شهر',
+                      Text(' / شهر',
                           style:
                               TextStyle(fontSize: 10, color: InstTokens.muted)),
                       const SizedBox(width: 8),
@@ -1049,7 +1113,7 @@ class _PlanTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.end,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 color: InstTokens.muted)),
@@ -1062,11 +1126,11 @@ class _PlanTile extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       Text('متبقي ${instEgp(plan.remainingAmount)}',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 10, color: InstTokens.dim)),
                       const Spacer(),
                       Text(relativeDaysLabel(plan.nextDueDate, now),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 10, color: InstTokens.dim)),
                     ],
                   ),
@@ -1151,7 +1215,7 @@ class _SubsTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               colors: <Color>[InstTokens.greenDeep, InstTokens.teal],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
@@ -1209,14 +1273,14 @@ class _SubsTab extends StatelessWidget {
                         child: Text(s.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: InstTokens.text)),
                       ),
                       if (s.nextCharge != null)
                         Text(shortArabicDate(s.nextCharge!),
-                            style: const TextStyle(
+                            style: TextStyle(
                                 fontSize: 10, color: InstTokens.muted)),
                       const SizedBox(width: 10),
                       InstAmount(s.amount, size: 11.5),
@@ -1224,7 +1288,7 @@ class _SubsTab extends StatelessWidget {
                   ),
                 ),
               if (upcoming.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 10),
                   child: Text('مفيش اشتراك شغّال دلوقتي.',
                       style: TextStyle(fontSize: 11, color: InstTokens.muted)),
@@ -1244,7 +1308,7 @@ class _SubsTab extends StatelessWidget {
                   onTap: () async {
                     await onAddSubscription!();
                   },
-                  child: const Text('إضافة اشتراك',
+                  child: Text('إضافة اشتراك',
                       style: TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w600,
@@ -1269,12 +1333,12 @@ class _SubsTab extends StatelessWidget {
                       Text(s.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                               color: InstTokens.text)),
                       Text('كل ${s.billingDay} من الشهر',
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 10, color: InstTokens.muted)),
                     ],
                   ),
@@ -1369,7 +1433,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
               InstTopBar(
                 title: 'تفاصيل الخطة',
                 subtitle: plan.providerName,
-                trailing: const Icon(Icons.edit_outlined,
+                trailing: Icon(Icons.edit_outlined,
                     size: 18, color: InstTokens.muted),
               ),
               Expanded(
@@ -1402,13 +1466,13 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: <Widget>[
                                     Text(plan.providerName,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: InstTokens.text)),
                                     Text('$_paid من ${arabicCounted(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')} مدفوع',
                                         key: const Key('inst-detail-paid'),
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                             fontSize: 10.5,
                                             color: InstTokens.muted)),
                                   ],
@@ -1422,7 +1486,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           Row(
                             children: <Widget>[
                               InstAmount(plan.monthlyAmount, size: 26),
-                              const Text(' / شهر',
+                              Text(' / شهر',
                                   style: TextStyle(
                                       fontSize: 11, color: InstTokens.muted)),
                               const SizedBox(width: 8),
@@ -1434,7 +1498,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     textAlign: TextAlign.end,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w600,
                                         color: InstTokens.muted)),
@@ -1448,12 +1512,12 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                             children: <Widget>[
                               Text('اتدفع ${instEgp(paidToDate)}',
                                   key: const Key('inst-detail-paid-amount'),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 10, color: InstTokens.dim)),
                               const Spacer(),
                               if (plan.purchasePrice != null)
                                 Text('من ${instEgp(plan.purchasePrice!)}',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 10, color: InstTokens.dim)),
                             ],
                           ),
@@ -1510,10 +1574,10 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Icon(Icons.info_outline,
+                          Icon(Icons.info_outline,
                               size: 15, color: InstTokens.dim),
                           const SizedBox(width: 8),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
@@ -1542,21 +1606,21 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                       ),
                       child: Row(
                         children: <Widget>[
-                          const Icon(Icons.notifications_none,
+                          Icon(Icons.notifications_none,
                               size: 16, color: InstTokens.green),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
-                                const Text('تذكير قبل كل قسط',
+                                Text('تذكير قبل كل قسط',
                                     style: TextStyle(
                                         fontSize: 11.5,
                                         fontWeight: FontWeight.w600,
                                         color: InstTokens.text)),
                                 Text(
                                     'قبل ${plan.reminderDaysBefore == 2 ? 'يومين' : '${plan.reminderDaysBefore} يوم'} • مرة واحدة، مفيش تكرار',
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 10, color: InstTokens.dim)),
                               ],
                             ),
@@ -1590,7 +1654,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           borderRadius: BorderRadius.circular(AppRadius.card),
                           border: Border.all(color: InstTokens.border),
                         ),
-                        child: const Text(
+                        child: Text(
                           'لسه مفيش دفعات متسجلة. الحالة دي مفتوحة في المواصفة (٨.٦): '
                           'مش متقرر إذا القسم ده يتخفي ولا يتعرض بسطر زي ده.',
                           key: Key('inst-detail-no-payments'),
@@ -1612,11 +1676,11 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           ),
                           child: Row(
                             children: <Widget>[
-                              const Icon(Icons.check_circle,
+                              Icon(Icons.check_circle,
                                   size: 14, color: InstTokens.green),
                               const SizedBox(width: 8),
                               Text('${row['instalment_index']} من ${plan.instalmentCount}',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: InstTokens.text)),
@@ -1625,7 +1689,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                                 longArabicDate(DateTime.tryParse(
                                         '${row['paid_at'] ?? ''}') ??
                                     plan.startDate),
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 10, color: InstTokens.dim),
                               ),
                               const Spacer(),
@@ -1653,12 +1717,12 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Text(label,
-              style: const TextStyle(fontSize: 10, color: InstTokens.muted)),
+              style: TextStyle(fontSize: 10, color: InstTokens.muted)),
           const SizedBox(height: 2),
           Text(value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: InstTokens.text)),
@@ -1702,14 +1766,14 @@ class InstalmentsHomeCard extends StatelessWidget {
         key: const Key('inst-home-empty'),
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(14, 7, 12, 7),
+          padding: EdgeInsets.fromLTRB(14, 7, 12, 7),
           decoration: BoxDecoration(
             color: InstTokens.surface,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: InstTokens.border),
           ),
           child: Row(
-            children: const <Widget>[
+            children: <Widget>[
               Icon(Icons.event_repeat, size: 15, color: InstTokens.green),
               SizedBox(width: 6),
               Expanded(
@@ -1744,9 +1808,9 @@ class InstalmentsHomeCard extends StatelessWidget {
           children: <Widget>[
             Row(
               children: <Widget>[
-                const Icon(Icons.event_repeat, size: 17, color: InstTokens.green),
+                Icon(Icons.event_repeat, size: 17, color: InstTokens.green),
                 const SizedBox(width: 7),
-                const Expanded(
+                Expanded(
                   child: Text('الاشتراكات والأقساط',
                       style: TextStyle(
                           fontSize: 13.5,
@@ -1760,7 +1824,7 @@ class InstalmentsHomeCard extends StatelessWidget {
                         many: 'قسط نشط'),
                     color: InstTokens.green, dot: true),
                 const SizedBox(width: 4),
-                const Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
+                Icon(AppIcons.caretLeft, size: 15, color: InstTokens.dim),
               ],
             ),
             const SizedBox(height: 10),
@@ -1768,11 +1832,11 @@ class InstalmentsHomeCard extends StatelessWidget {
               children: <Widget>[
                 InstAmount(totals.monthlySum,
                     key: const Key('inst-home-monthly'), size: 19),
-                const Text(' شهرياً',
+                Text(' شهرياً',
                     style: TextStyle(fontSize: 10.5, color: InstTokens.muted)),
                 const Spacer(),
                 Text('متبقي ${instEgp(totals.remainingSum)}',
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: InstTokens.muted)),
@@ -1788,7 +1852,7 @@ class InstalmentsHomeCard extends StatelessWidget {
             if (totals.forecastMonths > 0)
               Text(
                 'بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} شهور',
-                style: const TextStyle(fontSize: 10.5, color: InstTokens.muted),
+                style: TextStyle(fontSize: 10.5, color: InstTokens.muted),
               ),
           ],
         ),
@@ -1941,7 +2005,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                     key: Key('inst-provider-other-$name'),
                     dense: true,
                     title: Text(name,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12, color: InstTokens.text)),
                     onTap: () => Navigator.of(ctx).pop(name),
                   ),
@@ -2063,7 +2127,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                               _mode == PlanEntryMode.monthly
                                   ? 'القسط الشهري'
                                   : 'المبلغ الممول',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 9.5, color: InstTokens.muted)),
                           Row(
                             children: <Widget>[
@@ -2074,11 +2138,11 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                   keyboardType: TextInputType.number,
                                   textDirection: TextDirection.ltr,
                                   onChanged: (_) => setState(() {}),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 22,
                                       fontWeight: FontWeight.w700,
                                       color: InstTokens.text),
-                                  decoration: const InputDecoration(
+                                  decoration: InputDecoration(
                                     isDense: true,
                                     border: InputBorder.none,
                                     hintText: '0',
@@ -2089,7 +2153,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                   ),
                                 ),
                               ),
-                              const Icon(Icons.edit_outlined,
+                              Icon(Icons.edit_outlined,
                                   size: 15, color: InstTokens.dim),
                             ],
                           ),
@@ -2107,7 +2171,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: <Widget>[
-                            const Text('نسبة الفائدة % على المبلغ كله مرة واحدة',
+                            Text('نسبة الفائدة % على المبلغ كله مرة واحدة',
                                 style: TextStyle(
                                     fontSize: 9.5, color: InstTokens.muted)),
                             Row(
@@ -2119,11 +2183,11 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                     keyboardType: TextInputType.number,
                                     textDirection: TextDirection.ltr,
                                     onChanged: (_) => setState(() {}),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.w700,
                                         color: InstTokens.text),
-                                    decoration: const InputDecoration(
+                                    decoration: InputDecoration(
                                       isDense: true,
                                       border: InputBorder.none,
                                       hintText: '0',
@@ -2134,7 +2198,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                     ),
                                   ),
                                 ),
-                                const Text('%',
+                                Text('%',
                                     style: TextStyle(
                                         fontSize: 12, color: InstTokens.dim)),
                               ],
@@ -2153,7 +2217,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: <Widget>[
-                          const Text('عدد الأقساط',
+                          Text('عدد الأقساط',
                               style: TextStyle(
                                   fontSize: 9.5, color: InstTokens.muted)),
                           const SizedBox(height: 8),
@@ -2209,19 +2273,19 @@ class _AddPlanPageState extends State<AddPlanPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  const Text('أول قسط',
+                                  Text('أول قسط',
                                       style: TextStyle(
                                           fontSize: 9.5,
                                           color: InstTokens.muted)),
                                   Text(longArabicDate(_first),
-                                      style: const TextStyle(
+                                      style: TextStyle(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: InstTokens.text)),
                                 ],
                               ),
                             ),
-                            const Icon(Icons.calendar_today_outlined,
+                            Icon(Icons.calendar_today_outlined,
                                 size: 14, color: InstTokens.dim),
                           ],
                         ),
@@ -2243,7 +2307,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: <Widget>[
-                                  const Text('الجهة',
+                                  Text('الجهة',
                                       style: TextStyle(
                                           fontSize: 9.5,
                                           color: InstTokens.muted)),
@@ -2266,7 +2330,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                 ],
                               ),
                             ),
-                            const Icon(Icons.expand_more,
+                            Icon(Icons.expand_more,
                                 size: 16, color: InstTokens.dim),
                           ],
                         ),
@@ -2285,7 +2349,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                         children: <Widget>[
                           Row(
                             children: <Widget>[
-                              const Text('القسط الشهري',
+                              Text('القسط الشهري',
                                   style: TextStyle(
                                       fontSize: 11, color: InstTokens.muted)),
                               const Spacer(),
@@ -2302,7 +2366,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                             const SizedBox(height: 6),
                             Row(
                               children: <Widget>[
-                                const Text('الفائدة',
+                                Text('الفائدة',
                                     style: TextStyle(
                                         fontSize: 11,
                                         color: InstTokens.muted)),
@@ -2320,7 +2384,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                           const SizedBox(height: 6),
                           Row(
                             children: <Widget>[
-                              const Text('الإجمالي',
+                              Text('الإجمالي',
                                   style: TextStyle(
                                       fontSize: 11, color: InstTokens.muted)),
                               const Spacer(),
@@ -2336,14 +2400,14 @@ class _AddPlanPageState extends State<AddPlanPage> {
                           const SizedBox(height: 6),
                           Row(
                             children: <Widget>[
-                              const Text('آخر قسط',
+                              Text('آخر قسط',
                                   style: TextStyle(
                                       fontSize: 11, color: InstTokens.muted)),
                               const Spacer(),
                               Text(
                                 longArabicDate(
                                     addMonths(_first, _count - 1)),
-                                style: const TextStyle(
+                                style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                     color: InstTokens.text),
@@ -2352,13 +2416,13 @@ class _AddPlanPageState extends State<AddPlanPage> {
                           ),
                           const SizedBox(height: 8),
                           if (financed == null)
-                            const Text(
+                            Text(
                               'الرسوم والفوايد مش محسوبة — بتتضاف لما البنك يبعتها.',
                               style: TextStyle(
                                   fontSize: 10, color: InstTokens.dim),
                             )
                           else if (!_rateGiven)
-                            const Text(
+                            Text(
                               'مفيش نسبة متسجلة — الخطة على المبلغ من غير فايدة. '
                               'اكتب النسبة لو البنك قالها.',
                               key: Key('inst-add-no-rate'),
@@ -2372,7 +2436,7 @@ class _AddPlanPageState extends State<AddPlanPage> {
                                   : 'آخر قسط ${formatMoney(financed.lastInstalment)}، '
                                       'بياخد فرق القرش عشان مجموع الأقساط يساوي الإجمالي بالظبط.',
                               key: const Key('inst-add-last-diff'),
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 10, color: InstTokens.dim),
                             ),
                         ],
@@ -2394,13 +2458,13 @@ class _AddPlanPageState extends State<AddPlanPage> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          const Text('أو اختر شركة تقسيط',
+                          Text('أو اختر شركة تقسيط',
                               style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
                                   color: InstTokens.text)),
                           const SizedBox(height: 2),
-                          const Text(
+                          Text(
                             'بتفتح الخطة باسمها، والقسط بيتسجل تحت الجهة دي.',
                             style:
                                 TextStyle(fontSize: 9.5, color: InstTokens.dim),

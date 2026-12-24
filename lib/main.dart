@@ -7468,24 +7468,14 @@ class _DashboardScreenState extends State<DashboardScreen>
         },
         selectedItemColor: AppColors.brand(context),
         type: BottomNavigationBarType.fixed,
-        // أيقونة التبويب المختار بتبقى بوزن ممتلئ (Fill) والتانية Regular:
-        // الحركة دي بتقول «إنت هنا» من غير ما نغيّر اللون بس.
-        items: const [
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.house),
-            activeIcon: Icon(AppIconsFill.house),
-            label: 'الرئيسية',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.chartLineUp),
-            activeIcon: Icon(AppIconsFill.chartLineUp),
-            label: 'التحليلات',
-          ),
-          BottomNavigationBarItem(
-            icon: Icon(AppIcons.gearSix),
-            activeIcon: Icon(AppIconsFill.gearSix),
-            label: 'الإعدادات',
-          ),
+        // التلات تابات بنفس الشكل: نفس الأيقونة الخطية، والنشط بس بياخد
+        // كبسولة بلون الهوية حواليها. قبل كده كان النشط بياخد أيقونة Fill،
+        // وأيقونة «التحليلات» الممتلئة في الخط بتيجي جوه مربع — فكان شكل
+        // التاب النشط مختلف من تاب لتاني.
+        items: <BottomNavigationBarItem>[
+          _navItem(AppIcons.house, 'الرئيسية', 0),
+          _navItem(AppIcons.chartLineUp, 'التحليلات', 1),
+          _navItem(AppIcons.gearSix, 'الإعدادات', 2),
         ],
       ),
       body: isInitialLoading
@@ -7497,6 +7487,32 @@ class _DashboardScreenState extends State<DashboardScreen>
                   1 => _buildAnalyticsTab(),
                   _ => _buildSettingsTab(),
                 },
+    );
+  }
+
+  /// تاب الشريط السفلي: أيقونة خطية واحدة في الحالتين، والنشط بياخد
+  /// كبسولة بلون الهوية حواليها. الشكل واحد للرئيسية والتحليلات والإعدادات،
+  /// والحجم ثابت في الحالتين عشان التاب مايتحركش لما تتنقل.
+  BottomNavigationBarItem _navItem(IconData icon, String label, int index) {
+    final bool active = _currentIndex == index;
+    final Color ink =
+        active ? AppColors.brand(context) : AppColors.secondaryText(context);
+    Widget tile({required bool selected}) => Container(
+          height: 30,
+          width: 54,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.brand(context).withValues(alpha: 0.14)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Icon(icon, size: 22, color: ink),
+        );
+    return BottomNavigationBarItem(
+      icon: tile(selected: false),
+      activeIcon: tile(selected: true),
+      label: label,
     );
   }
 
@@ -10621,9 +10637,12 @@ class _DashboardScreenState extends State<DashboardScreen>
           height: 46,
           child: ElevatedButton.icon(
             key: const Key('home-add-account'),
+            // اللون من الثيم: أخضر الهوية في الفاتح بيبقى #0B7C56 مع نص
+            // أبيض (7.05:1)، وفي الغامق والكحلي الثيم بيدي النص الغامق
+            // المناسب. الزرار نفسه (الارتفاع والحواف والظل) زي ما هو.
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF10B981),
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
               elevation: 0,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14)),

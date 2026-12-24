@@ -26,6 +26,28 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [2.0.1] - 2026-12-24
+
+<!-- lang:ar -->
+### إصلاحات التصميم بعد مراجعة الشاشات
+- شاشة الأقساط بقت بتاخد كل ألوانها من الثيم: كانت شايلة بالتة غامقة ثابتة، فكانت بتفضل غامقة حتى في الثيم الفاتح.
+- زرار «إضافة حساب أو بطاقة بنكية» في الرئيسية: النص الأبيض على الأخضر الفاتح كان تباينه 2.54:1. لونه بقى من الثيم — أخضر الهوية #0B7C56 في الفاتح بتباين 7.05:1 — وشكل الزرار زي ما هو.
+- السويتشات بقى ليهم شكل واحد في التلات ثيمات، والنوب (الدائرة) باين في الحالتين: كان في شاشات بتحطّ لون النوب بنفس لون التراك، فكان بيختفي في الغامق والكحلي.
+- آخر صف في الإعدادات بيطلع كامل فوق شريط التبويبات: مسافة الـscroll السفلية بقت من نفس ارتفاع الشريط + مسافة تنفّس.
+- مؤشر التاب النشط بقى شكل واحد للرئيسية والتحليلات والإعدادات: كبسولة بلون الهوية حوالين نفس الأيقونة الخطية، بدل أيقونة ممتلئة كانت بتطلع في مربع في «التحليلات».
+- «باقي 8 يوم» بقت «باقي 8 أيام» — جمع صحيح من ٣ لـ١٠.
+- مفيش تغيير في منطق الفلوس ولا قراءة الرسايل ولا قاعدة البيانات.
+
+<!-- lang:en -->
+### Design fixes from the screen review
+- The instalments screen now takes every colour from the theme: it carried a fixed dark palette, so it stayed dark even in the light theme.
+- The home «إضافة حساب أو بطاقة بنكية» button: white on the light green measured 2.54:1. It now takes its colours from the theme — the identity green #0B7C56 in the light theme, 7.05:1 — and the button itself is unchanged.
+- Switches look the same in all three themes, and the knob stays visible in both states: some screens coloured the knob with the track colour, so it disappeared in the dark and navy themes.
+- The last row in Settings now clears the tab bar: the list's bottom scroll space comes from the bar's own height plus breathing room.
+- The active tab indicator is one shape for Home, Analytics and Settings: a brand-tinted capsule around the same outline icon, instead of a filled icon that rendered inside a box for Analytics.
+- «باقي 8 يوم» is now «باقي 8 أيام» — the correct plural for 3 to 10.
+- No change to money logic, message parsing, or the database.
+
 ## [2.0.0] - 2026-12-23
 
 <!-- lang:ar -->

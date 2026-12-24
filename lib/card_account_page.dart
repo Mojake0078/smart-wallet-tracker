@@ -99,6 +99,8 @@ class CardAccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // نفس ألوان شاشة الأقساط، من الثيم مش من بالتة ثابتة.
+    InstTokens.apply(context);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -399,7 +401,7 @@ class CardAccountPage extends StatelessWidget {
           borderRadius: BorderRadius.circular(9),
           border: Border.all(color: InstTokens.green.withOpacity(0.5)),
         ),
-        child: const Row(
+        child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
             Icon(Icons.edit_outlined, size: 11, color: InstTokens.green),
@@ -531,13 +533,13 @@ class CardAccountPage extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    const Text('حد البطاقة ويومي الكشف والسداد',
+                    Text('حد البطاقة ويومي الكشف والسداد',
                         style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color: InstTokens.text)),
                     const SizedBox(height: 4),
-                    const Text('انت اللي بتكتبهم. سيب أي خانة فاضية لو مش عارفها.',
+                    Text('انت اللي بتكتبهم. سيب أي خانة فاضية لو مش عارفها.',
                         style: TextStyle(
                             fontSize: 10, color: InstTokens.dim)),
                     const SizedBox(height: 12),
@@ -554,7 +556,7 @@ class CardAccountPage extends StatelessWidget {
                       const SizedBox(height: 10),
                       Text(error!,
                           key: const Key('card-edit-error'),
-                          style: const TextStyle(
+                          style: TextStyle(
                               fontSize: 10, color: InstTokens.amber)),
                     ],
                     const SizedBox(height: 14),
@@ -605,18 +607,18 @@ class CardAccountPage extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(label,
-            style: const TextStyle(fontSize: 9.5, color: InstTokens.muted)),
+            style: TextStyle(fontSize: 9.5, color: InstTokens.muted)),
         const SizedBox(height: 4),
         TextField(
           key: Key(keyName),
           controller: controller,
           keyboardType: keyboard ?? TextInputType.number,
           textDirection: TextDirection.ltr,
-          style: const TextStyle(
+          style: TextStyle(
               fontSize: 15,
               fontWeight: FontWeight.w700,
               color: InstTokens.text),
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
             filled: true,
             fillColor: InstTokens.surfaceAlt,
