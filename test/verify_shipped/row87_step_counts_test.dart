@@ -95,7 +95,8 @@ void main() {
     await _settle(tester, frames: 4);
     await tester.tap(find.byKey(const Key('analytics-open-budgets')));
     await _settle(tester, frames: 4);
-    expect(find.text('ميزانية الشهر'), findsWidgets,
+    // شاشة الميزانيات بقت شاشة مسار الميزانيات (2.0.0) بعنوانها الجديد.
+    expect(find.text('الميزانيات والأهداف'), findsWidgets,
         reason: 'الميزانيات بدوستين: تبويب التحليلات ثم المدخل');
   });
 

@@ -12,6 +12,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smart_bank_tracker_egypt/full_wallet_backup.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/money_storage.dart';
 import 'package:smart_bank_tracker_egypt/piastres.dart';
@@ -323,7 +324,19 @@ void main() {
     final Map<String, List<Map<String, Object?>>> preRestore =
         await dumpDatabase(database);
 
-    // ٩) الاستعادة من الملف.
+    // ٩) الاستعادة من الملف على قاعدة اتغيّرت بعد النسخة: النسخة الكاملة
+    // مابتستبدلش صف موجود بقيمة مختلفة — بترفض وتسيب القاعدة زي ما هي.
+    // ده ضمان المستخدم (مسار الباك أب الكامل، 2.0.0) مش عيب في الاستعادة.
+    await expectLater(
+      db.restoreBackupJson(backupFile.readAsStringSync()),
+      throwsA(isA<WalletBackupConflict>()),
+      reason: 'الاستعادة المفروض ترفض تستبدل صف موجود بقيمة مختلفة',
+    );
+
+    // ١٠) ولما الهدف يبقى فاضي، نفس الملف بيرجّع كل صف وكل رصيد.
+    for (final String table in before.keys) {
+      await database.delete(table);
+    }
     final int restored =
         await db.restoreBackupJson(backupFile.readAsStringSync());
     expect(restored, greaterThan(0), reason: 'الاستعادة ما رجّعتش أي صف');
@@ -355,10 +368,9 @@ void main() {
                           MapEntry<String, Object?> b) =>
                       a.key.compareTo(b.key)))))
         .toSet();
-    final Set<String> expectedRows = rowKeys(<Map<String, Object?>>[
-      ...canonicalTransactions(before),
-      ...canonicalTransactions(preRestore),
-    ]);
+    // الهدف اتفضّى قبل الاستعادة، فالمتوقع هو صفوف النسخة بالظبط.
+    final Set<String> expectedRows =
+        rowKeys(canonicalTransactions(before));
     final Set<String> actualRows = rowKeys(canonicalTransactions(after));
     expect(actualRows.difference(expectedRows), isEmpty,
         reason: 'صفوف في القاعدة بعد الاستعادة مش من النسخة ولا من اللي بعدها');
@@ -370,13 +382,17 @@ void main() {
     // عقد الاستعادة المكتوب في الكود: الحساب الموجود رصيده هو الحقيقة الحية،
     // فالاستعادة **مش** بترجّع رصيد قديم ومش بتلمس رصيد أي حساب.
     final List<Map<String, dynamic>> accountsAfter = await db.getAccounts();
-    expect(accountsAfter.length, accountsBeforeRestore.length,
+    final List<Map<String, Object?>> accountsInBackup = before['accounts']!;
+    expect(accountsAfter.length, accountsInBackup.length,
         reason: 'عدد الحسابات اتغير بعد الاستعادة');
-    for (final Map<String, dynamic> account in accountsBeforeRestore) {
+    for (final Map<String, Object?> account in accountsInBackup) {
       final Map<String, dynamic> same =
           accountsAfter.singleWhere((a) => a['id'] == account['id']);
-      expect(_piastres(same['balance']), _piastres(account['balance']),
-          reason: 'الاستعادة حرّكت رصيد الحساب ${account['id']}');
+      // getAccounts بيرجّع جنيهات، والصف الخام في القاعدة قروش صحيحة.
+      expect(_piastres(same['balance']),
+          (account['balance'] as num).toInt(),
+          reason: 'الاستعادة رجّعت رصيد الحساب ${account['id']} '
+              'مش اللي في النسخة');
     }
 
     // والاستعادة التانية على نفس الملف مابتضيفش صف تاني.
