@@ -40,6 +40,7 @@ import 'crash_log_screen.dart';
 import 'crash_log.dart';
 import 'inbox_backlog.dart';
 import 'message_text.dart';
+import 'notification_sources.dart';
 import 'inbox_poll.dart';
 import 'last4.dart';
 import 'legacy_title.dart';
@@ -4776,20 +4777,6 @@ class DatabaseService
 }
 
 class NotificationTrackerService {
-  static const List<String> _allowedApps = [
-    'com.google.android.apps.messaging',
-    'com.samsung.android.messaging',
-    'com.android.mms',
-    'com.egyptianbanks.instapay',
-    // محافظ فودافون واتصالات وأورنج: الحزمة دي تطبيق الشركة كله — فواتير
-    // وعروض وإعلانات كمان، مش محفظة معزولة. فبتتقرا بشرط واحد: الإشعار فيه
-    // مبلغ. إعلان فيه رقم من غير عملة مابيتقريش، والخصم بالنسبة المئوية
-    // مابيتقريش، والإشعار اللي مالوش مبلغ مابيوصلش للمحلّل خالص.
-    'com.emeint.android.myservices',
-    'com.etisalat.flous',
-    'com.orange.mobinilandme',
-  ];
-
   /// الحزم اللي بندخلها الشرط بتاع المبلغ: تطبيق شركة فيه محفظة جواه، وبيبعت
   /// معاها فواتير وإعلانات، فالمبلغ هو اللي بيفرّق الإشعار.
   static const Set<String> _walletAppsNeedingAmount = <String>{
@@ -4826,14 +4813,6 @@ class NotificationTrackerService {
     return _amountWithCurrency.hasMatch(text) || _twoDecimals.hasMatch(text);
   }
 
-  /// تطبيقات الرسايل: إشعاراتها نسخة تانية من الرسالة نفسها اللي التطبيق
-  /// بيقراها من صندوق النظام.
-  static const List<String> _messageApps = [
-    'com.google.android.apps.messaging',
-    'com.samsung.android.messaging',
-    'com.android.mms',
-  ];
-
   /// هل الإشعار ده مصدر تاني لنفس الرسالة، ولا مصدر وحيد؟
   ///
   /// إشعار تطبيق رسايل هو الرسالة نفسها: لو التطبيق قادر يقرا صندوق النظام،
@@ -4842,7 +4821,11 @@ class NotificationTrackerService {
   /// لنفس العملية. فإشعار الرسايل بيتساب للصندوق، والصندوق هو اللي بيستوردها
   /// (حتى لو التطبيق كان مقفول وقت وصولها).
   ///
-  /// إنستاباي مش تطبيق رسايل: إشعاره هو المصدر الوحيد، فبيفضل يتقرا.
+  /// إنستاباي مش تطبيق رسايل: إشعاره هو المصدر الوحيد، فبيفضل يتقرا، بس
+  /// مابننسبهوش لبنك من الحزمة (نسبة التحويل لبنك تخمين).
+  ///
+  /// وتطبيقات البنوك بتيجي من `notification_sources.dart` — قايمة مكتوبة
+  /// بإيد، حزمة حزمة، وكل حزمة وبنكها. القراءة مش على كل حزمة على الموبايل.
   ///
   /// والمحافظ التلاتة (101/102/103) ليهم شرط زيادة: النص لازم فيه مبلغ، عشان
   /// الحزمة دي بتاعت الشركة كلها وبتاخد فواتير وإعلانات. الباقي زي ما هو.
@@ -4852,8 +4835,13 @@ class NotificationTrackerService {
     required bool smsPermissionGranted,
     String? body,
   }) {
-    if (!_allowedApps.contains(packageName)) return false;
-    if (smsPermissionGranted && _messageApps.contains(packageName)) return false;
+    final bool messageApp = isMessageNotificationPackage(packageName);
+    final bool known = messageApp ||
+        bankNotificationSource(packageName) != null ||
+        isUnattributedNotificationPackage(packageName) ||
+        _walletAppsNeedingAmount.contains(packageName);
+    if (!known) return false;
+    if (smsPermissionGranted && messageApp) return false;
     if (_walletAppsNeedingAmount.contains(packageName)) {
       return notificationCarriesAmount(body);
     }
@@ -4892,7 +4880,11 @@ class NotificationTrackerService {
         smsPermissionGranted: smsPermissionGranted, body: content)) {
       return false;
     }
-    final String sender = title ?? 'Unknown';
+    // تطبيق بنك: الحزمة بتقول البنك، فالمُرسل مايفضلش جملة زي «تنبيه».
+    // تطبيق رسايل أو إنستاباي: العنوان هو اللي بيقول، ومابنضيفش بنك من عندنا.
+    final BankNotificationSource? source = bankNotificationSource(packageName);
+    final String sender =
+        source == null ? (title ?? 'Unknown') : notificationSenderName(source, title);
     final String body = content ?? '';
     final InboxImportOutcome outcome = await (save ??
         (String sender, String body) =>
