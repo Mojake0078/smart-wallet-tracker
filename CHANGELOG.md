@@ -26,6 +26,24 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [2.0.0] - 2026-12-23
+
+<!-- lang:ar -->
+### تصميم شامل بثلاثة ثيمات
+- نظام تصميم واحد بثلاثة ثيمات: فاتح دافئ عاجي، غامق تحليلي، وكحلي ليلي. نفس المكونات والمسافات والزوايا في التلاتة، واللون بس اللي يتغير.
+- الرئيسية: «تقدر تصرف النهاردة» بقت بطاقة بطل خضرا عميقة برقم أكبر، وإجمالي الرصيد بيتبع ألوان الثيم المختار.
+- الإعدادات بتبدأ ببطاقة «بياناتك على موبايلك بس»، وشاشة المراجعة بتقول صراحة «مش هنحفظ حاجة قبل تأكيدك».
+- درجتا نص أغمق في الثيم الفاتح للأخضر والدهبي عشان الأرقام والأيقونات تتقري بوضوح (تباين فوق 4.5:1).
+- مفيش تغيير في منطق الفلوس ولا قراءة الرسايل ولا قاعدة البيانات.
+
+<!-- lang:en -->
+### A comprehensive design in three themes
+- One design system with three themes: warm ivory light, analytical dark, and navy night. The same components, spacing and radii in all three; only the colour changes.
+- Home: «تقدر تصرف النهاردة» is now a deep-green hero card with a larger figure, and the total balance follows the chosen theme.
+- Settings opens with a «بياناتك على موبايلك بس» card, and the review screen states plainly that nothing is saved before you confirm.
+- Darker green and gold text shades in the light theme so figures and icons stay readable (contrast above 4.5:1).
+- No change to money logic, message parsing, or the database.
+
 ## [1.18.0] - 2026-12-23
 
 <!-- lang:ar -->

@@ -5,21 +5,22 @@
 // ألوانه من ColorScheme — فكان اللون الأخضر بتاع صاحب المشروع مش واصل لأغلب
 // الودجتس، و`cardColor` (اللي اتشال من Flutter) هو اللي شايل لون الكروت.
 //
-// دلوقتي: ColorScheme واحد لكل وضع، متولّد من أخضر الهوية، وبعدين
-// مثبّت على نفس القيم اللي التطبيق كان شغال بيها بالظبط (الهوية #10B981،
-// سطح الصفحة والكارت زي ما هما) — يعني الشكل ما بيتغيّرش، بس بقى فيه
-// مصدر واحد للحقيقة وMaterial بيقراه.
+// من 2.0.0: نظام تصميم واحد بثلاثة ثيمات (فاتح دافئ، غامق تحليلي،
+// كحلي ليلي) — نفس المكونات والمسافات والزوايا من design_tokens.dart،
+// واللون بس اللي يتغير. درجات النص في الفاتح أغمق ومقاسة التباين.
 import 'package:flutter/material.dart';
+
+import 'design_tokens.dart';
 
 /// أخضر الهوية اللي صاحب المشروع اختاره. البذرة اللي الثيمين بيتولّدوا منها.
 const Color kBrandGreen = Color(0xFF10B981);
 
-/// الثيم الكحلي اللي صاحب المشروع عجبه في صور أورا.
+/// الثيم الكحلي اللي صاحب المشروع عجبه في الصور المرجعية.
 ///
 /// كل لون هنا مأخوذ بالبكسل من الصور الأربعة اللي بعتها (سجل المحادثة
 /// 17 ديسمبر)، مش مقدّر بالعين: التعليق جنب كل لون بيقول اسمه واسم اللون
-/// اللي في أورا لو موجود. الألوان اللي مالهاش أصل في الصور مكتوب عليها
-/// «مخترع» — دي حاجة أورا مش بتوريها.
+/// اللي في الصور المرجعية لو موجود. الألوان اللي مالهاش أصل فيها مكتوب عليها
+/// «مخترع» — دي حاجة الصور مش بتوريها.
 class NavyPalette {
   NavyPalette._();
 
@@ -53,7 +54,7 @@ class NavyPalette {
   /// «الراتب» في صورة آخر المعاملات.
   static const Color incomeDot = Color(0xFF73D094);
 
-  /// على اللون: #121B2A — مخترع. أورا مابتوضّحش لون نص فوق الأصفر،
+  /// على اللون: #121B2A — مخترع. الصور مابتوضّحش لون نص فوق الأصفر،
   /// وأغمق لون عندها هو خلفية الصفحة، فده اللي بيقرا.
   static const Color onAccent = Color(0xFF121B2A);
 
@@ -73,10 +74,10 @@ const String kNavySkinMetaKey = 'theme_navy';
 class AppTheme {
   AppTheme._();
 
-  static const Color lightBackground = Color(0xFFF8FAFC);
-  static const Color lightCard = Color(0xFFFFFFFF);
+  static const Color lightBackground = Color(0xFFF7F3EC);
+  static const Color lightCard = Color(0xFFFFFDF8);
   static const Color darkBackground = Color(0xFF0B1315);
-  static const Color darkCard = Color(0xFF132024);
+  static const Color darkCard = Color(0xFF101C1F);
 
   /// خط التطبيق: IBM Plex Sans Arabic. عربي ولاتيني من نفس العيلة، وRoboto
   /// بيفيد كخط احتياطي لأي نص جاي من بره (اسم تاجر فيه إيموجي أو رمز مش فيه).
@@ -96,7 +97,7 @@ class AppTheme {
         card: darkCard,
       );
 
-  /// الثيم الكحلي: غامق زي الغامق الحالي، بس بألوان أورا اللي في
+  /// الثيم الكحلي: غامق زي الغامق الحالي، بس بالألوان اللي في
   /// [NavyPalette]. ثيم تالت، ومش بديل للاتنين اللي فوق.
   static ThemeData navy() {
     final ColorScheme seeded = ColorScheme.fromSeed(
@@ -104,6 +105,8 @@ class AppTheme {
     final ColorScheme colors = seeded.copyWith(
       primary: NavyPalette.accent,
       onPrimary: NavyPalette.onAccent,
+      secondary: NavyPalette.accent,
+      onSecondary: NavyPalette.onAccent,
       surface: NavyPalette.page,
       surfaceContainerLow: NavyPalette.surface,
       surfaceContainerHigh: NavyPalette.surfaceHigh,
@@ -119,11 +122,7 @@ class AppTheme {
       colorScheme: colors,
       scaffoldBackgroundColor: NavyPalette.page,
     );
-    return base.copyWith(
-      textTheme: base.textTheme.apply(fontFamilyFallback: fontFallback),
-      primaryTextTheme:
-          base.primaryTextTheme.apply(fontFamilyFallback: fontFallback),
-    );
+    return _finish(base, colors, DesignTokens.navy);
   }
 
   /// سكيم كامل لكل وضع، والبذرة أخضر الهوية.
@@ -134,15 +133,24 @@ class AppTheme {
   }) {
     final ColorScheme seeded =
         ColorScheme.fromSeed(seedColor: kBrandGreen, brightness: brightness);
+    final bool dark = brightness == Brightness.dark;
     return seeded.copyWith(
-      // الهوية زي ما هي بالظبط، مش درجة متولّدة من البذرة: ده اللون اللي
-      // صاحب المشروع شايفه في التطبيق، وتغييره تغيير تصميم مش إصلاح ثيم.
-      primary: kBrandGreen,
-      onPrimary: Colors.white,
-      // سطح الصفحة ولون الكارت: نفس القيم القديمة، بس بقوا أدوار في
-      // السكيم بدل `cardColor` اللي اتشال.
+      // أخضر الهوية الفاتح للمساحات الزخرفية؛ النص والأيقونة في الفاتح
+      // بالدرجة الأغمق #0B7C56 (4.71:1) المعتمدة في 2.0.0.
+      primary: dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56),
+      onPrimary: dark ? const Color(0xFF0B1315) : Colors.white,
+      secondary: dark ? const Color(0xFFECC448) : const Color(0xFF856927),
+      onSecondary: dark ? const Color(0xFF121B2A) : Colors.white,
       surface: background,
       surfaceContainerLow: card,
+      surfaceContainer: dark ? const Color(0xFF132024) : const Color(0xFFF3EDE2),
+      surfaceContainerHigh:
+          dark ? const Color(0xFF1A2B2F) : const Color(0xFFEBE2D0),
+      onSurface: dark ? const Color(0xFFE8F1EE) : const Color(0xFF20312A),
+      onSurfaceVariant:
+          dark ? const Color(0xFF9AB3AC) : const Color(0xFF5F6F67),
+      outlineVariant: dark ? const Color(0xFF21413B) : const Color(0xFFE3DAC8),
+      error: dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
     );
   }
 
@@ -162,12 +170,127 @@ class AppTheme {
       colorScheme: colors,
       scaffoldBackgroundColor: background,
     );
+    return _finish(
+      base,
+      colors,
+      brightness == Brightness.dark ? DesignTokens.dark : DesignTokens.light,
+    );
+  }
+
+  /// مكونات موحدة للثيمات الثلاثة: نفس الزوايا والمسافات وأهداف اللمس،
+  /// واللون بس اللي يتغير.
+  static ThemeData _finish(
+      ThemeData base, ColorScheme colors, DesignTokens tokens) {
+    final RoundedRectangleBorder cardShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      side: BorderSide(color: colors.outlineVariant),
+    );
+    final RoundedRectangleBorder rowShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.row),
+    );
     return base.copyWith(
-      // TextTheme جاي من مقياس Material 3 بتاع Flutter نفسه (titleMedium
-      // 16، bodyMedium 14، labelSmall 11 ...) — مش مقاسات مكتوبة بالإيد.
+      extensions: <ThemeExtension<dynamic>>[tokens],
       textTheme: base.textTheme.apply(fontFamilyFallback: fontFallback),
       primaryTextTheme:
           base.primaryTextTheme.apply(fontFamilyFallback: fontFallback),
+      cardTheme: CardThemeData(
+        color: colors.surfaceContainerLow,
+        elevation: 0,
+        shape: cardShape,
+        margin: EdgeInsets.zero,
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          side: BorderSide(color: colors.outlineVariant),
+        ),
+        side: BorderSide(color: colors.outlineVariant),
+        selectedColor: colors.primary.withValues(alpha: 0.16),
+        backgroundColor: colors.surfaceContainerLow,
+        labelStyle: TextStyle(color: colors.onSurface, fontSize: 13),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.row),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.row),
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
+      listTileTheme: ListTileThemeData(
+        minTileHeight: 56,
+        shape: rowShape,
+        iconColor: colors.onSurfaceVariant,
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: colors.surfaceContainerLow,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.row),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(AppRadius.row),
+          borderSide: BorderSide(color: colors.outlineVariant),
+        ),
+      ),
+      bottomNavigationBarTheme: BottomNavigationBarThemeData(
+        backgroundColor: colors.surfaceContainerLow,
+        selectedItemColor: colors.primary,
+        unselectedItemColor: colors.onSurfaceVariant,
+        elevation: 0,
+        type: BottomNavigationBarType.fixed,
+      ),
+      appBarTheme: AppBarThemeData(
+        backgroundColor: colors.surface,
+        foregroundColor: colors.onSurface,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      dividerTheme: DividerThemeData(color: colors.outlineVariant, space: 1),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: colors.primary,
+        linearTrackColor: colors.primary.withValues(alpha: 0.16),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? colors.onPrimary : null,
+        ),
+        trackColor: WidgetStateProperty.resolveWith<Color?>(
+          (Set<WidgetState> states) =>
+              states.contains(WidgetState.selected) ? colors.primary : null,
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: colors.surfaceContainerLow,
+        shape: const RoundedRectangleBorder(
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(AppRadius.hero)),
+        ),
+        showDragHandle: true,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: colors.surfaceContainerLow,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+        ),
+      ),
     );
   }
 }

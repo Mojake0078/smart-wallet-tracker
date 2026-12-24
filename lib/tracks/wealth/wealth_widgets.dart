@@ -217,7 +217,7 @@ Color kindColor(BuildContext context, String kindLabel) {
   final bool dark = Theme.of(context).brightness == Brightness.dark;
   switch (kindLabel) {
     case 'نقد':
-      return dark ? const Color(0xFF34D399) : const Color(0xFF047857);
+      return dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56);
     case 'ذهب':
       return const Color(0xFFD4A017);
     case 'أسهم':

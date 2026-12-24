@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'categories.dart';
+import 'design_tokens.dart';
 import 'merchant_alias.dart';
 import 'money_format.dart';
 import 'spending.dart';
@@ -97,10 +98,12 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
           behavior: HitTestBehavior.opaque,
           onTap: () => setState(() => _mode = mode),
           child: Container(
-            height: 38,
+            height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? const Color(0xFF10B981) : Colors.transparent,
+              color: selected
+                  ? Theme.of(context).colorScheme.primary
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
@@ -109,7 +112,7 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
                 color: selected
-                    ? Colors.white
+                    ? Theme.of(context).colorScheme.onPrimary
                     : AppColors.secondaryText(context),
               ),
             ),
@@ -147,10 +150,11 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
     final List<Map<String, dynamic>> top = _topTransactions();
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -203,7 +207,7 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                   backgroundColor:
                       AppColors.secondaryText(context).withOpacity(0.15),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                      row.color ?? const Color(0xFF10B981)),
+                      row.color ?? DesignTokens.of(context).chartIncome),
                 ),
               ),
               const SizedBox(height: 12),
@@ -224,11 +228,8 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
           ),
           if (top.isNotEmpty) ...<Widget>[
             const SizedBox(height: 18),
-            Text('أكبر 3 معاملات',
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.secondaryText(context))),
+            const Text('أكبر 3 معاملات',
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             for (final Map<String, dynamic> tx in top)
               Padding(

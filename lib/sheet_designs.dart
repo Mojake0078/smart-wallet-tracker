@@ -142,7 +142,7 @@ class SheetDesignA extends StatelessWidget {
                   color: data.type == 'debit'
                       ? const Color(0xFFB91C1C)
                       : (data.type == 'credit'
-                          ? const Color(0xFF047857)
+                          ? const Color(0xFF0B7C56)
                           : muted),
                   fontSize: 12,
                   fontWeight: FontWeight.w600)),

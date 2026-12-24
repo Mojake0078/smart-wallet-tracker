@@ -9,6 +9,7 @@
 import 'package:flutter/material.dart';
 
 import 'app_icons.dart';
+import 'arabic_plural.dart';
 import 'app_colors.dart';
 import 'commitments.dart';
 import 'instalments.dart';
@@ -38,20 +39,6 @@ String dueLabel(Commitment c, DateTime today) {
 
 /// عدد الأيام بالعربي الصح: 3-10 «أيام»، والباقي «يوم».
 String daysCount(int n) => n >= 3 && n <= 10 ? '$n أيام' : '$n يوم';
-
-/// عدد + الكلمة الصح: «5 استحقاقات»، «15 استحقاق»، «استحقاقين».
-String arabicCount(
-  int n, {
-  required String one,
-  required String two,
-  required String few,
-  required String many,
-}) {
-  if (n == 1) return one;
-  if (n == 2) return two;
-  if (n >= 3 && n <= 10) return '$n $few';
-  return '$n $many';
-}
 
 /// تاريخ بالشكل اللي التطبيق بيكتب بيه: 12/01/2027.
 String shortDate(DateTime d) =>

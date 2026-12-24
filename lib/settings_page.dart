@@ -9,6 +9,7 @@ import 'app_colors.dart';
 import 'app_icons.dart';
 import 'app_info.dart';
 import 'app_lock.dart';
+import 'design_tokens.dart';
 import 'money_truth.dart';
 import 'auto_backup.dart';
 import 'auto_backup_scheduler.dart';
@@ -467,18 +468,20 @@ class SettingsPage extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 14),
       child: Material(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(18),
+        // الحد مش زينة: لون الكارت واللون اللي وراه قريبين جدًا في التلات
+        // ثيمات (1.08–1.17)، فمن غير حد الكارت بيبان ملزوق في الصفحة.
+        // outlineVariant بيوصل الفرق لـ1.25 (فاتح) و1.69 (غامق) و1.87 (كحلي).
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant, width: 1),
+        ),
         clipBehavior: Clip.antiAlias,
         child: Column(children: children),
       ),
     );
   }
 
-  Widget _sectionTitle(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.only(right: 4, bottom: 8, top: 4),
-        child: Text(title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -503,9 +506,56 @@ class SettingsPage extends StatelessWidget {
       // مفتاح للقايمة نفسها: اختبار الجهاز بيلفّ لحد صفوف «الاختبار» اللي
       // تحت الشاشة، ومحتاج Scrollable معيّن يلفّه بدل ما يخمّن.
       key: const Key('settings-list'),
-      padding: EdgeInsets.fromLTRB(16, 16, 16, bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 16, 20, bottomInset),
       children: <Widget>[
-        _sectionTitle(context, 'المظهر واللغة'),
+        Container(
+          key: const Key('settings-privacy-hero'),
+          padding: const EdgeInsets.all(20),
+          margin: const EdgeInsets.only(bottom: 20),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: <Color>[
+                DesignTokens.of(context).hero,
+                DesignTokens.of(context).heroEnd,
+              ],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(AppRadius.hero),
+          ),
+          child: Row(
+            children: <Widget>[
+              Icon(AppIcons.shieldCheck,
+                  size: 32, color: DesignTokens.of(context).onHeroGold),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      'بياناتك على موبايلك بس',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: DesignTokens.of(context).onHero,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'مفيش سيرفر ومفيش حساب على الإنترنت. الثيمات: فاتح دافئ، غامق تحليلي، وكحلي ليلي.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.5,
+                        color: DesignTokens.of(context).onHeroMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SectionHeader(title: 'المظهر واللغة'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-user-name'),
@@ -522,7 +572,7 @@ class SettingsPage extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-dark-mode'),
             value: isDarkMode,
-            activeColor: const Color(0xFF10B981),
+            activeColor: AppColors.brand(context),
             title: const Text('الوضع الليلي'),
             subtitle: Text(
               isDarkMode ? 'غامق دلوقتي' : 'فاتح دلوقتي',
@@ -540,7 +590,7 @@ class SettingsPage extends StatelessWidget {
             activeColor: const Color(0xFFECC448),
             title: const Text('الثيم الكحلي'),
             subtitle: Text(
-              navySkin ? 'شغال دلوقتي' : 'ألوان أورا الكحلية، غامق',
+              navySkin ? 'شغال دلوقتي' : 'ألوان كحلية، غامق',
               style: TextStyle(
                   color: AppColors.secondaryText(context), fontSize: 11),
             ),
@@ -560,7 +610,7 @@ class SettingsPage extends StatelessWidget {
             onTap: () => _showLanguageSheet(context),
           ),
         ]),
-        _sectionTitle(context, 'بياناتك'),
+        SectionHeader(title: 'بياناتك'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-payday'),
@@ -748,12 +798,12 @@ class SettingsPage extends StatelessWidget {
           ],
         ]),
         if (lock != null) ...<Widget>[
-        _sectionTitle(context, 'القفل والخصوصية'),
+        SectionHeader(title: 'القفل والخصوصية'),
         _card(context, <Widget>[
           SwitchListTile(
             key: const Key('settings-app-lock'),
             value: lock.settings.enabled,
-            activeColor: const Color(0xFF10B981),
+            activeColor: AppColors.brand(context),
             title: const Text('قفل التطبيق'),
             subtitle: Text(
               _lockSubtitle(),
@@ -778,7 +828,7 @@ class SettingsPage extends StatelessWidget {
           ),
         ]),
         ],
-        _sectionTitle(context, 'المساعدة'),
+        SectionHeader(title: 'المساعدة'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-contact'),
@@ -803,7 +853,7 @@ class SettingsPage extends StatelessWidget {
             onTap: onCrashLog,
           ),
         ]),
-        _sectionTitle(context, 'عن التطبيق'),
+        SectionHeader(title: 'عن التطبيق'),
         _card(context, <Widget>[
           // اسم التطبيق اللي صاحب المشروع استقر عليه. كان ناقص من «عن التطبيق»
           // خالص: القسم كان بيبدأ بالإصدار على طول.
@@ -846,7 +896,7 @@ class SettingsPage extends StatelessWidget {
           ...oraSettingsRows(context),
         ]),
         if (showTestTools) ...<Widget>[
-          _sectionTitle(context, 'الاختبار'),
+          SectionHeader(title: 'الاختبار'),
           _card(context, <Widget>[
             ListTile(
               key: const Key('settings-test-list'),

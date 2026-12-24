@@ -335,7 +335,7 @@ void main() {
     expect(find.text('تقرير الاختبار الإلزامي (1000 رسالة)'), findsOneWidget);
 
     print('STAGE close-1000');
-    await tester.tap(find.text('تم'));
+    await tester.tap(find.text('تمام'));
     await settle(tester);
     await shot(binding, '03-dashboard-after-1000', tester: tester);
   });

@@ -35,7 +35,7 @@ extension KeywordMeaningText on KeywordMeaning {
       KeywordMeaning.expense =>
         dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
       KeywordMeaning.income =>
-        dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+        dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56),
       KeywordMeaning.notMoney || KeywordMeaning.declined =>
         dark ? const Color(0xFF9CA3AF) : const Color(0xFF52606D),
     };

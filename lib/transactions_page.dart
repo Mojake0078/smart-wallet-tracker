@@ -17,6 +17,7 @@ import 'app_icons.dart';
 import 'bank_directory.dart';
 import 'bank_logo.dart';
 import 'categories.dart';
+import 'design_tokens.dart';
 import 'fee_link.dart';
 import 'luxury_badge.dart';
 import 'money_format.dart';
@@ -394,19 +395,19 @@ class _TransactionsPageState extends State<TransactionsPage> {
       body: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 8, AppSpace.screen, 0),
             child: _searchField(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 12, AppSpace.screen, 0),
             child: _segments(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 10, AppSpace.screen, 0),
             child: _chips(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 14, AppSpace.screen, 6),
             child: _totalLine(),
           ),
           const Divider(height: 1),
@@ -445,7 +446,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         fillColor: Theme.of(context).colorScheme.surfaceContainerLow,
         isDense: true,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.row),
           borderSide: BorderSide.none,
         ),
       ),
@@ -583,7 +584,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
           formatMoney(_totalValue),
           key: const Key('tx-total-value'),
           textDirection: TextDirection.ltr,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
         ),
       ],
     );
@@ -658,7 +659,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
 
     return ListView.builder(
       key: const Key('tx-list'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(AppSpace.screen, 8, AppSpace.screen, 24),
       itemCount: items.length + (_hasMore ? 1 : 0),
       itemBuilder: (BuildContext ctx, int index) {
         if (index == items.length) return _loadOlderButton();
@@ -707,7 +708,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             width: 4,
             height: 14,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.primary,
+              color: DesignTokens.of(context).gold,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -716,7 +717,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             child: Text(
               label,
               key: Key('tx-day-$key'),
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ),
           if (dayTotal != null && dayTotal > 0)
@@ -738,7 +739,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
   ///
   /// الخط بيتشال من فوق أول صف ومن تحت آخر صف، فاليوم بحركة واحدة بيطلع
   /// نقطة لوحدها. الترتيب في الـRow هو اللي بيحدد الناحية، ففي RTL العمود
-  /// بيقع على يمين الكارت زي صور أورا، وفي LTR على الشمال — من غير أي
+  /// بيقع على يمين الكارت زي الصور المرجعية، وفي LTR على الشمال — من غير أي
   /// شرط على الاتجاه.
   ///
   /// النقطة الخضرا للدخل (زي المرتب في شاشتهم)؛ المصروف نقطة رمادية زي
@@ -821,10 +822,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
       onTap: () => widget.onOpen(row),
       child: Container(
         margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.row),
         ),
         child: Row(
           children: <Widget>[
@@ -886,7 +887,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: cat.color.withOpacity(0.15),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(AppRadius.iconTile),
       ),
       child: Icon(cat.icon, color: cat.color, size: 20),
     );
@@ -921,10 +922,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
       isIncome: false,
       child: Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(AppRadius.row),
       ),
       child: Column(
         children: <Widget>[
@@ -990,7 +991,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                   ? bankLogoPlateColor(105,
                       dark: Theme.of(context).brightness == Brightness.dark)
                   : cat.color.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(AppRadius.iconTile),
             ),
             child: instapay
                 // علامة الخدمة على الصف اللي جاي منها التحويل، زي ما البنك

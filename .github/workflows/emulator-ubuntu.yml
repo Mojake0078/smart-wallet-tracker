@@ -6,6 +6,10 @@ on:
         description: 'Build the private test-menu APK (never the shipping build)'
         type: boolean
         default: false
+      capture_matrix:
+        description: 'Also capture the design matrix: three themes across the six screens'
+        type: boolean
+        default: false
   push:
     # كل فروع الشغل: البوابة هي القايمة دي.
     branches: ['fix/**', 'port/**', 'work/**', 'release/*', main]
@@ -164,6 +168,9 @@ jobs:
           || github.ref == 'refs/heads/main'
           || startsWith(github.ref, 'refs/heads/release/'))
         uses: reactivecircus/android-emulator-runner@v2
+        env:
+          # مصفوفة التصميم بتتطلب بالـdispatch بس؛ على push المتغير فاضي.
+          CAPTURE_MATRIX: ${{ inputs.capture_matrix }}
         with:
           api-level: 34
           target: google_apis
@@ -238,6 +245,17 @@ jobs:
           name: logs
           path: logs/
           if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload screenshots
+        # اللقطات بتتكتب في shots/ من الـdriver (onScreenshot) ومن adb، ولو
+        # مرفعتش هنا بتضيع مع الـrunner: الرن بيبقى أخضر ومفيش صور تتبعت.
+        if: always() && steps.emulator.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/
+          if-no-files-found: warn
           retention-days: 3
 
   # Private build for the project owner: the same app with the manual-test menu visible.

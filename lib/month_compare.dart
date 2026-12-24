@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design_tokens.dart';
 import 'money_format.dart';
 import 'spending.dart';
 
@@ -164,8 +165,8 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    _incomeColor = dark ? const Color(0xFF34D399) : const Color(0xFF10B981);
-    _expenseColor = dark ? const Color(0xFFFB7185) : const Color(0xFFEF4444);
+    _incomeColor = DesignTokens.of(context).chartIncome;
+    _expenseColor = DesignTokens.of(context).chartExpense;
     _fadedOpacity = dark ? 0.62 : 0.38;
     final muted =
         theme.textTheme.bodySmall?.color?.withOpacity(0.65) ?? theme.hintColor;
@@ -179,10 +180,11 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
     final previous = totals.length > 1 ? totals[totals.length - 2] : null;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -221,7 +223,7 @@ class _MonthCompareCardState extends State<MonthCompareCard> {
             current.hasNoData ? 'مفيش بيانات' : formatMoney(current.net, decimals: false),
             textDirection: TextDirection.ltr,
             style: TextStyle(
-              fontSize: 22,
+              fontSize: 28,
               fontWeight: FontWeight.bold,
               color: color,
             ),

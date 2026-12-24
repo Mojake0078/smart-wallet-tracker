@@ -32,6 +32,8 @@ import 'bank_picker.dart';
 import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
+import 'arabic_plural.dart';
+import 'design_tokens.dart';
 import 'digits.dart';
 import 'contact_screen.dart';
 import 'crash_log_screen.dart';
@@ -4171,7 +4173,7 @@ class DatabaseService
       'accounts': accs,
       'transactions': txs,
       // كل جدول تاني، وDDL بتاعه: الاستعادة على تثبيت جديد بتعمل الجدول
-      // الغايب من الـDDL ده قبل ما تكتب صفوفه (جداول أورا بتتعمل بالطلب).
+      // الغايب من الـDDL ده قبل ما تكتب صفوفه (الجداول الاختيارية بتتعمل بالطلب).
       ...await exportRemainingTables(db),
     };
     return const JsonEncoder.withIndent('  ').convert(backupMap);
@@ -4321,7 +4323,7 @@ class DatabaseService
       }
     }
     // الجداول التانية (2.0.0): الميزانيات، الاشتراكات، الأقساط، التصنيفات
-    // المخصصة، قواعد التصنيف، الكلمات، جداول أورا… الملفات القديمة مش فيها
+    // المخصصة، قواعد التصنيف، الكلمات، الجداول الاختيارية… الملفات القديمة مش فيها
     // المفتاح ده، فبترجع زي ما كانت.
     if (decoded['tables'] is Map) {
       final Map<dynamic, dynamic> schema =
@@ -6466,7 +6468,7 @@ class _DashboardScreenState extends State<DashboardScreen>
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('تم'),
+                  child: const Text('تمام'),
                 ),
               ],
             ),
@@ -6553,7 +6555,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('raw-export-dialog'),
         title: const Text('تصدير الرسايل الخام'),
         content: Text(
-            '${file.messageCount} رسالة (منهم $simulated من المحاكاة) في '
+            '${arabicCounted(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} (منهم $simulated من المحاكاة) في '
             '${file.parts.length == 1 ? 'ملف واحد' : '${file.parts.length} ملفات'}، '
             'حوالي $sizeText.\n\n'
             'الملف بيتحفظ على جهازك، والتطبيق مابيرفعوش ولا بيبعته لحاجة. '
@@ -6588,7 +6590,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
-                  'خرجت ${file.messageCount} رسالة في «$name». التطبيق مابعتش حاجة.')),
+                  'خرجت ${arabicCounted(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في «$name». التطبيق مابعتش حاجة.')),
         );
         return;
       }
@@ -6608,7 +6610,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(
-                'خرجت ${file.messageCount} رسالة في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
+                'خرجت ${arabicCounted(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
       );
     } catch (e) {
       debugPrint('RAW_EXPORT_FAILED >>> $e');
@@ -7436,7 +7438,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           setState(() => _currentIndex = index);
           if (index == 1) unawaited(_ensureAnalyticsLoaded());
         },
-        selectedItemColor: const Color(0xFF10B981),
+        selectedItemColor: AppColors.brand(context),
         type: BottomNavigationBarType.fixed,
         // أيقونة التبويب المختار بتبقى بوزن ممتلئ (Fill) والتانية Regular:
         // الحركة دي بتقول «إنت هنا» من غير ما نغيّر اللون بس.
@@ -7814,7 +7816,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                       height: 48,
                       child: FilledButton(
                         onPressed: () => Navigator.of(ctx).pop(),
-                        child: const Text('تم'),
+                        child: const Text('تمام'),
                       ),
                     ),
                   ],
@@ -7940,9 +7942,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  Widget _sectionTitle(String title) => Text(title,
-      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold));
-
   /// شارة البنك في صف المعاملة: لوجو البنك نفسه على بلاطة.
   ///
   /// البلاطة مش زينة: أغلب لوجوهات البنوك حبر غامق أو أبيض بالكامل، وعلى صف
@@ -7965,9 +7964,12 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
+    // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد «الكل» تحت، ومحتاج يعرف
+    // يلفّ أي Scrollable بدل ما يخمّن.
     return ListView(
+      key: const Key('home-list'),
       controller: _homeScroll,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
         // الرقم الأول في الشاشة: تقدر تصرف كام النهاردة. إجمالي الرصيد تحته
         // لأنه الحقيقة اللي الرقم مبني عليها، مش السؤال اللي المستخدم بيسأله.
@@ -7982,15 +7984,18 @@ class _DashboardScreenState extends State<DashboardScreen>
         Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF064E3B), Color(0xFF0F766E)],
+            gradient: LinearGradient(
+              colors: [
+                DesignTokens.of(context).hero,
+                DesignTokens.of(context).heroEnd,
+              ],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            borderRadius: BorderRadius.circular(24),
+            borderRadius: BorderRadius.circular(AppRadius.hero),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF064E3B).withOpacity(0.35),
+                color: DesignTokens.of(context).hero.withValues(alpha: 0.35),
                 blurRadius: 16,
                 offset: const Offset(0, 8),
               ),
@@ -8123,7 +8128,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onTap: () => _openInstalments(),
         ),
         const SizedBox(height: 22),
-        _sectionTitle('بطاقاتك وحساباتك'),
+        SectionHeader(title: 'بطاقاتك وحساباتك'),
         const SizedBox(height: 12),
         // المحفظة بقت جزء من الرئيسية: الكاروسيل وصفوف الحسابات وزر الإضافة
         // كلهم هنا، مش في تبويب لوحدهم.
@@ -8309,8 +8314,11 @@ class _DashboardScreenState extends State<DashboardScreen>
     // النسب بتتوزّع بنفس طريقة تقريب الصفوف، فبتجمع 100 بالظبط زي ما كانت.
     final List<int> percents = roundedPercents(amounts);
 
+    // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد كارت الميزانيات، ومحتاج
+    // Scrollable معيّن يلفّه بدل ما يخمّن واحد من الشاشة.
     return ListView(
-      padding: const EdgeInsets.all(16),
+      key: const Key('analytics-list'),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
         PeriodSelector(
           range: _analyticsRange,
@@ -8334,7 +8342,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onOpenCalendar: _openCommitmentsCalendar,
         ),
         const SizedBox(height: 22),
-        _sectionTitle('تحليل المصاريف'),
+        SectionHeader(title: 'تحليل المصاريف'),
         const SizedBox(height: 4),
         Text(
           '${_analyticsRange.labelAr} — توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
@@ -8343,10 +8351,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(height: 12),
         Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            border: Border.all(
+                color: Theme.of(context).colorScheme.outlineVariant),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -8399,7 +8409,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(height: 18),
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
-        _sectionTitle('المصاريف بالترتيب'),
+        SectionHeader(title: 'المصاريف بالترتيب'),
         const SizedBox(height: 10),
         AnalyticsBreakdown(transactions: rangeDebits),
         const SizedBox(height: 22),
@@ -8408,7 +8418,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         // إيه «٣ شهور» لما الفترة أسبوع؟)، فبتفضل زي ما هي، بس بعنوان وسطر
         // بيقولوا ده بصراحة. السكوت هنا هو اللي كان بيخلي الهيدر يقول «أمس»
         // والكارت تحته يقول «صافي ديسمبر» من غير ما حد يفهم ليه.
-        _sectionTitle('مقارنة الشهور'),
+        SectionHeader(title: 'مقارنة الشهور'),
         const SizedBox(height: 4),
         Text(
           'مقارنة شهرية كاملة، مش بتتأثر بالفترة المختارة فوق.',
@@ -8437,10 +8447,12 @@ class _DashboardScreenState extends State<DashboardScreen>
       dismissed: _dismissedSubs,
     );
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -8780,10 +8792,12 @@ class _DashboardScreenState extends State<DashboardScreen>
             ? 'الحركات اللي في الفترة دي كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.'
             : null);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -9094,8 +9108,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('reparse-preview-dialog'),
         title: const Text('إعادة قراءة كل الرسائل'),
         content: Text(plan.changed == 0
-            ? '${plan.total} رسالة محفوظة، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
-            : '${plan.total} رسالة محفوظة. ${plan.changed} صف هيتصلح '
+            ? '${arabicCounted(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
+            : '${arabicCounted(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}. ${plan.changed} صف هيتصلح '
                 '(النوع والتصنيف وآخر الأرقام والمرجع). '
                 'مفيش صف بيتزاد أو بيتمسح، والرصيد مابيتحركش.'),
         actions: <Widget>[
@@ -10614,7 +10628,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                 style: TextStyle(color: AppColors.secondaryText(context), fontSize: 12)),
           )
         else ...[
-          _sectionTitle('الحسابات والمحافظ المرتبطة'),
+          SectionHeader(title: 'الحسابات والمحافظ المرتبطة'),
           const SizedBox(height: 12),
         ],
         // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
@@ -10719,7 +10733,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
         if (closedAccounts.isNotEmpty) ...[
           const SizedBox(height: 10),
-          _sectionTitle('حسابات مقفولة'),
+          SectionHeader(title: 'حسابات مقفولة'),
           const SizedBox(height: 4),
           Text('أرقامها اتغيرت، ومعاملاتها القديمة محفوظة عليها.',
               style: TextStyle(
@@ -11348,7 +11362,7 @@ class _AccountTypeChip extends StatelessWidget {
         ? const Color(0xFF10B981).withOpacity(0.55)
         : (dark ? Colors.white.withOpacity(0.12) : const Color(0xFFE2E8F0));
     final Color text = selected
-        ? (dark ? const Color(0xFF34D399) : const Color(0xFF047857))
+        ? (dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56))
         : AppColors.secondaryText(context);
     return InkWell(
       onTap: onTap,
@@ -11404,7 +11418,7 @@ class _TailChip extends StatelessWidget {
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+              color: dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56),
             ),
           ),
           const SizedBox(width: 4),
@@ -11416,7 +11430,7 @@ class _TailChip extends StatelessWidget {
               child: Icon(
                 Icons.close,
                 size: 15,
-                color: dark ? const Color(0xFF34D399) : const Color(0xFF047857),
+                color: dark ? const Color(0xFF34D399) : const Color(0xFF0B7C56),
               ),
             ),
           ),
