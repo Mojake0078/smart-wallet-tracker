@@ -91,6 +91,8 @@ void main() {
         },
         create: (ReviewTransactionDraft draft) async => 1);
 
+    await tester.ensureVisible(find.byKey(const Key('review-dismiss-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-dismiss-1')));
     await tester.pumpAndSettle();
     expect(find.text('ليه بتشيل الرسالة؟'), findsOneWidget);
@@ -133,6 +135,8 @@ void main() {
           },
         ]);
 
+    await tester.ensureVisible(find.byKey(const Key('review-create-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-create-1')));
     await tester.pumpAndSettle();
 
@@ -168,6 +172,8 @@ void main() {
           return 7;
         });
 
+    await tester.ensureVisible(find.byKey(const Key('review-create-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-create-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-save')));
@@ -191,6 +197,8 @@ void main() {
           return 7;
         });
 
+    await tester.ensureVisible(find.byKey(const Key('review-create-1')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-create-1')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('review-save')));

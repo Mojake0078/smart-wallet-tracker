@@ -578,6 +578,7 @@ class SettingsPage extends StatelessWidget {
     final double bottomInset =
         16 + MediaQuery.viewPaddingOf(context).bottom + kNavBarHeight + 8;
     return ListView(
+      cacheExtent: 3200,
       // مفتاح للقايمة نفسها: اختبار الجهاز بيلفّ لحد صفوف «الاختبار» اللي
       // تحت الشاشة، ومحتاج Scrollable معيّن يلفّه بدل ما يخمّن.
       key: const Key('settings-list'),

@@ -186,6 +186,8 @@ void main() {
     expect(find.text(SmsAccessText.rowTitleBlocked), findsOneWidget);
     expect(find.text(SmsAccessText.rowBodyBlocked), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('sms-access-row')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sms-access-row')));
     await settle(tester, rounds: 6);
 
@@ -200,6 +202,8 @@ void main() {
     await pumpApp(tester, asked: true);
 
     expect(find.byKey(const Key('sms-access-row')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('sms-access-row')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sms-access-row')));
     await settle(tester);
 

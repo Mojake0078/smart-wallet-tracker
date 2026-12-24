@@ -85,7 +85,7 @@ class SpendTodayCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
                     child: MoneyText(
-                      formatMoney(data.perDay, decimals: false),
+                      formatMoney(data.perDay),
                       key: const Key('spend-today-amount'),
                       textDirection: TextDirection.ltr,
                       style: TextStyle(fontSize: 56, fontWeight: FontWeight.w800, color: ink, height: 1.05),
@@ -98,7 +98,7 @@ class SpendTodayCard extends StatelessWidget {
                   if (totalBalance != null) ...<Widget>[
                     Text('إجمالي الرصيد المتاح', style: TextStyle(fontSize: 12, color: secondary)),
                     const SizedBox(width: 8),
-                    MoneyText(formatMoney(totalBalance!, decimals: false),
+                    MoneyText(formatMoney(totalBalance!),
                         textDirection: TextDirection.ltr,
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: ink)),
                   ],

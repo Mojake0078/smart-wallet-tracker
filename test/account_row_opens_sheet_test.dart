@@ -94,6 +94,8 @@ void main() {
     expect(find.byKey(Key('account-statement-$accountId')), findsNothing);
 
     // ٢) الضغط على الصف بيفتح شيت الحساب، وفيه «كشف الحساب» واضح.
+    await tester.ensureVisible(find.byKey(Key('account-row-$accountId')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key('account-row-$accountId')));
     for (var f = 0; f < 8; f++) {
       await tester.pump(const Duration(milliseconds: 150));

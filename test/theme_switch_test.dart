@@ -76,6 +76,8 @@ void main() {
     expect(_themeAt(tester, find.byType(SettingsPage)).brightness,
         Brightness.light);
 
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
 
@@ -90,7 +92,11 @@ void main() {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
@@ -109,6 +115,8 @@ void main() {
     expect(_ancestorColors(tester), contains(lightScheme),
         reason: 'كارت الإعدادات بياخد لونه من الثيم، مش رقم مكتوب');
 
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
 
@@ -144,6 +152,8 @@ void main() {
     expect(statementLight, AppTheme.light().colorScheme.surface);
 
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();

@@ -134,6 +134,8 @@ void main() {
     await settle();
     expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('card-needs-limit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('card-needs-limit')));
     await settle(4);
     expect(find.byKey(const Key('edit-account-dialog')), findsOneWidget);
@@ -243,6 +245,8 @@ void main() {
 
     await settle();
     // التنبيه على الكارت بيفتح نفس شيت التعديل.
+    await tester.ensureVisible(find.byKey(const Key('card-needs-limit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('card-needs-limit')));
     await settle(4);
     expect(find.byKey(const Key('edit-account-writing-6520')), findsOneWidget);

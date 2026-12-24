@@ -117,7 +117,7 @@ void main() {
       'settings-version',
       'settings-changelog',
     ]) {
-      for (var i = 0; i < 8 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
+      for (var i = 0; i < 20 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
         await tester.drag(settingsList.first, const Offset(0, -240));
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -134,7 +134,7 @@ void main() {
     final Finder list = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (var i = 0;
-        i < 8 && find.byKey(const Key('settings-contact')).evaluate().isEmpty;
+        i < 20 && find.byKey(const Key('settings-contact')).evaluate().isEmpty;
         i++) {
       await tester.drag(list.first, const Offset(0, -240));
       await tester.pump(const Duration(milliseconds: 200));
@@ -173,7 +173,7 @@ void main() {
       'settings-crash-log',
     ]) {
       for (var i = 0;
-          i < 12 && find.byKey(Key(key)).evaluate().isEmpty;
+          i < 28 && find.byKey(Key(key)).evaluate().isEmpty;
           i++) {
         await tester.drag(list.first, const Offset(0, -240));
         await tester.pump(const Duration(milliseconds: 200));
@@ -189,7 +189,7 @@ void main() {
     final Finder list = find.descendant(
         of: find.byType(SettingsPage), matching: find.byType(ListView));
     for (var i = 0;
-        i < 24 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
+        i < 48 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
         i++) {
       await tester.drag(list.first, const Offset(0, -260));
       await tester.pump(const Duration(milliseconds: 200));
@@ -237,7 +237,7 @@ void main() {
       'settings-simulator',
       'settings-benchmark',
     ]) {
-      for (var i = 0; i < 16 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
+      for (var i = 0; i < 36 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
         await tester.drag(list.first, const Offset(0, -260));
         await tester.pump(const Duration(milliseconds: 200));
       }

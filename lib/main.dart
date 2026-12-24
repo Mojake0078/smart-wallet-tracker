@@ -7430,6 +7430,8 @@ class _DashboardScreenState extends State<DashboardScreen>
                 _ => 'تحكم في تفضيلاتك وبياناتك',
               },
               maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
             ),
           ],
@@ -8094,6 +8096,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد «الكل» تحت، ومحتاج يعرف
     // يلفّ أي Scrollable بدل ما يخمّن.
     return ListView(
+      cacheExtent: 2200,
       key: const Key('home-list'),
       controller: _homeScroll,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -8113,7 +8116,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           DesignHeroShell(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
             Text('إجمالي الرصيد المتاح', style: TextStyle(fontSize: 12, color: DesignTokens.of(context).onHeroMuted)),
             const SizedBox(height: 6),
-            MoneyText(formatMoney(totalBalance, decimals: false), textDirection: TextDirection.ltr,
+            MoneyText(formatMoney(totalBalance), textDirection: TextDirection.ltr,
                 style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: DesignTokens.of(context).onHero)),
           ])),
           const SizedBox(height: 14),
@@ -8359,6 +8362,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد كارت الميزانيات، ومحتاج
     // Scrollable معيّن يلفّه بدل ما يخمّن واحد من الشاشة.
     return ListView(
+      cacheExtent: 2200,
       key: const Key('analytics-list'),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
@@ -8502,12 +8506,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         Row(children: <Widget>[
           const Expanded(child: Text('نظرة الشهر', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
           if (peak > 0)
-            Container(
+            Flexible(child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(color: DesignTokens.of(context).reviewSurface, borderRadius: BorderRadius.circular(999)),
               child: Text('أعلى صرف يوم $peakDay: ${formatMoney(peak, decimals: false)}',
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DesignTokens.of(context).gold)),
-            ),
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DesignTokens.of(context).gold), maxLines: 1, overflow: TextOverflow.ellipsis),
+            )),
         ]),
         const SizedBox(height: 6),
         Text(values.isEmpty ? 'مفيش مصروف في الفترة دي عشان يترسم.' : 'مصروف كل يوم، والقمة معلّمة بنقطة.',
@@ -8881,8 +8885,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         Text(_analyticsRange.labelAr, style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
         if (shown.refund > 0) ...<Widget>[
           const SizedBox(height: 6),
-          Text('استرداد ${signed(shown.refund, '+')} داخل في الصافي',
-              style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+          Row(children: <Widget>[
+            Text('استرداد ', style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+            MoneyText(signed(shown.refund, '+'), textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+            Text(' داخل في الصافي', style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+          ]),
         ],
         if (emptyNote != null) ...<Widget>[
           const SizedBox(height: 8),
@@ -10702,7 +10710,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(height: 12),
         ],
         // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
-        SizedBox(
+        if (otherAccounts.isNotEmpty) SizedBox(
           height: 138,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
