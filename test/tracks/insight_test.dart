@@ -6,7 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/analytics_range.dart';
-import 'package:smart_bank_tracker_egypt/budgets.dart';
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/review_queue.dart';
 import 'package:smart_bank_tracker_egypt/tracks/insight/insight_anomaly.dart';
 import 'package:smart_bank_tracker_egypt/tracks/insight/insight_anomaly_screen.dart';
@@ -47,7 +47,7 @@ InsightSnapshot snapshotOf(
   List<Map<String, dynamic>> rows, {
   DateTime? now,
   List<InsightAccount> accounts = const <InsightAccount>[],
-  List<CategoryBudget> budgets = const <CategoryBudget>[],
+  List<BudgetLimit> budgets = const <BudgetLimit>[],
   double commitments = 0,
   List<ReviewMessage> pending = const <ReviewMessage>[],
 }) =>
@@ -460,8 +460,8 @@ void main() {
             accountType: 'bank_current',
           ),
         ],
-        budgets: const <CategoryBudget>[
-          CategoryBudget(categoryId: 'food', monthlyLimit: 10000),
+        budgets: const <BudgetLimit>[
+          BudgetLimit(categoryId: 'food', monthlyLimit: 10000),
         ],
       );
       final HealthScore health = moneyHealth(snapshot);

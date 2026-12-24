@@ -23,7 +23,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../analytics_range.dart';
-import '../../budgets.dart';
+import '../budgets/budget_rules.dart';
 import '../../money_format.dart';
 import '../../spending.dart';
 import 'insight_snapshot.dart';
@@ -407,17 +407,21 @@ HealthScore moneyHealth(
       missingAr: 'مفيش ميزانية محددة، فمفيش حد نقيس عليه.',
     );
   } else {
-    final List<BudgetStatus> statuses =
-        budgetStatuses(snapshot.budgets, snapshot.transactions, now: snapshot.now);
-    final int within =
-        statuses.where((BudgetStatus s) => !s.over).length;
-    final double value = statuses.isEmpty ? 0 : within / statuses.length;
+    // نفس قواعد شاشة الميزانيات: التصنيف الأم بيتحسب على مصروفه الشامل.
+    final BudgetHealth health = budgetHealth(
+      snapshot.budgets,
+      snapshot.transactions,
+      now: snapshot.now,
+    );
+    final int within = health.within;
+    final int total = health.budgeted;
+    final double value = total == 0 ? 0 : within / total;
     budgetAxis = HealthAxis(
       id: 'budget',
       labelAr: 'الميزانية',
       weight: 0.2,
       value: value,
-      detailAr: '$within من ${statuses.length} تصنيف لسه جوّه الحد الشهري.',
+      detailAr: '$within من $total تصنيف لسه جوّه الحد الشهري.',
     );
   }
 

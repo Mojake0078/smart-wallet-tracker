@@ -14,7 +14,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../account_types.dart';
 import '../../analytics_range.dart';
-import '../../budgets.dart';
+import '../budgets/budget_rules.dart';
 import '../../digits.dart';
 import '../../merchant_alias.dart';
 import '../../review_queue.dart';
@@ -64,7 +64,7 @@ class InsightSnapshot {
     required this.now,
     required this.transactions,
     this.accounts = const <InsightAccount>[],
-    this.budgets = const <CategoryBudget>[],
+    this.budgets = const <BudgetLimit>[],
     this.monthlyCommitments = 0,
     this.subscriptionCount = 0,
     this.instalmentPlanCount = 0,
@@ -80,7 +80,7 @@ class InsightSnapshot {
   final List<InsightAccount> accounts;
 
   /// الميزانيات الشهرية المحددة، لو المستخدم حاطط أي واحدة.
-  final List<CategoryBudget> budgets;
+  final List<BudgetLimit> budgets;
 
   /// الالتزام الشهري الثابت: أقساط + اشتراكات مفعّلة.
   final double monthlyCommitments;

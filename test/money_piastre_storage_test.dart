@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/budgets.dart';
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/fee_link.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/money_format.dart';
@@ -506,13 +506,13 @@ void main() {
       expect((await raw.query('category_budgets')).single['monthly_limit'], 30);
       await raw.insert('transactions', _tx(10, 'food-1'));
       await raw.insert('transactions', _tx(20, 'food-2'));
-      List<BudgetStatus> status(
-        List<CategoryBudget> budgets,
+      List<BudgetRow> status(
+        List<BudgetLimit> budgets,
         List<Map<String, dynamic>> txs,
-      ) => budgetStatuses(budgets, txs, now: DateTime.parse(_at));
+      ) => budgetRows(budgets, txs, now: DateTime.parse(_at));
       final budgets = await svc.getCategoryBudgets();
       final exact = status(budgets, await svc.getTransactions()).single;
-      expect(exact.spent, .30);
+      expect(exact.spentOwn, .30);
       expect(exact.remainingPiastres, 0);
       expect(exact.over, isFalse);
       await raw.insert('transactions', _tx(1, 'food-3'));

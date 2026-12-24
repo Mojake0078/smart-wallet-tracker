@@ -8,7 +8,7 @@ library;
 import '../../money_storage.dart';
 import 'package:flutter/foundation.dart';
 
-import '../../budgets.dart';
+import '../budgets/budget_rules.dart';
 import '../../commitments.dart';
 import '../../instalments.dart';
 import '../../main.dart' show DatabaseService;
@@ -40,8 +40,8 @@ Future<InsightSnapshot> loadInsightSnapshot({DateTime? now}) async {
       (results[0] as List<Map<String, dynamic>>?) ?? <Map<String, dynamic>>[];
   final List<Map<String, dynamic>> transactions =
       (results[1] as List<Map<String, dynamic>>?) ?? <Map<String, dynamic>>[];
-  final List<CategoryBudget> budgets =
-      (results[2] as List<CategoryBudget>?) ?? const <CategoryBudget>[];
+  final List<BudgetLimit> budgets =
+      (results[2] as List<BudgetLimit>?) ?? const <BudgetLimit>[];
   final List<ReviewMessage> pending =
       (results[3] as List<ReviewMessage>?) ?? const <ReviewMessage>[];
   final List<InstalmentPlan> plans =
