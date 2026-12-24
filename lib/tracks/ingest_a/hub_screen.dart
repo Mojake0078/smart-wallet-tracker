@@ -48,7 +48,7 @@ class OraIngestHubScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: <Widget>[
             Text(
-              'سجّل حركة بإيدك، أو الصق رسالة بنك وسيب أورا تقراها، أو استورد كشف '
+              'سجّل حركة بإيدك، أو الصق رسالة بنك وسيب التطبيق يقراها، أو استورد كشف '
               'حساب. كل حاجة بتتشاف قبل ما تتسجل.',
               style: TextStyle(
                 fontSize: 12,

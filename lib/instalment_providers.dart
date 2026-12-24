@@ -6,7 +6,7 @@
 // الاسم العربي هو اللي بيتخزن في الخطة (provider_name)، واللاتيني للعرض
 // اللاتيني. `domain` هو اللي بيسّمّي ملف العلامة:
 //   assets/instalments/<domain>-mark.png
-// العلامة واحدة لكل الجهات، على بلاطة بيضا واحدة في الثيمين — زي منتقي أورا.
+// العلامة واحدة لكل الجهات، على بلاطة بيضا واحدة في الثيمين — زي منتقي الجهات.
 // الجهة اللي مالهاش علامة موثقة (`domain == ''`) بتاخد بلاطة فاضية بعلامة
 // الاستفهام مش موجودة: بنعرض الاسم في بلاطة فاضية، ومفيش مونوجرام مخترع.
 import 'package:flutter/material.dart';
@@ -63,7 +63,7 @@ const List<InstalmentProvider> kInstalmentProviders = <InstalmentProvider>[
   InstalmentProvider(
       nameAr: 'تابي', nameEn: 'Tabby', domain: 'tabby.ai',
       aliases: <String>['Tabby', 'تابي']),
-  // فرصة: العلامة متقصوصة من شبكة أورا نفسها (مفيش مصدر أعلى دقة).
+  // فرصة: العلامة متقصوصة من الشبكة المرجعية نفسها (مفيش مصدر أعلى دقة).
   InstalmentProvider(
       nameAr: 'فرصة',
       nameEn: 'Forsa',

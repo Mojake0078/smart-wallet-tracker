@@ -48,7 +48,7 @@ class AppColors {
 
   /// النص الثانوي. كان `Colors.grey` ورمادي ماتيريال تباينه 2.6:1 على الفاتح.
   ///
-  /// الثيم الكحلي بياخد رمادي أورا (#99B1D7) بدل الرمادي العادي، عشان
+  /// الثيم الكحلي بياخد رمادي الصور المرجعية (#99B1D7) بدل الرمادي العادي، عشان
   /// يفضل نفس اللون اللي اتاخد من صورهم ومش لون تالت مخترع.
   static Color secondaryText(BuildContext context) {
     if (_isDark(context) && kNavySkin.value) return NavyPalette.muted;

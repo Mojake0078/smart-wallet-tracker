@@ -4115,7 +4115,7 @@ class DatabaseService
       'accounts': accs,
       'transactions': txs,
       // كل جدول تاني، وDDL بتاعه: الاستعادة على تثبيت جديد بتعمل الجدول
-      // الغايب من الـDDL ده قبل ما تكتب صفوفه (جداول أورا بتتعمل بالطلب).
+      // الغايب من الـDDL ده قبل ما تكتب صفوفه (الجداول الاختيارية بتتعمل بالطلب).
       ...await exportRemainingTables(db),
     };
     return const JsonEncoder.withIndent('  ').convert(backupMap);
@@ -4265,7 +4265,7 @@ class DatabaseService
       }
     }
     // الجداول التانية (2.0.0): الميزانيات، الاشتراكات، الأقساط، التصنيفات
-    // المخصصة، قواعد التصنيف، الكلمات، جداول أورا… الملفات القديمة مش فيها
+    // المخصصة، قواعد التصنيف، الكلمات، الجداول الاختيارية… الملفات القديمة مش فيها
     // المفتاح ده، فبترجع زي ما كانت.
     if (decoded['tables'] is Map) {
       final Map<dynamic, dynamic> schema =
