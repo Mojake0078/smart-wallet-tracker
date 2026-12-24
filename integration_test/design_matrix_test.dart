@@ -53,29 +53,21 @@ Future<void> pumpUntil(
   throw Exception('timed out waiting for $what');
 }
 
-bool _surfaceConverted = false;
-
-Future<void> ensureSurfaceConverted(
-  IntegrationTestWidgetsFlutterBinding binding,
-  WidgetTester tester,
-) async {
-  if (_surfaceConverted) return;
-  try {
-    await binding.convertFlutterSurfaceToImage();
-    _surfaceConverted = true;
-    await settle(tester);
-  } catch (e) {
-    print('CONVERT_SURFACE_FAILED: $e');
-  }
-}
-
 /// بترجّع true لو اللقطة اتاخدت فعلًا.
+///
+/// التحويل بيتكرر قبل كل لقطة: على أندرويد `takeScreenshot` بعد تحويل واحد
+/// بيرجّع نفس الصورة القديمة، فالرن الأول طلع فيه ٥ لقطات مكرّرة بالبايت.
 Future<bool> shot(
   IntegrationTestWidgetsFlutterBinding binding,
   WidgetTester tester,
   String name,
 ) async {
-  await ensureSurfaceConverted(binding, tester);
+  await settle(tester, frames: 4);
+  try {
+    await binding.convertFlutterSurfaceToImage();
+  } catch (e) {
+    print('CONVERT_SURFACE_FAILED $name: $e');
+  }
   await settle(tester, frames: 4);
   try {
     await binding.takeScreenshot(name);
@@ -88,7 +80,6 @@ Future<bool> shot(
 }
 
 Future<void> startApp(WidgetTester tester) async {
-  _surfaceConverted = false;
   app.main();
   await settle(tester);
   if (find.byKey(const Key('user-name-dialog')).evaluate().isNotEmpty) {
@@ -104,6 +95,19 @@ Future<void> startApp(WidgetTester tester) async {
     timeout: const Duration(seconds: 60),
     what: 'the bottom tabs',
   );
+  await dismissDialogs(tester);
+}
+
+/// حوار إذن قراءة الرسايل بيقف على أول فتح وبيغطي الشاشة كلها: أي دوسة أو
+/// سحب بعده بيروح عليه، والصور بتطلع عليه هو. بنقوله «مش دلوقتي» وبنكمّل —
+/// الصف في الرئيسية بيفضل يقول الحقيقة، فالحالة اللي بتتصوّر هي حالة التطبيق.
+Future<void> dismissDialogs(WidgetTester tester) async {
+  for (int i = 0; i < 6; i++) {
+    final Finder notNow = find.byKey(const Key('sms-access-not-now'));
+    if (notNow.evaluate().isEmpty) return;
+    await tester.tap(notNow.first, warnIfMissed: false);
+    await settle(tester);
+  }
 }
 
 /// بيرجّع التطبيق لأول route: أي شاشة فرعية أو شيت أو dialog بيتقفل.
@@ -130,6 +134,7 @@ Finder navItem(String label) => find.descendant(
 Future<bool> goTab(WidgetTester tester, int index) async {
   for (int attempt = 0; attempt < 3; attempt++) {
     if (currentTab(tester) == index) return true;
+    await dismissDialogs(tester);
     if (find.byType(BottomNavigationBar).evaluate().isEmpty) {
       await popToRoot(tester);
     }
@@ -171,13 +176,14 @@ Future<bool> scrollList(
   return find.byKey(target).evaluate().isNotEmpty;
 }
 
-/// بيدوس على مفتاح ويرجّع true لو الصفحة فتحت (المفتاح اختفى من القايمة).
-Future<bool> openFrom(WidgetTester tester, Key target) async {
+/// بيدوس على مفتاح ويرجّع true لو الصفحة فتحت فعلًا: القايمة اللي كان فيها
+/// الصف اختفت، يعني بقى في route فوقها.
+Future<bool> openFrom(WidgetTester tester, Key target, Key listKey) async {
   final Finder finder = find.byKey(target);
   if (finder.evaluate().isEmpty) return false;
   await tester.tap(finder.first, warnIfMissed: false);
   await settle(tester);
-  return true;
+  return find.byKey(listKey).evaluate().isEmpty;
 }
 
 /// بيظبّط الثيم المطلوب على التطبيق نفسه (مش على صورة).
@@ -239,25 +245,14 @@ void main() {
         print('MATRIX_SKIP $theme 01-home: tab did not open');
       }
 
-      // 3) كل العمليات (من الرئيسية، زرار «الكل»)
+      // 3) كل العمليات (من الرئيسية، زرار «الكل» تحت)
       await popToRoot(tester);
       if (await goTab(tester, 0)) {
-        bool ready = find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty;
-        if (!ready) {
-          final Finder homeList = find.byType(ListView);
-          if (homeList.evaluate().isNotEmpty) {
-            for (int i = 0; i < 10; i++) {
-              await tester.drag(homeList.first, const Offset(0, -320),
-                  warnIfMissed: false);
-              await settle(tester, frames: 3);
-              if (find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty) {
-                ready = true;
-                break;
-              }
-            }
-          }
-        }
-        if (ready && await openFrom(tester, const Key('tx-open-all'))) {
+        final bool ready = await scrollList(tester, const Key('home-list'),
+            const Key('tx-open-all'));
+        if (ready &&
+            await openFrom(tester, const Key('tx-open-all'),
+                const Key('home-list'))) {
           await capture(tester, binding, theme, '03-transactions', taken);
         } else {
           print('MATRIX_SKIP $theme 03-transactions: tx-open-all missing');
@@ -280,7 +275,8 @@ void main() {
         final bool there = await scrollList(tester,
             const Key('analytics-list'), const Key('analytics-open-budgets'));
         if (there &&
-            await openFrom(tester, const Key('analytics-open-budgets'))) {
+            await openFrom(tester, const Key('analytics-open-budgets'),
+                const Key('analytics-list'))) {
           await capture(tester, binding, theme, '05-budgets', taken);
         } else {
           print('MATRIX_SKIP $theme 05-budgets: analytics-open-budgets missing');
@@ -303,7 +299,8 @@ void main() {
         final bool there = await scrollList(tester,
             const Key('settings-list'), const Key('settings-review-queue'));
         if (there &&
-            await openFrom(tester, const Key('settings-review-queue'))) {
+            await openFrom(tester, const Key('settings-review-queue'),
+                const Key('settings-list'))) {
           await capture(tester, binding, theme, '04-review', taken);
         } else {
           print('MATRIX_SKIP $theme 04-review: settings-review-queue missing');
@@ -317,7 +314,9 @@ void main() {
       if (await goTab(tester, 2)) {
         final bool there = await scrollList(tester,
             const Key('settings-list'), const Key('settings-instalments'));
-        if (there && await openFrom(tester, const Key('settings-instalments'))) {
+        if (there &&
+            await openFrom(tester, const Key('settings-instalments'),
+                const Key('settings-list'))) {
           await capture(tester, binding, theme, '06-instalments', taken);
         } else {
           print('MATRIX_SKIP $theme 06-instalments: settings-instalments missing');

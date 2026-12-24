@@ -335,6 +335,13 @@ else
   say "- device coverage path: none — no integration test executed on the device"
 fi
 
+# المصفوفة بوابة لما تتطلب: رن ناقص أو فاشل مايعديش على إنه أخضر. من غير
+# السطر ده رن المصفوفة الأول طلع أخضر وهو فيه ١٠ لقطات من ٢١.
+if [ "${CAPTURE_MATRIX:-false}" = "true" ] && [ "$MATRIX_RC" -ne 0 ]; then
+  say "- FAILED: design matrix exited $MATRIX_RC — $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ') of 21 shots"
+  exit "$MATRIX_RC"
+fi
+
 # a red step is the point: a drive that died must not leave the job green
 if [ "$DRIVE_RC" -ne 0 ] && [ "$FB_RC" -ne 0 ]; then
   say "- FAILED: flutter drive exited $DRIVE_RC and fallback flutter test exited $FB_RC"

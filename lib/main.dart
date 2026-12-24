@@ -7915,7 +7915,10 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
+    // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد «الكل» تحت، ومحتاج يعرف
+    // يلفّ أي Scrollable بدل ما يخمّن.
     return ListView(
+      key: const Key('home-list'),
       controller: _homeScroll,
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
