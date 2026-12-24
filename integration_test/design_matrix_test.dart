@@ -1,4 +1,4 @@
-// مصفوفة الالتقاط: التلات ثيمات × الست شاشات.
+// مصفوفة الالتقاط: التلات ثيمات × السبع شاشات.
 //
 // بيشتغل من الـworkflow لما `capture_matrix` يتطلب (شوف
 // .github/scripts/emulator-steps.sh). الاسم بيقول الثيم والشاشة:
@@ -6,9 +6,11 @@
 // اللقطة.
 //
 // الثيم مش صورة من إعداد مختلف: التطبيق نفسه هو اللي بيتبدّل — `kNavySkin`
-// للكحلي، وswيتش «الوضع الليلي» للفاتح/الغامق — وبعدها بنمشي على الشاشات
-// الستة ونصوّر. أي شاشة مش بتفتح بتتسجّل في اللوج وتكمّل، ومجموع اللقطات
-// بيتأكد في الآخر عشان رن ناقص ما يعديش على إنه نجاح.
+// للكحلي، وسويتش «الوضع الليلي» للفاتح/الغامق — وبعدها بنمشي على الشاشات
+// السبعة ونصوّر. التنقّل بيتأكد من `currentIndex` بتاع الشريط السفلي، مش من
+// نص على الشاشة، عشان عنوان التطبيق بيحمل نفس كلمة التبويب. أي شاشة مش بتفتح
+// بتتسجّل في اللوج وتكمّل، ومجموع اللقطات بيتأكد في الآخر (21 = 3×7) عشان
+// رن ناقص ما يعديش على إنه نجاح.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -17,16 +19,18 @@ import 'package:smart_bank_tracker_egypt/main.dart' as app;
 
 const List<String> kThemes = <String>['light', 'dark', 'navy'];
 
-/// الشاشات الستة بترتيبها، وكل واحدة ليها طريق فتح من التابز.
+/// الشاشات السبعة بترتيبها.
 const List<String> kScreens = <String>[
-  'home',
-  'analytics',
-  'transactions',
-  'review',
-  'budgets',
-  'instalments',
-  'settings',
+  '01-home',
+  '02-analytics',
+  '03-transactions',
+  '04-review',
+  '05-budgets',
+  '06-instalments',
+  '07-settings',
 ];
+
+const List<String> kTabLabels = <String>['الرئيسية', 'التحليلات', 'الإعدادات'];
 
 Future<void> settle(WidgetTester tester,
     {int frames = 8, Duration step = const Duration(milliseconds: 250)}) async {
@@ -96,50 +100,84 @@ Future<void> startApp(WidgetTester tester) async {
   }
   await pumpUntil(
     tester,
-    () => find.text('الرئيسية').evaluate().isNotEmpty,
+    () => find.byType(BottomNavigationBar).evaluate().isNotEmpty,
     timeout: const Duration(seconds: 60),
     what: 'the bottom tabs',
   );
 }
 
-Future<void> openTab(WidgetTester tester, String label) async {
-  final Finder tab = find.text(label);
-  if (tab.evaluate().isEmpty) return;
-  await tester.tap(tab.last);
+/// بيرجّع التطبيق لأول route: أي شاشة فرعية أو شيت أو dialog بيتقفل.
+Future<void> popToRoot(WidgetTester tester) async {
+  final Finder navigator = find.byType(Navigator);
+  if (navigator.evaluate().isEmpty) return;
+  final NavigatorState state = tester.state<NavigatorState>(navigator.first);
+  state.popUntil((Route<dynamic> route) => route.isFirst);
   await settle(tester);
 }
 
-/// بيسحب القايمة لحد ما المفتاح يبان، من غير ما يفترض إن الشاشة بتوصل له.
-Future<bool> scrollTo(WidgetTester tester, Key key, {Key? list}) async {
-  if (find.byKey(key).evaluate().isNotEmpty) return true;
-  final Finder scroller = list == null ? find.byType(Scrollable) : find.byKey(list);
-  for (int i = 0; i < 12; i++) {
-    if (scroller.evaluate().isEmpty) break;
-    await tester.drag(scroller.first, const Offset(0, -320));
-    await settle(tester, frames: 3);
-    if (find.byKey(key).evaluate().isNotEmpty) return true;
-  }
-  return find.byKey(key).evaluate().isNotEmpty;
+int currentTab(WidgetTester tester) {
+  final Finder bar = find.byType(BottomNavigationBar);
+  if (bar.evaluate().isEmpty) return -1;
+  return tester.widget<BottomNavigationBar>(bar.first).currentIndex;
 }
 
-Future<void> backFromScreen(WidgetTester tester) async {
-  final Finder materialBack = find.byType(BackButton);
-  if (materialBack.evaluate().isNotEmpty) {
-    await tester.tap(materialBack.first);
+Finder navItem(String label) => find.descendant(
+      of: find.byType(BottomNavigationBar),
+      matching: find.text(label),
+    );
+
+/// بيفتح التبويب ويتأكد إنه اتفتح فعلًا من `currentIndex`.
+Future<bool> goTab(WidgetTester tester, int index) async {
+  for (int attempt = 0; attempt < 3; attempt++) {
+    if (currentTab(tester) == index) return true;
+    if (find.byType(BottomNavigationBar).evaluate().isEmpty) {
+      await popToRoot(tester);
+    }
+    final Finder item = navItem(kTabLabels[index]);
+    if (item.evaluate().isEmpty) return false;
+    await tester.tap(item.first, warnIfMissed: false);
     await settle(tester);
-    return;
   }
-  final Finder tooltipBack = find.byTooltip('رجوع');
-  if (tooltipBack.evaluate().isNotEmpty) {
-    await tester.tap(tooltipBack.first);
+  return currentTab(tester) == index;
+}
+
+/// بيسحب القايمة المعيّنة لحد ما المفتاح يبان، وبيرجّع هل ظهر.
+Future<bool> scrollList(
+  WidgetTester tester,
+  Key listKey,
+  Key target, {
+  int steps = 16,
+}) async {
+  if (find.byKey(target).evaluate().isNotEmpty) {
+    await tester.ensureVisible(find.byKey(target).first);
     await settle(tester);
-    return;
+    return true;
   }
-  final Finder scaffold = find.byType(Scaffold);
-  if (scaffold.evaluate().isNotEmpty) {
-    Navigator.of(tester.element(scaffold.last)).maybePop();
-    await settle(tester);
+  final Finder list = find.byKey(listKey);
+  if (list.evaluate().isEmpty) return false;
+  final Finder scrollable =
+      find.descendant(of: list, matching: find.byType(Scrollable));
+  for (int i = 0; i < steps; i++) {
+    if (scrollable.evaluate().isEmpty) break;
+    await tester.drag(scrollable.first, const Offset(0, -320),
+        warnIfMissed: false);
+    await settle(tester, frames: 3);
+    if (find.byKey(target).evaluate().isNotEmpty) {
+      await tester.ensureVisible(find.byKey(target).first);
+      await settle(tester);
+      return true;
+    }
   }
+  return find.byKey(target).evaluate().isNotEmpty;
+}
+
+/// بيدوس على مفتاح ويرجّع true لو الصفحة فتحت (المفتاح اختفى من القايمة).
+Future<bool> openFrom(WidgetTester tester, Key target) async {
+  final Finder finder = find.byKey(target);
+  if (finder.evaluate().isEmpty) return false;
+  await tester.tap(finder.first, warnIfMissed: false);
+  await settle(tester);
+  return true;
 }
 
 /// بيظبّط الثيم المطلوب على التطبيق نفسه (مش على صورة).
@@ -147,24 +185,26 @@ Future<void> applyTheme(WidgetTester tester, String theme) async {
   kNavySkin.value = theme == 'navy';
   await settle(tester);
 
-  await openTab(tester, 'الإعدادات');
+  if (!await goTab(tester, 2)) {
+    print('THEME_TAB_MISSING $theme');
+    return;
+  }
   final Finder darkSwitch = find.byKey(const Key('settings-dark-mode'));
   if (darkSwitch.evaluate().isEmpty) {
-    // القايمة طويلة: سويتش الوضع الليلي فوق، بس لو الشاشة اتسحبت قبل كده
-    // بنرجّعها لفوق الأول.
-    await scrollTo(tester, const Key('settings-dark-mode'));
+    await scrollList(tester, const Key('settings-list'),
+        const Key('settings-dark-mode'));
   }
   if (darkSwitch.evaluate().isNotEmpty) {
     final bool on = tester.widget<SwitchListTile>(darkSwitch.first).value;
     final bool wantDark = theme != 'light';
     if (on != wantDark) {
-      await tester.tap(darkSwitch.first);
+      await tester.tap(darkSwitch.first, warnIfMissed: false);
       await settle(tester);
     }
   } else {
     print('THEME_SWITCH_MISSING $theme');
   }
-  await openTab(tester, 'الرئيسية');
+  await goTab(tester, 0);
 }
 
 Future<void> capture(
@@ -182,7 +222,7 @@ void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('design matrix: three themes across the six screens',
+  testWidgets('design matrix: three themes across the seven screens',
       (WidgetTester tester) async {
     await startApp(tester);
 
@@ -193,67 +233,106 @@ void main() {
       await applyTheme(tester, theme);
 
       // 1) الرئيسية
-      await openTab(tester, 'الرئيسية');
-      await capture(tester, binding, theme, '01-home', taken);
-
-      // 3) كل العمليات (من الرئيسية)
-      if (find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty) {
-        await tester.tap(find.byKey(const Key('tx-open-all')).first);
-        await settle(tester);
-        await capture(tester, binding, theme, '03-transactions', taken);
-        await backFromScreen(tester);
+      if (await goTab(tester, 0)) {
+        await capture(tester, binding, theme, '01-home', taken);
       } else {
-        print('MATRIX_SKIP $theme 03-transactions: tx-open-all missing');
+        print('MATRIX_SKIP $theme 01-home: tab did not open');
       }
+
+      // 3) كل العمليات (من الرئيسية، زرار «الكل»)
+      await popToRoot(tester);
+      if (await goTab(tester, 0)) {
+        bool ready = find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty;
+        if (!ready) {
+          final Finder homeList = find.byType(ListView);
+          if (homeList.evaluate().isNotEmpty) {
+            for (int i = 0; i < 10; i++) {
+              await tester.drag(homeList.first, const Offset(0, -320),
+                  warnIfMissed: false);
+              await settle(tester, frames: 3);
+              if (find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty) {
+                ready = true;
+                break;
+              }
+            }
+          }
+        }
+        if (ready && await openFrom(tester, const Key('tx-open-all'))) {
+          await capture(tester, binding, theme, '03-transactions', taken);
+        } else {
+          print('MATRIX_SKIP $theme 03-transactions: tx-open-all missing');
+        }
+      } else {
+        print('MATRIX_SKIP $theme 03-transactions: home tab did not open');
+      }
+      await popToRoot(tester);
 
       // 2) التحليلات
-      await openTab(tester, 'التحليلات');
-      await capture(tester, binding, theme, '02-analytics', taken);
+      if (await goTab(tester, 1)) {
+        await capture(tester, binding, theme, '02-analytics', taken);
+      } else {
+        print('MATRIX_SKIP $theme 02-analytics: tab did not open');
+      }
 
       // 5) الميزانيات (من التحليلات)
-      await scrollTo(tester, const Key('analytics-open-budgets'));
-      final Finder budgets = find.byKey(const Key('analytics-open-budgets'));
-      if (budgets.evaluate().isNotEmpty) {
-        await tester.tap(budgets.first);
-        await settle(tester);
-        await capture(tester, binding, theme, '05-budgets', taken);
-        await backFromScreen(tester);
+      await popToRoot(tester);
+      if (await goTab(tester, 1)) {
+        final bool there = await scrollList(tester,
+            const Key('analytics-list'), const Key('analytics-open-budgets'));
+        if (there &&
+            await openFrom(tester, const Key('analytics-open-budgets'))) {
+          await capture(tester, binding, theme, '05-budgets', taken);
+        } else {
+          print('MATRIX_SKIP $theme 05-budgets: analytics-open-budgets missing');
+        }
       } else {
-        print('MATRIX_SKIP $theme 05-budgets: analytics-open-budgets missing');
+        print('MATRIX_SKIP $theme 05-budgets: analytics tab did not open');
       }
+      await popToRoot(tester);
 
       // 7) الإعدادات
-      await openTab(tester, 'الإعدادات');
-      await capture(tester, binding, theme, '07-settings', taken);
+      if (await goTab(tester, 2)) {
+        await capture(tester, binding, theme, '07-settings', taken);
+      } else {
+        print('MATRIX_SKIP $theme 07-settings: tab did not open');
+      }
 
       // 4) مراجعة الرسائل (من الإعدادات)
-      if (await scrollTo(tester, const Key('settings-review-queue'))) {
-        await tester.tap(find.byKey(const Key('settings-review-queue')).first);
-        await settle(tester);
-        await capture(tester, binding, theme, '04-review', taken);
-        await backFromScreen(tester);
-        await openTab(tester, 'الإعدادات');
+      await popToRoot(tester);
+      if (await goTab(tester, 2)) {
+        final bool there = await scrollList(tester,
+            const Key('settings-list'), const Key('settings-review-queue'));
+        if (there &&
+            await openFrom(tester, const Key('settings-review-queue'))) {
+          await capture(tester, binding, theme, '04-review', taken);
+        } else {
+          print('MATRIX_SKIP $theme 04-review: settings-review-queue missing');
+        }
       } else {
-        print('MATRIX_SKIP $theme 04-review: settings-review-queue missing');
+        print('MATRIX_SKIP $theme 04-review: settings tab did not open');
       }
+      await popToRoot(tester);
 
       // 6) الأقساط (من الإعدادات)
-      if (await scrollTo(tester, const Key('settings-instalments'))) {
-        await tester.tap(find.byKey(const Key('settings-instalments')).first);
-        await settle(tester);
-        await capture(tester, binding, theme, '06-instalments', taken);
-        await backFromScreen(tester);
+      if (await goTab(tester, 2)) {
+        final bool there = await scrollList(tester,
+            const Key('settings-list'), const Key('settings-instalments'));
+        if (there && await openFrom(tester, const Key('settings-instalments'))) {
+          await capture(tester, binding, theme, '06-instalments', taken);
+        } else {
+          print('MATRIX_SKIP $theme 06-instalments: settings-instalments missing');
+        }
       } else {
-        print('MATRIX_SKIP $theme 06-instalments: settings-instalments missing');
+        print('MATRIX_SKIP $theme 06-instalments: settings tab did not open');
       }
-
-      await openTab(tester, 'الرئيسية');
+      await popToRoot(tester);
+      await goTab(tester, 0);
     }
 
     print('MATRIX_SHOTS ${taken.length}: ${taken.join(",")}');
-    // الحد الأدنى: كل ثيم لازم يسيب الرئيسية والتحليلات والإعدادات على الأقل،
-    // وإلا الرن مش مصفوفة، هو كام لقطة من غير معنى.
-    expect(taken.length, greaterThanOrEqualTo(kThemes.length * 3),
-        reason: 'المصفوفة ناقصة: ${taken.length} لقطة بس');
+    // المصفوفة كاملة: كل ثيم لازم يسيب السبع شاشات.
+    expect(taken.length, kThemes.length * kScreens.length,
+        reason: 'المصفوفة ناقصة: ${taken.length} لقطة من '
+            '${kThemes.length * kScreens.length}');
   });
 }

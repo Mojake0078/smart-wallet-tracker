@@ -8262,7 +8262,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     // النسب بتتوزّع بنفس طريقة تقريب الصفوف، فبتجمع 100 بالظبط زي ما كانت.
     final List<int> percents = roundedPercents(amounts);
 
+    // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد كارت الميزانيات، ومحتاج
+    // Scrollable معيّن يلفّه بدل ما يخمّن واحد من الشاشة.
     return ListView(
+      key: const Key('analytics-list'),
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       children: [
         PeriodSelector(

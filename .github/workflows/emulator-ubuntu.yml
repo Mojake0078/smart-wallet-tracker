@@ -247,6 +247,17 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Upload screenshots
+        # اللقطات بتتكتب في shots/ من الـdriver (onScreenshot) ومن adb، ولو
+        # مرفعتش هنا بتضيع مع الـrunner: الرن بيبقى أخضر ومفيش صور تتبعت.
+        if: always() && steps.emulator.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 3
+
   # Private build for the project owner: the same app with the manual-test menu visible.
   # Built only by a workflow_dispatch with test_menu=true, uploaded under a name
   # that cannot be mistaken for the shipping APK. No tag, no release, no version
