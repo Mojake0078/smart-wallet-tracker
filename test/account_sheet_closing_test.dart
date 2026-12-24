@@ -21,6 +21,21 @@ const List<String> _mockedChannels = <String>[
   'smart_wallet/sms_inbox_events',
 ];
 
+Future<void> _waitForAccountSave(WidgetTester tester) async {
+  // The dialog closes before SQLite writes and dashboard refresh complete.
+  // This confirmation is shown only after both have finished.
+  final Finder saved = find.byKey(const Key('edit-account-result'));
+  final Stopwatch elapsed = Stopwatch()..start();
+  while (saved.evaluate().isEmpty &&
+      elapsed.elapsed < const Duration(seconds: 10)) {
+    // Yield to the SQLite worker, then pump its callbacks in the test zone.
+    await tester.runAsync(() => Future<void>(() {}));
+    await tester.pump();
+  }
+  expect(saved, findsOneWidget,
+      reason: 'The account write and dashboard refresh must finish.');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -126,7 +141,8 @@ void main() {
     await tester.enterText(
         find.byKey(const Key('edit-account-credit-limit')), '30000');
     await tester.tap(find.byKey(const Key('edit-account-save')));
-    await settle(6);
+    await _waitForAccountSave(tester);
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('card-needs-limit')), findsNothing);
     final List<Map<String, dynamic>> accounts =
