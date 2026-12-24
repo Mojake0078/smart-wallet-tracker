@@ -2,7 +2,7 @@
 //
 // الشهر ده: مصروف 1,180.50، منهم 180.50 النهاردة (17/12/2026)، وراتبين نزلوا
 // يوم 25، وقسط يوم 20 واشتراك يوم 22، وميزانيتين.
-import 'package:smart_bank_tracker_egypt/budgets.dart';
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/instalments.dart';
 import 'package:smart_bank_tracker_egypt/tracks/assistant/assistant_engine.dart';
 
@@ -94,16 +94,16 @@ List<Map<String, dynamic>> fixtureTransactions() => <Map<String, dynamic>>[
 
 AssistantData fixture({
   List<Map<String, dynamic>>? transactions,
-  List<CategoryBudget>? budgets,
+  List<BudgetLimit>? budgets,
   List<InstalmentPlan>? plans,
   List<Map<String, dynamic>>? subscriptions,
 }) {
   return AssistantData(
     transactions: transactions ?? fixtureTransactions(),
     budgets: budgets ??
-        const <CategoryBudget>[
-          CategoryBudget(categoryId: 'food', monthlyLimit: 1000),
-          CategoryBudget(categoryId: 'restaurants', monthlyLimit: 800),
+        const <BudgetLimit>[
+          BudgetLimit(categoryId: 'food', monthlyLimit: 1000),
+          BudgetLimit(categoryId: 'restaurants', monthlyLimit: 800),
         ],
     plans: plans ??
         <InstalmentPlan>[
@@ -136,7 +136,7 @@ AssistantData fixture({
 /// بيانات فاضية: تطبيق لسه مفيهوش ولا صف.
 AssistantData emptyFixture() => AssistantData(
       transactions: <Map<String, dynamic>>[],
-      budgets: const <CategoryBudget>[],
+      budgets: const <BudgetLimit>[],
       plans: <InstalmentPlan>[],
       subscriptions: <Map<String, dynamic>>[],
       now: kNow,

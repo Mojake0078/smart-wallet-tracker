@@ -11,7 +11,7 @@
 //  ٤. أي سؤال بره القايمة بيرجع «مش بفهم السؤال ده» مع أقرب سؤالين، مفيش
 //     تخمين نية ولا جواب برقم مش محسوب.
 import '../../analytics_range.dart';
-import '../../budgets.dart';
+import '../budgets/budget_rules.dart';
 import '../../categories.dart';
 import '../../commitments.dart';
 import '../../instalments.dart';
@@ -36,7 +36,7 @@ class AssistantData {
   /// نفس صفوف `transactions` اللي التحليلات والميزانيات بيقروا منها.
   final List<Map<String, dynamic>> transactions;
 
-  final List<CategoryBudget> budgets;
+  final List<BudgetLimit> budgets;
   final List<InstalmentPlan> plans;
   final List<Map<String, dynamic>> subscriptions;
 
@@ -220,9 +220,16 @@ AssistantAnswer _spentThisMonth(AssistantData data, String asked) {
 AssistantAnswer _leftToSpend(AssistantData data, String asked) {
   final DateTime today = dayStart(data.now);
   final String period = 'الفترة: الشهر ده، من ${_date(DateTime(today.year, today.month))} لـ ${_date(today)}';
-  final List<BudgetStatus> statuses =
-      budgetStatuses(data.budgets, data.transactions, now: data.now);
-  if (statuses.isEmpty) {
+  // الحدود في التطبيق بقت `BudgetLimit` من مسار الميزانيات، والمصروف لكل
+  // تصنيف من نفس دالة الشاشة (`budgetSpendingByCategory`)، فالرقم هنا هو
+  // الرقم اللي على الشاشة بالحرف.
+  final List<BudgetLimit> limits = <BudgetLimit>[
+    for (final BudgetLimit limit in data.budgets)
+      if (limit.monthlyLimit > 0) limit,
+  ];
+  final Map<String, double> spentByCategory =
+      budgetSpendingByCategory(data.transactions, now: data.now);
+  if (limits.isEmpty) {
     return _gapAnswer(
       asked: asked,
       title: 'الفاضل من الميزانية',
@@ -235,26 +242,35 @@ AssistantAnswer _leftToSpend(AssistantData data, String asked) {
       ],
     );
   }
-  double limits = 0;
-  double spent = 0;
-  for (final BudgetStatus status in statuses) {
-    limits += status.limit;
-    spent += status.spent;
+  double totalLimit = 0;
+  double totalSpent = 0;
+  int over = 0;
+  final List<BudgetLimit> byRisk = <BudgetLimit>[...limits];
+  double spentOf(BudgetLimit limit) =>
+      spentByCategory[limit.categoryId] ?? 0;
+  for (final BudgetLimit limit in limits) {
+    totalLimit += limit.monthlyLimit;
+    final double spent = spentOf(limit);
+    totalSpent += spent;
+    if (spent > limit.monthlyLimit) over++;
   }
-  final double remaining = limits - spent;
-  final int over = statuses.where((BudgetStatus s) => s.over).length;
+  byRisk.sort((BudgetLimit a, BudgetLimit b) =>
+      (spentOf(b) - b.monthlyLimit).compareTo(spentOf(a) - a.monthlyLimit));
+  final double remaining = totalLimit - totalSpent;
   final List<String> details = <String>[
-    'الميزانيات المتسجلة: ${formatMoney(limits)} على ${statuses.length} تصنيف، '
-        'اتصرف منها ${formatMoney(spent)}.',
+    'الميزانيات المتسجلة: ${formatMoney(totalLimit)} على ${limits.length} تصنيف، '
+        'اتصرف منها ${formatMoney(totalSpent)}.',
   ];
   if (over > 0) {
     details.add('وفيه $over تصنيف عدّى حده.');
   }
-  for (final BudgetStatus status in statuses.take(3)) {
+  for (final BudgetLimit limit in byRisk.take(3)) {
+    final double spent = spentOf(limit);
+    final String label = categoryFor(limit.categoryId).label;
     details.add(
-      status.over
-          ? '${status.category.label}: عدّى الحد بـ ${formatMoney(status.spent - status.limit)}'
-          : '${status.category.label}: فاضل ${formatMoney(status.remaining)} من ${formatMoney(status.limit)}',
+      spent > limit.monthlyLimit
+          ? '$label: عدّى الحد بـ ${formatMoney(spent - limit.monthlyLimit)}'
+          : '$label: فاضل ${formatMoney(limit.monthlyLimit - spent)} من ${formatMoney(limit.monthlyLimit)}',
     );
   }
   return AssistantAnswer(

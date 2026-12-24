@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
+import '../../design_tokens.dart';
 import '../../app_icons.dart';
 import '../../categories.dart';
 import '../../money_format.dart';
@@ -887,11 +888,16 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
   }) =>
       Container(
         key: key,
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
+        // نفس كارت التصميم: مسافة 12 تحت، حشو 16، زاوية AppRadius.card،
+        // وحد outlineVariant — الشاشة دي كانت لسه بالقياسات القديمة بعد ما
+        // مسار الميزانيات شال الصفحة القديمة اللي كانت متظبّطة.
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          border: Border.all(
+              color: Theme.of(context).colorScheme.outlineVariant),
         ),
         child: child,
       );

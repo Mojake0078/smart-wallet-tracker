@@ -4,7 +4,8 @@
 // المحرّك نفسه: الاختبار بيقول «الرقم ده المفروض يكون كذا»، فلو الحساب اتغيّر
 // الاختبار بيفشل.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/budgets.dart';
+
+import 'package:smart_bank_tracker_egypt/tracks/budgets/budget_rules.dart';
 import 'package:smart_bank_tracker_egypt/instalments.dart';
 import 'package:smart_bank_tracker_egypt/money_format.dart';
 import 'package:smart_bank_tracker_egypt/tracks/assistant/assistant_engine.dart';
@@ -62,7 +63,7 @@ void main() {
 
     test('مفيش ميزانيات: مفيش رقم، والسبب مكتوب', () {
       final AssistantAnswer answer = askAssistant(
-        fixture(budgets: const <CategoryBudget>[]),
+        fixture(budgets: const <BudgetLimit>[]),
         'فاضل لي كام؟',
       );
       expect(answer.hasAmount, isFalse);
@@ -252,7 +253,7 @@ void main() {
     test('تطبيق مفيهوش أي صف: مفيش ولا رقم', () {
       final AssistantData empty = AssistantData(
         transactions: <Map<String, dynamic>>[],
-        budgets: const <CategoryBudget>[],
+        budgets: const <BudgetLimit>[],
         plans: <InstalmentPlan>[],
         subscriptions: <Map<String, dynamic>>[],
         now: kNow,
