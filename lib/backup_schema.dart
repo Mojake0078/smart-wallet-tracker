@@ -158,6 +158,12 @@ const Map<String, String> excludedBackupTables = <String, String>{
   'sqlite_stat1':
       'Derived SQLite query-planner statistics, regenerated as needed.',
   'sqlite_stat4': 'Derived SQLite histogram statistics, regenerated as needed.',
+  // على الجهاز الحقيقي سكليت بيعمل الجدول ده لوحده ويحط فيه لغة القاعدة.
+  // مش بيانات مستخدم، ومابيتنسخش ومابيتستعادش — بس لازم يتعرف هنا، وإلا
+  // التصدير بيرمي «No backup policy for tables: android_metadata»
+  // (اتشافت على الإيميوليتر في رن 51570879967).
+  'android_metadata':
+      'Android/SQLite internals: the database locale row, recreated by the platform.',
 };
 
 // app_meta contains both portable data and device-specific settings. Export
