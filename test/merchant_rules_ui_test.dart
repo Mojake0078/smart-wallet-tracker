@@ -58,6 +58,22 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
 Future<void> _settleDb(WidgetTester tester) => tester.runAsync(
     () => Future<void>.delayed(const Duration(milliseconds: 150)));
 
+Future<void> _waitForCategorySave(WidgetTester tester) async {
+  // The sheet offers Undo only after the write AND the dashboard refresh.
+  // Waiting for animations, or reading the new rule, does not wait for both.
+  final Finder saved = find.byKey(const Key('tx-undo'));
+  final Stopwatch elapsed = Stopwatch()..start();
+  while (saved.evaluate().isEmpty &&
+      elapsed.elapsed < const Duration(seconds: 10)) {
+    // Give the SQLite worker a real event-loop turn, then drain its callbacks
+    // in the widget test's fake clock. No fixed delay or fake time advance.
+    await tester.runAsync(() => Future<void>(() {}));
+    await tester.pump();
+  }
+  expect(saved, findsOneWidget,
+      reason: 'The category write and dashboard refresh must finish.');
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -115,7 +131,7 @@ void main() {
     await _settleDb(tester);
     await tester.tap(find.byKey(const Key('tx-category-health')));
     await tester.pumpAndSettle();
-    await _settleDb(tester);
+    await _waitForCategorySave(tester);
 
     // القاعدة اتكتبت من التعديل.
     final List<MerchantRule> rules =
@@ -133,10 +149,6 @@ void main() {
     expect(fresh['category'], 'health',
         reason: 'الرسالة الجديدة اتسجلت بالتصنيف المتعلّم');
     expect(fresh['category_rule'], 'كارفور');
-    // سيب أي مؤقت (شريط تنبيه) يخلص قبل نهاية الاختبار.
-    await tester.pump(const Duration(seconds: 5));
-    // وقراءة إعادة الرسم اللي بدأت بعد الحفظ خلصت على القاعدة الحقيقية.
-    await _settleDb(tester);
   });
 
   testWidgets('الورقة بتقول إن التصنيف جه من قاعدة، ومسحها بيشيلها',
