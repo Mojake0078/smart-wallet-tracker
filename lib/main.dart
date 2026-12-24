@@ -8077,17 +8077,18 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
           Text(pending ? '$reviewCount رسايل محتاجة قرارك' : 'مفيش رسايل محتاجة قرارك',
+              maxLines: 2, overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
           const SizedBox(height: 2),
           Text('فواتير وخصومات بانتظار مراجعتك',
               style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText(context))),
         ])),
-        FilledButton(
+        Flexible(child: FilledButton(
           key: const Key('home-review-open'),
           onPressed: _showReviewQueue,
-          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
-          child: const Text('راجع دلوقتي'),
-        ),
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48), padding: const EdgeInsets.symmetric(horizontal: 12)),
+          child: const FittedBox(fit: BoxFit.scaleDown, child: Text('راجع دلوقتي', maxLines: 1)),
+        )),
       ]),
     );
   }
@@ -8873,8 +8874,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
       DesignHeroShell(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
         Row(children: <Widget>[
-          Text('صافي التدفق', style: TextStyle(fontSize: 12, color: tokens.onHeroMuted)),
-          const Spacer(),
+          Expanded(child: Text('صافي التدفق', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: tokens.onHeroMuted))),
           Icon(AppIcons.chartLineUp, size: 18, color: tokens.onHeroGold),
         ]),
         const SizedBox(height: 6),
@@ -8885,7 +8885,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         Text(_analyticsRange.labelAr, style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
         if (shown.refund > 0) ...<Widget>[
           const SizedBox(height: 6),
-          Row(children: <Widget>[
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: <Widget>[
             Text('استرداد ', style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
             MoneyText(signed(shown.refund, '+'), textDirection: TextDirection.ltr,
                 style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
@@ -10773,12 +10773,16 @@ class _DashboardScreenState extends State<DashboardScreen>
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      MoneyText(
-                        formatMoney(acc['balance'] as num),
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 15),
-                      ),
+                      SizedBox(width: 96, child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: MoneyText(
+                          formatMoney(acc['balance'] as num),
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 15),
+                        ),
+                      )),
                       const SizedBox(height: 4),
                       Row(
                         mainAxisSize: MainAxisSize.min,

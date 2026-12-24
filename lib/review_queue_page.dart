@@ -499,7 +499,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                             decoration: BoxDecoration(color: tokens.reviewSurface, borderRadius: BorderRadius.circular(10)),
                             child: Icon(icon, size: 17, color: tokens.gold)),
                         const SizedBox(width: 10),
-                        Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.secondaryText(context))),
+                        Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: AppColors.secondaryText(context)))),
                         const SizedBox(width: 12),
                         Expanded(child: Text(value, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
                       ]),
@@ -517,20 +517,22 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
                       Row(children: <Widget>[
-                        Container(
+                        Flexible(child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                           decoration: BoxDecoration(color: tokens.reviewSurface, borderRadius: BorderRadius.circular(999),
                               border: Border.all(color: tokens.reviewBorder.withValues(alpha: 0.55))),
                           child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
                             Icon(AppIcons.warning, size: 14, color: tokens.gold),
                             const SizedBox(width: 5),
-                            Text(prefill.last4 == null ? 'حساب غير معروف' : 'محتاجة تأكيدك',
-                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tokens.gold)),
+                            Flexible(child: Text(prefill.last4 == null ? 'حساب غير معروف' : 'محتاجة تأكيدك',
+                                maxLines: 1, overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tokens.gold))),
                           ]),
-                        ),
-                        const Spacer(),
-                        Text('رسالة ${index + 1} من ${messages.length}',
-                            style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText(context))),
+                        )),
+                        const SizedBox(width: 8),
+                        Flexible(child: Text('رسالة ${index + 1} من ${messages.length}',
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText(context)))),
                       ]),
                       const SizedBox(height: 10),
                       ClipRRect(borderRadius: BorderRadius.circular(999),
@@ -540,8 +542,9 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                       Row(children: <Widget>[
                         Expanded(child: Text(message.sender.isEmpty ? 'مرسل غير معروف' : message.sender,
                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold))),
-                        Text(_dateText(message.receivedAt), textDirection: TextDirection.ltr,
-                            style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context))),
+                        Flexible(child: Text(_dateText(message.receivedAt), textDirection: TextDirection.ltr,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context)))),
                       ]),
                       const SizedBox(height: 10),
                       Container(
