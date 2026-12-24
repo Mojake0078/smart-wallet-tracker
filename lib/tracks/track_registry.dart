@@ -7,6 +7,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'ingest_b/track.dart' show ingestBTrack;
+import 'assistant/assistant_track.dart' show kOraAssistantTrack;
 import 'budgets/budgets_track.dart' show budgetsTrack;
 import 'data/data_hub_page.dart' show oraDataTrack;
 import 'ingest_a/ingest_a_track.dart' show oraIngestATrack;
@@ -47,6 +48,7 @@ final List<OraTrack> oraTracks = <OraTrack>[
   oraSurfaceTrack,
   wealthTrack,
   budgetsTrack,
+  kOraAssistantTrack,
 ];
 
 /// الصفوف اللي الإعدادات بتحطها تحت صفوفها. فاضية لحد ما أول مسار يتسجل.
