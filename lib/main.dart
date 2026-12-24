@@ -6506,7 +6506,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('raw-export-dialog'),
         title: const Text('تصدير الرسايل الخام'),
         content: Text(
-            '${arabicCount(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} (منهم $simulated من المحاكاة) في '
+            '${arabicCounted(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} (منهم $simulated من المحاكاة) في '
             '${file.parts.length == 1 ? 'ملف واحد' : '${file.parts.length} ملفات'}، '
             'حوالي $sizeText.\n\n'
             'الملف بيتحفظ على جهازك، والتطبيق مابيرفعوش ولا بيبعته لحاجة. '
@@ -6541,7 +6541,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
               content: Text(
-                  'خرجت ${arabicCount(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في «$name». التطبيق مابعتش حاجة.')),
+                  'خرجت ${arabicCounted(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في «$name». التطبيق مابعتش حاجة.')),
         );
         return;
       }
@@ -6561,7 +6561,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
             content: Text(
-                'خرجت ${arabicCount(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
+                'خرجت ${arabicCounted(file.messageCount, one: 'رسالة', two: 'رسالتان', few: 'رسائل', many: 'رسالة')} في ${file.parts.length} ملفات. التطبيق مابعتش حاجة.')),
       );
     } catch (e) {
       debugPrint('RAW_EXPORT_FAILED >>> $e');
@@ -8994,8 +8994,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         key: const Key('reparse-preview-dialog'),
         title: const Text('إعادة قراءة كل الرسائل'),
         content: Text(plan.changed == 0
-            ? '${arabicCount(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
-            : '${arabicCount(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}. ${plan.changed} صف هيتصلح '
+            ? '${arabicCounted(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}، وكلها متقراية صح. مفيش حاجة هتتغيّر.'
+            : '${arabicCounted(plan.total, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')}. ${plan.changed} صف هيتصلح '
                 '(النوع والتصنيف وآخر الأرقام والمرجع). '
                 'مفيش صف بيتزاد أو بيتمسح، والرصيد مابيتحركش.'),
         actions: <Widget>[

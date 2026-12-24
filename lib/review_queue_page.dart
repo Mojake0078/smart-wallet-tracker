@@ -247,7 +247,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
               leading: Icon(Icons.inventory_2_outlined,
                   size: 20, color: AppColors.secondaryText(context)),
               title: Text(
-                '${arabicCount(rows.length, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')} من غير ما تظهر في القايمة',
+                '${arabicCounted(rows.length, one: 'رسالة محفوظة', two: 'رسالتان محفوظتان', few: 'رسائل محفوظة', many: 'رسالة محفوظة')} من غير ما تظهر في القايمة',
                 style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
               ),
               subtitle: Text(

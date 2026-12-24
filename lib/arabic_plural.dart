@@ -39,6 +39,18 @@ String arabicCount(
   return '$n $many';
 }
 
+/// عدد + المعدود والرقم ظاهر دايمًا: «1 رسالة»، «2 رسالتان»، «3 رسائل»،
+/// «15 رسالة». العدّادات بتستعمله لأن الرقم هو المعلومة؛ [arabicCount] بيتكتب
+/// من غير رقم في الواحد والاتنين.
+String arabicCounted(
+  int count, {
+  required String one,
+  required String two,
+  required String few,
+  required String many,
+}) =>
+    '$count ${arabicPlural(count, one: one, two: two, few: few, many: many)}';
+
 /// «3 معاملات»، «1 معاملة»، «2 معاملتان»، «15 معاملة» — المعدود لوحده.
 String arabicTransactionsCount(int count) =>
     '$count ${arabicPlural(count, one: 'معاملة', two: 'معاملتان', few: 'معاملات', many: 'معاملة')}';

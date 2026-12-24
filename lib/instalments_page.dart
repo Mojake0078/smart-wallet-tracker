@@ -905,7 +905,7 @@ class _AqsatTab extends StatelessWidget {
                   size: 29,
                   color: Colors.white),
               const Spacer(),
-              InstPill(arabicCount(totals.activeCount,
+              InstPill(arabicCounted(totals.activeCount,
                       one: 'قسط نشط',
                       two: 'قسطان نشطان',
                       few: 'أقساط نشطة',
@@ -1406,7 +1406,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
                                             color: InstTokens.text)),
-                                    Text('$_paid من ${arabicCount(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')} مدفوع',
+                                    Text('$_paid من ${arabicCounted(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')} مدفوع',
                                         key: const Key('inst-detail-paid'),
                                         style: const TextStyle(
                                             fontSize: 10.5,
@@ -1483,7 +1483,7 @@ class _PlanDetailPageState extends State<PlanDetailPage> {
                           _factRow(
                             _fact('القسط الشهري', instEgp(plan.monthlyAmount)),
                             _fact('عدد الأقساط',
-                                arabicCount(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')),
+                                arabicCounted(plan.instalmentCount, one: 'قسط', two: 'قسطان', few: 'أقساط', many: 'قسط')),
                           ),
                           const SizedBox(height: 12),
                           _factRow(
@@ -1753,7 +1753,7 @@ class InstalmentsHomeCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           color: InstTokens.text)),
                 ),
-                InstPill(arabicCount(totals.activeCount,
+                InstPill(arabicCounted(totals.activeCount,
                         one: 'قسط نشط',
                         two: 'قسطان نشطان',
                         few: 'أقساط نشطة',
