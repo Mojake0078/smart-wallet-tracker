@@ -4,7 +4,6 @@
 // الملف ده منطق الجدولة والملفات + صف الإعدادات. ما بيعرفش حاجة عن قاعدة
 // البيانات: بياخد مخزن مفتاح/قيمة ووظيفة بتطلّع نص النسخة، فبيتختبر من غير
 // تطبيق شغّال.
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -141,24 +140,21 @@ class AutoBackupRunner {
   AutoBackupRunner({
     required this.store,
     required this.storage,
-    required this.exportJson,
+    required this.exportArchive,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
   final AutoBackupStore store;
   final BackupStorage storage;
-  final Future<String> Function() exportJson;
+  final Future<Uint8List> Function() exportArchive;
   final DateTime Function() _now;
 
   /// بيرجّع مسار الملف اللي المستخدم يقدر يلاقيه، أو null لو الحفظ فشل.
   Future<String?> run() async {
     final DateTime at = _now();
-    final String json = await exportJson();
+    final bytes = await exportArchive();
     final String name = autoBackupFileName(at);
-    final String? path = await storage.save(
-      fileName: name,
-      bytes: Uint8List.fromList(utf8.encode(json)),
-    );
+    final String? path = await storage.save(fileName: name, bytes: bytes);
     if (path == null) return null;
     await store.markRan(at: at, path: path);
     return path;
@@ -224,7 +220,7 @@ bool isAutoBackupDue({
 /// اسم ملف النسخة: التاريخ بيقول إمتى اتعملت.
 String autoBackupFileName(DateTime at) {
   String two(int v) => v.toString().padLeft(2, '0');
-  return 'smart-wallet-auto-${at.year}-${two(at.month)}-${two(at.day)}.json';
+  return 'smart-wallet-auto-${at.year}-${two(at.month)}-${two(at.day)}.zip';
 }
 
 const List<String> _weekdayNames = <String>[

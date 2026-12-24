@@ -99,13 +99,13 @@ class SqliteObligationsRepository implements ObligationsRepository {
   Future<Database> _db() async {
     final Database db = await _open();
     if (!_schemaReady) {
-      await _createSchema(db);
+      await createBackupSchema(db);
       _schemaReady = true;
     }
     return db;
   }
 
-  static Future<void> _createSchema(DatabaseExecutor db) async {
+  static Future<void> createBackupSchema(DatabaseExecutor db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS ora_obligation_marks (
         kind TEXT NOT NULL,

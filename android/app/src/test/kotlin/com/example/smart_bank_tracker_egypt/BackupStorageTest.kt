@@ -21,6 +21,12 @@ class BackupStorageTest {
     }
 
     @Test
+    fun `portable archive keeps its zip MIME type in Downloads`() {
+        assertEquals("application/zip", BackupStorage.mimeTypeFor("wallet.zip"))
+        assertEquals("application/json", BackupStorage.mimeTypeFor("wallet.json"))
+    }
+
+    @Test
     fun `the folder is visible under Downloads`() {
         // النص ده هو اللي بيتكتب على الجهاز فعلاً، ومصدره التطبيق نفسه
         // (BackupStorage.DOWNLOADS_DIR) مش `Environment.DIRECTORY_DOWNLOADS`:
