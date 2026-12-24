@@ -82,14 +82,8 @@ void main() {
       await settle(tester);
 
       final String at = '${size.width.toInt()}dp';
-      await tester.scrollUntilVisible(
-          find.byKey(const Key('sms-access-row')), 200,
-          scrollable: find
-              .descendant(
-                  of: find.byKey(const Key('home-list')),
-                  matching: find.byType(Scrollable))
-              .first);
-      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('sms-access-row')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('sms-access-row')), findsOneWidget,
           reason: 'the row has to be reachable at $at');
       expect(find.text(SmsAccessText.rowTitleDenied), findsOneWidget,

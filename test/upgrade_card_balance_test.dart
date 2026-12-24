@@ -108,13 +108,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
       drainPlatformExceptions(tester);
     }
-    await tester.scrollUntilVisible(
-        find.byKey(const Key('home-card-front')), 300,
-        scrollable: find
-            .descendant(
-                of: find.byKey(const Key('home-list')),
-                matching: find.byType(Scrollable))
-            .first);
+    await tester.ensureVisible(find.byKey(const Key('home-card-front')));
     await tester.pumpAndSettle();
     final Finder dismiss = find.byKey(const Key('whats-new-dismiss'));
     if (dismiss.evaluate().isNotEmpty) {
