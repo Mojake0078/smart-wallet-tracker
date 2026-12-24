@@ -71,20 +71,33 @@ List<Color?> _ancestorColors(WidgetTester tester) => tester
 /// للمس. `ensureVisible` ما بيحرّكش القائمة هنا لأن العنصر مبني أصلًا
 /// في منطقة الـcacheExtent تحت الطية.
 Future<void> _reveal(WidgetTester tester, Finder target, String listKey) async {
-  for (int i = 0; i < 30; i++) {
-    if (target.evaluate().isNotEmpty) {
-      final Size view = tester.view.physicalSize / tester.view.devicePixelRatio;
-      final Offset center = tester.getCenter(target.first);
-      if (center.dy > 60 && center.dy < view.height - 60 &&
-          target.hitTestable().evaluate().isNotEmpty) {
-        return;
-      }
-      final double dy = center.dy >= view.height - 60 ? -350 : 350;
-      await tester.drag(find.byKey(Key(listKey)), Offset(0, dy));
-    } else {
-      await tester.drag(find.byKey(Key(listKey)), const Offset(0, -350));
+  // تمرير محسوب لموضع العنصر نفسه: السحب اليدوي بزخمه كان بيعدّي العنصر
+  // وبيكمّل حركة بعد الفحص، فاللمسة بتقع بره الشاشة.
+  for (int i = 0; i < 10; i++) {
+    final Finder scrollable = find.descendant(
+      of: find.byKey(Key(listKey)),
+      matching: find.byType(Scrollable),
+    );
+    if (scrollable.evaluate().isEmpty) return;
+    final ScrollPosition position =
+        tester.state<ScrollableState>(scrollable.first).position;
+    if (target.evaluate().isEmpty) {
+      position.jumpTo((position.pixels + 500)
+          .clamp(position.minScrollExtent, position.maxScrollExtent));
+      await tester.pumpAndSettle();
+      continue;
     }
-    await tester.pump(const Duration(milliseconds: 120));
+    final Size view = tester.view.physicalSize / tester.view.devicePixelRatio;
+    final Offset center = tester.getCenter(target.first);
+    if (center.dy > 60 && center.dy < view.height - 60 &&
+        target.hitTestable().evaluate().isNotEmpty) {
+      return;
+    }
+    final double next = (position.pixels + center.dy - view.height / 2)
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    if ((next - position.pixels).abs() < 1) return;
+    position.jumpTo(next);
+    await tester.pumpAndSettle();
   }
 }
 
