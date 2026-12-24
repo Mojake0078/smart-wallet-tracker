@@ -19,7 +19,6 @@ void main() {
     'NBE': '4512',
     'BM': '3091',
     'QNB': '3321',
-    'InstaPay': '4512',
     'VF-Cash': '5678'
   };
   Future<int> add(String sender) async {
@@ -53,8 +52,10 @@ void main() {
     expect(rows, hasLength(900));
     expect(rows.where((row) => row['account_id'] == null), isEmpty);
     for (final row in rows) {
-      expect(row['account_id'], ids[row['source_sender']],
-          reason: 'sender must match, not just suffix');
+      final sender = row['source_sender'] as String;
+      final target = sender == 'instapay' ? 'nbe' : sender;
+      expect(row['account_id'], ids[target],
+          reason: 'banks use sender identity; InstaPay uses the printed tail');
     }
     expect(
         rows.where((r) => r['source_sender'] == 'nbe' && r['type'] == 'credit'),
