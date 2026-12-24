@@ -25,10 +25,16 @@ class SpendTodayCard extends StatelessWidget {
     required this.data,
     this.monthEnd,
     required this.onExplain,
+    this.totalBalance,
+    this.accountChip,
   });
 
   final SpendToday data;
   final MonthEndProjection? monthEnd;
+
+  /// إجمالي الرصيد وشريحة الحساب في سطر البطل السفلي زي الصور المرجعية.
+  final double? totalBalance;
+  final String? accountChip;
 
   /// دوسة على البلوك: شيت «الرقم ده جاي منين».
   final VoidCallback onExplain;
@@ -40,95 +46,92 @@ class SpendTodayCard extends StatelessWidget {
     final Color secondary = tokens.onHeroMuted;
     final MonthEndProjection? end = monthEnd;
 
-    return Container(
+    return DesignHeroShell(
       key: const Key('spend-today-card'),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[tokens.hero, tokens.heroEnd],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.hero),
-        boxShadow: <BoxShadow>[
-          BoxShadow(
-            color: tokens.hero.withValues(alpha: 0.30),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
+      padding: EdgeInsets.zero,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           borderRadius: BorderRadius.circular(AppRadius.hero),
           onTap: onExplain,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Expanded(
-                      child: Text(
-                        'تقدر تصرف النهاردة',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: secondary,
-                        ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: tokens.onHeroGold.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: tokens.onHeroGold.withValues(alpha: 0.45)),
                       ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                        Icon(AppIcons.shieldCheck, size: 14, color: tokens.onHeroGold),
+                        const SizedBox(width: 5),
+                        Text('تقدر تصرف النهاردة',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: ink)),
+                      ]),
                     ),
-                    _DaysLeftPill(data: data),
+                    const Spacer(),
+                    Icon(Icons.visibility_outlined, size: 20, color: secondary),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 10),
                 if (data.hasNumber)
-                  MoneyText(
-                    formatMoney(data.perDay),
-                    key: const Key('spend-today-amount'),
-                    textDirection: TextDirection.ltr,
-                    style: TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.bold,
-                      color: ink,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: MoneyText(
+                      formatMoney(data.perDay, decimals: false),
+                      key: const Key('spend-today-amount'),
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(fontSize: 56, fontWeight: FontWeight.w800, color: ink, height: 1.05),
                     ),
                   )
                 else
                   _GapNote(gaps: data.gaps),
+                const SizedBox(height: 10),
+                Row(children: <Widget>[
+                  if (totalBalance != null) ...<Widget>[
+                    Text('إجمالي الرصيد المتاح', style: TextStyle(fontSize: 12, color: secondary)),
+                    const SizedBox(width: 8),
+                    MoneyText(formatMoney(totalBalance!, decimals: false),
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: ink)),
+                  ],
+                  const Spacer(),
+                  if (accountChip != null && accountChip!.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: tokens.onHero.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(color: tokens.onHero.withValues(alpha: 0.25)),
+                      ),
+                      child: Text(accountChip!, textDirection: TextDirection.ltr,
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ink)),
+                    ),
+                ]),
+                const SizedBox(height: 12),
+                Row(children: <Widget>[
+                  _DaysLeftPill(data: data),
+                  const Spacer(),
+                  Text('من فين الرقم؟',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tokens.onHeroGold)),
+                  Icon(AppIcons.caretLeft, size: 14, color: tokens.onHeroGold),
+                ]),
                 if (data.hasNumber) ...<Widget>[
                   const SizedBox(height: 12),
                   _SpentBar(data: data),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: <Widget>[
-                      if (end != null && end.hasNumber)
-                        Expanded(
-                          child: Text(
-                            'آخر الشهر: ${formatMoney(end.projected)}',
-                            key: const Key('spend-today-month-end'),
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: data.isShort
-                                  ? tokens.onHeroExpense
-                                  : secondary,
-                            ),
-                          ),
-                        )
-                      else
-                        const Spacer(),
-                      Text(
-                        'من فين الرقم؟',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.onHeroGold,
-                        ),
-                      ),
-                      Icon(AppIcons.caretLeft, size: 14, color: tokens.onHeroGold),
-                    ],
-                  ),
+                  if (end != null && end.hasNumber) ...<Widget>[
+                    const SizedBox(height: 8),
+                    Text('آخر الشهر: ${formatMoney(end.projected)}',
+                        key: const Key('spend-today-month-end'),
+                        style: TextStyle(fontSize: 12, color: data.isShort ? tokens.onHeroExpense : secondary)),
+                  ],
                 ],
               ],
             ),

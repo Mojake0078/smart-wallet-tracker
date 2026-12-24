@@ -899,7 +899,7 @@ class _AqsatTab extends StatelessWidget {
         _dueCard(totals, next, now),
         const SizedBox(height: 16),
         InstSectionTitle(
-          'الأقساط النشطة',
+          'أقساط جاية',
           action: running.length > 3
               ? GestureDetector(
                   key: const Key('inst-see-all'),
@@ -943,64 +943,34 @@ class _AqsatTab extends StatelessWidget {
 
   Widget _summaryCard(
       BuildContext context, InstalmentTotals totals, List<InstalmentPlan> running) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: <Color>[
-            DesignTokens.of(context).hero,
-            DesignTokens.of(context).heroEnd,
-          ],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.hero),
-      ),
+    final DesignTokens tokens = DesignTokens.of(context);
+    return DesignHeroShell(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text('إجمالي القسط الشهري',
-              style: TextStyle(fontSize: 11.5, color: Colors.white70)),
-          const SizedBox(height: 4),
-          Row(
-            children: <Widget>[
-              InstAmount(totals.monthlySum,
-                  key: const Key('inst-total-monthly'),
-                  size: 29,
-                  color: Colors.white),
-              const Spacer(),
-              InstPill(arabicCounted(totals.activeCount,
-                      one: 'قسط نشط',
-                      two: 'قسطان نشطان',
-                      few: 'أقساط نشطة',
-                      many: 'قسط نشط'),
-                  color: Colors.white, onGradient: true),
-            ],
-          ),
-          const SizedBox(height: 12),
-          InstStackedStrip(
-            shares: totals.shares,
-            colors: <Color>[for (final InstalmentPlan p in running) p.color],
-          ),
+          Row(children: <Widget>[
+            Icon(AppIcons.calendarDots, size: 18, color: tokens.onHeroGold),
+            const SizedBox(width: 8),
+            Text('إجمالي القسط الشهري', style: TextStyle(fontSize: 12.5, color: tokens.onHeroMuted)),
+            const Spacer(),
+            InstPill(arabicCounted(totals.activeCount,
+                    one: 'قسط نشط', two: 'قسطان نشطان', few: 'أقساط نشطة', many: 'قسط نشط'),
+                color: Colors.white, onGradient: true),
+          ]),
+          const SizedBox(height: 8),
+          InstAmount(totals.monthlySum, key: const Key('inst-total-monthly'), size: 44, color: tokens.onHero),
+          const SizedBox(height: 14),
+          InstStackedStrip(shares: totals.shares, colors: <Color>[for (final InstalmentPlan p in running) p.color]),
           const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              Text('متبقي ${instEgp(totals.remainingSum)}',
-                  key: const Key('inst-total-remaining'),
-                  style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white)),
-              const Spacer(),
-              if (totals.forecastMonths > 0)
-                Text(
-                  'بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} شهور',
+          Row(children: <Widget>[
+            Text('متبقي ${instEgp(totals.remainingSum)}', key: const Key('inst-total-remaining'),
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: tokens.onHero)),
+            const Spacer(),
+            if (totals.forecastMonths > 0)
+              Text('بينزل لـ ${instEgp(totals.forecastMonthly)} في ${totals.forecastMonths} شهور',
                   key: const Key('inst-forecast'),
-                  style:
-                      const TextStyle(fontSize: 10.5, color: Colors.white70),
-                ),
-            ],
-          ),
+                  style: TextStyle(fontSize: 11, color: tokens.onHeroMuted)),
+          ]),
         ],
       ),
     );
@@ -1068,7 +1038,7 @@ class _PlanTile extends StatelessWidget {
       key: Key('inst-plan-${plan.id}'),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         decoration: BoxDecoration(
           color: InstTokens.surface,
           borderRadius: BorderRadius.circular(AppRadius.card),
@@ -1089,8 +1059,8 @@ class _PlanTile extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
                                 color: InstTokens.text)),
                       ),
                       Text('${plan.paidCount} من ${plan.instalmentCount}',
@@ -1103,7 +1073,7 @@ class _PlanTile extends StatelessWidget {
                   const SizedBox(height: 3),
                   Row(
                     children: <Widget>[
-                      InstAmount(plan.monthlyAmount, size: 13.5),
+                      InstAmount(plan.monthlyAmount, size: 17),
                       Text(' / شهر',
                           style:
                               TextStyle(fontSize: 10, color: InstTokens.muted)),

@@ -26,6 +26,28 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [2.1.0] - 2026-12-24
+
+<!-- lang:ar -->
+### إعادة بناء تخطيط الشاشات زي التصميم المعتمد
+- الرئيسية: هيرو «تقدر تصرف النهاردة» برقم ضخم وإجمالي الرصيد وشريحة الحساب، بطاقتا دخل ومصروف الشهر، بطاقة مراجعة الرسائل بعددها وزرار «راجع دلوقتي»، حسابات أفقية، وقسم «اليوم».
+- التحليلات: هيرو صافي التدفق، رسم «نظرة الشهر» بقمة معلّمة، بطاقتا الدخل والمصروف، وقسم «أكبر التصنيفات».
+- كل العمليات: ملخص كريمي بإجمالي العمليات وعددها فوق الفلاتر والصفوف المجمعة باليوم.
+- مراجعة الرسائل: شارة سبب الغموض، شريط تقدم، نص الرسالة كدليل، الحقول المقروءة، وأزرار «تأكيد وحفظ» و«تعديل» و«تجاهل». مفيش حفظ قبل التأكيد.
+- الميزانيات: هيرو المتبقي من ميزانيات الشهر، وكل ميزانية المتبقي أولًا وحالتها بنص وأيقونة. الأقساط: هيرو أكبر وقسم «أقساط جاية».
+- الإعدادات: معاينة قابلة للمس للثيمات الثلاثة (فاتح، غامق، كحلي) تحت هيرو الخصوصية.
+- مفيش تغيير في منطق الفلوس ولا قراءة الرسايل ولا قاعدة البيانات، ومفيش مكتبات جديدة.
+
+<!-- lang:en -->
+### Screen layout rebuilt to the approved design
+- Home: a large safe-to-spend hero with total balance and account chip, month income/expense cards, a review card with count and «راجع دلوقتي», horizontal accounts, and a «اليوم» section.
+- Analytics: net-flow hero, a month chart with a marked peak, income/expense cards, and a top-categories section.
+- All transactions: a cream summary with the operations total and count above filters and day-grouped rows.
+- Message review: an ambiguity reason chip, progress bar, the message text as evidence, parsed fields, and confirm/edit/ignore actions. Nothing is saved before confirmation.
+- Budgets: a remaining-this-month hero, with each budget showing remaining first and its state in text and icon. Instalments: a larger hero and an upcoming-instalments section.
+- Settings: tappable previews of the three themes under the privacy hero.
+- No change to money logic, message parsing, or the database, and no new packages.
+
 ## [2.0.1] - 2026-12-24
 
 <!-- lang:ar -->

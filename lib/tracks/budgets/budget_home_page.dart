@@ -209,8 +209,10 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
             : RefreshIndicator(
                 onRefresh: _load,
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
                   children: <Widget>[
+                    _remainingHero(context),
+                    const SizedBox(height: 18),
                     _savingsRateCard(context),
                     const SizedBox(height: 18),
                     _budgetsSection(context),
@@ -224,6 +226,58 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                 ),
               ),
       ),
+    );
+  }
+
+
+  /// هيرو الصور: المتبقي من ميزانيات الشهر أول رقم، وشريط اللي اتصرف.
+  Widget _remainingHero(BuildContext context) {
+    double limit = 0;
+    double spent = 0;
+    for (final BudgetRow row in _rows) {
+      if (row.effectiveLimit > 0) {
+        limit += row.effectiveLimit;
+        spent += row.spentTotal;
+      }
+    }
+    final double remaining = limit - spent;
+    final DesignTokens tokens = DesignTokens.of(context);
+    return DesignHeroShell(
+      key: const Key('budget-remaining-hero'),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+        Row(children: <Widget>[
+          Icon(AppIcons.wallet, size: 18, color: tokens.onHeroGold),
+          const SizedBox(width: 8),
+          Text('المتبقي من ميزانيات ${monthLabel(_now)}',
+              style: TextStyle(fontSize: 12.5, color: tokens.onHeroMuted)),
+        ]),
+        const SizedBox(height: 8),
+        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+          child: MoneyText(formatMoney(remaining, decimals: false), textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 48, fontWeight: FontWeight.w800,
+                  color: remaining < 0 ? tokens.onHeroExpense : tokens.onHero))),
+        const SizedBox(height: 12),
+        ClipRRect(borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: limit <= 0 ? 0 : (spent / limit).clamp(0.0, 1.0),
+            minHeight: 7,
+            backgroundColor: tokens.onHero.withValues(alpha: 0.18),
+            valueColor: AlwaysStoppedAnimation<Color>(remaining < 0 ? tokens.onHeroExpense : tokens.onHeroGold),
+          )),
+        const SizedBox(height: 8),
+        Row(children: <Widget>[
+          Text(limit <= 0 ? 'مفيش حدود محددة لسه' : 'انصرف ${formatMoney(spent, decimals: false)} من ${formatMoney(limit, decimals: false)}',
+              style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+          const Spacer(),
+          if (limit > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: tokens.onHeroGold.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
+              child: Text('${(spent / limit * 100).round()}%',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: tokens.onHeroGold)),
+            ),
+        ]),
+      ]),
     );
   }
 
@@ -361,7 +415,7 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Expanded(child: _sectionTitle(context, 'حدود الميزانية')),
+            Expanded(child: _sectionTitle(context, 'ميزانيات الشهر')),
             TextButton.icon(
               key: const Key('budget-suggest'),
               onPressed: _openSuggestions,
@@ -446,7 +500,32 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
             ],
           ),
           if (limit > 0) ...<Widget>[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
+            Row(children: <Widget>[
+              MoneyText(
+                over ? 'زاد ${formatMoney(row.spentTotal - limit, decimals: false)}' : 'متبقي ${formatMoney(limit - row.spentTotal, decimals: false)}',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800,
+                    color: over ? AppColors.debit(context) : AppColors.credit(context)),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context))).withValues(alpha: 0.13),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                  Icon(over ? AppIcons.warning : (row.ratio >= 0.8 ? AppIcons.warning : AppIcons.shieldCheck), size: 13,
+                      color: over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context))),
+                  const SizedBox(width: 4),
+                  Text(over ? 'عدّى الحد' : (row.ratio >= 0.8 ? 'قرب يخلص' : 'في المسار'),
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800,
+                          color: over ? AppColors.debit(context) : (row.ratio >= 0.8 ? DesignTokens.of(context).gold : AppColors.credit(context)))),
+                ]),
+              ),
+            ]),
+            const SizedBox(height: 8),
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: LinearProgressIndicator(

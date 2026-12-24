@@ -227,3 +227,163 @@ class SectionHeader extends StatelessWidget {
     );
   }
 }
+
+/// سطح البطل في الصور المرجعية: تدرج عميق وخط بياني ذهبي/أخضر خفيف
+/// ورا الرقم، من غير ما يزاحم النص. الزخرفة IgnorePointer دايمًا.
+class DesignHeroShell extends StatelessWidget {
+  const DesignHeroShell({super.key, required this.child, this.padding = const EdgeInsets.all(20)});
+  final Widget child;
+  final EdgeInsets padding;
+  @override
+  Widget build(BuildContext context) {
+    final DesignTokens tokens = DesignTokens.of(context);
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: <Color>[tokens.hero, tokens.heroEnd], begin: Alignment.topRight, end: Alignment.bottomLeft),
+        borderRadius: BorderRadius.circular(AppRadius.hero),
+        boxShadow: <BoxShadow>[BoxShadow(color: tokens.hero.withValues(alpha: 0.32), blurRadius: 20, offset: const Offset(0, 10))],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.hero),
+        child: Stack(children: <Widget>[
+          Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _HeroLinePainter(tokens.onHeroGold, tokens.onHeroIncome)))),
+          Padding(padding: padding, child: child),
+        ]),
+      ),
+    );
+  }
+}
+
+class _HeroLinePainter extends CustomPainter {
+  _HeroLinePainter(this.gold, this.green);
+  final Color gold;
+  final Color green;
+  @override
+  void paint(Canvas canvas, Size size) {
+    void line(List<double> ys, Color color, double alpha) {
+      final Path path = Path();
+      for (int i = 0; i < ys.length; i++) {
+        final double x = size.width * i / (ys.length - 1);
+        final double y = size.height * ys[i];
+        if (i == 0) { path.moveTo(x, y); } else {
+          final double px = size.width * (i - 1) / (ys.length - 1);
+          final double py = size.height * ys[i - 1];
+          path.quadraticBezierTo(px, py, (px + x) / 2, (py + y) / 2);
+        }
+      }
+      canvas.drawPath(path, Paint()..color = color.withValues(alpha: alpha)..style = PaintingStyle.stroke..strokeWidth = 1.6);
+      final Path fill = Path.from(path)..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
+      canvas.drawPath(fill, Paint()..color = color.withValues(alpha: alpha * 0.35));
+    }
+    line(<double>[0.78, 0.62, 0.72, 0.48, 0.58, 0.34, 0.44], green, 0.28);
+    line(<double>[0.88, 0.74, 0.82, 0.60, 0.70, 0.50, 0.58], gold, 0.20);
+  }
+  @override
+  bool shouldRepaint(_HeroLinePainter old) => old.gold != gold || old.green != green;
+}
+
+/// بطاقة رقم صغيرة جنب أختها (دخل/مصروف) زي الصور: أيقونة دائرية،
+/// عنوان صغير، رقم كبير ملوّن، وخط زخرفي خفيف تحت.
+class DesignStatCard extends StatelessWidget {
+  const DesignStatCard({super.key, required this.label, required this.value, required this.icon, required this.color, this.valueKey});
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final Key? valueKey;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+        Row(children: <Widget>[
+          Expanded(child: Text(label, style: TextStyle(fontSize: 12, color: Theme.of(context).colorScheme.onSurfaceVariant))),
+          Container(width: 30, height: 30, decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle), child: Icon(icon, size: 16, color: color)),
+        ]),
+        const SizedBox(height: 6),
+        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+          child: Text(value, key: valueKey, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color))),
+        const SizedBox(height: 8),
+        SizedBox(height: 14, width: double.infinity, child: CustomPaint(painter: _SparkPainter(color))),
+      ]),
+    );
+  }
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.color);
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final List<double> ys = <double>[0.8, 0.55, 0.7, 0.35, 0.5, 0.2];
+    final Path path = Path();
+    for (int i = 0; i < ys.length; i++) {
+      final double x = size.width * i / (ys.length - 1);
+      final double y = size.height * ys[i];
+      if (i == 0) { path.moveTo(x, y); } else { path.lineTo(x, y); }
+    }
+    canvas.drawPath(path, Paint()..color = color.withValues(alpha: 0.55)..style = PaintingStyle.stroke..strokeWidth = 1.6);
+  }
+  @override
+  bool shouldRepaint(_SparkPainter old) => old.color != color;
+}
+
+/// رسم أعمدة/خط بسيط لشاشة التحليلات: قيم حقيقية من الشاشة،
+/// وقمة معلّمة بنقطة، وبديل نصي لقارئ الشاشة من المستدعي.
+class DesignLineChart extends StatelessWidget {
+  const DesignLineChart({super.key, required this.values, required this.color, this.height = 150});
+  final List<double> values;
+  final Color color;
+  final double height;
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(height: height, width: double.infinity,
+      child: CustomPaint(painter: _LineChartPainter(values, color, DesignTokens.of(context).chartGrid)));
+  }
+}
+
+class _LineChartPainter extends CustomPainter {
+  _LineChartPainter(this.values, this.color, this.grid);
+  final List<double> values;
+  final Color color;
+  final Color grid;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint gridPaint = Paint()..color = grid.withValues(alpha: 0.7)..strokeWidth = 1;
+    for (int i = 0; i < 4; i++) {
+      final double y = size.height * i / 3;
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+    if (values.isEmpty) return;
+    final double maxV = values.reduce((double a, double b) => a > b ? a : b);
+    final double denom = maxV <= 0 ? 1 : maxV;
+    final List<Offset> pts = <Offset>[
+      for (int i = 0; i < values.length; i++)
+        Offset(values.length == 1 ? size.width / 2 : size.width * i / (values.length - 1),
+            size.height - 8 - (size.height - 20) * (values[i] / denom)),
+    ];
+    final Path path = Path()..moveTo(pts.first.dx, pts.first.dy);
+    for (int i = 1; i < pts.length; i++) {
+      final Offset prev = pts[i - 1];
+      final Offset pt = pts[i];
+      path.quadraticBezierTo(prev.dx, prev.dy, (prev.dx + pt.dx) / 2, (prev.dy + pt.dy) / 2);
+    }
+    path.lineTo(pts.last.dx, pts.last.dy);
+    final Path fill = Path.from(path)..lineTo(size.width, size.height)..lineTo(0, size.height)..close();
+    canvas.drawPath(fill, Paint()..color = color.withValues(alpha: 0.22));
+    canvas.drawPath(path, Paint()..color = color..style = PaintingStyle.stroke..strokeWidth = 2.4..strokeCap = StrokeCap.round);
+    int peak = 0;
+    for (int i = 1; i < values.length; i++) { if (values[i] > values[peak]) peak = i; }
+    if (maxV > 0) {
+      canvas.drawCircle(pts[peak], 5, Paint()..color = color);
+      canvas.drawCircle(pts[peak], 5, Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 2);
+    }
+  }
+  @override
+  bool shouldRepaint(_LineChartPainter old) => old.values != values || old.color != color;
+}

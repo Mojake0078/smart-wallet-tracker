@@ -111,7 +111,7 @@ void main() {
           .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 10));
       drainPlatformExceptions(tester);
-      ready = find.textContaining('أحدث المعاملات').evaluate().isNotEmpty;
+      ready = find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty;
     }
     expect(ready, isTrue, reason: 'قسم المعاملات ماظهرش أصلاً');
     final Stopwatch sw = Stopwatch()..start();

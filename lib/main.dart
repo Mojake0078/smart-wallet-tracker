@@ -7400,7 +7400,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        toolbarHeight: 56,
+        toolbarHeight: 64,
         titleSpacing: 8,
         // FittedBox.scaleDown كان بيعصر العنوان لحد ما يبقى غير مقروء على 320dp
         // لما الأدوات بتاخد مساحة الهيدر كلها؛ القص بالنقط أوضح بكتير.
@@ -7408,16 +7408,31 @@ class _DashboardScreenState extends State<DashboardScreen>
         // و«مرحباً» لوحدها لو مفيش. الاسم جاي من المستخدم وقت التشغيل، مش ثابت
         // في الكود — وtest/no_personal_name_test.dart لسه بيمنع أي اسم شخص
         // مكتوب في المصدر.
-        title: Text(
-          switch (_currentIndex) {
-            0 => homeGreeting(_userName),
-            1 => 'التحليلات',
-            _ => 'الإعدادات',
-          },
-          maxLines: 1,
-          softWrap: false,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Text(
+              switch (_currentIndex) {
+                0 => homeGreeting(_userName),
+                1 => 'التحليلات',
+                _ => 'الإعدادات',
+              },
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 21),
+            ),
+            Text(
+              switch (_currentIndex) {
+                0 => _homeDateLabel(),
+                1 => 'نظرة على فلوسك',
+                _ => 'تحكم في تفضيلاتك وبياناتك',
+              },
+              maxLines: 1,
+              style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+            ),
+          ],
         ),
         actions: [
           // الشريط اتقصّ عن قصد: مزامنة، إشعارات، تبديل الوضع، والقائمة.
@@ -7495,15 +7510,16 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// والحجم ثابت في الحالتين عشان التاب مايتحركش لما تتنقل.
   BottomNavigationBarItem _navItem(IconData icon, String label, int index) {
     final bool active = _currentIndex == index;
-    final Color ink =
-        active ? AppColors.brand(context) : AppColors.secondaryText(context);
+    final Color ink = active
+        ? Theme.of(context).colorScheme.onPrimary
+        : AppColors.secondaryText(context);
     Widget tile({required bool selected}) => Container(
           height: 30,
           width: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.brand(context).withValues(alpha: 0.14)
+                ? AppColors.brand(context)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
@@ -7884,7 +7900,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        const Text('أحدث المعاملات التلقائية',
+        const Text('اليوم',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
@@ -8007,6 +8023,73 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
+
+  String _homeDateLabel() {
+    const List<String> days = <String>['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    const List<String> months = <String>['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    final DateTime now = DateTime.now();
+    return '${days[now.weekday - 1]} ${now.day} ${months[now.month - 1]}';
+  }
+
+  String? _heroAccountChip() {
+    for (final Map<String, dynamic> account in accounts) {
+      final String last4 = '${account['last4'] ?? ''}'.trim();
+      if (account['closed_at'] == null && last4.isNotEmpty) return '•••• $last4';
+    }
+    return null;
+  }
+
+  /// بطاقة مراجعة الرسائل الكريمي زي الصور: عدد، سبب، وزرار «راجع دلوقتي».
+  Widget _reviewHomeCard() {
+    final DesignTokens tokens = DesignTokens.of(context);
+    final bool pending = reviewCount > 0;
+    return Container(
+      key: const Key('home-review-card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tokens.reviewSurface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: tokens.reviewBorder.withValues(alpha: 0.55)),
+      ),
+      child: Row(children: <Widget>[
+        Stack(clipBehavior: Clip.none, children: <Widget>[
+          Container(
+            width: 46, height: 46,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(AppRadius.iconTile),
+              border: Border.all(color: tokens.reviewBorder.withValues(alpha: 0.5)),
+            ),
+            child: Icon(AppIcons.envelopeSimple, size: 22, color: tokens.gold),
+          ),
+          if (pending)
+            PositionedDirectional(
+              top: -6, end: -6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(color: AppColors.debit(context), borderRadius: BorderRadius.circular(999)),
+                child: Text('$reviewCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+              ),
+            ),
+        ]),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+          Text(pending ? '$reviewCount رسايل محتاجة قرارك' : 'مفيش رسايل محتاجة قرارك',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text('فواتير وخصومات بانتظار مراجعتك',
+              style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText(context))),
+        ])),
+        FilledButton(
+          key: const Key('home-review-open'),
+          onPressed: _showReviewQueue,
+          style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+          child: const Text('راجع دلوقتي'),
+        ),
+      ]),
+    );
+  }
+
   Widget _buildHomeTab(double totalBalance, double income, double expense) {
     // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد «الكل» تحت، ومحتاج يعرف
     // يلفّ أي Scrollable بدل ما يخمّن.
@@ -8022,141 +8105,54 @@ class _DashboardScreenState extends State<DashboardScreen>
             data: _spendToday!,
             monthEnd: _monthEnd,
             onExplain: _explainSpendToday,
+            totalBalance: totalBalance,
+            accountChip: _heroAccountChip(),
           ),
           const SizedBox(height: 14),
+        ] else ...<Widget>[
+          DesignHeroShell(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+            Text('إجمالي الرصيد المتاح', style: TextStyle(fontSize: 12, color: DesignTokens.of(context).onHeroMuted)),
+            const SizedBox(height: 6),
+            MoneyText(formatMoney(totalBalance, decimals: false), textDirection: TextDirection.ltr,
+                style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: DesignTokens.of(context).onHero)),
+          ])),
+          const SizedBox(height: 14),
         ],
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [
-                DesignTokens.of(context).hero,
-                DesignTokens.of(context).heroEnd,
-              ],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
+        Row(children: <Widget>[
+          Expanded(child: DesignStatCard(
+            label: 'دخل الشهر',
+            value: '+${formatMoney(income, decimals: false)}',
+            icon: AppIcons.trendUp,
+            color: AppColors.credit(context),
+          )),
+          const SizedBox(width: 12),
+          Expanded(child: DesignStatCard(
+            label: 'مصروف الشهر',
+            value: '-${formatMoney(expense, decimals: false)}',
+            icon: Icons.trending_down,
+            color: AppColors.debit(context),
+          )),
+        ]),
+        const SizedBox(height: 14),
+        _reviewHomeCard(),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 6,
+          runSpacing: 4,
+          children: [
+            Chip(
+              label: Text(_smsAccess.isMissing
+                  ? SmsAccessText.trackingPaused
+                  : SmsAccessText.trackingActive,
+                  style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              visualDensity: VisualDensity.compact,
             ),
-            borderRadius: BorderRadius.circular(AppRadius.hero),
-            boxShadow: [
-              BoxShadow(
-                color: DesignTokens.of(context).hero.withValues(alpha: 0.35),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              const Text('إجمالي الرصيد المتاح', style: TextStyle(color: Colors.white70, fontSize: 13)),
-              const SizedBox(height: 6),
-              MoneyText(
-                formatMoney(totalBalance),
-                textDirection: TextDirection.ltr,
-                style: const TextStyle(fontSize: 30, fontWeight: FontWeight.bold, color: Colors.white),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.22),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.arrow_upward, color: Color(0xFF34D399), size: 16),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.center,
-                              child: MoneyText('إضافة: +${formatMoney(income, decimals: false)}',
-                                  style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.bold, fontSize: 12)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.22),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Icon(Icons.arrow_downward, color: Color(0xFFF87171), size: 16),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              alignment: AlignmentDirectional.center,
-                              child: MoneyText('خصم: -${formatMoney(expense, decimals: false)}',
-                                  style: const TextStyle(color: Color(0xFFF87171), fontWeight: FontWeight.bold, fontSize: 12)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'من الحسابات المربوطة فقط',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white70, fontSize: 11),
-              ),
-              const SizedBox(height: 10),
-              Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  Container(
-  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-  decoration: BoxDecoration(
-    color: Colors.black.withOpacity(0.32),
-    borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: Colors.white.withOpacity(0.18)),
-  ),
-  // الشريحة دي بتقول الحقيقة ولا حاجة: لو الإذن ناقص، الرسايل مش بتتقرا
-  // فعلاً، و«نشط» ساعتها كانت هتطمن المستخدم على حاجة مش شغالة.
-  child: Text(
-    _smsAccess.isMissing
-        ? SmsAccessText.trackingPaused
-        : SmsAccessText.trackingActive,
-    style: TextStyle(
-      color: _smsAccess.isMissing
-          ? const Color(0xFFFDE68A)
-          : const Color(0xFF6EE7B7),
-      fontSize: 9,
-      fontWeight: FontWeight.bold,
-    ),
-  ),
-),
-                  Container(
-  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-  decoration: BoxDecoration(
-    color: Colors.black.withOpacity(0.32),
-    borderRadius: BorderRadius.circular(8),
-    border: Border.all(color: Colors.white.withOpacity(0.18)),
-  ),
-  // شريحة واحدة معناها واحد: الحفظ محلي. «متصل» كانت بتخلط حالة الشبكة
-  // بالخصوصية في نفس الشريحة.
-  child: Text('● حفظ محلي 100%', style: TextStyle(color: const Color(0xFFBFDBFE), fontSize: 9, fontWeight: FontWeight.bold)),
-),
-                ],
-              ),
-            ],
-          ),
+            const Chip(
+              label: Text('حفظ محلي 100%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold)),
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
         ),
         // صف الإذن تحت كارت الرصيد على طول: أول حاجة المستخدم يشوفها لو
         // التطبيق مش بيقرا رسايله، مش محتاجة سكرول ولا بحث في الإعدادات.
@@ -8172,7 +8168,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onTap: () => _openInstalments(),
         ),
         const SizedBox(height: 22),
-        SectionHeader(title: 'بطاقاتك وحساباتك'),
+        SectionHeader(title: 'حساباتك', actionLabel: 'عرض الكل', onAction: _openAllTransactions),
         const SizedBox(height: 12),
         // المحفظة بقت جزء من الرئيسية: الكاروسيل وصفوف الحسابات وزر الإضافة
         // كلهم هنا، مش في تبويب لوحدهم.
@@ -8374,6 +8370,8 @@ class _DashboardScreenState extends State<DashboardScreen>
         const SizedBox(height: 10),
         _periodSummaryCard(totals, movements),
         const SizedBox(height: 14),
+        _monthChartCard(rangeDebits),
+        const SizedBox(height: 14),
         _planningCard(),
         const SizedBox(height: 14),
         CommitmentsSection(
@@ -8386,7 +8384,7 @@ class _DashboardScreenState extends State<DashboardScreen>
           onOpenCalendar: _openCommitmentsCalendar,
         ),
         const SizedBox(height: 22),
-        SectionHeader(title: 'تحليل المصاريف'),
+        SectionHeader(title: 'أكبر التصنيفات', actionLabel: 'عرض الكل', onAction: _openAllTransactions),
         const SizedBox(height: 4),
         Text(
           '${_analyticsRange.labelAr} — توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
@@ -8453,7 +8451,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         ),
         const SizedBox(height: 18),
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
-        SectionHeader(title: 'المصاريف بالترتيب'),
+        SectionHeader(title: 'الترتيب بالتفصيل'),
         const SizedBox(height: 10),
         AnalyticsBreakdown(transactions: rangeDebits),
         const SizedBox(height: 22),
@@ -8473,6 +8471,59 @@ class _DashboardScreenState extends State<DashboardScreen>
         MonthCompareCard(transactions: _analyticsTransactions, now: now),
         const SizedBox(height: 22),
       ],
+    );
+  }
+
+
+  /// «نظرة الشهر»: مصروف كل يوم في الفترة، من نفس صفوف الفترة،
+  /// والقمة معلّمة بنقطة وملخص نصي لقارئ الشاشة.
+  Widget _monthChartCard(List<Map<String, dynamic>> debits) {
+    final Map<int, double> byDay = <int, double>{};
+    for (final Map<String, dynamic> tx in debits) {
+      final DateTime? when = DateTime.tryParse('${tx['received_at'] ?? tx['created_at'] ?? ''}');
+      if (when == null) continue;
+      byDay[when.day] = (byDay[when.day] ?? 0) + (tx['amount'] as num).toDouble();
+    }
+    final List<int> days = byDay.keys.toList()..sort();
+    final List<double> values = <double>[for (final int d in days) byDay[d]!];
+    final double peak = values.isEmpty ? 0 : values.reduce((double a, double b) => a > b ? a : b);
+    final int peakDay = values.isEmpty ? 0 : days[values.indexOf(peak)];
+    return Container(
+      key: const Key('analytics-month-chart'),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+        Row(children: <Widget>[
+          const Expanded(child: Text('نظرة الشهر', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+          if (peak > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(color: DesignTokens.of(context).reviewSurface, borderRadius: BorderRadius.circular(999)),
+              child: Text('أعلى صرف يوم $peakDay: ${formatMoney(peak, decimals: false)}',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: DesignTokens.of(context).gold)),
+            ),
+        ]),
+        const SizedBox(height: 6),
+        Text(values.isEmpty ? 'مفيش مصروف في الفترة دي عشان يترسم.' : 'مصروف كل يوم، والقمة معلّمة بنقطة.',
+            style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText(context))),
+        const SizedBox(height: 12),
+        Semantics(
+          label: peak > 0 ? 'رسم مصروف الشهر، أعلى يوم $peakDay بمبلغ ${formatMoney(peak, decimals: false)}' : 'رسم مصروف الشهر فاضي',
+          child: DesignLineChart(values: values, color: DesignTokens.of(context).chartIncome),
+        ),
+        if (days.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 6),
+          Row(children: <Widget>[
+            Text('${days.first}', style: TextStyle(fontSize: 10, color: AppColors.secondaryText(context))),
+            const Spacer(),
+            Text('${days.last}', style: TextStyle(fontSize: 10, color: AppColors.secondaryText(context))),
+          ]),
+        ],
+      ]),
     );
   }
 
@@ -8807,75 +8858,45 @@ class _DashboardScreenState extends State<DashboardScreen>
         : '$sign${formatMoney(value.abs(), decimals: false)}';
     // الفاصل حوالين كل خانة مش زينة: بأربع خانات («استرداد» بيفتح رابعة)
     // الأرقام بتلزق في بعض، و«-1,305 ج.م» و«+3,000 ج.م» بيبانوا رقم واحد.
-    Widget cell(String label, String value, Color color) => Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Column(
-              children: [
-                Text(label,
-                    style:
-                        TextStyle(color: muted, fontSize: 11)),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: AlignmentDirectional.center,
-                  child: MoneyText(value,
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(
-                          color: color,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15)),
-                ),
-              ],
-            ),
-          ),
-        );
     final String? emptyNote = movements == 0
         ? 'مفيش حركات مسجّلة في الفترة دي، فالأرقام دي صفر حقيقي.'
         : (totals.hasNoData
             ? 'الحركات اللي في الفترة دي كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.'
             : null);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(
-            color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              cell('دخل', signed(shown.income, '+'),
-                  shown.income == 0 ? muted : AppColors.credit(context)),
-              cell('مصروف', signed(shown.expense, '-'),
-                  shown.expense == 0 ? muted : AppColors.debit(context)),
-              if (shown.refund > 0)
-                cell('استرداد', signed(shown.refund, '+'),
-                    AppColors.credit(context)),
-              cell(
-                  'الصافي',
-                  signed(net, net < 0 ? '-' : '+'),
-                  net == 0
-                      ? muted
-                      : (net < 0
-                          ? AppColors.debit(context)
-                          : AppColors.credit(context))),
-            ],
-          ),
-          if (emptyNote != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              emptyNote,
-              key: const Key('analytics-period-empty'),
-              style: TextStyle(fontSize: 11, color: muted),
-            ),
-          ],
+    final DesignTokens tokens = DesignTokens.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: <Widget>[
+      DesignHeroShell(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+        Row(children: <Widget>[
+          Text('صافي التدفق', style: TextStyle(fontSize: 12, color: tokens.onHeroMuted)),
+          const Spacer(),
+          Icon(AppIcons.chartLineUp, size: 18, color: tokens.onHeroGold),
+        ]),
+        const SizedBox(height: 6),
+        FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
+          child: MoneyText(signed(net, net < 0 ? '-' : '+'), textDirection: TextDirection.ltr,
+              style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, color: net < 0 ? tokens.onHeroExpense : tokens.onHeroIncome))),
+        const SizedBox(height: 4),
+        Text(_analyticsRange.labelAr, style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+        if (shown.refund > 0) ...<Widget>[
+          const SizedBox(height: 6),
+          Text('استرداد ${signed(shown.refund, '+')} داخل في الصافي',
+              style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
         ],
-      ),
-    );
+        if (emptyNote != null) ...<Widget>[
+          const SizedBox(height: 8),
+          Text(emptyNote, key: const Key('analytics-period-empty'),
+              style: TextStyle(fontSize: 11.5, color: tokens.onHeroMuted)),
+        ],
+      ])),
+      const SizedBox(height: 14),
+      Row(children: <Widget>[
+        Expanded(child: DesignStatCard(label: 'الدخل', value: signed(shown.income, '+'),
+            icon: AppIcons.trendUp, color: shown.income == 0 ? muted : AppColors.credit(context))),
+        const SizedBox(width: 12),
+        Expanded(child: DesignStatCard(label: 'المصروف', value: signed(shown.expense, '-'),
+            icon: Icons.trending_down, color: shown.expense == 0 ? muted : AppColors.debit(context))),
+      ]),
+    ]);
   }
 
   bool _accountSyncRunning = false;
@@ -10679,7 +10700,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           const SizedBox(height: 12),
         ],
         // البطاقات معروضة في الكاروسيل فوق، فمينفعش تتكرر هنا؛ القائمة للمحافظ والحسابات بس.
-        ...otherAccounts.map((acc) {
+        SizedBox(
+          height: 138,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: otherAccounts.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (BuildContext ctx, int index) {
+            final Map<String, dynamic> acc = otherAccounts[index];
             final String name = acc['bank_name'].toString();
             final String display = bankDisplayName(name);
             final String last4 = acc['last4'].toString();
@@ -10690,12 +10718,12 @@ class _DashboardScreenState extends State<DashboardScreen>
               // طالب الوصول من الضغط على الحساب.
               onTap: () => _showAccountSheet(acc),
               child: Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                width: 232,
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(AppRadius.card),
+                  border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                 ),
                 child: Row(
                 children: [
@@ -10776,7 +10804,9 @@ class _DashboardScreenState extends State<DashboardScreen>
               ),
             ),
             );
-          }),
+            },
+          ),
+        ),
 
         if (closedAccounts.isNotEmpty) ...[
           const SizedBox(height: 10),

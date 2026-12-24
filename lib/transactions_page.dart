@@ -410,7 +410,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
             padding: const EdgeInsets.fromLTRB(AppSpace.screen, 14, AppSpace.screen, 6),
             child: _totalLine(),
           ),
-          const Divider(height: 1),
           Expanded(child: _body()),
         ],
       ),
@@ -563,30 +562,31 @@ class _TransactionsPageState extends State<TransactionsPage> {
   /// متحمّل في الصفحة. العدد جنبه بيقول الصفحة فيها كام من كام.
   Widget _totalLine() {
     final Color secondary = AppColors.secondaryText(context);
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: <Widget>[
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(_totalLabel,
-                  key: const Key('tx-total-label'),
-                  style: TextStyle(fontSize: 12, color: secondary)),
-              const SizedBox(height: 2),
-              Text(arabicTransactionsCount(_total),
-                  key: const Key('tx-total-count'),
-                  style: TextStyle(fontSize: 11, color: secondary)),
-            ],
-          ),
-        ),
-        MoneyText(
-          formatMoney(_totalValue),
-          key: const Key('tx-total-value'),
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-        ),
-      ],
+    final DesignTokens tokens = DesignTokens.of(context);
+    return Container(
+      key: const Key('tx-summary-card'),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      decoration: BoxDecoration(
+        color: tokens.reviewSurface,
+        borderRadius: BorderRadius.circular(AppRadius.card),
+        border: Border.all(color: tokens.reviewBorder.withValues(alpha: 0.45)),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+          Text(_totalLabel, key: const Key('tx-total-label'),
+              style: TextStyle(fontSize: 12.5, color: secondary)),
+          const SizedBox(height: 4),
+          MoneyText(formatMoney(_totalValue), key: const Key('tx-total-value'),
+              textDirection: TextDirection.ltr,
+              style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+        ])),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: <Widget>[
+          Text('إجمالي العمليات', style: TextStyle(fontSize: 11.5, color: secondary)),
+          const SizedBox(height: 2),
+          Text(arabicTransactionsCount(_total), key: const Key('tx-total-count'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        ]),
+      ]),
     );
   }
 
@@ -704,20 +704,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
       padding: const EdgeInsets.only(top: 14, bottom: 6),
       child: Row(
         children: <Widget>[
-          Container(
-            width: 4,
-            height: 14,
-            decoration: BoxDecoration(
-              color: DesignTokens.of(context).gold,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(width: 8),
           Expanded(
             child: Text(
               label,
               key: Key('tx-day-$key'),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
           ),
           if (dayTotal != null && dayTotal > 0)
@@ -862,7 +853,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             const SizedBox(width: 8),
             MoneyText(
               '${isTransfer ? '' : (isCredit ? '+' : '-')}'
-              '${formatMoney(row['amount'] as num, withCurrency: false)}',
+              '${formatMoney(row['amount'] as num)}',
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 fontWeight: FontWeight.bold,

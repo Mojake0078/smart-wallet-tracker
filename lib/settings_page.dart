@@ -496,6 +496,78 @@ class SettingsPage extends StatelessWidget {
     );
   }
 
+
+  /// معاينة الثيمات الثلاثة زي الصور: كارت مصغر لكل ثيم، والمختار بإطار
+  /// وعلامة. اللمس بيبدّل فعليًا بنفس دوال السويتشات تحت.
+  Widget _themePreview(BuildContext context) {
+    final String selected = navySkin ? 'navy' : (isDarkMode ? 'dark' : 'light');
+    Widget preview(String id, String label, Color bg, Color bar, Color line) {
+      final bool active = selected == id;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: active,
+          label: 'ثيم $label',
+          child: InkWell(
+            key: Key('settings-theme-$id'),
+            borderRadius: BorderRadius.circular(AppRadius.card),
+            onTap: () {
+              if (id == 'light') {
+                if (navySkin) onToggleNavySkin?.call();
+                if (isDarkMode) onToggleTheme();
+              } else if (id == 'dark') {
+                if (navySkin) onToggleNavySkin?.call();
+                if (!isDarkMode) onToggleTheme();
+              } else if (!navySkin) {
+                onToggleNavySkin?.call();
+              }
+            },
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border: Border.all(
+                  color: active ? AppColors.brand(context) : Theme.of(context).colorScheme.outlineVariant,
+                  width: active ? 2 : 1,
+                ),
+              ),
+              child: Column(children: <Widget>[
+                Container(
+                  height: 58,
+                  decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+                  padding: const EdgeInsets.all(8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                    Container(height: 12, decoration: BoxDecoration(color: bar, borderRadius: BorderRadius.circular(6))),
+                    const SizedBox(height: 6),
+                    Container(height: 6, width: 44, decoration: BoxDecoration(color: line, borderRadius: BorderRadius.circular(3))),
+                    const SizedBox(height: 4),
+                    Container(height: 6, width: 30, decoration: BoxDecoration(color: line.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(3))),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: <Widget>[
+                  if (active) ...<Widget>[
+                    Icon(Icons.check_circle, size: 15, color: AppColors.brand(context)),
+                    const SizedBox(width: 4),
+                  ],
+                  Text(label, style: TextStyle(fontSize: 12.5, fontWeight: active ? FontWeight.w800 : FontWeight.w600)),
+                ]),
+              ]),
+            ),
+          ),
+        ),
+      );
+    }
+    return Row(children: <Widget>[
+      preview('light', 'فاتح', const Color(0xFFF7F3EC), const Color(0xFF173F35), const Color(0xFFC49A3A)),
+      const SizedBox(width: 10),
+      preview('dark', 'غامق', const Color(0xFF0B1315), const Color(0xFF132024), const Color(0xFF34D399)),
+      const SizedBox(width: 10),
+      preview('navy', 'كحلي', const Color(0xFF121B2A), const Color(0xFF1C2E44), const Color(0xFFECC448)),
+    ]);
+  }
+
   Widget _buildList(BuildContext context) {
     // متغيّر محلي عشان التحليل يعرف إنه مش null جوّه القسم.
     final AppLockController? lock = this.lock;
@@ -528,8 +600,14 @@ class SettingsPage extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(AppIcons.shieldCheck,
-                  size: 32, color: DesignTokens.of(context).onHeroGold),
+              Container(
+                width: 58, height: 58,
+                decoration: BoxDecoration(
+                  border: Border.all(color: DesignTokens.of(context).onHeroGold.withValues(alpha: 0.65), width: 1.6),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(AppIcons.shieldCheck, size: 34, color: DesignTokens.of(context).onHeroGold),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -538,14 +616,14 @@ class SettingsPage extends StatelessWidget {
                     Text(
                       'بياناتك على موبايلك بس',
                       style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
                         color: DesignTokens.of(context).onHero,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'مفيش سيرفر ومفيش حساب على الإنترنت. الثيمات: فاتح دافئ، غامق تحليلي، وكحلي ليلي.',
+                      'مفيش حساب ومفيش مزامنة سحابية.',
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.5,
@@ -558,7 +636,9 @@ class SettingsPage extends StatelessWidget {
             ],
           ),
         ),
-        SectionHeader(title: 'المظهر واللغة'),
+        SectionHeader(title: 'المظهر'),
+        _themePreview(context),
+        const SizedBox(height: 12),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-user-name'),

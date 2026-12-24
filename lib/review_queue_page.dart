@@ -420,7 +420,7 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('رسايل محتاجة مراجعة')),
+        appBar: AppBar(title: const Text('مراجعة الرسائل', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -472,83 +472,116 @@ class _ReviewQueuePageState extends State<ReviewQueuePage> {
                 .where((ReviewMessage m) => m.status == ReviewStatus.pending)
                 .toList();
             if (messages.isEmpty) {
-              return const Center(
-                  child: Text('مفيش رسايل محتاجة مراجعة.'));
+              return Center(child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                  Icon(AppIcons.shieldCheck, size: 44, color: DesignTokens.of(context).gold),
+                  const SizedBox(height: 12),
+                  const Text('مفيش رسايل محتاجة مراجعة.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 6),
+                  Text('كله تمام، ومش هنحفظ حاجة قبل تأكيدك.',
+                      style: TextStyle(fontSize: 12.5, color: AppColors.secondaryText(context))),
+                ]),
+              ));
             }
             return ListView.builder(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
               itemCount: messages.length,
               itemBuilder: (BuildContext context, int index) {
                 final ReviewMessage message = messages[index];
+                final ReviewPrefill prefill = prefillFromReviewMessage(message.body, receivedAt: message.receivedAt);
+                final DesignTokens tokens = DesignTokens.of(context);
+                Widget field(String label, String value, IconData icon) => Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 7),
+                      child: Row(children: <Widget>[
+                        Container(width: 34, height: 34,
+                            decoration: BoxDecoration(color: tokens.reviewSurface, borderRadius: BorderRadius.circular(10)),
+                            child: Icon(icon, size: 17, color: tokens.gold)),
+                        const SizedBox(width: 10),
+                        Text(label, style: TextStyle(fontSize: 12.5, color: AppColors.secondaryText(context))),
+                        const Spacer(),
+                        Text(value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                      ]),
+                    );
                 return Container(
                   key: Key('review-row-${message.id}'),
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(14),
+                  margin: const EdgeInsets.only(bottom: 14),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
                     color: Theme.of(context).colorScheme.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(AppRadius.card),
+                    border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              message.sender.isEmpty
-                                  ? 'مرسل غير معروف'
-                                  : message.sender,
-                              style: const TextStyle(
-                                  fontSize: 14, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-                          Text(
-                            _dateText(message.receivedAt),
-                            textDirection: TextDirection.ltr,
-                            style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.secondaryText(context)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
+                      Row(children: <Widget>[
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(color: tokens.reviewSurface, borderRadius: BorderRadius.circular(999),
+                              border: Border.all(color: tokens.reviewBorder.withValues(alpha: 0.55))),
+                          child: Row(mainAxisSize: MainAxisSize.min, children: <Widget>[
+                            Icon(AppIcons.warning, size: 14, color: tokens.gold),
+                            const SizedBox(width: 5),
+                            Text(prefill.last4 == null ? 'حساب غير معروف' : 'محتاجة تأكيدك',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: tokens.gold)),
+                          ]),
+                        ),
+                        const Spacer(),
+                        Text('رسالة ${index + 1} من ${messages.length}',
+                            style: TextStyle(fontSize: 11.5, color: AppColors.secondaryText(context))),
+                      ]),
+                      const SizedBox(height: 10),
+                      ClipRRect(borderRadius: BorderRadius.circular(999),
+                        child: LinearProgressIndicator(value: messages.isEmpty ? 0 : (index + 1) / messages.length, minHeight: 6,
+                            backgroundColor: tokens.chartGrid, valueColor: AlwaysStoppedAnimation<Color>(AppColors.credit(context)))),
+                      const SizedBox(height: 14),
+                      Row(children: <Widget>[
+                        Expanded(child: Text(message.sender.isEmpty ? 'مرسل غير معروف' : message.sender,
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold))),
+                        Text(_dateText(message.receivedAt), textDirection: TextDirection.ltr,
+                            style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context))),
+                      ]),
+                      const SizedBox(height: 10),
                       Container(
                         width: double.infinity,
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color:
-                              Theme.of(context).brightness == Brightness.dark
-                              ? const Color(0xFF0B1315)
-                              : const Color(0xFFF1F5F9),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: MessageBodyText(
-                          message.body,
-                          key: Key('review-body-${message.id}'),
-                          selectable: true,
-                          style: const TextStyle(fontSize: 12, height: 1.6),
-                        ),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(color: tokens.reviewSurface, borderRadius: BorderRadius.circular(AppRadius.row)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: <Widget>[
+                          Row(children: <Widget>[
+                            Icon(AppIcons.envelopeSimple, size: 16, color: tokens.gold),
+                            const SizedBox(width: 6),
+                            const Text('نص الرسالة', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                          ]),
+                          const SizedBox(height: 8),
+                          MessageBodyText(message.body, key: Key('review-body-${message.id}'),
+                              selectable: true, style: const TextStyle(fontSize: 14, height: 1.7, fontWeight: FontWeight.w600)),
+                        ]),
                       ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          FilledButton.tonalIcon(
-                            key: Key('review-create-${message.id}'),
-                            onPressed:
-                                _busy ? null : () => _createTransaction(message),
-                            icon: const Icon(Icons.add, size: 18),
-                            label: const Text('سجّل معاملة'),
-                          ),
-                          TextButton(
-                            key: Key('review-dismiss-${message.id}'),
-                            onPressed: _busy ? null : () => _dismiss(message),
-                            child: const Text('تجاهل'),
-                          ),
-                        ],
-                      ),
+                      const SizedBox(height: 8),
+                      field('المبلغ', prefill.amount == null ? 'غير مؤكد' : formatMoney(prefill.amount!), AppIcons.wallet),
+                      const Divider(height: 1),
+                      field('النوع', prefill.type == 'credit' ? 'دخل' : 'مصروف', Icons.trending_down),
+                      const Divider(height: 1),
+                      field('الحساب', prefill.last4 == null ? 'غير مؤكد' : '•••• ${prefill.last4}', AppIcons.bank),
+                      const SizedBox(height: 14),
+                      SizedBox(width: double.infinity, height: 52, child: FilledButton.icon(
+                        key: Key('review-create-${message.id}'),
+                        onPressed: _busy ? null : () => _createTransaction(message),
+                        icon: const Icon(Icons.check, size: 19),
+                        label: const Text('تأكيد وحفظ', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      )),
+                      const SizedBox(height: 8),
+                      SizedBox(width: double.infinity, height: 48, child: OutlinedButton.icon(
+                        onPressed: _busy ? null : () => _createTransaction(message),
+                        icon: const Icon(Icons.edit_outlined, size: 17),
+                        label: const Text('تعديل'),
+                      )),
+                      Center(child: TextButton(
+                        key: Key('review-dismiss-${message.id}'),
+                        onPressed: _busy ? null : () => _dismiss(message),
+                        child: const Text('تجاهل'),
+                      )),
                     ],
                   ),
                 );
