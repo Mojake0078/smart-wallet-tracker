@@ -36,6 +36,17 @@ Future<void> _waitForAccountSave(WidgetTester tester) async {
       reason: 'The account write and dashboard refresh must finish.');
 }
 
+
+Future<void> _scrollHomeTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 300,
+      scrollable: find
+          .descendant(
+              of: find.byKey(const Key('home-list')),
+              matching: find.byType(Scrollable))
+          .first);
+  await tester.pumpAndSettle();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -132,9 +143,8 @@ void main() {
     }
 
     await settle();
+    await _scrollHomeTo(tester, find.byKey(const Key('card-needs-limit')));
     expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
-
-    await tester.ensureVisible(find.byKey(const Key('card-needs-limit')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('card-needs-limit')));
     await settle(4);
@@ -146,6 +156,7 @@ void main() {
     await _waitForAccountSave(tester);
     await tester.pumpAndSettle();
 
+    await _scrollHomeTo(tester, find.byKey(const Key('home-card-front')));
     expect(find.byKey(const Key('card-needs-limit')), findsNothing);
     final List<Map<String, dynamic>> accounts =
         (await tester.runAsync(() => db.getAccounts()))!;
@@ -182,6 +193,7 @@ void main() {
     }
 
     await settle();
+    await _scrollHomeTo(tester, find.byKey(const Key('card-needs-limit')));
     // من غير حد: الكارت مابيسمّيش الرقم حد ائتماني، والتنبيه موجود.
     expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
     expect(find.text('الحد الائتماني المتاح'), findsNothing,
@@ -245,8 +257,7 @@ void main() {
 
     await settle();
     // التنبيه على الكارت بيفتح نفس شيت التعديل.
-    await tester.ensureVisible(find.byKey(const Key('card-needs-limit')));
-    await tester.pumpAndSettle();
+    await _scrollHomeTo(tester, find.byKey(const Key('card-needs-limit')));
     await tester.tap(find.byKey(const Key('card-needs-limit')));
     await settle(4);
     expect(find.byKey(const Key('edit-account-writing-6520')), findsOneWidget);

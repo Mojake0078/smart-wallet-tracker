@@ -111,14 +111,14 @@ void main() {
           .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
       await tester.pump(const Duration(milliseconds: 10));
       drainPlatformExceptions(tester);
-      ready = find.byKey(const Key('tx-open-all')).evaluate().isNotEmpty;
+      ready = find.byKey(const Key('home-list')).evaluate().isNotEmpty;
     }
     expect(ready, isTrue, reason: 'قسم المعاملات ماظهرش أصلاً');
     final Stopwatch sw = Stopwatch()..start();
     var found = false;
     for (var i = 0; i < 600 && !found; i++) {
       await tester.drag(
-          find.byType(Scrollable).first, const Offset(0, -120),
+          find.byKey(const Key('home-list')), const Offset(0, -300),
           warnIfMissed: false);
       await tester
           .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));

@@ -390,7 +390,12 @@ void main() {
       await tester.pumpWidget(settings());
       await tester.pumpAndSettle();
       final Finder row = find.byKey(const Key('settings-payday'));
-      await tester.ensureVisible(row);
+      await tester.scrollUntilVisible(row, 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('settings-list')),
+                  matching: find.byType(Scrollable))
+              .first);
       await tester.pumpAndSettle();
       expect(row, findsOneWidget);
       expect(
@@ -402,7 +407,13 @@ void main() {
     testWidgets('بيوم مرتب: الصف بيعرضه', (WidgetTester tester) async {
       await tester.pumpWidget(settings(paydayDay: 25));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const Key('settings-payday')));
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('settings-payday')), 200,
+          scrollable: find
+              .descendant(
+                  of: find.byKey(const Key('settings-list')),
+                  matching: find.byType(Scrollable))
+              .first);
       await tester.pumpAndSettle();
       expect(find.text('25 من كل شهر'), findsOneWidget);
     });

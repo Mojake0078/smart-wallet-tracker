@@ -102,14 +102,22 @@ void main() {
 
   Finder frontCard() => find.text('****  ****  ****  6520');
 
+  Future<void> scrollToCard(WidgetTester tester) async {
+    await tester.scrollUntilVisible(frontCard(), 300,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const Key('home-list')),
+                matching: find.byType(Scrollable))
+            .first);
+    await _settle(tester);
+  }
+
   testWidgets('long press on the home card opens the delete confirm',
       (WidgetTester tester) async {
     await openHome(tester);
+    await scrollToCard(tester);
     expect(frontCard(), findsOneWidget,
         reason: 'البطاقة اللي قدام المفروض تكون CIB 6520');
-
-    await tester.ensureVisible(frontCard());
-    await _settle(tester);
     await tester.longPress(frontCard());
     await _settle(tester);
 
@@ -126,6 +134,14 @@ void main() {
   testWidgets('the hint under the carousel promises what the card does',
       (WidgetTester tester) async {
     await openHome(tester);
+    await tester.scrollUntilVisible(
+        find.byKey(const Key('home-card-hint')), 300,
+        scrollable: find
+            .descendant(
+                of: find.byKey(const Key('home-list')),
+                matching: find.byType(Scrollable))
+            .first);
+    await _settle(tester);
     expect(
         find.text(
             'اضغط مطوّل على البطاقة لحذفها، أو على أيقونة الحذف في قائمة الحسابات.'),
@@ -136,8 +152,7 @@ void main() {
   testWidgets('cancel leaves the account alone', (WidgetTester tester) async {
     await openHome(tester);
 
-    await tester.ensureVisible(frontCard());
-    await _settle(tester);
+    await scrollToCard(tester);
     await tester.longPress(frontCard());
     await _settle(tester);
     await tester.tap(find.text('إلغاء'));
@@ -155,8 +170,7 @@ void main() {
       (WidgetTester tester) async {
     await openHome(tester);
 
-    await tester.ensureVisible(frontCard());
-    await _settle(tester);
+    await scrollToCard(tester);
     await tester.longPress(frontCard());
     await _settle(tester);
     await tester.tap(find.text('حذف'));
@@ -177,8 +191,7 @@ void main() {
   testWidgets('swiping still moves to the next card', (WidgetTester tester) async {
     await openHome(tester);
 
-    await tester.ensureVisible(frontCard());
-    await _settle(tester);
+    await scrollToCard(tester);
     await tester.fling(frontCard(), const Offset(-260, 0), 1200);
     await _settle(tester);
 
