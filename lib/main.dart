@@ -88,6 +88,7 @@ import 'keywords_store.dart';
 import 'review_queue.dart';
 import 'review_queue_page.dart';
 import 'settings_page.dart';
+import 'card_account_page.dart';
 import 'sms_benchmark_fixtures.dart';
 import 'sms_permission.dart';
 import 'simulated_transactions_page.dart';
@@ -3702,6 +3703,49 @@ class DatabaseService
 
   /// كل خطط الأقساط، النشطة والخلّصان. الشاشة اللي بتعرض النشطة بس هي اللي
   /// بتفلتر، عشان اللي بيحصل للخلّصان لسه مفتوح في المواصفة (٨.٣).
+  /// حد البطاقة ويوم الكشف ويوم السداد زي ما المستخدم كتبهم بنفسه.
+  /// null معناها «لسه مش متسجل»، مش صفر.
+  Future<({double? creditLimit, int? statementDay, int? dueDay})> cardSettings(
+      int accountId) async {
+    final db = await database;
+    final List<Map<String, Object?>> rows = await db.query(
+      'accounts',
+      columns: <String>['credit_limit', 'statement_day', 'due_day'],
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      return (creditLimit: null, statementDay: null, dueDay: null);
+    }
+    final Map<String, Object?> row = rows.first;
+    return (
+      creditLimit: (row['credit_limit'] as num?)?.toDouble(),
+      statementDay: (row['statement_day'] as num?)?.toInt(),
+      dueDay: (row['due_day'] as num?)?.toInt(),
+    );
+  }
+
+  /// بيكتب التلاتة. اللي بيوصل null بيتكتب null — يعني «امسحها»، مش صفر.
+  Future<void> saveCardSettings(
+    int accountId, {
+    double? creditLimit,
+    int? statementDay,
+    int? dueDay,
+  }) async {
+    final db = await database;
+    await db.update(
+      'accounts',
+      <String, Object?>{
+        'credit_limit': creditLimit,
+        'statement_day': statementDay,
+        'due_day': dueDay,
+      },
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+    );
+  }
+
   Future<List<InstalmentPlan>> getInstalmentPlans() async {
     final db = await database;
     final List<Map<String, Object?>> rows =
@@ -8868,6 +8912,64 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 
   /// صفحة معاملات المحاكاة: القايمة كاملة، والحذف بعد تأكيد.
+  /// شاشة البطاقة كحساب: الحد والكشف والسداد اللي بيكتبهم هو، والمتاح من
+  /// رصيد الحساب نفسه، والمشتريات من معاملات البطاقة.
+  Future<void> _openCardAccount(Map<String, dynamic> card) async {
+    final int accountId = card['id'] as int;
+    final ({double? creditLimit, int? statementDay, int? dueDay}) settings =
+        await DatabaseService.instance.cardSettings(accountId);
+    final List<Map<String, dynamic>> rows = transactions
+        .where((Map<String, dynamic> t) =>
+            t['account_id'] == accountId && t['type'] != 'credit')
+        .take(20)
+        .toList();
+    if (!mounted) return;
+    String two(int v) => v.toString().padLeft(2, '0');
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (BuildContext ctx) => CardAccountPage(
+        dark: Theme.of(ctx).brightness == Brightness.dark,
+        data: CardAccountData(
+          bankName: '${card['bank_name']}',
+          last4: '${card['last4']}',
+          available: (card['balance'] as num?)?.toDouble(),
+          creditLimit: settings.creditLimit,
+          statementDay: settings.statementDay,
+          dueDay: settings.dueDay,
+          purchases: <CardPurchase>[
+            for (final Map<String, dynamic> t in rows)
+              CardPurchase(
+                title: '${t['title']}',
+                amount: (t['amount'] as num).toDouble(),
+                dateText: () {
+                  final DateTime? at = DateTime.tryParse(
+                      '${t['received_at'] ?? t['created_at'] ?? ''}');
+                  return at == null
+                      ? null
+                      : '${at.day}/${at.month}/${at.year}';
+                }(),
+                timeText: () {
+                  final DateTime? at = DateTime.tryParse(
+                      '${t['received_at'] ?? t['created_at'] ?? ''}');
+                  return at == null ? null : '${two(at.hour)}:${two(at.minute)}';
+                }(),
+              ),
+          ],
+        ),
+        onSaveSettings:
+            ({double? creditLimit, int? statementDay, int? dueDay}) async {
+          await DatabaseService.instance.saveCardSettings(
+            accountId,
+            creditLimit: creditLimit,
+            statementDay: statementDay,
+            dueDay: dueDay,
+          );
+          await _refreshData();
+        },
+      ),
+    ));
+    if (mounted) await _refreshData();
+  }
+
   Future<void> _openSimulatedTransactions() async {
     final SimulatedCleanupReview review =
         await DatabaseService.instance.reviewSimulatedTransactions();
@@ -10966,6 +11068,13 @@ class _DashboardScreenState extends State<DashboardScreen>
           height: 218,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
+            // كارت الائتمان بيفتح شاشة البطاقة كحساب. البطاقات المدينة
+            // والمحافظ مالهاش الشاشة دي، فالنقرة عليهم مابتفتحش حاجة.
+            onTap: () {
+              if (card['account_type'].toString() == 'credit_card') {
+                _openCardAccount(card);
+              }
+            },
             onHorizontalDragEnd: (DragEndDetails details) {
               final double v = details.primaryVelocity ?? 0;
               if (v < -120) {
