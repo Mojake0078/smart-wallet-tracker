@@ -113,20 +113,27 @@ Future<void> startApp(WidgetTester tester) async {
 /// سحب بعده بيروح عليه، والصور بتطلع عليه هو. بنقوله «مش دلوقتي» وبنكمّل —
 /// الصف في الرئيسية بيفضل يقول الحقيقة، فالحالة اللي بتتصوّر هي حالة التطبيق.
 Future<void> dismissDialogs(WidgetTester tester) async {
-  for (int i = 0; i < 8; i++) {
+  // الحوارين مش بيظهروا مع بعض: سؤال الإذن الأول، وبعده سؤال الاسم. فمش
+  // كفاية إننا نشوف مفيش حوار دلوقتي — بنستنى فترة هادية (٤ فحوص متتالية
+  // مفيهاش حوار) قبل ما نكمّل، وإلا التاني بيظهر بعد ما نسيب.
+  int quiet = 0;
+  for (int i = 0; i < 40 && quiet < 4; i++) {
     final Finder notNow = find.byKey(const Key('sms-access-not-now'));
     if (notNow.evaluate().isNotEmpty) {
       await tester.tap(notNow.first, warnIfMissed: false);
       await settle(tester);
+      quiet = 0;
       continue;
     }
     final Finder skipName = find.byKey(const Key('user-name-skip'));
     if (skipName.evaluate().isNotEmpty) {
       await tester.tap(skipName.first, warnIfMissed: false);
       await settle(tester);
+      quiet = 0;
       continue;
     }
-    return;
+    quiet++;
+    await tester.pump(const Duration(milliseconds: 250));
   }
 }
 
@@ -224,7 +231,8 @@ Future<void> applyTheme(WidgetTester tester, String theme) async {
     final bool wantDark = theme != 'light';
     // السويتش بيتقرا بعد الدوس: الرن الأول طلع «فاتح» وهو غامق لأن الدوس
     // راح على حوار فوق الشاشة، والصور كانت بتتصوّر على الثيم الغلط.
-    for (int attempt = 0; attempt < 3; attempt++) {
+    for (int attempt = 0; attempt < 4; attempt++) {
+      await dismissDialogs(tester);
       final bool on = tester.widget<SwitchListTile>(darkSwitch.first).value;
       if (on == wantDark) break;
       await tester.tap(darkSwitch.first, warnIfMissed: false);
@@ -250,6 +258,8 @@ Future<void> capture(
   String screen,
   List<String> taken,
 ) async {
+  // مفيش حوار فوق الشاشة في أي لقطة: الحوار بيغطي الصورة، وبيبلع أي دوس.
+  await dismissDialogs(tester);
   final String name = 'matrix-$theme-$screen';
   final List<int>? bytes = await shot(binding, tester, name);
   if (bytes == null) return;
