@@ -59,6 +59,8 @@ class SettingsPage extends StatelessWidget {
     this.autoBackupScheduler,
     this.navySkin = false,
     this.onToggleNavySkin,
+    this.coolSkin = false,
+    this.onToggleCoolSkin,
   });
 
   final bool isDarkMode;
@@ -66,6 +68,10 @@ class SettingsPage extends StatelessWidget {
   /// الثيم الكحلي شغال، وتبديله.
   final bool navySkin;
   final Future<void> Function()? onToggleNavySkin;
+
+  /// الثيم الفاتح البارد شغال، وتبديله (2.0.2).
+  final bool coolSkin;
+  final Future<void> Function()? onToggleCoolSkin;
 
   /// الاسم المحفوظ، فاضي لو مفيش. الصف بيعرضه، والحوار بيفتح منه.
   final String userName;
@@ -545,7 +551,7 @@ class SettingsPage extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'مفيش سيرفر ومفيش حساب على الإنترنت. الثيمات: فاتح دافئ، غامق تحليلي، وكحلي ليلي.',
+                      'مفيش سيرفر ومفيش حساب على الإنترنت. الثيمات: فاتح دافئ، فاتح بارد، غامق تحليلي، وكحلي ليلي.',
                       style: TextStyle(
                         fontSize: 12.5,
                         height: 1.5,
@@ -598,6 +604,22 @@ class SettingsPage extends StatelessWidget {
             onChanged: onToggleNavySkin == null
                 ? null
                 : (_) => onToggleNavySkin!(),
+          ),
+          const Divider(height: 1),
+          // ثيم رابع (2.0.2): فاتح بارد بخلفية #F5F7FA من ملف التصميم، بديل
+          // للفاتح الدافئ — تشغيله بيطفي الوضع الليلي والكحلي.
+          SwitchListTile(
+            key: const Key('settings-cool-skin'),
+            value: coolSkin,
+            title: const Text('الثيم الفاتح البارد'),
+            subtitle: Text(
+              coolSkin ? 'شغال دلوقتي' : 'فاتح بارد، خلفية #F5F7FA',
+              style: TextStyle(
+                  color: AppColors.secondaryText(context), fontSize: 11),
+            ),
+            onChanged: onToggleCoolSkin == null
+                ? null
+                : (_) => onToggleCoolSkin!(),
           ),
           const Divider(height: 1),
           ListTile(

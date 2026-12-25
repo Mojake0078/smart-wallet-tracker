@@ -184,6 +184,7 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                   MoneyText(
                       formatMoney(shownAmounts[rows.indexOf(row)], decimals: false),
                       textDirection: TextDirection.ltr,
+                      smallUnit: true,
                       style: const TextStyle(
                           fontSize: 13, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 8),
@@ -222,6 +223,7 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
               const Spacer(),
               MoneyText(formatMoney(total, decimals: false),
                   textDirection: TextDirection.ltr,
+                  smallUnit: true,
                   style: const TextStyle(
                       fontSize: 14, fontWeight: FontWeight.w800)),
             ],
@@ -252,6 +254,7 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                     MoneyText(
                         formatMoney(tx['amount'] as num, withCurrency: false),
                         textDirection: TextDirection.ltr,
+                        smallUnit: true,
                         style: const TextStyle(
                             fontSize: 12.5, fontWeight: FontWeight.w700)),
                   ],

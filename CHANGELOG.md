@@ -26,6 +26,24 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [2.0.2] - 2026-12-25
+
+<!-- lang:ar -->
+### وحدة العملة في التحليلات وثيم فاتح بارد
+- وحدة العملة في التحليلات بقت بنفس معالجة الأقساط: «ج.م» بحجم ٥٥٪ من حجم الرقم وبشفافية ٠٫٧٥، في ملخص الفترة وفي تفصيل التصنيفات وكارت التحليل. الأرقام نفسها ما اتغيّرتش — الوحدة بس هي اللي اتظبطت.
+- كبسولة التاب النشط في الثيم الفاتح بقت أغمق: تباينها مع خلفية الشريط بقى 4.27:1 بدل 1.21:1، والأيقونة البيضا فوقها بتباين 4.34:1 — الحالة النشطة بقت تبان من غير الاعتماد على اللون لوحده. الغامق والكحلي زي ما هما.
+- ثيم فاتح بارد جديد جنب الفاتح الدافئ: خلفية #F5F7FA زي ملف التصميم وسطوح بيضا، وبنفس باقي التوكنز. بقى في التطبيق أربعة ثيمات: فاتح دافئ، فاتح بارد، غامق تحليلي، وكحلي ليلي — وسويتش «الثيم الفاتح البارد» في الإعدادات.
+- إشارة + على الدخل زي ما هي، عن قصد.
+- مفيش تغيير في منطق الفلوس ولا قراءة الرسايل ولا قاعدة البيانات.
+
+<!-- lang:en -->
+### Analytics currency unit and a cool light theme
+- The currency unit in Analytics now follows the instalments treatment: «ج.م» at 55% of the amount's size and 0.75 opacity, in the period summary, the category breakdown and the analysis card. The figures themselves are unchanged; only the unit was adjusted.
+- The active tab capsule in the light theme is darker: 4.27:1 against the bar's background instead of 1.21:1, with a white icon on it at 4.34:1, so the active state no longer depends on colour alone. Dark and navy are unchanged.
+- A new cool light theme beside the warm light one: a #F5F7FA background from the design file, white surfaces, and the same remaining tokens. The app now has four themes: warm light, cool light, analytical dark, and navy night, with a «الثيم الفاتح البارد» switch in Settings.
+- The + sign on income is unchanged, by decision.
+- No change to money logic, message parsing, or the database.
+
 ## [2.0.1] - 2026-12-24
 
 <!-- lang:ar -->

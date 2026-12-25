@@ -5138,7 +5138,12 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     // بيلمس الغامق ولا الفاتح — ولما يتقفل، التطبيق بيرجع للاتنين زي ما هما.
     return ValueListenableBuilder<bool>(
       valueListenable: kNavySkin,
-      builder: (BuildContext context, bool navy, Widget? _) => MaterialApp(
+      builder: (BuildContext context, bool navy, Widget? _) {
+        // الثيم الفاتح البارد (2.0.2) بيغيّر نفس الحاجة اللي الكحلي بيغيّرها
+        // — الخلفية والهوية — فبينهم بديل: تشغيل واحد بيطفي التاني من
+        // الإعدادات، والقراءة هنا من القيمتين.
+        final bool cool = kCoolSkin.value;
+        return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: kAppName,
       // من غير كده نصوص النظام جوه التطبيق (قائمة النسخ واللصق، وتسميات
@@ -5151,7 +5156,7 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
         GlobalCupertinoLocalizations.delegate,
       ],
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: AppTheme.light(),
+      theme: cool ? AppTheme.cool() : AppTheme.light(),
       darkTheme: navy ? AppTheme.navy() : AppTheme.dark(),
       // القفل فوق الـNavigator: كل صفحة بتتفتح من جوه التطبيق بتتغطى بشاشة
       // القفل، والتطبيق اللي تحتها بيفضل عايش فاستيراد الرسايل ما بيتوقفش.
@@ -5166,10 +5171,13 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
           onToggleTheme: () => setState(() => isDarkMode = !isDarkMode),
           navySkin: navy,
           onToggleNavySkin: _toggleNavySkin,
+          coolSkin: cool,
+          onToggleCoolSkin: _toggleCoolSkin,
           lock: lock,
         ),
       ),
-      ),
+        );
+      },
     );
   }
 
@@ -5181,10 +5189,37 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     final bool next = !kNavySkin.value;
     kNavySkin.value = next;
     setState(() {
-      if (next) isDarkMode = true;
+      if (next) {
+        isDarkMode = true;
+        // الكحلي والفاتح البارد بدائل لبعضهم، مش طبقات.
+        kCoolSkin.value = false;
+      }
     });
     await DatabaseService.instance
         .writeMeta(kNavySkinMetaKey, next ? '1' : '0');
+    if (next) {
+      await DatabaseService.instance.writeMeta(kCoolSkinMetaKey, '0');
+    }
+  }
+
+  /// تبديل الثيم الفاتح البارد (2.0.2): بيتحفظ في القاعدة زي الكحلي.
+  ///
+  /// البارد فاتح، فتشغيله بيطفي الوضع الليلي والكحلي معاه — الثيمات الأربعة
+  /// بدائل لبعضها في اللون، مش طبقات فوق بعض.
+  Future<void> _toggleCoolSkin() async {
+    final bool next = !kCoolSkin.value;
+    kCoolSkin.value = next;
+    setState(() {
+      if (next) {
+        isDarkMode = false;
+        kNavySkin.value = false;
+      }
+    });
+    await DatabaseService.instance
+        .writeMeta(kCoolSkinMetaKey, next ? '1' : '0');
+    if (next) {
+      await DatabaseService.instance.writeMeta(kNavySkinMetaKey, '0');
+    }
   }
 }
 
@@ -5195,6 +5230,10 @@ class DashboardScreen extends StatefulWidget {
   /// الثيم الكحلي شغال، وتبديله من الإعدادات.
   final bool navySkin;
   final Future<void> Function() onToggleNavySkin;
+
+  /// الثيم الفاتح البارد شغال، وتبديله من الإعدادات (2.0.2).
+  final bool coolSkin;
+  final Future<void> Function() onToggleCoolSkin;
   final AppLockController lock;
 
   const DashboardScreen({
@@ -5203,6 +5242,8 @@ class DashboardScreen extends StatefulWidget {
     required this.onToggleTheme,
     this.navySkin = false,
     required this.onToggleNavySkin,
+    this.coolSkin = false,
+    required this.onToggleCoolSkin,
     required this.lock,
   });
 
@@ -5318,6 +5359,9 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   /// الثيم الكحلي اتقرا من القاعدة مرة واحدة، فالتحديثات اللي بعده مابتمسحهوش.
   bool _navySkinLoaded = false;
+
+  /// نفس الحكاية للثيم الفاتح البارد.
+  bool _coolSkinLoaded = false;
   // الحسابات التلاتة محسوبة مرة مع كل تحميل، مش مع كل رسم: كل واحدة بتلف على
   // الحركات، ورسمة زي تغيير التبويب مش سبب كافي لإعادة الحساب.
   SpendToday? _spendToday;
@@ -6267,6 +6311,7 @@ class _DashboardScreenState extends State<DashboardScreen>
         DatabaseService.instance.transactionsSince(_moneyWindowStart()),
         DatabaseService.instance.readMeta(kPaydayMetaKey),
         DatabaseService.instance.readMeta(kNavySkinMetaKey),
+        DatabaseService.instance.readMeta(kCoolSkinMetaKey),
       ]);
       final List<Map<String, dynamic>> loadedTxs =
           loaded[0]! as List<Map<String, dynamic>>;
@@ -6296,6 +6341,11 @@ class _DashboardScreenState extends State<DashboardScreen>
       if (!_navySkinLoaded) {
         _navySkinLoaded = true;
         kNavySkin.value = navyNow;
+      }
+      final bool coolNow = (loaded[14] as String?) == '1';
+      if (!_coolSkinLoaded) {
+        _coolSkinLoaded = true;
+        kCoolSkin.value = coolNow;
       }
       if (mounted) {
         setState(() {
@@ -7495,16 +7545,16 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// والحجم ثابت في الحالتين عشان التاب مايتحركش لما تتنقل.
   BottomNavigationBarItem _navItem(IconData icon, String label, int index) {
     final bool active = _currentIndex == index;
-    final Color ink =
-        active ? AppColors.brand(context) : AppColors.secondaryText(context);
+    // كبسولة النشط بقت أغمق في الفاتح (2.0.2): 4:1 مع خلفية الشريط بدل
+    // 1.21:1، عشان الحالة النشطة تبان من غير الاعتماد على اللون لوحده.
+    final ActivePill pill = AppColors.activePill(context);
+    final Color ink = active ? pill.ink : AppColors.secondaryText(context);
     Widget tile({required bool selected}) => Container(
           height: 30,
           width: 54,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected
-                ? AppColors.brand(context).withValues(alpha: 0.14)
-                : Colors.transparent,
+            color: selected ? pill.fill : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
           child: Icon(icon, size: 22, color: ink),
@@ -8821,6 +8871,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                   alignment: AlignmentDirectional.center,
                   child: MoneyText(value,
                       textDirection: TextDirection.ltr,
+                      smallUnit: true,
                       style: TextStyle(
                           color: color,
                           fontWeight: FontWeight.bold,
@@ -9304,6 +9355,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       isDarkMode: widget.isDarkMode,
       navySkin: widget.navySkin,
       onToggleNavySkin: widget.onToggleNavySkin,
+      coolSkin: widget.coolSkin,
+      onToggleCoolSkin: widget.onToggleCoolSkin,
       userName: _userName,
       onEditUserName: _editUserName,
       paydayDay: _paydayDay,

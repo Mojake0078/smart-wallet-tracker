@@ -5,8 +5,8 @@
 // ألوانه من ColorScheme — فكان اللون الأخضر بتاع صاحب المشروع مش واصل لأغلب
 // الودجتس، و`cardColor` (اللي اتشال من Flutter) هو اللي شايل لون الكروت.
 //
-// من 2.0.0: نظام تصميم واحد بثلاثة ثيمات (فاتح دافئ، غامق تحليلي،
-// كحلي ليلي) — نفس المكونات والمسافات والزوايا من design_tokens.dart،
+// من 2.0.0: نظام تصميم واحد بأربعة ثيمات (فاتح دافئ، فاتح بارد، غامق
+// تحليلي، كحلي ليلي) — نفس المكونات والمسافات والزوايا من design_tokens.dart،
 // واللون بس اللي يتغير. درجات النص في الفاتح أغمق ومقاسة التباين.
 import 'package:flutter/material.dart';
 
@@ -76,6 +76,14 @@ final ValueNotifier<bool> kNavySkin = ValueNotifier<bool>(false);
 /// مفتاح الثيم الكحلي في app_meta.
 const String kNavySkinMetaKey = 'theme_navy';
 
+/// الثيم الفاتح البارد شغال ولا لأ (2.0.2). نفس فكرة الكحلي: قيمة بتتقرأ وقت
+/// الرسم، والإعدادات بتكتبها في القاعدة. البارد فاتح، والكحلي غامق، فمينفعش
+/// يشتغلوا مع بعض.
+final ValueNotifier<bool> kCoolSkin = ValueNotifier<bool>(false);
+
+/// مفتاح الثيم الفاتح البارد في app_meta.
+const String kCoolSkinMetaKey = 'theme_cool';
+
 /// ألوان الثيم: خلفية الصفحة، ولون الكروت، والهوية.
 class AppTheme {
   AppTheme._();
@@ -84,6 +92,10 @@ class AppTheme {
   static const Color lightCard = Color(0xFFFFFDF8);
   static const Color darkBackground = Color(0xFF0B1315);
   static const Color darkCard = Color(0xFF101C1F);
+
+  /// الثيم الفاتح البارد: خلفية #F5F7FA من ملف التصميم، وسطح أبيض.
+  static const Color coolBackground = Color(0xFFF5F7FA);
+  static const Color coolCard = Color(0xFFFFFFFF);
 
   /// خط التطبيق: IBM Plex Sans Arabic. عربي ولاتيني من نفس العيلة، وRoboto
   /// بيفيد كخط احتياطي لأي نص جاي من بره (اسم تاجر فيه إيموجي أو رمز مش فيه).
@@ -102,6 +114,30 @@ class AppTheme {
         background: darkBackground,
         card: darkCard,
       );
+
+  /// الثيم الفاتح البارد (2.0.2): نفس الفاتح الدافئ بالتوكنز والمسافات
+  /// والزوايا، والخلفية والسطح بس باردين — #F5F7FA من ملف التصميم، وسطح
+  /// أبيض. سلّم الأسطح (الأقل/الأعلى) اتحوّل لدرجات رمادية باردة بنفس
+  /// ترتيب الإضاءة، عشان الهيكل يفضل زي ما هو ومفيش بيج دافي جوه ثيم بارد.
+  static ThemeData cool() {
+    final ColorScheme base = scheme(
+      brightness: Brightness.light,
+      background: coolBackground,
+      card: coolCard,
+    );
+    final ColorScheme colors = base.copyWith(
+      surfaceContainer: const Color(0xFFEDF1F6),
+      surfaceContainerHigh: const Color(0xFFE4EAF2),
+      outlineVariant: const Color(0xFFDCE3EC),
+    );
+    final ThemeData theme = ThemeData(
+      fontFamily: fontFamily,
+      brightness: Brightness.light,
+      colorScheme: colors,
+      scaffoldBackgroundColor: coolBackground,
+    );
+    return _finish(theme, colors, DesignTokens.light);
+  }
 
   /// الثيم الكحلي: غامق زي الغامق الحالي، بس بالألوان اللي في
   /// [NavyPalette]. ثيم تالت، ومش بديل للاتنين اللي فوق.

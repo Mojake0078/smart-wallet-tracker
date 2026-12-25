@@ -233,7 +233,7 @@ Future<_Snapshot> _snapshot(
       : const <Map<String, Object?>>[];
   return _Snapshot({
     'app': 'SmartBankTrackerEgypt',
-    'version': '2.0.1',
+    'version': '2.0.2',
     'backup_format': walletBackupFormat,
     'database_schema': Sqflite.firstIntValue(
       await txn.rawQuery('PRAGMA user_version'),

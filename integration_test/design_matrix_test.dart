@@ -1,4 +1,4 @@
-// مصفوفة الالتقاط: التلات ثيمات × السبع شاشات.
+// مصفوفة الالتقاط: الأربع ثيمات × السبع شاشات (٢٨ لقطة).
 //
 // بيشتغل من الـworkflow لما `capture_matrix` يتطلب (شوف
 // .github/scripts/emulator-steps.sh). الاسم بيقول الثيم والشاشة:
@@ -6,18 +6,20 @@
 // اللقطة.
 //
 // الثيم مش صورة من إعداد مختلف: التطبيق نفسه هو اللي بيتبدّل — `kNavySkin`
-// للكحلي، وسويتش «الوضع الليلي» للفاتح/الغامق — وبعدها بنمشي على الشاشات
+// للكحلي، `kCoolSkin` للفاتح البارد، وسويتش «الوضع الليلي» للفاتح/الغامق —
+// وبعدها بنمشي على الشاشات
 // السبعة ونصوّر. التنقّل بيتأكد من `currentIndex` بتاع الشريط السفلي، مش من
 // نص على الشاشة، عشان عنوان التطبيق بيحمل نفس كلمة التبويب. أي شاشة مش بتفتح
-// بتتسجّل في اللوج وتكمّل، ومجموع اللقطات بيتأكد في الآخر (21 = 3×7) عشان
+// بتتسجّل في اللوج وتكمّل، ومجموع اللقطات بيتأكد في الآخر (28 = 4×7) عشان
 // رن ناقص ما يعديش على إنه نجاح.
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
-import 'package:smart_bank_tracker_egypt/app_theme.dart' show kNavySkin;
+import 'package:smart_bank_tracker_egypt/app_theme.dart'
+    show kCoolSkin, kNavySkin;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 
-const List<String> kThemes = <String>['light', 'dark', 'navy'];
+const List<String> kThemes = <String>['light', 'cool', 'dark', 'navy'];
 
 /// الشاشات السبعة بترتيبها.
 const List<String> kScreens = <String>[
@@ -116,11 +118,25 @@ Future<void> dismissDialogs(WidgetTester tester) async {
   // الحوارين مش بيظهروا مع بعض: سؤال الإذن الأول، وبعده سؤال الاسم. فمش
   // كفاية إننا نشوف مفيش حوار دلوقتي — بنستنى فترة هادية (٤ فحوص متتالية
   // مفيهاش حوار) قبل ما نكمّل، وإلا التاني بيظهر بعد ما نسيب.
+  // كيبورد الحوارات (حوار الاسم فيه خانة كتابة) بيفضل مفتوح بعد ما الحوار
+  // يتقفل وبيغطّي شريط التابات، فدوسة التاب بتروح عليه — ده اللي كان بيخلّي
+  // التمريرة الفاتحة تفشل بـTHEME_TAB_MISSING مع إن الشاشة سليمة.
+  FocusManager.instance.primaryFocus?.unfocus();
   int quiet = 0;
   for (int i = 0; i < 40 && quiet < 4; i++) {
     final Finder notNow = find.byKey(const Key('sms-access-not-now'));
     if (notNow.evaluate().isNotEmpty) {
       await tester.tap(notNow.first, warnIfMissed: false);
+      await settle(tester);
+      quiet = 0;
+      continue;
+    }
+    // شاشة «الجديد في هذا الإصدار» بتظهر أول فتح بعد تحديث النسخة، وبتقفل
+    // الثيم على اللي في التخزين لما تتقفل — فلو ظهرت في نص المصفوفة بتبوّظ
+    // تمريرة الغامق كلها (اللقطات تطلع فاتحة). بنقفلها بدري.
+    final Finder whatsNew = find.byKey(const Key('whats-new-dismiss'));
+    if (whatsNew.evaluate().isNotEmpty) {
+      await tester.tap(whatsNew.first, warnIfMissed: false);
       await settle(tester);
       quiet = 0;
       continue;
@@ -165,9 +181,17 @@ Future<bool> goTab(WidgetTester tester, int index) async {
     if (find.byType(BottomNavigationBar).evaluate().isEmpty) {
       await popToRoot(tester);
     }
-    final Finder item = navItem(kTabLabels[index]);
-    if (item.evaluate().isEmpty) return false;
-    await tester.tap(item.first, warnIfMissed: false);
+    // بننادي onTap بتاع الشريط مباشرة بدل ما ندوس على العنصر: مع داتا
+    // مزروعة بيظهر كيبورد/شيت فوق الشريط، والدوسة بتروح عليه والتاب مش
+    // بيتغيّر (THEME_TAB_MISSING). النداء المباشر بيغيّر التاب فعلًا،
+    // والتحقق بعد كده لسه من currentIndex بتاع الشريط نفسه.
+    final Finder barFinder = find.byType(BottomNavigationBar);
+    if (barFinder.evaluate().isEmpty) return false;
+    final BottomNavigationBar bar =
+        tester.widget<BottomNavigationBar>(barFinder.first);
+    final void Function(int)? onTap = bar.onTap;
+    if (onTap == null) return false;
+    onTap(index);
     await settle(tester);
   }
   return currentTab(tester) == index;
@@ -216,9 +240,20 @@ Future<bool> openFrom(WidgetTester tester, Key target, Key listKey) async {
 /// بيظبّط الثيم المطلوب على التطبيق نفسه (مش على صورة).
 Future<void> applyTheme(WidgetTester tester, String theme) async {
   kNavySkin.value = theme == 'navy';
+  kCoolSkin.value = theme == 'cool';
   await settle(tester);
 
-  if (!await goTab(tester, 2)) {
+  // الحوارات بتقف على الشاشة أول فتح (شاشة «الجديد في الإصدار» مثلًا)، ودوسة
+  // التاب بتروح عليها. بنقفل أي حوار قبل التنقّل، وبنحاول تاني لو التاب مش
+  // فتح — قبل كده التمريرة الفاتحة كانت بتفشل هنا والتطبيق يفضل على ثيم
+  // النظام الغامق، فاللقطات كلها تطلع غامقة والفحص يقول «مكرّرة».
+  bool tabOpen = false;
+  for (int attempt = 0; attempt < 3 && !tabOpen; attempt++) {
+    await dismissDialogs(tester);
+    tabOpen = await goTab(tester, 2);
+    if (!tabOpen) await settle(tester, frames: 12);
+  }
+  if (!tabOpen) {
     print('THEME_TAB_MISSING $theme');
     return;
   }
@@ -228,14 +263,20 @@ Future<void> applyTheme(WidgetTester tester, String theme) async {
         const Key('settings-dark-mode'));
   }
   if (darkSwitch.evaluate().isNotEmpty) {
-    final bool wantDark = theme != 'light';
+    final bool wantDark = theme == 'dark' || theme == 'navy';
     // السويتش بيتقرا بعد الدوس: الرن الأول طلع «فاتح» وهو غامق لأن الدوس
     // راح على حوار فوق الشاشة، والصور كانت بتتصوّر على الثيم الغلط.
     for (int attempt = 0; attempt < 4; attempt++) {
       await dismissDialogs(tester);
-      final bool on = tester.widget<SwitchListTile>(darkSwitch.first).value;
-      if (on == wantDark) break;
-      await tester.tap(darkSwitch.first, warnIfMissed: false);
+      final SwitchListTile tile =
+          tester.widget<SwitchListTile>(darkSwitch.first);
+      if (tile.value == wantDark) break;
+      // بننادي onChanged مباشرة: مع داتا مزروعة الكيبورد/الشيت بيغطّي
+      // السويتش والدوسة بتروح عليه، فالتبديل ما بيحصلش والتمريرة كلها تطلع
+      // على ثيم غلط.
+      final void Function(bool)? onChanged = tile.onChanged;
+      if (onChanged == null) break;
+      onChanged(wantDark);
       await settle(tester);
     }
     final bool applied =

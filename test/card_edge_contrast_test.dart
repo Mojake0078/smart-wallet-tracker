@@ -26,6 +26,7 @@ double contrastRatio(Color a, Color b) {
 void main() {
   final Map<String, ThemeData> themes = <String, ThemeData>{
     'light': AppTheme.light(),
+    'cool': AppTheme.cool(),
     'dark': AppTheme.dark(),
     'navy': AppTheme.navy(),
   };

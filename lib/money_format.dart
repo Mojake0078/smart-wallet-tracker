@@ -11,6 +11,9 @@ import 'package:flutter/widgets.dart';
 import 'app_theme.dart';
 import 'piastres.dart';
 
+/// اللاحقة اللي بيتكتب بيها الجنيه في كل شاشة.
+const String kMoneyUnitSuffix = ' ج.م';
+
 /// بترجّع المبلغ منسّق: `44209` → `44,209.00`، و`2000000` → `2,000,000.00`.
 ///
 /// [withCurrency] بيضيف «ج.م» في الآخر، و[decimals] لو false بيقرّب لعدد صحيح
@@ -102,6 +105,7 @@ class MoneyText extends StatelessWidget {
     this.textAlign,
     this.maxLines,
     this.overflow,
+    this.smallUnit = false,
   });
 
   final String data;
@@ -111,13 +115,43 @@ class MoneyText extends StatelessWidget {
   final int? maxLines;
   final TextOverflow? overflow;
 
+  /// «ج.م» بحجم أصغر وشفافية، زي الأقساط: ٥٥٪ من حجم الرقم و٠٫٧٥ شفافية.
+  /// الأرقام نفسها ما بتتغيّرش — الوحدة بس هي اللي بتتصغّر.
+  final bool smallUnit;
+
   @override
-  Widget build(BuildContext context) => Text(
+  Widget build(BuildContext context) {
+    final TextStyle base = moneyStyle(style);
+    final int cut = smallUnit ? data.lastIndexOf(kMoneyUnitSuffix) : -1;
+    if (cut < 0) {
+      return Text(
         data,
-        style: moneyStyle(style),
+        style: base,
         textDirection: textDirection,
         textAlign: textAlign,
         maxLines: maxLines,
         overflow: overflow,
       );
+    }
+    final double size = base.fontSize ?? 14;
+    return Text.rich(
+      TextSpan(children: <InlineSpan>[
+        TextSpan(text: data.substring(0, cut)),
+        TextSpan(
+          text: data.substring(cut),
+          style: TextStyle(
+            fontSize: size * 0.55,
+            fontWeight: FontWeight.w600,
+            color:
+                (base.color ?? const Color(0xFF000000)).withValues(alpha: 0.75),
+          ),
+        ),
+      ]),
+      style: base,
+      textDirection: textDirection,
+      textAlign: textAlign,
+      maxLines: maxLines,
+      overflow: overflow,
+    );
+  }
 }
