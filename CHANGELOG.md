@@ -26,7 +26,9 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
-## [2.0.2] - 2026-12-25
+## [2.1.0] - 2026-12-25
+
+<!-- class: minor — ثيم رابع، يعني ميزة جديدة -->
 
 <!-- lang:ar -->
 ### وحدة العملة في التحليلات وثيم فاتح بارد

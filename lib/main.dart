@@ -5139,7 +5139,7 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     return ValueListenableBuilder<bool>(
       valueListenable: kNavySkin,
       builder: (BuildContext context, bool navy, Widget? _) {
-        // الثيم الفاتح البارد (2.0.2) بيغيّر نفس الحاجة اللي الكحلي بيغيّرها
+        // الثيم الفاتح البارد (2.1.0) بيغيّر نفس الحاجة اللي الكحلي بيغيّرها
         // — الخلفية والهوية — فبينهم بديل: تشغيل واحد بيطفي التاني من
         // الإعدادات، والقراءة هنا من القيمتين.
         final bool cool = kCoolSkin.value;
@@ -5202,7 +5202,7 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
     }
   }
 
-  /// تبديل الثيم الفاتح البارد (2.0.2): بيتحفظ في القاعدة زي الكحلي.
+  /// تبديل الثيم الفاتح البارد (2.1.0): بيتحفظ في القاعدة زي الكحلي.
   ///
   /// البارد فاتح، فتشغيله بيطفي الوضع الليلي والكحلي معاه — الثيمات الأربعة
   /// بدائل لبعضها في اللون، مش طبقات فوق بعض.
@@ -5231,7 +5231,7 @@ class DashboardScreen extends StatefulWidget {
   final bool navySkin;
   final Future<void> Function() onToggleNavySkin;
 
-  /// الثيم الفاتح البارد شغال، وتبديله من الإعدادات (2.0.2).
+  /// الثيم الفاتح البارد شغال، وتبديله من الإعدادات (2.1.0).
   final bool coolSkin;
   final Future<void> Function() onToggleCoolSkin;
   final AppLockController lock;
@@ -7545,7 +7545,7 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// والحجم ثابت في الحالتين عشان التاب مايتحركش لما تتنقل.
   BottomNavigationBarItem _navItem(IconData icon, String label, int index) {
     final bool active = _currentIndex == index;
-    // كبسولة النشط بقت أغمق في الفاتح (2.0.2): 4:1 مع خلفية الشريط بدل
+    // كبسولة النشط بقت أغمق في الفاتح (2.1.0): 4:1 مع خلفية الشريط بدل
     // 1.21:1، عشان الحالة النشطة تبان من غير الاعتماد على اللون لوحده.
     final ActivePill pill = AppColors.activePill(context);
     final Color ink = active ? pill.ink : AppColors.secondaryText(context);

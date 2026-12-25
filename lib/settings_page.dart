@@ -69,7 +69,7 @@ class SettingsPage extends StatelessWidget {
   final bool navySkin;
   final Future<void> Function()? onToggleNavySkin;
 
-  /// الثيم الفاتح البارد شغال، وتبديله (2.0.2).
+  /// الثيم الفاتح البارد شغال، وتبديله (2.1.0).
   final bool coolSkin;
   final Future<void> Function()? onToggleCoolSkin;
 
@@ -606,7 +606,7 @@ class SettingsPage extends StatelessWidget {
                 : (_) => onToggleNavySkin!(),
           ),
           const Divider(height: 1),
-          // ثيم رابع (2.0.2): فاتح بارد بخلفية #F5F7FA من ملف التصميم، بديل
+          // ثيم رابع (2.1.0): فاتح بارد بخلفية #F5F7FA من ملف التصميم، بديل
           // للفاتح الدافئ — تشغيله بيطفي الوضع الليلي والكحلي.
           SwitchListTile(
             key: const Key('settings-cool-skin'),

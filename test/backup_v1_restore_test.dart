@@ -81,7 +81,7 @@ void main() {
 
     final String json = await db.exportBackupJson();
     final Map<String, dynamic> map = jsonDecode(json) as Map<String, dynamic>;
-    expect(map['version'], '2.0.2');
+    expect(map['version'], '2.1.0');
     expect((map['tables'] as Map).isNotEmpty, isTrue);
     final before = await db.getAccounts();
     final beforeTx = await db.getTransactions();
