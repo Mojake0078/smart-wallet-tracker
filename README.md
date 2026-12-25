@@ -2,7 +2,7 @@
 
 تطبيق أندرويد بيقرا رسائل البنوك والمحافظ المصرية ويحوّلها لمعاملات مفهومة: صرفت كام، فين، ورصيدك بقى كام بعدها. الواجهة عربية بالكامل من اليمين للشمال، بأربعة ثيمات: فاتح دافئ وفاتح بارد وغامق تحليلي وكحلي ليلي، وكل بياناتك على تليفونك.
 
-النسخة الحالية: **2.1.0**.
+النسخة الحالية: **2.1.1**.
 
 نظام تصميم واحد بأربعة ثيمات: فاتح دافئ، فاتح بارد، غامق تحليلي، وكحلي ليلي — نفس المكونات والمسافات والزوايا، واللون بس اللي يتغير.
 
@@ -68,7 +68,7 @@ flutter build apk --release
 
 ## النسخة
 
-2.0.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 و1.9.1 = 1009001 و1.10.0 = 1010000 و1.11.0 = 1011000 و1.11.1 = 1011001 و1.12.0 = 1012000 و1.13.0 = 1013000 و1.14.0 = 1014000 و1.15.0 = 1015000 و1.15.1 = 1015001 و1.16.0 = 1016000 و1.17.0 = 1017000 و1.17.1 = 1017001 و1.17.2 = 1017002 و1.18.0 = 1018000 و2.0.0 = 2000000 و2.0.1 = 2000001 و2.1.0 = 2001000 — ومش مكتوب في مكان تاني.
+2.0.0. السجل الكامل في [CHANGELOG.md](CHANGELOG.md)، ونفس السجل جوه التطبيق في الإعدادات ← عن التطبيق ← سجل التغييرات، ونفسه شاشة «الجديد في هذا الإصدار» بعد كل تحديث. رقم النسخة بيتحرك حسب نوع التغيير (major/minor/patch)، والاسم هو الرقم لوحده من غير رقم بناء في أقواس. أندرويد لسه محتاج `versionCode` رقم صحيح، فبيتحسب في `android/app/build.gradle` من نفس الاسم: major × 1000000 + minor × 1000 + patch — يعني 1.7.0 = 1007000 و1.7.1 = 1007001 و1.8.0 = 1008000 و1.9.0 = 1009000 و1.9.1 = 1009001 و1.10.0 = 1010000 و1.11.0 = 1011000 و1.11.1 = 1011001 و1.12.0 = 1012000 و1.13.0 = 1013000 و1.14.0 = 1014000 و1.15.0 = 1015000 و1.15.1 = 1015001 و1.16.0 = 1016000 و1.17.0 = 1017000 و1.17.1 = 1017001 و1.17.2 = 1017002 و1.18.0 = 1018000 و2.0.0 = 2000000 و2.0.1 = 2000001 و2.1.0 = 2001000 و2.1.1 = 2001001 — ومش مكتوب في مكان تاني.
 
 ---
 
@@ -76,7 +76,7 @@ flutter build apk --release
 
 An Android app that reads Egyptian bank and wallet SMS and turns each message into a transaction: how much you spent, where, and what the balance became after it. The interface is Arabic and right to left, with four themes — warm light, cool light, analytical dark, and navy night — and all your data stays on your phone.
 
-Current version: **2.1.0**.
+Current version: **2.1.1**.
 
 One design system with four themes: warm light, cool light, analytical dark, and navy night — the same components, spacing and radii; only the colour changes.
 
@@ -142,4 +142,4 @@ The output is `build/app/outputs/flutter-apk/app-release.apk`. The ordinary buil
 
 ## Version
 
-2.0.0. The full history is in [CHANGELOG.md](CHANGELOG.md), the same history is inside the app under Settings → عن التطبيق → سجل التغييرات, and the same text is the «الجديد في هذا الإصدار» screen after each update. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000, 1.7.1 = 1007001 and 1.8.0 = 1008000, 1.9.0 = 1009000, 1.9.1 = 1009001, 1.10.0 = 1010000, 1.11.0 = 1011000, 1.11.1 = 1011001, 1.12.0 = 1012000, 1.13.0 = 1013000, 1.14.0 = 1014000, 1.15.0 = 1015000, 1.15.1 = 1015001, 1.16.0 = 1016000, 1.17.0 = 1017000, 1.17.1 = 1017001, 1.17.2 = 1017002, 1.18.0 = 1018000, 2.0.0 = 2000000, 2.0.1 = 2000001, 2.1.0 = 2001000. It is never typed in a second place.
+2.0.0. The full history is in [CHANGELOG.md](CHANGELOG.md), the same history is inside the app under Settings → عن التطبيق → سجل التغييرات, and the same text is the «الجديد في هذا الإصدار» screen after each update. The version moves by the kind of change (major, minor, patch), and the name is the number alone with no build number in brackets. Android still needs an integer `versionCode`, so it is computed from that name in `android/app/build.gradle`: major × 1000000 + minor × 1000 + patch, which makes 1.7.0 = 1007000, 1.7.1 = 1007001 and 1.8.0 = 1008000, 1.9.0 = 1009000, 1.9.1 = 1009001, 1.10.0 = 1010000, 1.11.0 = 1011000, 1.11.1 = 1011001, 1.12.0 = 1012000, 1.13.0 = 1013000, 1.14.0 = 1014000, 1.15.0 = 1015000, 1.15.1 = 1015001, 1.16.0 = 1016000, 1.17.0 = 1017000, 1.17.1 = 1017001, 1.17.2 = 1017002, 1.18.0 = 1018000, 2.0.0 = 2000000, 2.0.1 = 2000001, 2.1.0 = 2001000, 2.1.1 = 2001001. It is never typed in a second place.

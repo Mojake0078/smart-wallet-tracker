@@ -26,6 +26,22 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [2.1.1] - 2026-12-26
+
+<!-- class: patch — إصلاح تنسيق مبلغ، مفيش ميزة جديدة -->
+
+<!-- lang:ar -->
+### تنسيق المبلغ في «رسايل اتشالت من الكلمات»
+- المبلغ في القايمة بقى بيتنسّق بـ`formatMoney` زي باقي التطبيق: فواصل الآلاف و«ج.م» بالشكل الموحّد. كان `toStringAsFixed(2)`، فكان بيعرض `1234.50 ج.م` بدل `1,234.50 ج.م`.
+- الرقم نفسه ما اتغيّرش: القايمة من الأول بتقرا المبلغ بالجنيه من الخزنة (`queryPounds`)، والتغيير في العرض بس.
+- مفيش تغيير في منطق الفلوس ولا قراءة الرسايل ولا قاعدة البيانات.
+
+<!-- lang:en -->
+### Money formatting in "messages removed from keywords"
+- The amount in the list is now formatted with `formatMoney`, like the rest of the app: thousands separators and the unified «ج.م» unit. It used `toStringAsFixed(2)`, so it showed `1234.50 ج.م` instead of `1,234.50 ج.م`.
+- The figure itself is unchanged: the list already read the amount in pounds from the database (`queryPounds`); only the display changed.
+- No change to money logic, message parsing, or the database.
+
 ## [2.1.0] - 2026-12-25
 
 <!-- class: minor — ثيم رابع، يعني ميزة جديدة -->

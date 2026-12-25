@@ -61,7 +61,7 @@ Uint8List buildOraPdfFromRgbPages(
   writeText('<< /Type /Pages /Count $pageCount /Kids [ $kids] >>\nendobj\n');
 
   startObject();
-  writeText('<< /Producer (ORA) /Title ${_pdfText(title)} >>\nendobj\n');
+  writeText('<< /Producer (Smart Wallet) /Title ${_pdfText(title)} >>\nendobj\n');
 
   for (int i = 0; i < pageCount; i++) {
     final Uint8List data = rgbFlatePages[i];
