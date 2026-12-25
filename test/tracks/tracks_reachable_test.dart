@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
+import 'package:smart_bank_tracker_egypt/tracks/assistant/assistant_page.dart';
 import 'package:smart_bank_tracker_egypt/tracks/data/data_hub_page.dart';
 import 'package:smart_bank_tracker_egypt/tracks/ingest_a/hub_screen.dart';
 import 'package:smart_bank_tracker_egypt/tracks/insight/insight_track.dart';
@@ -79,7 +80,7 @@ void main() {
 
   test('the registry holds every track that ships', () {
     expect(oraTracks.map((OraTrack t) => t.id).toList(),
-        containsAll(<String>['ingest_a', 'insight', 'data', 'obligations']),
+        containsAll(<String>['ingest_a', 'insight', 'data', 'obligations', 'assistant']),
         reason: 'المسارات الأربعة لازم يكونوا في oraTracks');
     for (final OraTrack track in oraTracks) {
       expect(track.arabicTitle.trim(), isNotEmpty,
@@ -109,5 +110,11 @@ void main() {
     await _openSettings(tester);
     await _tapSettingsRow(tester, const Key('settings-ora-obligations'));
     expect(find.byType(ObligationsHomePage), findsOneWidget);
+  });
+
+  testWidgets('assistant opens from settings', (WidgetTester tester) async {
+    await _openSettings(tester);
+    await _tapSettingsRow(tester, const Key('settings-ora-assistant'));
+    expect(find.byType(AssistantPage), findsOneWidget);
   });
 }
