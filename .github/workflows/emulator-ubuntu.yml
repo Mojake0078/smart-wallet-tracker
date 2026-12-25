@@ -113,10 +113,44 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Robolectric بينزّل حزم android-all من Maven Central في كل رن، وMaven
+      # بيرد 429 على IPs الـrunners المشتركة. ده وقّع رن main مرتين في ٢٥
+      # ديسمبر ٢٠٢٦ على سطرَي أندرويد بس، والسويت كله كان أخضر. الكاش بيخلّي
+      # التنزيل مرة واحدة، والمفتاح فيه نسخ الـSDK المطلوبة (11 و16) عشان
+      # كاش قديم ما يخلّي نسخة ناقصة.
+      - name: Robolectric jars cache
+        id: robolectric-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ runner.os }}-android-all-11-16-i7-${{ hashFiles('pubspec.lock', 'android/build.gradle', 'android/app/build.gradle') }}
+
+      # offline بيتفتح بس لما الكاش يرجع hit والحزمتين موجودين فعلاً. على miss
+      # الخطوة بتتخطى، والسكربت بينزّل عادي — أول رن بكاش نضيف ما يفشلش.
+      - name: Robolectric offline dir (cache hit only)
+        id: robolectric-offline
+        if: steps.robolectric-cache.outputs.cache-hit == 'true'
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/robolectric-jars"
+          mkdir -p "$dir"
+          find "$HOME/.m2/repository/org/robolectric" -name 'android-all*.jar' -exec cp -n {} "$dir/" \; 2>/dev/null || true
+          ls -1 "$dir" || true
+          need="android-all-instrumented-11-robolectric-6757853-i7.jar android-all-instrumented-16-robolectric-13921718-2-i7.jar"
+          for jar in $need; do
+            if [ ! -f "$dir/$jar" ]; then
+              echo "cache hit but $jar is missing: falling back to a download"
+              exit 0
+            fi
+          done
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
       - name: Verify (the same script as local)
         run: bash tool/verify.sh --ci
         env:
           VERIFY_JAVA21: ${{ env.JAVA_HOME_21_X64 }}
+          ROBOLECTRIC_OFFLINE: ${{ steps.robolectric-offline.outputs.dir != '' && 'true' || 'false' }}
+          ROBOLECTRIC_JARS_DIR: ${{ steps.robolectric-offline.outputs.dir }}
 
       - name: Build release APK
         if: always()

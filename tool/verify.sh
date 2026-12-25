@@ -59,8 +59,8 @@ STEP_CMD=(
   "flutter test test/database_migration_test.dart --reporter expanded"
   "flutter test test/parser_accuracy_test.dart --reporter expanded"
   "flutter test --reporter expanded"
-  'cd android && ok=0; for a in 1 2 3; do JAVA_HOME="$VERIFY_JAVA21" ./gradlew :app:testDebugUnitTest --no-daemon && { ok=1; break; }; echo "gradle attempt $a failed"; sleep $((a*45)); done; [ "$ok" = 1 ]'
-  'cd android && JAVA_HOME="$VERIFY_JAVA21" ./gradlew testDebugUnitTest --no-daemon --continue -x :flutter_plugin_android_lifecycle:testDebugUnitTest'
+  'cd android && ok=0; for a in 1 2 3; do JAVA_HOME="$VERIFY_JAVA21" ./gradlew :app:testDebugUnitTest --no-daemon $ROBOLECTRIC_FLAGS && { ok=1; break; }; echo "gradle attempt $a failed"; sleep $((a*45)); done; [ "$ok" = 1 ]'
+  'cd android && JAVA_HOME="$VERIFY_JAVA21" ./gradlew testDebugUnitTest --no-daemon --continue -x :flutter_plugin_android_lifecycle:testDebugUnitTest $ROBOLECTRIC_FLAGS'
 )
 
 if [ "$MODE" = "help" ]; then
@@ -102,6 +102,31 @@ preflight() {
     BLOCKED_REASON+=("no Android SDK: set ANDROID_HOME or write android/local.properties (CI does)")
   fi
   export VERIFY_JAVA21="${VERIFY_JAVA21:-}"
+  # Robolectric بينزّل حزم android-all من Maven Central في كل رن، وMaven بيرد
+  # 429 على IPs الـrunners المشتركة (وقع مرتين على main في ٢٥ ديسمبر ٢٠٢٦،
+  # والـretry التلاتة في الخطوة مش نافع لأنه rate limit على الـIP مش على الطلب).
+  # الـworkflow بيكاش ~/.m2/repository/org/robolectric، ولما الكاش يرجع hit
+  # بيمرّر ROBOLECTRIC_OFFLINE=true ومجلد مسطّح فيه نفس الحزم، فبنشغّل
+  # Robolectric منه على طول من غير شبكة.
+  #
+  # الشرط: الحزم لازم تكون موجودة فعلاً. offline بحزمة ناقصة بيفشل الاختبارات
+  # بدل ما يصلّحها، فلو أي حزمة مش موجودة بنرجع للتنزيل العادي (اللي بيشتغل
+  # لما Maven ما يكونش بيرد 429).
+  ROBOLECTRIC_FLAGS=""
+  if [ "${ROBOLECTRIC_OFFLINE:-false}" = "true" ] && [ -n "${ROBOLECTRIC_JARS_DIR:-}" ]; then
+    missing=0
+    for jar in android-all-instrumented-11-robolectric-6757853-i7.jar \
+               android-all-instrumented-16-robolectric-13921718-2-i7.jar; do
+      [ -f "$ROBOLECTRIC_JARS_DIR/$jar" ] || missing=1
+    done
+    if [ "$missing" -eq 0 ]; then
+      ROBOLECTRIC_FLAGS="-Drobolectric.offline=true -Drobolectric.dependency.dir=$ROBOLECTRIC_JARS_DIR"
+      echo "verify: robolectric offline from $ROBOLECTRIC_JARS_DIR"
+    else
+      echo "verify: robolectric cache is incomplete, downloading as usual" >&2
+    fi
+  fi
+  export ROBOLECTRIC_FLAGS
   if [ -z "${VERIFY_JAVA21}" ]; then
     # Robolectric with SDK 36 needs JDK 21; the Dart steps need 17. A run that
     # cannot switch is not a run that passed the android gates.
