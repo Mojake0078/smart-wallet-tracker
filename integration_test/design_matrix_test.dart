@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/app_theme.dart'
-    show kCoolSkin, kNavySkin;
+    show AppTheme, NavyPalette, kCoolSkin, kNavySkin;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 
 const List<String> kThemes = <String>['light', 'cool', 'dark', 'navy'];
@@ -286,6 +286,26 @@ Future<void> applyTheme(WidgetTester tester, String theme) async {
   } else {
     print('THEME_SWITCH_MISSING $theme');
   }
+  // الخلفية هي الدليل، مش السويتش: رن 51755271703 طلع «matbout» والثيم البارد
+  // ما اتطبّقش خالص، فالتمريرة طلعت ٦ لقطات مكرّرة من الفاتح. بنقيس اللون
+  // اللي التطبيق بيرسمه فعلاً ونوقّف المصفوفة لو مش بتاع الثيم المطلوب.
+  final MaterialApp materialApp =
+      tester.widget<MaterialApp>(find.byType(MaterialApp));
+  final ThemeData active = (materialApp.themeMode == ThemeMode.dark
+      ? materialApp.darkTheme!
+      : materialApp.theme!);
+  final Color want = switch (theme) {
+    'light' => AppTheme.lightBackground,
+    'cool' => AppTheme.coolBackground,
+    'dark' => AppTheme.darkBackground,
+    _ => NavyPalette.page,
+  };
+  final Color got = active.scaffoldBackgroundColor;
+  print('MATRIX_THEME_BG $theme ${got.toARGB32().toRadixString(16)}');
+  expect(got, want,
+      reason: 'الثيم $theme ما اتطبّقش: الخلفية اللي بترسم '
+          '${got.toARGB32().toRadixString(16)} والمطلوب '
+          '${want.toARGB32().toRadixString(16)}');
   await goTab(tester, 0);
 }
 
@@ -312,7 +332,7 @@ void main() {
   final IntegrationTestWidgetsFlutterBinding binding =
       IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('design matrix: three themes across the seven screens',
+  testWidgets('design matrix: four themes across the seven screens',
       (WidgetTester tester) async {
     await startApp(tester);
 

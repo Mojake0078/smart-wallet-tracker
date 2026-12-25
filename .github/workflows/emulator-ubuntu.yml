@@ -7,7 +7,7 @@ on:
         type: boolean
         default: false
       capture_matrix:
-        description: 'Also capture the design matrix: three themes across the six screens'
+        description: 'Also capture the design matrix: four themes across the seven screens'
         type: boolean
         default: false
   push:

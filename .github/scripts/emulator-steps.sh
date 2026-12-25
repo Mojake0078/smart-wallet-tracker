@@ -241,7 +241,7 @@ if [ "$DRIVE_RC" -ne 0 ]; then
   say "- fallback exit: $FB_RC at $(date -u +%H:%M:%S)"
 fi
 
-# مصفوفة التصميم: تلات ثيمات × الست شاشات، بتتطلب من الـdispatch بس.
+# مصفوفة التصميم: أربع ثيمات × السبع شاشات (٢٨ لقطة)، بتتطلب من الـdispatch بس.
 # الاسم في اللقطة بيقول الثيم والشاشة، ومجموع اللقطات بيتطبع عشان الرن
 # الناقص يبان من غير ما حد يفتح الصور كلها.
 MATRIX_RC=125
@@ -325,7 +325,7 @@ say "- fallback flutter test app_test (assertions only, no screenshots): exit $F
 say "- restore-large: exit $RL_RC -> $([ "$RL_RC" -eq 0 ] && echo PASS || echo FAIL)"
 say "- statement-concurrency: exit $SC_RC -> $([ "$SC_RC" -eq 0 ] && echo PASS || echo FAIL)"
 if [ "${CAPTURE_MATRIX:-false}" = "true" ]; then
-  say "- design matrix (three themes × six screens): exit $MATRIX_RC -> $([ "$MATRIX_RC" -eq 0 ] && echo PASS || echo FAIL) — $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ') shots"
+  say "- design matrix (four themes × seven screens): exit $MATRIX_RC -> $([ "$MATRIX_RC" -eq 0 ] && echo PASS || echo FAIL) — $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ') shots"
 fi
 if [ "$DRIVE_RC" -eq 0 ]; then
   say "- device coverage path: flutter drive on the device (assertions + screenshots)"
@@ -338,7 +338,7 @@ fi
 # المصفوفة بوابة لما تتطلب: رن ناقص أو فاشل مايعديش على إنه أخضر. من غير
 # السطر ده رن المصفوفة الأول طلع أخضر وهو فيه ١٠ لقطات من ٢١.
 if [ "${CAPTURE_MATRIX:-false}" = "true" ] && [ "$MATRIX_RC" -ne 0 ]; then
-  say "- FAILED: design matrix exited $MATRIX_RC — $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ') of 21 shots"
+  say "- FAILED: design matrix exited $MATRIX_RC — $(ls shots 2>/dev/null | grep -c '^matrix-' | tr -d ' ') of 28 shots"
   exit "$MATRIX_RC"
 fi
 

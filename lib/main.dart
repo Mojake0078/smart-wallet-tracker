@@ -5136,12 +5136,16 @@ class _SmartBankTrackerAppState extends State<SmartBankTrackerApp> {
   Widget build(BuildContext context) {
     // الثيم الكحلي ثيم تالت: بيتقري من القيمة اللي الإعدادات بتكتبها، ومش
     // بيلمس الغامق ولا الفاتح — ولما يتقفل، التطبيق بيرجع للاتنين زي ما هما.
-    return ValueListenableBuilder<bool>(
-      valueListenable: kNavySkin,
-      builder: (BuildContext context, bool navy, Widget? _) {
+    // بنسمع للاتنين: الكحلي والفاتح البارد بيغيّروا الثيم، وأي واحد فيهم
+    // بيتغيّر لازم يعيد الرسم. (الـValueListenableBuilder على الكحلي لوحده
+    // كان بيخلي تبديل البارد مش بيوصل للشاشة لما الكحلي أصلاً false.)
+    return ListenableBuilder(
+      listenable: Listenable.merge(<Listenable>[kNavySkin, kCoolSkin]),
+      builder: (BuildContext context, Widget? _) {
         // الثيم الفاتح البارد (2.1.0) بيغيّر نفس الحاجة اللي الكحلي بيغيّرها
         // — الخلفية والهوية — فبينهم بديل: تشغيل واحد بيطفي التاني من
         // الإعدادات، والقراءة هنا من القيمتين.
+        final bool navy = kNavySkin.value;
         final bool cool = kCoolSkin.value;
         return MaterialApp(
       debugShowCheckedModeBanner: false,

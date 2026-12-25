@@ -717,7 +717,7 @@ class _InstalmentsPageState extends State<InstalmentsPage> {
 
   @override
   Widget build(BuildContext context) {
-    // الألوان من الثيم الحالي قبل الرسم: الشاشة كانت غامقة في التلات ثيمات.
+    // الألوان من الثيم الحالي قبل الرسم: الشاشة كانت غامقة في الأربع ثيمات.
     InstTokens.apply(context);
     return Directionality(
       textDirection: TextDirection.rtl,
