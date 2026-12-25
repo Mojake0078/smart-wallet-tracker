@@ -258,14 +258,26 @@ void main() {
     // الشاشة الأولى، فالصف مش مبني وقت الفحص. رن 51816626200 استورد الرسالة
     // فعلًا (Startup inbox catch-up imported 1 SMS، والمصروف زاد 250) وبرضه
     // فشل هنا لأن النص مش في الشجرة.
-    final List<Map<String, dynamic>> importedRows =
-        await app.DatabaseService.instance.getTransactions();
-    final bool imported = importedRows.any((Map<String, dynamic> row) {
-      final double? amount = (row['amount'] as num?)?.toDouble();
-      final String title = (row['title'] ?? '').toString().toUpperCase();
-      return amount == 250.0 && title.contains('CARREFOUR');
-    });
-    print('INBOX_IMPORTED >>> $imported rows=${importedRows.length}');
+    Future<bool> imported250() async {
+      final List<Map<String, dynamic>> rows =
+          await app.DatabaseService.instance.getTransactions();
+      return rows.any((Map<String, dynamic> row) {
+        final double? amount = (row['amount'] as num?)?.toDouble();
+        final String title = (row['title'] ?? '').toString().toUpperCase();
+        return amount == 250.0 && title.contains('CARREFOUR');
+      });
+    }
+
+    // الاستيراد بيحصل بعد أول فريم، فبنستنى النتيجة بدل ما نقرا مرة واحدة
+    // (نفس فكرة expectTransactionsEventually في main).
+    bool imported = await imported250();
+    for (var i = 0; i < 45 && !imported; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump(const Duration(milliseconds: 100));
+      imported = await imported250();
+    }
+    print('INBOX_IMPORTED >>> $imported');
     expect(
       imported,
       isTrue,
