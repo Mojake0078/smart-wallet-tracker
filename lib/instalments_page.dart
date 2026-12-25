@@ -1754,6 +1754,10 @@ class InstalmentsHomeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // الألوان بتتقرا من الثيم هنا، زي شاشة الأقساط: من غير السطر ده الكارت
+    // بيورث بالتة آخر شاشة نادت apply، فلونه بيتبع ترتيب الزيارة مش الثيم —
+    // في رن 51767147296 طلع غامق في الفاتح وأبيض في الغامق.
+    InstTokens.apply(context);
     final List<InstalmentPlan> running = <InstalmentPlan>[
       for (final InstalmentPlan p in plans)
         if (p.isActive && p.remainingCount > 0) p,
