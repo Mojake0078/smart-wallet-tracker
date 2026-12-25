@@ -1,6 +1,5 @@
 package com.example.smart_bank_tracker_egypt
 
-import android.system.Os
 import android.content.Context
 import java.io.File
 import java.io.FileOutputStream
@@ -31,9 +30,17 @@ object SmsInboxStore {
             output.fd.sync()
         }
         try {
-            // Os.rename maps to the platform rename syscall. Because both paths
-            // are in filesDir, replacement is atomic on the same filesystem.
-            Os.rename(temp.absolutePath, file.absolutePath)
+            // File.renameTo is rename(2) on Android. Both paths live in
+            // filesDir, so the replacement is atomic and a reader sees either
+            // the old queue or the new one in full, never a half-written
+            // record. (main uses the same call: android.system.Os.rename is a
+            // silent no-op under Robolectric, so the JVM tests could not see
+            // the queue at all.)
+            if (!temp.renameTo(file)) {
+                throw IllegalStateException(
+                    "rename failed: ${temp.name} -> ${file.name}"
+                )
+            }
         } catch (error: Exception) {
             temp.delete()
             throw IllegalStateException("Unable to atomically replace SMS inbox", error)
@@ -48,7 +55,11 @@ object SmsInboxStore {
             try {
                 // Keep the queue-to-processing handoff on the same atomic
                 // rename primitive used by append; both files share filesDir.
-                Os.rename(source.absolutePath, pending.absolutePath)
+                if (!source.renameTo(pending)) {
+                    throw IllegalStateException(
+                        "rename failed: ${source.name} -> ${pending.name}"
+                    )
+                }
             } catch (error: Exception) {
                 throw IllegalStateException("Unable to move SMS inbox into processing queue", error)
             }
