@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -6,6 +8,15 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
+
+  // قاعدة خاصة بالملف: الاختبارات هنا بتستخدم DatabaseService.instance (قاعدة
+  // واحدة مشتركة، مش نسخة معزولة)، وملفات الاختبار بتشتغل متوازية، فاتنين
+  // بيفتحوا نفس ملف SQLite في نفس الوقت ويطلع «database is locked» (حصل في
+  // رن 51812632403 على test/financial_integrity_test.dart وparser_accuracy_test).
+  setUpAll(() async {
+    final Directory dir = await Directory.systemTemp.createTemp('fip_db_');
+    await databaseFactory.setDatabasesPath(dir.path);
+  });
 
   test('home cash total excludes available credit on credit cards', () {
     final total = calculateCashBalance(<Map<String, dynamic>>[
