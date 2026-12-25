@@ -54,7 +54,17 @@ void main() {
       final tile = find.byKey(const Key('settings-backup'));
       await tester.scrollUntilVisible(tile, 220, scrollable: list.first);
       await tester.ensureVisible(tile);
-      await tester.tap(tile);
+      await tester.pumpAndSettle();
+      // الصف آخر القايمة، وأي صف جديد فوقه بينزّله: في رن 2.1.0 نزل لحد
+      // y=711 وشاشة الاختبار ٧٠٠، فالدوسة طلعت بره الشجرة والورقة ما فتحتش.
+      // بنسحب لحد ما الصف يبقى قابل للدوس فعلًا، مش لحد ما يبقى موجود بس.
+      for (var i = 0;
+          i < 6 && tile.hitTestable().evaluate().isEmpty;
+          i++) {
+        await tester.drag(list.first, const Offset(0, -120));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(tile.hitTestable());
       await tester.pumpAndSettle();
       expect(find.text('حفظ نسخة كاملة (ZIP)').hitTestable(), findsOneWidget);
       expect(
