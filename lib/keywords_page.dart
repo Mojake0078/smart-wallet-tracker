@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 import 'keywords.dart';
+import 'money_format.dart';
 
 class KeywordsPage extends StatefulWidget {
   const KeywordsPage({
@@ -805,7 +806,12 @@ class _Orphans extends StatelessWidget {
                         ),
                       ),
                       Text(
-                        '${(row['amount'] as num?)?.toStringAsFixed(2) ?? ''} ج.م',
+                        // formatMoney زي باقي التطبيق: فواصل الآلاف و«ج.م»
+                        // بالشكل الموحّد. الرقم نفسه جنيه من الخزنة
+                        // (queryPounds)، فمفيش أي تحويل هنا — تنسيق بس.
+                        row['amount'] == null
+                            ? ''
+                            : formatMoney(row['amount'] as num),
                         style: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.bold),
                       ),
