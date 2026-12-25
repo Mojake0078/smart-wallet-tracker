@@ -249,12 +249,25 @@ void main() {
     final before = visibleTexts(tester);
     print('SYNC_BEFORE >>> ${before.take(12).join(' || ')}');
 
-    // The emulator script installs the APK before sending the test SMS. The
-    // receiver must persist that broadcast while the app is stopped; startup
-    // then drains the native JSONL queue into SQLite before this widget test.
+    // The emulator script installs the APK before sending the test SMS, then
+    // launches the app once and kills the process, so the receiver persists the
+    // broadcast and startup imports it (queue first, then the system-inbox
+    // catch-up for anything the broadcast missed).
+    //
+    // الفحص على القاعدة نفسها مش على نص ظاهر: «أحدث المعاملات» في الرئيسية تحت
+    // الشاشة الأولى، فالصف مش مبني وقت الفحص. رن 51816626200 استورد الرسالة
+    // فعلًا (Startup inbox catch-up imported 1 SMS، والمصروف زاد 250) وبرضه
+    // فشل هنا لأن النص مش في الشجرة.
+    final List<Map<String, dynamic>> importedRows =
+        await app.DatabaseService.instance.getTransactions();
+    final bool imported = importedRows.any((Map<String, dynamic> row) {
+      final double? amount = (row['amount'] as num?)?.toDouble();
+      final String title = (row['title'] ?? '').toString().toUpperCase();
+      return amount == 250.0 && title.contains('CARREFOUR');
+    });
+    print('INBOX_IMPORTED >>> $imported rows=${importedRows.length}');
     expect(
-      before.any((x) => x.contains('250')) &&
-          before.any((x) => x.contains('CARREFOUR')),
+      imported,
       isTrue,
       reason: 'The SMS injected after APK installation must be imported from the native inbox',
     );
