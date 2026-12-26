@@ -26,6 +26,42 @@ shows the block that matches its own language and falls back to the other block
 when an entry has only one. Both blocks of an entry list the same sections in
 the same order, so the screen numbers them the same way in either language.
 
+## [2.1.2] - 2026-12-26
+
+<!-- class: patch — تحذير قبل الاستعادة وإصلاحات داخلية، مفيش ميزة جديدة -->
+
+<!-- lang:ar -->
+### تحذير قبل استعادة نسخة JSON قديمة
+- لو استعدت نسخة بصيغة قديمة، التطبيق بقى يقولك قبل ما يكمّل إن الصيغة دي مش بتحمل حقول التصنيف والمطابقة، وإن الحركات هترجع والحقول دي فاضية.
+- الحقول المقصودة: قاعدة التصنيف، آخر أرقام الحساب، الطرف الآخر، المرجع، وكلمة المطابقة.
+- الحوار بيعرض عدد الحركات في الملف وقايمة الحقول الناقصة، وفيه زرار «إلغاء» وزرار «أكمل الاستعادة». لو أكملت، الاستعادة بتعمل بالظبط زي الأول.
+- التحذير بيطلع بس لو الصيغة فعلًا مش شايلة الحقول. النسخة اللي فيها الحقول — حتى لو قيمتها فاضية — مابتحذّرش، عشان التحذير يفضل معناه حقيقي.
+- صيغة ZIP ومسار الاستعادة الحديث ما اتغيّرش، والحقول التانية كلها بترجع زي ما كانت.
+
+### **internal** تحسينات داخلية
+- **internal** تقسيم `lib/main.dart` على ست وحدات مستقلة: تحليل الرسائل، شرائح اللوحة، خدمة قاعدة البيانات، متابعة الإشعارات، حلقة التصنيفات، ودورة حياة الصندوق. الملف من ١١٬٣١٢ سطر لـ ٦٬٣٠٩، وكل مرحلة عدّت بوابة كاملة لوحدها.
+- **internal** اختبار بيحرس إن المستمعين بيتلغوا عند dispose وإن البوّابة بتتقفل، عشان مستمع ميفضلش شغال على شاشة اتشالت.
+- **internal** تهيئة التذكيرات في مكان واحد بدل تلات نسخ متطابقة.
+- **internal** قياس أداء وذاكرة بـ٥٠٠٠ حركة: الإدخال ~٠٫٩ ثانية، التحميل ~٤٠ مللي، والذاكرة بتزيد ~٢٨ ميجا ومفيش تسريب مع التحميل المتكرر.
+- **internal** تنسيق ميكانيكي موحّد بـ`dart format` لكل `lib/` و`test/`، من غير أي تغيير في السلوك.
+- **internal** كاش حزم Robolectric بقى بيعتمد على وجود الحزم نفسها بدل علامة الكاش، والكاش بيتحفظ على الفرع الافتراضي عشان أي فرع جديد يسترجعه، فتنزيل Maven ما يوقعش البوابة.
+
+<!-- lang:en -->
+### A warning before restoring an old JSON backup
+- Restoring an old-format backup now tells you, before it runs, that this format does not carry the categorisation and matching fields, so those transactions come back with those fields empty.
+- The fields are: the category rule, the account tail, the counterparty, the reference, and the keyword word.
+- The dialog shows how many transactions the file holds and lists the missing fields, with a "Cancel" button and a "Restore anyway" button. If you continue, the restore does exactly what it did before.
+- The warning appears only when the format really does not carry the fields. A backup that has them — even with empty values — gets no warning, so the warning keeps meaning something.
+- The ZIP format and the modern restore path are untouched, and every other field comes back as before.
+
+### **internal** internal work
+- **internal** `lib/main.dart` is split into six standalone units: message parsing, dashboard chips, the database service, notification tracking, the category ring, and inbox lifecycle. The file went from 11,312 lines to 6,309, and each phase passed a full gate on its own.
+- **internal** A test now guards that listeners are cancelled on dispose and that the poller closes, so no listener stays alive on a disposed screen.
+- **internal** Reminder initialisation lives in one place instead of three identical copies.
+- **internal** A performance and memory measurement over 5,000 transactions: insert ~0.9s, load ~40ms, memory grows ~28MB with no leak across repeated loads.
+- **internal** One mechanical `dart format` pass over `lib/` and `test/`, with no behaviour change.
+- **internal** The Robolectric jar cache now keys on the jars being present rather than on the cache-hit flag, and the cache is saved on the default branch so any new branch restores it, keeping a Maven download from failing the gate.
+
 ## [2.1.1] - 2026-12-26
 
 <!-- class: patch — إصلاح تنسيق مبلغ، مفيش ميزة جديدة -->
