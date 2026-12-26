@@ -103,6 +103,7 @@ export 'notification_tracker_service.dart';
 import 'category_ring_painter.dart';
 export 'category_ring_painter.dart';
 import 'inbox_lifecycle.dart';
+import 'legacy_backup_warning.dart';
 export 'inbox_lifecycle.dart';
 
 void main() async {
@@ -1983,9 +1984,20 @@ class _DashboardScreenState extends State<DashboardScreen>
                     onPressed: () async {
                       if (restoreController.text.trim().isNotEmpty) {
                         try {
-                          await DatabaseService.instance.restoreBackupJson(
-                            restoreController.text.trim(),
-                          );
+                          final String raw = restoreController.text.trim();
+                          // الصيغة القديمة مش بتحمل حقول التصنيف والمطابقة،
+                          // فبنقول للمستخدم قبل ما يكمّل بدل ما الاستعادة
+                          // تقول «تمت» وهي ضيّعت حقول.
+                          final LegacyBackupScan scan = scanLegacyBackupJson(raw);
+                          if (scan.needsWarning) {
+                            final bool? proceed = await showDialog<bool>(
+                              context: context,
+                              builder: (BuildContext ctx) =>
+                                  LegacyBackupWarningDialog(scan: scan),
+                            );
+                            if (proceed != true) return;
+                          }
+                          await DatabaseService.instance.restoreBackupJson(raw);
                           await _refreshData();
                           if (mounted) {
                             Navigator.pop(context);
