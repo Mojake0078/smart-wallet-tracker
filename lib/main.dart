@@ -72,6 +72,7 @@ import 'app_theme.dart';
 import 'month_compare.dart';
 import 'period_selector.dart';
 import 'spending.dart';
+import 'spend_distribution_card.dart';
 import 'subscriptions.dart';
 import 'subscriptions_page.dart';
 import 'renewal_notifications.dart';
@@ -100,7 +101,6 @@ import 'database_service.dart';
 export 'database_service.dart';
 import 'notification_tracker_service.dart';
 export 'notification_tracker_service.dart';
-import 'category_ring_painter.dart';
 export 'category_ring_painter.dart';
 import 'inbox_lifecycle.dart';
 import 'legacy_backup_warning.dart';
@@ -3822,61 +3822,10 @@ class _DashboardScreenState extends State<DashboardScreen>
           style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
         ),
         const SizedBox(height: 12),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant,
-            ),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final ring = SizedBox(
-                width: 100,
-                height: 100,
-                child: CustomPaint(
-                  painter: CategoryRingPainter(
-                    percentages: percents.map((int p) => p / 100).toList(),
-                    colors: slices.map((AppCategory c) => c.color).toList(),
-                  ),
-                ),
-              );
-              final legend = Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  for (var i = 0; i < slices.length; i++)
-                    _buildLegendItem(
-                      slices[i].nameAr,
-                      totalCat > 0 ? '${percents[i]}%' : '—',
-                      slices[i].color,
-                      icon: slices[i].icon,
-                    ),
-                  if (slices.isEmpty)
-                    Text(
-                      'مفيش مصاريف متسجلة في الفترة دي، فمفيش توزيع يتعرض.',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.secondaryText(context),
-                      ),
-                    ),
-                ],
-              );
-              if (constraints.maxWidth < 250) {
-                return Column(
-                  children: [ring, const SizedBox(height: 14), legend],
-                );
-              }
-              return Row(
-                children: [
-                  ring,
-                  const SizedBox(width: 16),
-                  Expanded(child: legend),
-                ],
-              );
-            },
-          ),
+        SpendDistributionCard(
+          slices: slices,
+          percents: percents,
+          totalCat: totalCat,
         ),
         const SizedBox(height: 18),
         // الترتيب التنازلي تحت الحلقة، مش بدالها.
@@ -4755,57 +4704,6 @@ class _DashboardScreenState extends State<DashboardScreen>
       autoBackup: _autoBackupStore,
       onRunAutoBackup: _runAutoBackupNow,
       autoBackupScheduler: _autoBackupScheduler,
-    );
-  }
-
-  Widget _buildLegendItem(
-    String title,
-    String percent,
-    Color color, {
-    IconData? icon,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Flexible(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null)
-                  Icon(icon, size: 13, color: color)
-                else
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(title, style: const TextStyle(fontSize: 12)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            percent,
-            style: TextStyle(
-              color: AppColors.secondaryText(context),
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
