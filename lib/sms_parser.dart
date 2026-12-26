@@ -6,7 +6,6 @@
 import 'account_cash.dart';
 import 'digits.dart';
 import 'last4.dart';
-import 'money_format.dart';
 import 'operation_label.dart';
 import 'piastres.dart';
 import 'transfer_rules.dart';
