@@ -9,13 +9,11 @@
 // بيبان للمستخدم بنصه وسببه.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import '../../reminder_zone.dart';
 
 import 'card_due.dart';
+import '../../reminder_init.dart';
 
 /// معرّف تنبيه الكارت عند النظام: واحد لكل كارت، فإعادة الجدولة بتستبدله.
 int cardReminderId(int accountId) => 74000 + accountId;
@@ -64,35 +62,17 @@ class LocalObligationReminderScheduler implements ObligationReminderScheduler {
   /// «٩ الصبح» ما يتحوّلش لـ11 بتوقيت القاهرة.
   Future<bool> _ensureReady() async {
     if (_ready) return true;
-    try {
-      tzdata.initializeTimeZones();
-      // معرّف المنطقة من الجهاز هو الأولوية: هو اللي بيعرف التوقيت الصيفي.
-      // الإزاحة فولباك بس (وبتقع على UTC لو مش ساعة كاملة) — التفاصيل في
-      // reminder_zone.dart.
-      String? identifier;
-      try {
-        identifier = (await FlutterTimezone.getLocalTimezone()).identifier;
-      } catch (error) {
-        debugPrint('REMINDER_ZONE_FALLBACK >>> $error');
-      }
-      final LocalZone zone = setLocalZone(
-        identifier: identifier,
-        offset: DateTime.now().timeZoneOffset,
-      );
-      if (!zone.exact) {
-        debugPrint('REMINDER_ZONE_NOT_EXACT >>> التذكيرات على ${zone.name}');
-      }
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        ),
-      );
-      _ready = true;
-      return true;
-    } catch (error) {
-      debugPrint('CARD_REMINDER_INIT_FAILED >>> $error');
-      return false;
-    }
+    _ready = await initializeReminderPlugin(
+      initializePlugin: () async {
+        await _plugin.initialize(
+          settings: const InitializationSettings(
+            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          ),
+        );
+      },
+      failureTag: 'CARD_REMINDER_INIT_FAILED',
+    );
+    return _ready;
   }
 
   @override

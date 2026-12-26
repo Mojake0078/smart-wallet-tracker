@@ -11,16 +11,14 @@
 // التذكير هيتظبط عليه، مش بتوعد.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import 'reminder_zone.dart';
 
 import 'commitments.dart';
 import 'money_format.dart';
 import 'recurring_income.dart';
 import 'renewal_notifications.dart';
+import 'reminder_init.dart';
 
 /// أول معرّف في نطاق تذكير الدخل. النطاق 76000+ محجوز له هنا.
 ///
@@ -115,35 +113,17 @@ class LocalIncomeReminderScheduler implements IncomeReminderScheduler {
   /// جرينتش في القاهرة بيوصل ١١، وده غلط واضح.
   Future<bool> _ensureReady() async {
     if (_ready) return true;
-    try {
-      tzdata.initializeTimeZones();
-      // معرّف المنطقة من الجهاز هو الأولوية: هو اللي بيعرف التوقيت الصيفي.
-      // الإزاحة فولباك بس (وبتقع على UTC لو مش ساعة كاملة) — التفاصيل في
-      // reminder_zone.dart.
-      String? identifier;
-      try {
-        identifier = (await FlutterTimezone.getLocalTimezone()).identifier;
-      } catch (error) {
-        debugPrint('REMINDER_ZONE_FALLBACK >>> $error');
-      }
-      final LocalZone zone = setLocalZone(
-        identifier: identifier,
-        offset: DateTime.now().timeZoneOffset,
-      );
-      if (!zone.exact) {
-        debugPrint('REMINDER_ZONE_NOT_EXACT >>> التذكيرات على ${zone.name}');
-      }
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        ),
-      );
-      _ready = true;
-      return true;
-    } catch (error) {
-      debugPrint('INCOME_REMINDER_INIT_FAILED >>> $error');
-      return false;
-    }
+    _ready = await initializeReminderPlugin(
+      initializePlugin: () async {
+        await _plugin.initialize(
+          settings: const InitializationSettings(
+            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          ),
+        );
+      },
+      failureTag: 'INCOME_REMINDER_INIT_FAILED',
+    );
+    return _ready;
   }
 
   @override

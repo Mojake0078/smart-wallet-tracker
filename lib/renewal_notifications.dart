@@ -16,13 +16,11 @@
 // يبعته في نفس الفترة، ومابيتأثرش بوضع توفير الطاقة.
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
-import 'reminder_zone.dart';
 
 import 'renewal_reminders.dart';
+import 'reminder_init.dart';
 
 /// نتيجة محاولة تشغيل التذكير، وهي كمان اللي الشاشة بتقول عليه للمستخدم.
 enum ReminderToggleResult {
@@ -93,35 +91,17 @@ class LocalRenewalNotifier implements RenewalNotifier {
   /// في القاهرة بيوصل ١١ أو ١٢، وده غلط واضح للمستخدم.
   Future<bool> _ensureReady() async {
     if (_ready) return true;
-    try {
-      tzdata.initializeTimeZones();
-      // معرّف المنطقة من الجهاز هو الأولوية: هو اللي بيعرف التوقيت الصيفي.
-      // الإزاحة فولباك بس (وبتقع على UTC لو مش ساعة كاملة) — التفاصيل في
-      // reminder_zone.dart.
-      String? identifier;
-      try {
-        identifier = (await FlutterTimezone.getLocalTimezone()).identifier;
-      } catch (error) {
-        debugPrint('REMINDER_ZONE_FALLBACK >>> $error');
-      }
-      final LocalZone zone = setLocalZone(
-        identifier: identifier,
-        offset: DateTime.now().timeZoneOffset,
-      );
-      if (!zone.exact) {
-        debugPrint('REMINDER_ZONE_NOT_EXACT >>> التذكيرات على ${zone.name}');
-      }
-      await _plugin.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        ),
-      );
-      _ready = true;
-      return true;
-    } catch (error) {
-      debugPrint('REMINDER_INIT_FAILED >>> $error');
-      return false;
-    }
+    _ready = await initializeReminderPlugin(
+      initializePlugin: () async {
+        await _plugin.initialize(
+          settings: const InitializationSettings(
+            android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          ),
+        );
+      },
+      failureTag: 'REMINDER_INIT_FAILED',
+    );
+    return _ready;
   }
 
   @override
