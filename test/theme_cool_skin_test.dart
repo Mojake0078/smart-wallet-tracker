@@ -197,8 +197,11 @@ void main() {
       final String analytics = File('lib/analytics_breakdown.dart')
           .readAsStringSync();
       expect('smallUnit: true'.allMatches(analytics).length, 3);
-      final String main = File('lib/main.dart').readAsStringSync();
-      expect(main.contains('smallUnit: true'), isTrue);
+      // كارت ملخّص الفترة اتقال من main.dart في بند ٥٦ مرحلة ٧، فالحصر
+      // بقى على ملف الكارت نفسه بدل main.dart.
+      final String card = File('lib/period_summary_card.dart')
+          .readAsStringSync();
+      expect(card.contains('smallUnit: true'), isTrue);
     });
 
     testWidgets('نص من غير وحدة ما بيتقسمش', (WidgetTester tester) async {
