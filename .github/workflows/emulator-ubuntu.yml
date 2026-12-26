@@ -134,11 +134,12 @@ jobs:
           restore-keys: |
             robolectric-${{ runner.os }}-android-all-
 
-      # offline بيتفتح بس لما الكاش يرجع hit والحزمتين موجودين فعلاً. على miss
-      # الخطوة بتتخطى، والسكربت بينزّل عادي — أول رن بكاش نضيف ما يفشلش.
-      - name: Robolectric offline dir (cache hit only)
+      # offline بيتفتح بس لما الحزمتين موجودتين فعلاً — الشرط هو وجود الملفات،
+      # مش معنى cache-hit عند GitHub: الإصابة من restore-keys بترجّع
+      # cache-hit=false وهي راجعة الملفات، والكاش النضيف بيرجّع صفر ملفات
+      # والخطوة دي بتخرج من غير output فالسكربت بينزّل عادي.
+      - name: Robolectric offline dir (when the jars are there)
         id: robolectric-offline
-        if: steps.robolectric-cache.outputs.cache-hit == 'true'
         run: |
           set -euo pipefail
           dir="$RUNNER_TEMP/robolectric-jars"
