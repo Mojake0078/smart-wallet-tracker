@@ -59,8 +59,8 @@ STEP_CMD=(
   "flutter test test/database_migration_test.dart --reporter expanded"
   "flutter test test/parser_accuracy_test.dart --reporter expanded"
   "flutter test --reporter expanded"
-  'cd android && ok=0; for a in 1 2 3; do JAVA_HOME="$VERIFY_JAVA21" ./gradlew :app:testDebugUnitTest --no-daemon $ROBOLECTRIC_FLAGS && { ok=1; break; }; echo "gradle attempt $a failed"; sleep $((a*45)); done; [ "$ok" = 1 ]'
-  'cd android && JAVA_HOME="$VERIFY_JAVA21" ./gradlew testDebugUnitTest --no-daemon --continue -x :flutter_plugin_android_lifecycle:testDebugUnitTest $ROBOLECTRIC_FLAGS'
+  'cd android && ok=0; for a in 1 2 3; do JAVA_HOME="$VERIFY_JAVA21" ./gradlew :app:testDebugUnitTest --no-daemon $ROBOLECTRIC_FLAGS && { ok=1; break; }; if [ "$a" -lt 3 ]; then echo "gradle attempt $a failed — retrying; a download error (Maven 429) shows up as a failing classMethod too"; sleep $((a*45)); else echo "gradle attempt $a failed — LAST attempt: this is a real failure, not a retry"; fi; done; [ "$ok" = 1 ]'
+  'cd android && ok=0; for a in 1 2 3; do JAVA_HOME="$VERIFY_JAVA21" ./gradlew testDebugUnitTest --no-daemon --continue -x :flutter_plugin_android_lifecycle:testDebugUnitTest $ROBOLECTRIC_FLAGS && { ok=1; break; }; if [ "$a" -lt 3 ]; then echo "gradle attempt $a failed — retrying; a download error (Maven 429) shows up as a failing classMethod too"; sleep $((a*45)); else echo "gradle attempt $a failed — LAST attempt: this is a real failure, not a retry"; fi; done; [ "$ok" = 1 ]'
 )
 
 if [ "$MODE" = "help" ]; then
