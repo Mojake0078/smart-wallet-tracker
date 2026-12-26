@@ -32,8 +32,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -66,7 +67,10 @@ Future<void> _insertTx(
   });
 }
 
-Widget _harness(app.DatabaseService db, {List<Map<String, dynamic>> accounts = const <Map<String, dynamic>>[]}) {
+Widget _harness(
+  app.DatabaseService db, {
+  List<Map<String, dynamic>> accounts = const <Map<String, dynamic>>[],
+}) {
   return MaterialApp(
     theme: harnessTheme(Brightness.dark),
     home: Directionality(
@@ -74,15 +78,15 @@ Widget _harness(app.DatabaseService db, {List<Map<String, dynamic>> accounts = c
       child: TransactionsPage(
         load: (TransactionsFilter filter, int limit, int offset) =>
             db.transactionsSearch(
-          query: filter.query,
-          type: filter.type,
-          month: filter.month,
-          billsOnly: filter.billsOnly,
-          unlinkedOnly: filter.unlinkedOnly,
-          sort: filter.sort,
-          limit: limit,
-          offset: offset,
-        ),
+              query: filter.query,
+              type: filter.type,
+              month: filter.month,
+              billsOnly: filter.billsOnly,
+              unlinkedOnly: filter.unlinkedOnly,
+              sort: filter.sort,
+              limit: limit,
+              offset: offset,
+            ),
         count: (TransactionsFilter filter) => db.transactionsSearchCount(
           query: filter.query,
           type: filter.type,
@@ -115,7 +119,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -127,46 +133,58 @@ void main() {
       db = app.DatabaseService.instance;
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'debit_card',
-          last4: '5207',
-          initialBalance: 40000);
-      cib = ((await db.getAccounts())
-          .firstWhere((Map<String, dynamic> a) => a['last4'] == '5207')['id']) as int;
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'debit_card',
+        last4: '5207',
+        initialBalance: 40000,
+      );
+      cib =
+          ((await db.getAccounts()).firstWhere(
+                (Map<String, dynamic> a) => a['last4'] == '5207',
+              )['id'])
+              as int;
       final DateTime at = DateTime(2026, 12, 14, 18, 20);
-      await _insertTx(db,
-          title: 'CARREFOUR EGYPT',
-          type: 'debit',
-          amount: 1240.50,
-          category: 'food',
-          at: at,
-          accountId: cib);
-      await _insertTx(db,
-          title: 'TALABAT EGYPT',
-          type: 'debit',
-          amount: 350,
-          category: 'restaurants',
-          at: at.add(const Duration(hours: 1)),
-          accountId: cib);
-      await _insertTx(db,
-          title: 'راتب الشركة',
-          type: 'credit',
-          amount: 15000,
-          category: 'salary',
-          at: at.add(const Duration(hours: 2)),
-          accountId: cib);
+      await _insertTx(
+        db,
+        title: 'CARREFOUR EGYPT',
+        type: 'debit',
+        amount: 1240.50,
+        category: 'food',
+        at: at,
+        accountId: cib,
+      );
+      await _insertTx(
+        db,
+        title: 'TALABAT EGYPT',
+        type: 'debit',
+        amount: 350,
+        category: 'restaurants',
+        at: at.add(const Duration(hours: 1)),
+        accountId: cib,
+      );
+      await _insertTx(
+        db,
+        title: 'راتب الشركة',
+        type: 'credit',
+        amount: 15000,
+        category: 'salary',
+        at: at.add(const Duration(hours: 2)),
+        accountId: cib,
+      );
     });
 
     test('بالاسم في المتجر', () async {
-      final List<Map<String, dynamic>> rows =
-          await db.transactionsSearch(query: 'talabat');
+      final List<Map<String, dynamic>> rows = await db.transactionsSearch(
+        query: 'talabat',
+      );
       expect(rows.length, 1);
       expect(rows.single['title'], 'TALABAT EGYPT');
     });
 
     test('باسم الفئة العربي', () async {
-      final List<Map<String, dynamic>> rows =
-          await db.transactionsSearch(query: 'أكل');
+      final List<Map<String, dynamic>> rows = await db.transactionsSearch(
+        query: 'أكل',
+      );
       expect(rows.length, 1);
       expect(rows.single['title'], 'CARREFOUR EGYPT');
     });
@@ -178,48 +196,62 @@ void main() {
     });
 
     test('فلتر النوع بيفصل الدخل عن المصروف', () async {
-      expect((await db.transactionsSearch(type: 'credit')).single['title'],
-          'راتب الشركة');
+      expect(
+        (await db.transactionsSearch(type: 'credit')).single['title'],
+        'راتب الشركة',
+      );
       expect((await db.transactionsSearch(type: 'debit')).length, 2);
     });
 
     test('البحث بيغطي المخزّن كله مش الصفحة الأولى', () async {
       // ٦٠ صف أحدث منه، فالصف القديم بيقع بعد أول صفحة (٥٠).
       for (var i = 0; i < 60; i++) {
-        await _insertTx(db,
-            title: 'حديث $i',
-            type: 'debit',
-            amount: 5,
-            category: 'other',
-            at: DateTime(2026, 12, 1).add(Duration(minutes: i)));
-      }
-      await _insertTx(db,
-          title: 'متجر قديم جداً',
+        await _insertTx(
+          db,
+          title: 'حديث $i',
           type: 'debit',
-          amount: 7,
+          amount: 5,
           category: 'other',
-          at: DateTime(2024, 1, 5, 12));
-      final List<Map<String, dynamic>> page =
-          await db.transactionsSearch(limit: 50, offset: 0);
-      expect(page.any((Map<String, dynamic> r) => r['title'] == 'متجر قديم جداً'),
-          isFalse,
-          reason: 'الصف القديم المفروض يكون بعد الصفحة الأولى');
-      final List<Map<String, dynamic>> found =
-          await db.transactionsSearch(query: 'متجر قديم', limit: 50, offset: 0);
+          at: DateTime(2026, 12, 1).add(Duration(minutes: i)),
+        );
+      }
+      await _insertTx(
+        db,
+        title: 'متجر قديم جداً',
+        type: 'debit',
+        amount: 7,
+        category: 'other',
+        at: DateTime(2024, 1, 5, 12),
+      );
+      final List<Map<String, dynamic>> page = await db.transactionsSearch(
+        limit: 50,
+        offset: 0,
+      );
+      expect(
+        page.any((Map<String, dynamic> r) => r['title'] == 'متجر قديم جداً'),
+        isFalse,
+        reason: 'الصف القديم المفروض يكون بعد الصفحة الأولى',
+      );
+      final List<Map<String, dynamic>> found = await db.transactionsSearch(
+        query: 'متجر قديم',
+        limit: 50,
+        offset: 0,
+      );
       expect(found.length, 1);
     });
 
     test('الإجمالي بيتحسب على كل المطابق مش على الصفحة', () async {
       for (var i = 0; i < 60; i++) {
-        await _insertTx(db,
-            title: 'متجر $i',
-            type: 'debit',
-            amount: 10,
-            category: 'other',
-            at: DateTime(2026, 11, 1).add(Duration(hours: i)));
+        await _insertTx(
+          db,
+          title: 'متجر $i',
+          type: 'debit',
+          amount: 10,
+          category: 'other',
+          at: DateTime(2026, 11, 1).add(Duration(hours: i)),
+        );
       }
-      final Map<String, double> totals =
-          await db.transactionsSearchTotals();
+      final Map<String, double> totals = await db.transactionsSearchTotals();
       // ١٢٤٠.٥٠ + ٣٥٠ + ٦٠ صف × ١٠
       expect(totals['debit'], closeTo(1240.5 + 350 + 600, 0.001));
       expect(totals['credit'], closeTo(15000, 0.001));
@@ -236,34 +268,43 @@ void main() {
       await db.clearAllForTesting();
     });
 
-    testWidgets('الكتابة في البحث بتقصّر القايمة والإجمالي معاها',
-        (WidgetTester tester) async {
+    testWidgets('الكتابة في البحث بتقصّر القايمة والإجمالي معاها', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
         await db.addAccount(
-            bankName: 'البنك التجاري الدولي - CIB',
-            accountType: 'debit_card',
-            last4: '5207',
-            initialBalance: 40000);
-        final int cib = ((await db.getAccounts()).firstWhere(
-            (Map<String, dynamic> a) => a['last4'] == '5207')['id']) as int;
-        await _insertTx(db,
-            title: 'CARREFOUR EGYPT',
-            type: 'debit',
-            amount: 1240.50,
-            category: 'food',
-            at: DateTime(2026, 12, 14, 18, 20),
-            accountId: cib);
-        await _insertTx(db,
-            title: 'TALABAT EGYPT',
-            type: 'debit',
-            amount: 350,
-            category: 'restaurants',
-            at: DateTime(2026, 12, 14, 21, 5),
-            accountId: cib);
+          bankName: 'البنك التجاري الدولي - CIB',
+          accountType: 'debit_card',
+          last4: '5207',
+          initialBalance: 40000,
+        );
+        final int cib =
+            ((await db.getAccounts()).firstWhere(
+                  (Map<String, dynamic> a) => a['last4'] == '5207',
+                )['id'])
+                as int;
+        await _insertTx(
+          db,
+          title: 'CARREFOUR EGYPT',
+          type: 'debit',
+          amount: 1240.50,
+          category: 'food',
+          at: DateTime(2026, 12, 14, 18, 20),
+          accountId: cib,
+        );
+        await _insertTx(
+          db,
+          title: 'TALABAT EGYPT',
+          type: 'debit',
+          amount: 350,
+          category: 'restaurants',
+          at: DateTime(2026, 12, 14, 21, 5),
+          accountId: cib,
+        );
       });
 
       await tester.pumpWidget(_harness(db));
@@ -272,7 +313,10 @@ void main() {
       expect(find.text('CARREFOUR EGYPT'), findsOneWidget);
       expect(find.text('TALABAT EGYPT'), findsOneWidget);
 
-      await tester.enterText(find.byKey(const Key('tx-search-field')), 'talabat');
+      await tester.enterText(
+        find.byKey(const Key('tx-search-field')),
+        'talabat',
+      );
       await _settle(tester, frames: 4);
 
       expect(find.text('CARREFOUR EGYPT'), findsNothing);
@@ -288,18 +332,22 @@ void main() {
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
-        await _insertTx(db,
-            title: 'CARREFOUR EGYPT',
-            type: 'debit',
-            amount: 1240.50,
-            category: 'food',
-            at: DateTime(2026, 12, 14, 18, 20));
-        await _insertTx(db,
-            title: 'راتب الشركة',
-            type: 'credit',
-            amount: 15000,
-            category: 'salary',
-            at: DateTime(2026, 12, 14, 20));
+        await _insertTx(
+          db,
+          title: 'CARREFOUR EGYPT',
+          type: 'debit',
+          amount: 1240.50,
+          category: 'food',
+          at: DateTime(2026, 12, 14, 18, 20),
+        );
+        await _insertTx(
+          db,
+          title: 'راتب الشركة',
+          type: 'credit',
+          amount: 15000,
+          category: 'salary',
+          at: DateTime(2026, 12, 14, 20),
+        );
       });
 
       await tester.pumpWidget(_harness(db));
@@ -314,20 +362,23 @@ void main() {
       expect(find.text('15,000.00 ج.م'), findsOneWidget);
     });
 
-    testWidgets('حمّل معاملات أقدم بتزيد القايمة والإجمالي ما بيتغيّرش',
-        (WidgetTester tester) async {
+    testWidgets('حمّل معاملات أقدم بتزيد القايمة والإجمالي ما بيتغيّرش', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
         for (var i = 0; i < 120; i++) {
-          await _insertTx(db,
-              title: 'متجر $i',
-              type: 'debit',
-              amount: 10,
-              category: 'other',
-              at: DateTime(2026, 12, 1).add(Duration(hours: i)));
+          await _insertTx(
+            db,
+            title: 'متجر $i',
+            type: 'debit',
+            amount: 10,
+            category: 'other',
+            at: DateTime(2026, 12, 1).add(Duration(hours: i)),
+          );
         }
       });
 
@@ -356,19 +407,22 @@ void main() {
       expect(find.text('1,200.00 ج.م'), findsOneWidget);
     });
 
-    testWidgets('قايمة قصيرة مالهاش زرار تحميل أقدم',
-        (WidgetTester tester) async {
+    testWidgets('قايمة قصيرة مالهاش زرار تحميل أقدم', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
-        await _insertTx(db,
-            title: 'CARREFOUR EGYPT',
-            type: 'debit',
-            amount: 1240.50,
-            category: 'food',
-            at: DateTime(2026, 12, 14, 18, 20));
+        await _insertTx(
+          db,
+          title: 'CARREFOUR EGYPT',
+          type: 'debit',
+          amount: 1240.50,
+          category: 'food',
+          at: DateTime(2026, 12, 14, 18, 20),
+        );
       });
 
       await tester.pumpWidget(_harness(db));
@@ -377,25 +431,30 @@ void main() {
       expect(find.byKey(const Key('tx-load-older')), findsNothing);
     });
 
-    testWidgets('التجميع بالتاريخ بيعمل عنوان لكل يوم',
-        (WidgetTester tester) async {
+    testWidgets('التجميع بالتاريخ بيعمل عنوان لكل يوم', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
-        await _insertTx(db,
-            title: 'CARREFOUR EGYPT',
-            type: 'debit',
-            amount: 1240.50,
-            category: 'food',
-            at: DateTime(2026, 12, 14, 18, 20));
-        await _insertTx(db,
-            title: 'TALABAT EGYPT',
-            type: 'debit',
-            amount: 350,
-            category: 'restaurants',
-            at: DateTime(2026, 12, 13, 21, 5));
+        await _insertTx(
+          db,
+          title: 'CARREFOUR EGYPT',
+          type: 'debit',
+          amount: 1240.50,
+          category: 'food',
+          at: DateTime(2026, 12, 14, 18, 20),
+        );
+        await _insertTx(
+          db,
+          title: 'TALABAT EGYPT',
+          type: 'debit',
+          amount: 350,
+          category: 'restaurants',
+          at: DateTime(2026, 12, 13, 21, 5),
+        );
       });
 
       await tester.pumpWidget(_harness(db));

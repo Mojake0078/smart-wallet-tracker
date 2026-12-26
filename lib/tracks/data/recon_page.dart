@@ -19,7 +19,8 @@ import '../data/recon_notifier.dart';
 
 /// مخزن المفاتيح من قاعدة التطبيق، من غير أي تعديل على الجدول.
 class DatabaseOraMetaStore implements OraMetaStore {
-  DatabaseOraMetaStore([DatabaseService? db]) : _db = db ?? DatabaseService.instance;
+  DatabaseOraMetaStore([DatabaseService? db])
+    : _db = db ?? DatabaseService.instance;
 
   final DatabaseService _db;
 
@@ -90,9 +91,9 @@ class _OraReconPageState extends State<OraReconPage> {
   }
 
   List<Map<String, dynamic>> get _openAccounts => <Map<String, dynamic>>[
-        for (final Map<String, dynamic> account in _data.accounts)
-          if (account['closed_at'] == null) account,
-      ];
+    for (final Map<String, dynamic> account in _data.accounts)
+      if (account['closed_at'] == null) account,
+  ];
 
   Future<void> _setCadence(OraReconCadence cadence) async {
     final OraReconJournal next = await _store.setCadence(cadence);
@@ -103,14 +104,17 @@ class _OraReconPageState extends State<OraReconPage> {
         await (widget.notifier ?? oraReconNotifier).cancel();
       } else {
         final OraReconNotifier notifier = widget.notifier ?? oraReconNotifier;
-        final OraReconReminderResult permission = await notifier.ensurePermission();
+        final OraReconReminderResult permission = await notifier
+            .ensurePermission();
         if (permission == OraReconReminderResult.granted) {
           await syncOraReconReminder(next, now: _now, notifier: notifier);
         } else if (mounted) {
-          _snack(permission == OraReconReminderResult.permanentlyDenied
-              ? 'الإشعارات مقفولة من إعدادات النظام، فالتذكير مش هيوصل. الجرد '
-                  'نفسه شغال.'
-              : 'من غير إذن الإشعارات مفيش تذكير، لكن الجرد شغال.');
+          _snack(
+            permission == OraReconReminderResult.permanentlyDenied
+                ? 'الإشعارات مقفولة من إعدادات النظام، فالتذكير مش هيوصل. الجرد '
+                      'نفسه شغال.'
+                : 'من غير إذن الإشعارات مفيش تذكير، لكن الجرد شغال.',
+          );
         }
       }
     }
@@ -133,14 +137,18 @@ class _OraReconPageState extends State<OraReconPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('رصيد التطبيق دلوقتي: ${oraMoney(appBalance)}',
-                  key: const Key('ora-recon-app-balance'),
-                  style: const TextStyle(fontSize: 12)),
+              Text(
+                'رصيد التطبيق دلوقتي: ${oraMoney(appBalance)}',
+                key: const Key('ora-recon-app-balance'),
+                style: const TextStyle(fontSize: 12),
+              ),
               const SizedBox(height: 10),
               TextField(
                 key: const Key('ora-recon-statement'),
                 controller: balance,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 decoration: const InputDecoration(
                   labelText: 'رصيد كشف الحساب أو تطبيق البنك',
                   hintText: 'سيبه فاضي لو مش عايز تقارن دلوقتي',
@@ -180,8 +188,12 @@ class _OraReconPageState extends State<OraReconPage> {
     );
     if (confirmed != true) return;
 
-    final String rawBalance = normalizeDigits(balance.text).replaceAll(',', '').trim();
-    final double? statement = rawBalance.isEmpty ? null : double.tryParse(rawBalance);
+    final String rawBalance = normalizeDigits(balance.text)
+        .replaceAll(',', '')
+        .trim();
+    final double? statement = rawBalance.isEmpty
+        ? null
+        : double.tryParse(rawBalance);
     if (rawBalance.isNotEmpty && statement == null) {
       _snack('الرقم اللي كتبته مش مفهوم. اكتبه أرقام بس.');
       return;
@@ -219,7 +231,10 @@ class _OraReconPageState extends State<OraReconPage> {
               for (final String unknown in entry.unknowns)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
-                  child: Text('• $unknown', style: const TextStyle(fontSize: 12)),
+                  child: Text(
+                    '• $unknown',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
             ],
           ),
@@ -236,7 +251,8 @@ class _OraReconPageState extends State<OraReconPage> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -270,18 +286,21 @@ class _OraReconPageState extends State<OraReconPage> {
     return _card(context, <Widget>[
       Row(
         children: <Widget>[
-          Icon(due ? AppIcons.bellRinging : AppIcons.checkCircle,
-              size: 18, color: due ? Theme.of(context).colorScheme.primary : muted),
+          Icon(
+            due ? AppIcons.bellRinging : AppIcons.checkCircle,
+            size: 18,
+            color: due ? Theme.of(context).colorScheme.primary : muted,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               due
                   ? (days == null
-                      ? 'لسه مفيش جرد مسجّل'
-                      : 'الجرد مستحق: فات ${oraDaysLabel(days)} من آخر جرد')
+                        ? 'لسه مفيش جرد مسجّل'
+                        : 'الجرد مستحق: فات ${oraDaysLabel(days)} من آخر جرد')
                   : (days == null
-                      ? 'مفيش جرد مسجّل'
-                      : 'آخر جرد كان قبل ${oraDaysLabel(days)}'),
+                        ? 'مفيش جرد مسجّل'
+                        : 'آخر جرد كان قبل ${oraDaysLabel(days)}'),
               key: const Key('ora-recon-due'),
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
             ),
@@ -299,7 +318,10 @@ class _OraReconPageState extends State<OraReconPage> {
 
   Widget _cadenceCard(BuildContext context) {
     return _card(context, <Widget>[
-      const Text('التذكير', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+      const Text(
+        'التذكير',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+      ),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -320,11 +342,16 @@ class _OraReconPageState extends State<OraReconPage> {
     final Color muted = AppColors.secondaryText(context);
     final List<Map<String, dynamic>> accounts = _openAccounts;
     return _card(context, <Widget>[
-      const Text('الحسابات', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+      const Text(
+        'الحسابات',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+      ),
       const SizedBox(height: 4),
       if (accounts.isEmpty)
-        Text('مفيش حسابات مفتوحة. ضيف حساب من الرئيسية الأول.',
-            style: TextStyle(fontSize: 12, color: muted)),
+        Text(
+          'مفيش حسابات مفتوحة. ضيف حساب من الرئيسية الأول.',
+          style: TextStyle(fontSize: 12, color: muted),
+        ),
       for (final Map<String, dynamic> account in accounts) ...<Widget>[
         const Divider(height: 20),
         Row(
@@ -333,8 +360,13 @@ class _OraReconPageState extends State<OraReconPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text(oraAccountLabel(account),
-                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+                  Text(
+                    oraAccountLabel(account),
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 2),
                   Text(
                     'رصيد التطبيق ${oraMoney((account['balance'] as num?)?.toDouble() ?? 0)}'
@@ -367,12 +399,17 @@ class _OraReconPageState extends State<OraReconPage> {
     final Color muted = AppColors.secondaryText(context);
     final List<OraReconEntry> entries = _journal.entries.take(20).toList();
     return _card(context, <Widget>[
-      const Text('سجل الجرد', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+      const Text(
+        'سجل الجرد',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+      ),
       const SizedBox(height: 4),
       if (entries.isEmpty)
-        Text('مفيش صور محفوظة. أول جرد هيتسجّل هنا بتاريخه.',
-            key: const Key('ora-recon-empty'),
-            style: TextStyle(fontSize: 12, color: muted)),
+        Text(
+          'مفيش صور محفوظة. أول جرد هيتسجّل هنا بتاريخه.',
+          key: const Key('ora-recon-empty'),
+          style: TextStyle(fontSize: 12, color: muted),
+        ),
       for (final OraReconEntry entry in entries)
         // الكارت ده Container بلون، وExpansionTile بيرسم خلفيته وحبره على أقرب
         // Material. المادة الشفافة هنا بتخلي الرسم يطلع على لون الكارت بدل ما
@@ -380,58 +417,74 @@ class _OraReconPageState extends State<OraReconPage> {
         Material(
           type: MaterialType.transparency,
           child: ExpansionTile(
-          key: Key('ora-recon-entry-${entry.id}'),
-          tilePadding: EdgeInsets.zero,
-          // سهم الفتح من عيلة أيقونات التطبيق، مش أيقونة ماتيريال: الشاشة
-          // كلها بترسم بعيلة واحدة.
-          trailing: const Icon(AppIcons.caretDown, size: 16),
-          childrenPadding: const EdgeInsets.only(bottom: 8),
-          title: Text(entry.accountLabel, style: const TextStyle(fontSize: 13)),
-          subtitle: Text(
-            '${oraDateAr(entry.at)} • ${entry.summaryAr}',
-            style: TextStyle(fontSize: 11, color: muted),
-          ),
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(child: Text('رصيد التطبيق: ${oraMoney(entry.appBalance)}',
-                    style: const TextStyle(fontSize: 11))),
-                Expanded(
+            key: Key('ora-recon-entry-${entry.id}'),
+            tilePadding: EdgeInsets.zero,
+            // سهم الفتح من عيلة أيقونات التطبيق، مش أيقونة ماتيريال: الشاشة
+            // كلها بترسم بعيلة واحدة.
+            trailing: const Icon(AppIcons.caretDown, size: 16),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            title: Text(
+              entry.accountLabel,
+              style: const TextStyle(fontSize: 13),
+            ),
+            subtitle: Text(
+              '${oraDateAr(entry.at)} • ${entry.summaryAr}',
+              style: TextStyle(fontSize: 11, color: muted),
+            ),
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  Expanded(
+                    child: Text(
+                      'رصيد التطبيق: ${oraMoney(entry.appBalance)}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      entry.statementBalance == null
+                          ? 'كشف الحساب: مكتوبش'
+                          : 'كشف الحساب: ${oraMoney(entry.statementBalance!)}',
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              for (final String unknown in entry.unknowns)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: Text(
-                    entry.statementBalance == null
-                        ? 'كشف الحساب: مكتوبش'
-                        : 'كشف الحساب: ${oraMoney(entry.statementBalance!)}',
+                    '• $unknown',
+                    style: TextStyle(fontSize: 11, color: muted),
+                  ),
+                ),
+              if (entry.note != null && entry.note!.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    'ملاحظتك: ${entry.note!.trim()}',
                     style: const TextStyle(fontSize: 11),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            for (final String unknown in entry.unknowns)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text('• $unknown', style: TextStyle(fontSize: 11, color: muted)),
-              ),
-            if (entry.note != null && entry.note!.trim().isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text('ملاحظتك: ${entry.note!.trim()}',
-                    style: const TextStyle(fontSize: 11)),
-              ),
-          ],
-        ),
+            ],
+          ),
         ),
     ]);
   }
 
   Widget _card(BuildContext context, List<Widget> children) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-              color: AppColors.secondaryText(context).withValues(alpha: 0.18)),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-      );
+    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+    decoration: BoxDecoration(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(
+        color: AppColors.secondaryText(context).withValues(alpha: 0.18),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
 }

@@ -86,7 +86,8 @@ TailIssue? tailIssue(String raw) {
   }
   if (value.length > kMaxTailLength) return TailIssue.tooLong;
   if (value.length < kMinTailLength) return TailIssue.tooShort;
-  if (visibleDigitCount(value) < kMinVisibleDigits) return TailIssue.tooFewVisible;
+  if (visibleDigitCount(value) < kMinVisibleDigits)
+    return TailIssue.tooFewVisible;
   return null;
 }
 
@@ -123,10 +124,11 @@ bool isEgyptianMobileKey(String key) =>
 /// أرقام المحافظ اللي في نص الرسالة: كل سلسلة ١٠ أرقام أو أكتر، بمفتاحها.
 /// آخر أربع أرقام مش هوية، فالمطابقة لمحفظة ليها رقم بتتم بالأرقام دي.
 List<String> walletNumberKeysIn(String raw) => <String>[
-      for (final Match match
-          in RegExp(r'[0-9]{10,}').allMatches(toLatinDigits(raw)))
-        walletNumberKey(match.group(0)!),
-    ];
+  for (final Match match in RegExp(
+    r'[0-9]{10,}',
+  ).allMatches(toLatinDigits(raw)))
+    walletNumberKey(match.group(0)!),
+];
 
 /// هل الكتابة [variant] بتطابق الذيل [tail] اللي جاي من رسالة؟
 ///
@@ -166,8 +168,9 @@ bool tailsOverlap(String a, String b) {
   if (first.length < kMinTailLength || second.length < kMinTailLength) {
     return false;
   }
-  final int compared =
-      first.length < second.length ? first.length : second.length;
+  final int compared = first.length < second.length
+      ? first.length
+      : second.length;
   if (compared < kMinTailLength) return false;
   for (int i = 1; i <= compared; i++) {
     final String x = first[first.length - i];
@@ -249,11 +252,13 @@ List<TailCollision> tailCollisions({
       final String other = normalizeAccountTail('${account['last4'] ?? ''}');
       if (other.isEmpty) continue;
       if (tailsOverlap(value, other)) {
-        found.add(TailCollision(
-          variant: value,
-          otherAccountId: id is int ? id : -1,
-          otherAccountLabel: _accountLabel(account),
-        ));
+        found.add(
+          TailCollision(
+            variant: value,
+            otherAccountId: id is int ? id : -1,
+            otherAccountLabel: _accountLabel(account),
+          ),
+        );
         break;
       }
     }

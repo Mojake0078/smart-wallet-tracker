@@ -162,8 +162,7 @@ const Map<String, String> excludedBackupTables = <String, String>{
   // مش بيانات مستخدم، ومابيتنسخش ومابيتستعادش — بس لازم يتعرف هنا، وإلا
   // التصدير بيرمي «No backup policy for tables: android_metadata»
   // (اتشافت على الإيميوليتر في رن 51570879967).
-  'android_metadata':
-      'Android/SQLite internals: the database locale row, recreated by the platform.',
+  'android_metadata': 'Android/SQLite internals: the database locale row, recreated by the platform.',
 };
 
 // app_meta contains both portable data and device-specific settings. Export

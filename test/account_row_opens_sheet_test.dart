@@ -33,12 +33,15 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('صف الحساب بيفتح الشيت، ومن الشيت بنوصل كشف الحساب',
-      (WidgetTester tester) async {
+  testWidgets('صف الحساب بيفتح الشيت، ومن الشيت بنوصل كشف الحساب', (
+    WidgetTester tester,
+  ) async {
     // 411×914: نفس مقاس المحاكي اللي بنقيس عليه. التخطيط عند 320dp
     // مغطّى بلقطة rv-320 في design_review_matrix.
     tester.view.physicalSize = const Size(1080, 2400);
@@ -63,14 +66,18 @@ void main() {
         last4: '0101',
         initialBalance: 1500,
       );
-      accountId = (await db.getAccounts())
-          .firstWhere((a) => a['account_type'] == 'wallet')['id'] as int;
+      accountId =
+          (await db.getAccounts()).firstWhere(
+                (a) => a['account_type'] == 'wallet',
+              )['id']
+              as int;
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 400)));
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
       for (var f = 0; f < 4; f++) {
         await tester.pump(const Duration(milliseconds: 150));
       }
@@ -109,14 +116,16 @@ void main() {
       await tester.pump(const Duration(milliseconds: 150));
     }
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 600)));
+      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    );
     for (var f = 0; f < 6; f++) {
       await tester.pump(const Duration(milliseconds: 150));
     }
     // الشيت بيتقفل، والشاشة الجديدة بتحمل عنوانها باسم الحساب.
     expect(find.byKey(const Key('account-sheet-statement')), findsNothing);
     expect(find.textContaining('كشف الحساب ·'), findsOneWidget);
-    final int states = find.byKey(const Key('statement-empty')).evaluate().length +
+    final int states =
+        find.byKey(const Key('statement-empty')).evaluate().length +
         find.byKey(const Key('statement-list')).evaluate().length +
         find.byKey(const Key('statement-loading')).evaluate().length +
         find.byKey(const Key('statement-error')).evaluate().length;

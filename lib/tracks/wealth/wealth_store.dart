@@ -208,16 +208,20 @@ class WealthStore {
 
   Future<List<ManualAsset>> assets() async {
     final Database db = await _databaseHandle;
-    final List<Map<String, Object?>> rows =
-        await db.query(_assets, orderBy: 'id');
+    final List<Map<String, Object?>> rows = await db.query(
+      _assets,
+      orderBy: 'id',
+    );
     return rows
-        .map((Map<String, Object?> row) => ManualAsset(
-              id: (row['id'] as num).toInt(),
-              kind: '${row['kind']}',
-              name: '${row['name']}',
-              valueEgp: (row['value_egp'] as num).toDouble(),
-              note: row['note'] as String?,
-            ))
+        .map(
+          (Map<String, Object?> row) => ManualAsset(
+            id: (row['id'] as num).toInt(),
+            kind: '${row['kind']}',
+            name: '${row['name']}',
+            valueEgp: (row['value_egp'] as num).toDouble(),
+            note: row['note'] as String?,
+          ),
+        )
         .toList();
   }
 
@@ -247,15 +251,19 @@ class WealthStore {
 
   Future<List<GoldHolding>> gold() async {
     final Database db = await _databaseHandle;
-    final List<Map<String, Object?>> rows =
-        await db.query(_gold, orderBy: 'karat DESC, id');
+    final List<Map<String, Object?>> rows = await db.query(
+      _gold,
+      orderBy: 'karat DESC, id',
+    );
     return rows
-        .map((Map<String, Object?> row) => GoldHolding(
-              id: (row['id'] as num).toInt(),
-              karat: (row['karat'] as num).toInt(),
-              grams: (row['grams'] as num).toDouble(),
-              note: row['note'] as String?,
-            ))
+        .map(
+          (Map<String, Object?> row) => GoldHolding(
+            id: (row['id'] as num).toInt(),
+            karat: (row['karat'] as num).toInt(),
+            grams: (row['grams'] as num).toDouble(),
+            note: row['note'] as String?,
+          ),
+        )
         .toList();
   }
 
@@ -283,8 +291,10 @@ class WealthStore {
 
   Future<List<GoldPurchase>> purchases() async {
     final Database db = await _databaseHandle;
-    final List<Map<String, Object?>> rows =
-        await db.query(_purchases, orderBy: 'at DESC, id DESC');
+    final List<Map<String, Object?>> rows = await db.query(
+      _purchases,
+      orderBy: 'at DESC, id DESC',
+    );
     return rows.map((Map<String, Object?> row) {
       return GoldPurchase(
         id: (row['id'] as num).toInt(),
@@ -352,24 +362,16 @@ class WealthStore {
   Future<void> saveGoldRate(double perGram24, {DateTime? now}) async {
     final Database db = await _databaseHandle;
     final DateTime at = now ?? DateTime.now();
-    await db.insert(
-      _settings,
-      <String, Object?>{
-        'key': keyGoldRate,
-        'value': perGram24.toString(),
-        'updated_at': at.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    await db.insert(
-      _settings,
-      <String, Object?>{
-        'key': keyGoldRateAt,
-        'value': at.toIso8601String(),
-        'updated_at': at.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert(_settings, <String, Object?>{
+      'key': keyGoldRate,
+      'value': perGram24.toString(),
+      'updated_at': at.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await db.insert(_settings, <String, Object?>{
+      'key': keyGoldRateAt,
+      'value': at.toIso8601String(),
+      'updated_at': at.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ——— اختيارات الزكاة ———
@@ -390,44 +392,41 @@ class WealthStore {
 
   Future<void> setZakatChoice(String assetKey, bool included) async {
     final Database db = await _databaseHandle;
-    await db.insert(
-      _zakatChoice,
-      <String, Object?>{
-        'asset_key': assetKey,
-        'included': included ? 1 : 0,
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert(_zakatChoice, <String, Object?>{
+      'asset_key': assetKey,
+      'included': included ? 1 : 0,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ——— لقطات يومية ———
 
   Future<void> saveSnapshot(WealthSnapshot snapshot, {DateTime? now}) async {
     final Database db = await _databaseHandle;
-    await db.insert(
-      _snapshots,
-      <String, Object?>{
-        'day': snapshot.day,
-        'net_egp': snapshot.netEgp,
-        'assets_egp': snapshot.assetsEgp,
-        'debts_egp': snapshot.debtsEgp,
-        'created_at': (now ?? DateTime.now()).toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert(_snapshots, <String, Object?>{
+      'day': snapshot.day,
+      'net_egp': snapshot.netEgp,
+      'assets_egp': snapshot.assetsEgp,
+      'debts_egp': snapshot.debtsEgp,
+      'created_at': (now ?? DateTime.now()).toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<List<WealthSnapshot>> snapshots({int limit = 60}) async {
     final Database db = await _databaseHandle;
-    final List<Map<String, Object?>> rows =
-        await db.query(_snapshots, orderBy: 'day DESC', limit: limit);
+    final List<Map<String, Object?>> rows = await db.query(
+      _snapshots,
+      orderBy: 'day DESC',
+      limit: limit,
+    );
     return rows
-        .map((Map<String, Object?> row) => WealthSnapshot(
-              day: '${row['day']}',
-              netEgp: (row['net_egp'] as num).toDouble(),
-              assetsEgp: (row['assets_egp'] as num).toDouble(),
-              debtsEgp: (row['debts_egp'] as num).toDouble(),
-            ))
+        .map(
+          (Map<String, Object?> row) => WealthSnapshot(
+            day: '${row['day']}',
+            netEgp: (row['net_egp'] as num).toDouble(),
+            assetsEgp: (row['assets_egp'] as num).toDouble(),
+            debtsEgp: (row['debts_egp'] as num).toDouble(),
+          ),
+        )
         .toList();
   }
 }

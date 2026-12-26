@@ -159,8 +159,9 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
           child: AlertDialog(
             key: const Key('invoice-issues-dialog'),
             backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
             title: const Text('الأرقام مش متسقة'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
@@ -179,13 +180,15 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
             ),
             actions: <Widget>[
               TextButton(
-                  key: const Key('invoice-review'),
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('أراجع')),
+                key: const Key('invoice-review'),
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('أراجع'),
+              ),
               TextButton(
-                  key: const Key('invoice-save-anyway'),
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('احفظ زي ما هي')),
+                key: const Key('invoice-save-anyway'),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('احفظ زي ما هي'),
+              ),
             ],
           ),
         ),
@@ -219,9 +222,9 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
     });
     await _load();
     if (!mounted) return;
-    _notify(grams > 0
-        ? 'الفاتورة اتسجلت، والوزن اتضاف للثروة.'
-        : 'الفاتورة اتسجلت.');
+    _notify(
+      grams > 0 ? 'الفاتورة اتسجلت، والوزن اتضاف للثروة.' : 'الفاتورة اتسجلت.',
+    );
   }
 
   Future<void> _delete(GoldPurchase purchase) async {
@@ -231,23 +234,31 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: const Text('تشيل الفاتورة دي؟'),
           content: Text(
-              'هتتشال من القايمة، والصورة هتتشال معاها. '
-              'الوزن اللي اتضاف للثروة مش بيتشال لوحده — شيله من شاشة الثروة لو '
-              'عايز.',
-              style: const TextStyle(fontSize: 13)),
+            'هتتشال من القايمة، والصورة هتتشال معاها. '
+            'الوزن اللي اتضاف للثروة مش بيتشال لوحده — شيله من شاشة الثروة لو '
+            'عايز.',
+            style: const TextStyle(fontSize: 13),
+          ),
           actions: <Widget>[
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('سيبها')),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('سيبها'),
+            ),
             TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text('شيلها',
-                    style: TextStyle(
-                        color: AppColors.debit(context),
-                        fontWeight: FontWeight.bold))),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                'شيلها',
+                style: TextStyle(
+                  color: AppColors.debit(context),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -315,7 +326,9 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
             key: const Key('invoice-pick-photo'),
             onPressed: _pickPhoto,
             icon: const Icon(AppIcons.receipt, size: 18),
-            label: Text(_photoPath == null ? 'صوّر أو اختار صورة' : 'غيّر الصورة'),
+            label: Text(
+              _photoPath == null ? 'صوّر أو اختار صورة' : 'غيّر الصورة',
+            ),
           ),
           const SizedBox(width: 10),
           if (_photoPath != null)
@@ -327,9 +340,11 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
                 width: 56,
                 height: 56,
                 fit: BoxFit.cover,
-                errorBuilder: (BuildContext context, Object error,
-                        StackTrace? stack) =>
-                    const Icon(AppIcons.warning, size: 18),
+                errorBuilder: (
+                  BuildContext context,
+                  Object error,
+                  StackTrace? stack,
+                ) => const Icon(AppIcons.warning, size: 18),
               ),
             ),
         ],
@@ -403,8 +418,10 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
             'مفيش سعر جرام مكتوب، فمش هقدر أفحص الحساب. '
             'تقدر تكتبه من شاشة الثروة.',
             key: const Key('invoice-no-rate'),
-            style:
-                TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.secondaryText(context),
+            ),
           ),
         ),
       const SizedBox(height: 12),
@@ -421,9 +438,13 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
       return <Widget>[
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Text('لسه مفيش فواتير مسجّلة.',
-              style: TextStyle(
-                  fontSize: 12, color: AppColors.secondaryText(context))),
+          child: Text(
+            'لسه مفيش فواتير مسجّلة.',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText(context),
+            ),
+          ),
         ),
       ];
     }
@@ -440,26 +461,35 @@ class _GoldInvoicePageState extends State<GoldInvoicePage> {
                     width: 42,
                     height: 42,
                     fit: BoxFit.cover,
-                    errorBuilder: (BuildContext context, Object error,
-                            StackTrace? stack) =>
-                        const Icon(AppIcons.receipt, size: 20),
+                    errorBuilder: (
+                      BuildContext context,
+                      Object error,
+                      StackTrace? stack,
+                    ) => const Icon(AppIcons.receipt, size: 20),
                   ),
                 )
               : const Icon(AppIcons.receipt, size: 20),
-          title: MoneyText(formatMoney(purchase.amountEgp),
-              style: const TextStyle(fontSize: 14)),
+          title: MoneyText(
+            formatMoney(purchase.amountEgp),
+            style: const TextStyle(fontSize: 14),
+          ),
           subtitle: Text(
             '${gramsLabel(purchase.grams)} ${karatLabel(purchase.karat)} — '
             '${dateLabel(purchase.at)}',
             style: TextStyle(
-                fontSize: 11, color: AppColors.secondaryText(context)),
+              fontSize: 11,
+              color: AppColors.secondaryText(context),
+            ),
           ),
           trailing: IconButton(
             key: Key('invoice-delete-${purchase.id}'),
             tooltip: 'شيل',
             onPressed: () => _delete(purchase),
-            icon: Icon(AppIcons.x,
-                size: 16, color: AppColors.secondaryText(context)),
+            icon: Icon(
+              AppIcons.x,
+              size: 16,
+              color: AppColors.secondaryText(context),
+            ),
           ),
         ),
     ];

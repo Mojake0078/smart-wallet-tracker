@@ -32,7 +32,8 @@ void main() {
   Future<void> settle(WidgetTester tester, [int frames = 8]) async {
     for (var i = 0; i < frames; i++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 300)));
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
       await tester.pump(const Duration(milliseconds: 150));
       drainPlatformExceptions(tester);
     }
@@ -45,7 +46,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     await tester.runAsync(() async {
       await app.DatabaseService.instance.clearAllForTesting();
@@ -64,8 +67,9 @@ void main() {
   TextField tailField(WidgetTester tester) =>
       tester.widget<TextField>(find.byKey(const Key('account-tail-input')));
 
-  testWidgets('المثال مرة واحدة: العنوان من غيره، والـhint باهت',
-      (WidgetTester tester) async {
+  testWidgets('المثال مرة واحدة: العنوان من غيره، والـhint باهت', (
+    WidgetTester tester,
+  ) async {
     await openSheet(tester);
 
     final TextField field = tailField(tester);
@@ -74,19 +78,26 @@ void main() {
     expect(decoration.labelText, 'آخر أرقام الحساب');
     expect(decoration.labelText, isNot(contains('مثال')));
     expect(decoration.labelText, isNot(contains(kAccountTailExample)));
-    expect(decoration.hintText, kAccountTailExample,
-        reason: 'المثال الوحيد مكانه الـhint');
+    expect(
+      decoration.hintText,
+      kAccountTailExample,
+      reason: 'المثال الوحيد مكانه الـhint',
+    );
 
     final Color hintColor = decoration.hintStyle!.color!;
-    expect(hintColor.opacity, lessThan(1.0),
-        reason: 'الـhint لازم يكون أبهت من النص المكتوب');
+    expect(
+      hintColor.opacity,
+      lessThan(1.0),
+      reason: 'الـhint لازم يكون أبهت من النص المكتوب',
+    );
 
     // والخانة فاضية: الـhint مابيدخلش الـcontroller.
     expect(field.controller!.text, isEmpty);
   });
 
-  testWidgets('الحفظ من غير كتابة مايكتبش رقم — ولا المثال',
-      (WidgetTester tester) async {
+  testWidgets('الحفظ من غير كتابة مايكتبش رقم — ولا المثال', (
+    WidgetTester tester,
+  ) async {
     await openSheet(tester);
 
     await tester.tap(find.text('حفظ وتفعيل الربط التلقائي'));
@@ -96,14 +107,17 @@ void main() {
     expect(find.text('اكتب آخر أرقام الحساب'), findsWidgets);
 
     final List<Map<String, dynamic>> accounts =
-        await tester.runAsync(() => app.DatabaseService.instance.getAccounts()) ??
-            <Map<String, dynamic>>[];
+        await tester.runAsync(
+          () => app.DatabaseService.instance.getAccounts(),
+        ) ??
+        <Map<String, dynamic>>[];
     expect(accounts, isEmpty);
     expect(tailField(tester).controller!.text, isEmpty);
   });
 
-  testWidgets('اللي المستخدم كتبه هو الوحيد اللي بيتحفظ',
-      (WidgetTester tester) async {
+  testWidgets('اللي المستخدم كتبه هو الوحيد اللي بيتحفظ', (
+    WidgetTester tester,
+  ) async {
     await openSheet(tester);
 
     await tester.enterText(find.byKey(const Key('account-tail-input')), '4411');
@@ -115,13 +129,18 @@ void main() {
     await settle(tester, 8);
 
     final List<Map<String, dynamic>> accounts =
-        await tester.runAsync(() => app.DatabaseService.instance.getAccounts()) ??
-            <Map<String, dynamic>>[];
+        await tester.runAsync(
+          () => app.DatabaseService.instance.getAccounts(),
+        ) ??
+        <Map<String, dynamic>>[];
     expect(accounts, hasLength(1));
     expect(accounts.single['last4'], '4411');
-    final List<String> writings = await tester.runAsync(() =>
-            app.DatabaseService.instance
-                .accountWritings(accounts.single['id'] as int)) ??
+    final List<String> writings =
+        await tester.runAsync(
+          () => app.DatabaseService.instance.accountWritings(
+            accounts.single['id'] as int,
+          ),
+        ) ??
         <String>[];
     expect(writings, <String>['4411']);
   });

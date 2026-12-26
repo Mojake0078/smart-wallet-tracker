@@ -15,7 +15,14 @@ const Map<String, String> kMerchantAliases = <String, String>{
 String merchantKey(String raw) {
   final String cleaned = raw
       .toUpperCase()
-      .replaceAll(RegExp(r'[.,،؛:•*_/\\()\[\]"' "'" r'-]+'), ' ')
+      .replaceAll(
+        RegExp(
+          r'[.,،؛:•*_/\\()\[\]"'
+          "'"
+          r'-]+',
+        ),
+        ' ',
+      )
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
   if (cleaned.isEmpty) return '';

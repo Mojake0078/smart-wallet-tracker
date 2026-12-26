@@ -59,8 +59,12 @@ LegacyTitle? legacyTitleFor(String rawSms, String? sender) {
   final RegExpMatch? phone = _phonePattern.firstMatch(rawSms);
   if (ipa != null) {
     namedParty = ipa.group(1)!;
-  } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
-    namedParty = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
+  } else if (merchantMatch != null &&
+      merchantMatch.group(1)!.trim().length > 1) {
+    namedParty = merchantMatch
+        .group(1)!
+        .trim()
+        .replaceAll(RegExp(r'[.,،؛]+$'), '');
   } else if (phone != null) {
     // الرقم مش اسم: القاعدة القديمة كانت بتحطه كعنوان، بس العنوان الجديد بيقول
     // «إيداع من الرقم» أو «تحويل إلى الرقم» بنفسه. فبنرجّع الاسم null هنا عشان

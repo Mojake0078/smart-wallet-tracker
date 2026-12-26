@@ -558,9 +558,12 @@ AppCategory categoryById(String? id) {
 
 /// صف «أخرى» نفسه من السجل، مش نسخة برّه القائمة.
 AppCategory get _otherCategory => kCategories.firstWhere(
-    (AppCategory c) => c.id == 'other',
-    orElse: () => kFallbackCategory);
+  (AppCategory c) => c.id == 'other',
+  orElse: () => kFallbackCategory,
+);
 
 /// كل التصنيفات اللي المنتقي بيعرضها: الافتراضية وبعدها اللي المستخدم ضافها.
-List<AppCategory> get kAllCategories =>
-    <AppCategory>[...kCategories, ...kCustomCategories];
+List<AppCategory> get kAllCategories => <AppCategory>[
+  ...kCategories,
+  ...kCustomCategories,
+];

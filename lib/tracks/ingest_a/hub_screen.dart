@@ -33,17 +33,19 @@ class OraIngestHubScreen extends StatelessWidget {
   final Future<OraPickedFile?> Function()? pickFile;
   final Future<List<Map<String, dynamic>>> Function()? loadAccounts;
 
-  Future<void> _open(BuildContext context, Widget screen) =>
-      Navigator.of(context).push<void>(
-        MaterialPageRoute<void>(builder: (BuildContext _) => screen),
-      );
+  Future<void> _open(BuildContext context, Widget screen) => Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute<void>(builder: (BuildContext _) => screen));
 
   @override
   Widget build(BuildContext context) {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('استقبال المدخلات'), centerTitle: true),
+        appBar: AppBar(
+          title: const Text('استقبال المدخلات'),
+          centerTitle: true,
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
           children: <Widget>[

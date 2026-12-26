@@ -116,12 +116,12 @@ class _WealthPageState extends State<WealthPage> {
   }
 
   WealthBreakdown get _breakdown => computeWealth(
-        accounts: _accounts,
-        plans: _plans,
-        manualAssets: _assets,
-        gold: _gold,
-        rate: _rate,
-      );
+    accounts: _accounts,
+    plans: _plans,
+    manualAssets: _assets,
+    gold: _gold,
+    rate: _rate,
+  );
 
   void _notify(String message) => ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
@@ -179,11 +179,7 @@ class _WealthPageState extends State<WealthPage> {
           _AddGoldSheet(rate: _rate, now: _now()),
     );
     if (result == null) return;
-    await _store.addGold(
-      karat: result.karat,
-      grams: result.grams,
-      now: _now(),
-    );
+    await _store.addGold(karat: result.karat, grams: result.grams, now: _now());
     await _load();
     if (!mounted) return;
     _notify('الذهب اتضاف.');
@@ -196,20 +192,28 @@ class _WealthPageState extends State<WealthPage> {
         textDirection: TextDirection.rtl,
         child: AlertDialog(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text('تشيل «${line.label}»؟'),
-          content: const Text('الصف بيتشال من الثروة، والحساب بيتحدّث على طول.'),
+          content: const Text(
+            'الصف بيتشال من الثروة، والحساب بيتحدّث على طول.',
+          ),
           actions: <Widget>[
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('سيبها')),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('سيبها'),
+            ),
             TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text('شيلها',
-                    style: TextStyle(
-                        color: AppColors.debit(context),
-                        fontWeight: FontWeight.bold))),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                'شيلها',
+                style: TextStyle(
+                  color: AppColors.debit(context),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -247,14 +251,14 @@ class _WealthPageState extends State<WealthPage> {
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _error != null
-                ? Center(
-                    child: TextButton(
-                      key: const Key('wealth-retry'),
-                      onPressed: _load,
-                      child: Text('$_error — جرّب تاني'),
-                    ),
-                  )
-                : _buildBody(context),
+            ? Center(
+                child: TextButton(
+                  key: const Key('wealth-retry'),
+                  onPressed: _load,
+                  child: Text('$_error — جرّب تاني'),
+                ),
+              )
+            : _buildBody(context),
       ),
     );
   }
@@ -266,7 +270,8 @@ class _WealthPageState extends State<WealthPage> {
       children: <Widget>[
         _netWorthCard(context, breakdown),
         _trendCard(context),
-        if (breakdown.allocation.isNotEmpty) _allocationCard(context, breakdown),
+        if (breakdown.allocation.isNotEmpty)
+          _allocationCard(context, breakdown),
         WealthSectionTitle(
           'اللي ليك',
           trailing: TextButton.icon(
@@ -276,88 +281,104 @@ class _WealthPageState extends State<WealthPage> {
             label: const Text('ضيف أصل'),
           ),
         ),
-        WealthCard(children: <Widget>[
-          if (breakdown.assets.isEmpty)
+        WealthCard(
+          children: <Widget>[
+            if (breakdown.assets.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'لسه مفيش أصول مسجّلة. الفلوس اللي في حساباتك بتتحسب لوحدها، '
+                  'وأي حاجة تانية (عقار، شهادات، ذهب) بتضيفها من «ضيف أصل».',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
+              ),
+            for (final WealthLine line in breakdown.assets)
+              AmountRow(
+                key: Key('wealth-line-${line.key}'),
+                label: line.label,
+                detail: line.detail,
+                amount: line.amount,
+                trailing:
+                    line.key.startsWith('asset:') ||
+                        line.key.startsWith('gold:')
+                    ? IconButton(
+                        key: Key('wealth-delete-${line.key}'),
+                        tooltip: 'شيل',
+                        onPressed: () => _deleteLine(line),
+                        icon: Icon(
+                          AppIcons.x,
+                          size: 16,
+                          color: AppColors.secondaryText(context),
+                        ),
+                      )
+                    : null,
+              ),
+            const Divider(height: 18),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              child: Text(
-                'لسه مفيش أصول مسجّلة. الفلوس اللي في حساباتك بتتحسب لوحدها، '
-                'وأي حاجة تانية (عقار، شهادات، ذهب) بتضيفها من «ضيف أصل».',
-                style: TextStyle(
-                    fontSize: 12, color: AppColors.secondaryText(context)),
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Row(
+                children: <Widget>[
+                  Expanded(
+                    child: TextButton.icon(
+                      key: const Key('wealth-add-gold'),
+                      onPressed: _addGold,
+                      icon: const Icon(AppIcons.coins, size: 18),
+                      label: const Text('ضيف ذهب بالجرام'),
+                    ),
+                  ),
+                  Expanded(
+                    child: TextButton.icon(
+                      key: const Key('wealth-open-rate'),
+                      onPressed: _editGoldRate,
+                      icon: const Icon(AppIcons.tag, size: 18),
+                      label: const Text('سعر جرام الذهب'),
+                    ),
+                  ),
+                ],
               ),
             ),
-          for (final WealthLine line in breakdown.assets)
-            AmountRow(
-              key: Key('wealth-line-${line.key}'),
-              label: line.label,
-              detail: line.detail,
-              amount: line.amount,
-              trailing: line.key.startsWith('asset:') ||
-                      line.key.startsWith('gold:')
-                  ? IconButton(
-                      key: Key('wealth-delete-${line.key}'),
-                      tooltip: 'شيل',
-                      onPressed: () => _deleteLine(line),
-                      icon: Icon(AppIcons.x,
-                          size: 16, color: AppColors.secondaryText(context)),
-                    )
-                  : null,
-            ),
-          const Divider(height: 18),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(
-              children: <Widget>[
-                Expanded(
-                  child: TextButton.icon(
-                    key: const Key('wealth-add-gold'),
-                    onPressed: _addGold,
-                    icon: const Icon(AppIcons.coins, size: 18),
-                    label: const Text('ضيف ذهب بالجرام'),
-                  ),
-                ),
-                Expanded(
-                  child: TextButton.icon(
-                    key: const Key('wealth-open-rate'),
-                    onPressed: _editGoldRate,
-                    icon: const Icon(AppIcons.tag, size: 18),
-                    label: const Text('سعر جرام الذهب'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ]),
+          ],
+        ),
         const WealthSectionTitle('اللي عليك'),
-        WealthCard(children: <Widget>[
-          if (breakdown.debts.isEmpty)
+        WealthCard(
+          children: <Widget>[
+            if (breakdown.debts.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text(
+                  'مفيش حاجة عليك مسجّلة: لا كروت ائتمان عليها رصيد ولا أقساط شغالة.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
+              ),
+            for (final WealthLine line in breakdown.debts)
+              AmountRow(
+                key: Key('wealth-debt-${line.key}'),
+                label: line.label,
+                detail: line.detail,
+                amount: line.amount,
+                amountStyle: TextStyle(
+                  fontSize: 14,
+                  color: AppColors.debit(context),
+                ),
+              ),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6),
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'مفيش حاجة عليك مسجّلة: لا كروت ائتمان عليها رصيد ولا أقساط شغالة.',
+                'اللي عليك بيتقرا من حساباتك وأقساطك في التطبيق — مايتكتبش هنا.',
                 style: TextStyle(
-                    fontSize: 12, color: AppColors.secondaryText(context)),
+                  fontSize: 11,
+                  color: AppColors.secondaryText(context),
+                ),
               ),
             ),
-          for (final WealthLine line in breakdown.debts)
-            AmountRow(
-              key: Key('wealth-debt-${line.key}'),
-              label: line.label,
-              detail: line.detail,
-              amount: line.amount,
-              amountStyle: TextStyle(
-                  fontSize: 14, color: AppColors.debit(context)),
-            ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(
-              'اللي عليك بيتقرا من حساباتك وأقساطك في التطبيق — مايتكتبش هنا.',
-              style: TextStyle(
-                  fontSize: 11, color: AppColors.secondaryText(context)),
-            ),
-          ),
-        ]),
+          ],
+        ),
         const WealthSectionTitle('حسابات'),
         WealthCard(
           padding: EdgeInsets.zero,
@@ -368,10 +389,12 @@ class _WealthPageState extends State<WealthPage> {
               title: 'حاسبة الزكاة',
               subtitle: 'على أموالك، بسعر جرام بتكتبه أنت',
               onTap: () async {
-                await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-                  builder: (BuildContext context) =>
-                      ZakatPage(store: _store, now: _now),
-                ));
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        ZakatPage(store: _store, now: _now),
+                  ),
+                );
                 await _load();
               },
               trailing: const Icon(AppIcons.caretLeft, size: 16),
@@ -382,10 +405,12 @@ class _WealthPageState extends State<WealthPage> {
               title: 'فاتورة الصاغة',
               subtitle: 'صوّر الفاتورة واكتب المبلغ بإيدك',
               onTap: () async {
-                await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-                  builder: (BuildContext context) =>
-                      GoldInvoicePage(store: _store, now: _now),
-                ));
+                await Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (BuildContext context) =>
+                        GoldInvoicePage(store: _store, now: _now),
+                  ),
+                );
                 await _load();
               },
               trailing: const Icon(AppIcons.caretLeft, size: 16),
@@ -399,9 +424,13 @@ class _WealthPageState extends State<WealthPage> {
   Widget _netWorthCard(BuildContext context, WealthBreakdown breakdown) {
     return WealthCard(
       children: <Widget>[
-        Text('صافي ثروتك',
-            style: TextStyle(
-                fontSize: 13, color: AppColors.secondaryText(context))),
+        Text(
+          'صافي ثروتك',
+          style: TextStyle(
+            fontSize: 13,
+            color: AppColors.secondaryText(context),
+          ),
+        ),
         const SizedBox(height: 6),
         MoneyText(
           formatMoney(breakdown.net),
@@ -415,15 +444,21 @@ class _WealthPageState extends State<WealthPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('لك',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondaryText(context))),
-                  MoneyText(formatMoney(breakdown.assetsTotal),
-                      style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.credit(context),
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    'لك',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
+                  MoneyText(
+                    formatMoney(breakdown.assetsTotal),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.credit(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -431,15 +466,21 @@ class _WealthPageState extends State<WealthPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('عليك',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondaryText(context))),
-                  MoneyText(formatMoney(breakdown.debtsTotal),
-                      style: TextStyle(
-                          fontSize: 14,
-                          color: AppColors.debit(context),
-                          fontWeight: FontWeight.w600)),
+                  Text(
+                    'عليك',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
+                  MoneyText(
+                    formatMoney(breakdown.debtsTotal),
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: AppColors.debit(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -455,7 +496,11 @@ class _WealthPageState extends State<WealthPage> {
             ),
             child: Row(
               children: <Widget>[
-                const Icon(AppIcons.warning, size: 16, color: Color(0xFFB45309)),
+                const Icon(
+                  AppIcons.warning,
+                  size: 16,
+                  color: Color(0xFFB45309),
+                ),
                 const SizedBox(width: 8),
                 const Expanded(
                   child: Text(
@@ -480,8 +525,10 @@ class _WealthPageState extends State<WealthPage> {
             '${formatMoney(_rate!.perGram24)} للجرام عيار 24 — '
             '${dateLabel(_rate!.enteredAt)}',
             key: const Key('wealth-rate-note'),
-            style:
-                TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+            style: TextStyle(
+              fontSize: 11,
+              color: AppColors.secondaryText(context),
+            ),
           ),
         ],
       ],
@@ -497,27 +544,37 @@ class _WealthPageState extends State<WealthPage> {
             'الاتجاه بيبان بعد ما يبقى فيه يومين على الأقل من الأرقام. '
             'النهاردة أول لقطة.',
             key: const Key('wealth-trend-none'),
-            style:
-                TextStyle(fontSize: 12, color: AppColors.secondaryText(context)),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText(context),
+            ),
           ),
         ],
       );
     }
     final bool up = trend.isUp;
-    final Color color = up ? AppColors.credit(context) : AppColors.debit(context);
+    final Color color = up
+        ? AppColors.credit(context)
+        : AppColors.debit(context);
     return WealthCard(
       children: <Widget>[
         Row(
           children: <Widget>[
-            Icon(up ? AppIcons.trendUp : AppIcons.arrowDown,
-                size: 18, color: color),
+            Icon(
+              up ? AppIcons.trendUp : AppIcons.arrowDown,
+              size: 18,
+              color: color,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: MoneyText(
                 formatMoney(trend.change, showPlus: true),
                 key: const Key('wealth-trend-change'),
                 style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.bold, color: color),
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
               ),
             ),
           ],
@@ -526,7 +583,10 @@ class _WealthPageState extends State<WealthPage> {
         Text(
           'من ${dateLabel(trend.fromDay)} — ${trend.days} يوم',
           key: const Key('wealth-trend-period'),
-          style: TextStyle(fontSize: 12, color: AppColors.secondaryText(context)),
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.secondaryText(context),
+          ),
         ),
       ],
     );
@@ -537,11 +597,14 @@ class _WealthPageState extends State<WealthPage> {
       children: <Widget>[
         Padding(
           padding: const EdgeInsets.only(bottom: 6),
-          child: Text('التوزيع',
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.secondaryText(context))),
+          child: Text(
+            'التوزيع',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.bold,
+              color: AppColors.secondaryText(context),
+            ),
+          ),
         ),
         for (final AllocationSlice slice in breakdown.allocation)
           AllocationBar(
@@ -605,16 +668,19 @@ class _AddAssetSheetState extends State<_AddAssetSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-          left: 16,
-          right: 16,
-          top: 16),
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: 16,
+        right: 16,
+        top: 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text('ضيف أصل',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text(
+            'ضيف أصل',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -648,9 +714,10 @@ class _AddAssetSheetState extends State<_AddAssetSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!,
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.debit(context))),
+              child: Text(
+                _error!,
+                style: TextStyle(fontSize: 12, color: AppColors.debit(context)),
+              ),
             ),
           const SizedBox(height: 14),
           FilledButton(
@@ -700,24 +767,29 @@ class _AddGoldSheetState extends State<_AddGoldSheet> {
     final GoldRate? rate = widget.rate;
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-          left: 16,
-          right: 16,
-          top: 16),
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: 16,
+        right: 16,
+        top: 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text('ضيف ذهب',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text(
+            'ضيف ذهب',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 6),
           Text(
             rate == null
                 ? 'مفيش سعر جرام مكتوب، فالذهب هيتسجل من غير قيمة لحد ما تكتبه.'
                 : 'قيمته هتتحسب بسعرك: ${formatMoney(rate.perGram(_karat))} '
-                    'للجرام عيار $_karat.',
-            style:
-                TextStyle(fontSize: 12, color: AppColors.secondaryText(context)),
+                      'للجرام عيار $_karat.',
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText(context),
+            ),
           ),
           const SizedBox(height: 12),
           Wrap(
@@ -743,9 +815,10 @@ class _AddGoldSheetState extends State<_AddGoldSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!,
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.debit(context))),
+              child: Text(
+                _error!,
+                style: TextStyle(fontSize: 12, color: AppColors.debit(context)),
+              ),
             ),
           const SizedBox(height: 14),
           FilledButton(
@@ -772,9 +845,10 @@ class _GoldRateSheet extends StatefulWidget {
 
 class _GoldRateSheetState extends State<_GoldRateSheet> {
   late final TextEditingController _rate = TextEditingController(
-      text: widget.current == null
-          ? ''
-          : widget.current!.perGram24.toStringAsFixed(0));
+    text: widget.current == null
+        ? ''
+        : widget.current!.perGram24.toStringAsFixed(0),
+  );
   String? _error;
 
   @override
@@ -796,27 +870,32 @@ class _GoldRateSheetState extends State<_GoldRateSheet> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom + 16,
-          left: 16,
-          right: 16,
-          top: 16),
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        left: 16,
+        right: 16,
+        top: 16,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          const Text('سعر جرام الذهب',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          const Text(
+            'سعر جرام الذهب',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 6),
           Text(
             widget.current == null
                 ? 'اكتب سعر جرام عيار 24 اللي تعرفه النهاردة. التطبيق '
-                    'مابيجيبش أسعار من النت، فالرقم ده بتاعك إنت.'
+                      'مابيجيبش أسعار من النت، فالرقم ده بتاعك إنت.'
                 : 'آخر سعر كتبته: ${formatMoney(widget.current!.perGram24)} '
-                    'يوم ${dateLabel(widget.current!.enteredAt)}. '
-                    'التطبيق مابيجيبش أسعار من النت.',
+                      'يوم ${dateLabel(widget.current!.enteredAt)}. '
+                      'التطبيق مابيجيبش أسعار من النت.',
             key: const Key('rate-sheet-note'),
-            style:
-                TextStyle(fontSize: 12, color: AppColors.secondaryText(context)),
+            style: TextStyle(
+              fontSize: 12,
+              color: AppColors.secondaryText(context),
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -832,9 +911,10 @@ class _GoldRateSheetState extends State<_GoldRateSheet> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text(_error!,
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.debit(context))),
+              child: Text(
+                _error!,
+                style: TextStyle(fontSize: 12, color: AppColors.debit(context)),
+              ),
             ),
           const SizedBox(height: 14),
           FilledButton(

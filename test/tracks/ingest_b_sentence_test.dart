@@ -34,7 +34,9 @@ void main() {
     });
 
     test('المتجر بعد «على» بيتقطع عند كلمة الوقت', () {
-      final IngestDraft draft = _parse('صرفت 80 جنيه على بنزين العربية النهاردة');
+      final IngestDraft draft = _parse(
+        'صرفت 80 جنيه على بنزين العربية النهاردة',
+      );
       expect(draft.amount, 80);
       expect(draft.title, 'بنزين العربية');
       expect(draft.categoryId, 'fuel');

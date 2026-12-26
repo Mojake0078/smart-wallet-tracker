@@ -72,15 +72,23 @@ void main() {
     final List<Map<String, dynamic>> rows = await db.getTransactions();
     expect(rows, hasLength(2));
 
-    final Map<String, dynamic> orphan =
-        rows.singleWhere((Map<String, dynamic> r) => '${r['title']}' == 'Orphan transaction');
-    expect(orphan['account_id'], isNull,
-        reason: 'الحساب مش موجود في النسخة، فالصف من غير حساب');
+    final Map<String, dynamic> orphan = rows.singleWhere(
+      (Map<String, dynamic> r) => '${r['title']}' == 'Orphan transaction',
+    );
+    expect(
+      orphan['account_id'],
+      isNull,
+      reason: 'الحساب مش موجود في النسخة، فالصف من غير حساب',
+    );
 
-    final Map<String, dynamic> linked =
-        rows.singleWhere((Map<String, dynamic> r) => '${r['title']}' == 'Linked transaction');
-    expect(linked['account_id'], isNotNull,
-        reason: 'الصف اللي حسابه موجود بيتربط عادي');
+    final Map<String, dynamic> linked = rows.singleWhere(
+      (Map<String, dynamic> r) => '${r['title']}' == 'Linked transaction',
+    );
+    expect(
+      linked['account_id'],
+      isNotNull,
+      reason: 'الصف اللي حسابه موجود بيتربط عادي',
+    );
   });
 
   test('الصف بيظهر في «من غير حساب»', () async {
@@ -95,7 +103,10 @@ void main() {
     await db.restoreBackupJson(backup);
     final List<Map<String, dynamic>> accounts = await db.getAccounts();
     expect(accounts, hasLength(1));
-    expect((accounts.single['balance'] as num).toDouble(), 1250.0,
-        reason: 'الاستعادة بتكتب الرصيد اللي في الملف، مش بتطبّق الصفوف عليه');
+    expect(
+      (accounts.single['balance'] as num).toDouble(),
+      1250.0,
+      reason: 'الاستعادة بتكتب الرصيد اللي في الملف، مش بتطبّق الصفوف عليه',
+    );
   });
 }

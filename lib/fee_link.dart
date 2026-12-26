@@ -36,9 +36,8 @@ final RegExp _feeText = RegExp(r'(رسوم|عمولة|fee)');
 final RegExp _transferWord = RegExp(r'(تحويل|transfer)');
 final RegExp _instapay = RegExp(r'(instapay|إنستاباي|انستاباي|ipn)');
 
-DateTime? _at(Map<String, dynamic> row) => DateTime.tryParse(
-      '${row['received_at'] ?? row['created_at'] ?? ''}',
-    );
+DateTime? _at(Map<String, dynamic> row) =>
+    DateTime.tryParse('${row['received_at'] ?? row['created_at'] ?? ''}');
 
 bool _isTransferFee(Map<String, dynamic> row) {
   if ('${row['type']}' != 'debit') return false;
@@ -57,7 +56,9 @@ bool _isInstapayTransfer(Map<String, dynamic> row) {
 /// هل الرسوم دي ممكن تكون رسوم التحويل ده؟ كل شرط في مكانه.
 @visibleForTesting
 bool feeCanBelongToTransfer(
-    Map<String, dynamic> fee, Map<String, dynamic> transfer) {
+  Map<String, dynamic> fee,
+  Map<String, dynamic> transfer,
+) {
   if (!_isTransferFee(fee) || !_isInstapayTransfer(transfer)) return false;
   final DateTime? feeAt = _at(fee);
   final DateTime? transferAt = _at(transfer);
@@ -85,10 +86,10 @@ bool feeCanBelongToTransfer(
 /// الشغل على الصفوف المحمّلة بس، واللي ملوش شريك محمّل بيفضل لوحده: عرض
 /// صفين منفصلين أصدق من ربط حاصل على صفحة ناقصة.
 Map<int, int> linkTransferFees(List<Map<String, dynamic>> rows) {
-  final List<Map<String, dynamic>> fees =
-      rows.where(_isTransferFee).toList();
-  final List<Map<String, dynamic>> transfers =
-      rows.where(_isInstapayTransfer).toList();
+  final List<Map<String, dynamic>> fees = rows.where(_isTransferFee).toList();
+  final List<Map<String, dynamic>> transfers = rows
+      .where(_isInstapayTransfer)
+      .toList();
   if (fees.isEmpty || transfers.isEmpty) return <int, int>{};
 
   // كل رسوم: كل التحويلات اللي ممكن تكون بتاعتها.

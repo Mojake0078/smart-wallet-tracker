@@ -5,7 +5,8 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:smart_bank_tracker_egypt/bank_directory.dart' show kEgyptDirectory, kEgyptBanks, kEgyptWallets;
+import 'package:smart_bank_tracker_egypt/bank_directory.dart'
+    show kEgyptDirectory, kEgyptBanks, kEgyptWallets;
 import 'package:smart_bank_tracker_egypt/bank_logo.dart' show kBankLogos;
 import 'package:smart_bank_tracker_egypt/tracks/data/banks_abroad.dart';
 
@@ -17,10 +18,17 @@ void main() {
       expect(kOraBanksAbroad.length, greaterThanOrEqualTo(90));
       for (final OraBankAbroad bank in kOraBanksAbroad) {
         expect(bank.nameAr.trim(), isNotEmpty);
-        expect(_arabic.hasMatch(bank.nameAr), isTrue, reason: 'الاسم لازم عربي: ${bank.nameAr}');
+        expect(
+          _arabic.hasMatch(bank.nameAr),
+          isTrue,
+          reason: 'الاسم لازم عربي: ${bank.nameAr}',
+        );
         expect(_arabic.hasMatch(bank.countryAr), isTrue);
-        expect(kOraBankCountryOrder.contains(bank.countryCode), isTrue,
-            reason: 'دولة مش في الترتيب: ${bank.countryCode}');
+        expect(
+          kOraBankCountryOrder.contains(bank.countryCode),
+          isTrue,
+          reason: 'دولة مش في الترتيب: ${bank.countryCode}',
+        );
         expect(oraCountryNameAr(bank.countryCode), bank.countryAr);
       }
     });
@@ -33,13 +41,24 @@ void main() {
         seen.add(key);
       }
       expect(oraBankCountries().length, 7);
-      expect(oraBankCountries(), <String>['SA', 'AE', 'KW', 'QA', 'BH', 'OM', 'JO']);
+      expect(oraBankCountries(), <String>[
+        'SA',
+        'AE',
+        'KW',
+        'QA',
+        'BH',
+        'OM',
+        'JO',
+      ]);
     });
 
     test('مفيش اسم لاتيني على الشاشة: كل الأسماء عربية', () {
       for (final OraBankAbroad bank in kOraBanksAbroad) {
-        expect(RegExp(r'[A-Za-z]{3,}').hasMatch(bank.nameAr), isFalse,
-            reason: 'اسم فيه لاتيني: ${bank.nameAr}');
+        expect(
+          RegExp(r'[A-Za-z]{3,}').hasMatch(bank.nameAr),
+          isFalse,
+          reason: 'اسم فيه لاتيني: ${bank.nameAr}',
+        );
       }
     });
   });
@@ -69,14 +88,28 @@ void main() {
       expect(found.first.nameAr, 'مصرف الراجحي');
 
       final List<OraBankAbroad> ahli = filterOraBanksAbroad('الاهلي');
-      expect(ahli.any((OraBankAbroad bank) => bank.nameAr.contains('الأهلي')), isTrue);
+      expect(
+        ahli.any((OraBankAbroad bank) => bank.nameAr.contains('الأهلي')),
+        isTrue,
+      );
     });
 
     test('التصفية بالدولة بترجّع بنوك الدولة بس', () {
-      final List<OraBankAbroad> kuwait = filterOraBanksAbroad('', countryCode: 'KW');
+      final List<OraBankAbroad> kuwait = filterOraBanksAbroad(
+        '',
+        countryCode: 'KW',
+      );
       expect(kuwait.isNotEmpty, isTrue);
-      expect(kuwait.every((OraBankAbroad bank) => bank.countryCode == 'KW'), isTrue);
-      expect(kuwait.length, kOraBanksAbroad.where((OraBankAbroad b) => b.countryCode == 'KW').length);
+      expect(
+        kuwait.every((OraBankAbroad bank) => bank.countryCode == 'KW'),
+        isTrue,
+      );
+      expect(
+        kuwait.length,
+        kOraBanksAbroad
+            .where((OraBankAbroad b) => b.countryCode == 'KW')
+            .length,
+      );
     });
 
     test('بحث مفيش عليه نتيجة بيرجع فاضي مش كله', () {
@@ -84,7 +117,11 @@ void main() {
     });
 
     test('البحث بالدولة كمان بيشتغل', () {
-      expect(filterOraBanksAbroad('السعودية').every((OraBankAbroad b) => b.countryCode == 'SA'), isTrue);
+      expect(
+        filterOraBanksAbroad('السعودية')
+            .every((OraBankAbroad b) => b.countryCode == 'SA'),
+        isTrue,
+      );
     });
   });
 
@@ -93,7 +130,9 @@ void main() {
       expect(kEgyptBanks.length, 37);
       expect(kEgyptWallets.length, 7);
       expect(kEgyptDirectory.length, 44);
-      final int withLogo = kEgyptDirectory.where((dynamic e) => kBankLogos.containsKey(e.number)).length;
+      final int withLogo = kEgyptDirectory
+          .where((dynamic e) => kBankLogos.containsKey(e.number))
+          .length;
       expect(withLogo, greaterThan(20));
       // المحافظ أرقامها من 101، والبنوك من 1.
       expect(kEgyptDirectory.any((dynamic e) => e.number >= 101), isTrue);

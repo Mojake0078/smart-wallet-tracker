@@ -26,12 +26,12 @@ class M {
   static const double gap2 = 3.8;
   static const double pills = 8.0;
   static const double gap3 = 5.2;
-  static const double button = 11.8;      // green box
-  static const double buttonBand = 15.3;  // box + its shadow, as measured
+  static const double button = 11.8; // green box
+  static const double buttonBand = 15.3; // box + its shadow, as measured
   static const double gap4 = 2.1;
-  static const double cards = 43.4;       // blue box
-  static const double cardsBand = 49.7;   // box + shadow
-  static const double cardTopPad = 1.4;   // shadow above the card
+  static const double cards = 43.4; // blue box
+  static const double cardsBand = 49.7; // box + shadow
+  static const double cardTopPad = 1.4; // shadow above the card
   static const double cardW = 73.3;
   static const double cardGap = 2.8;
   static const double gap5 = 2.8;
@@ -86,8 +86,15 @@ const Key kAmount1 = Key('amount-1');
 const Key kRowAmount = Key('row-amount-0');
 
 class CardData {
-  const CardData(this.bank, this.pattern, this.label, this.amount, this.last4,
-      this.holder, this.theme);
+  const CardData(
+    this.bank,
+    this.pattern,
+    this.label,
+    this.amount,
+    this.last4,
+    this.holder,
+    this.theme,
+  );
   final String bank, pattern, label, amount, last4, holder;
 
   /// Every card carries its own bank definition: colour, gradient, pattern,
@@ -98,12 +105,33 @@ class CardData {
 }
 
 final List<CardData> kCardsData = <CardData>[
-  CardData('البنك التجاري الدولي - CIB', 'Titanium pattern', 'الحد الائتماني المتاح',
-      '47,700.00', '6520', 'AHMED AHMED', kBankCardThemes['cib']!),
-  CardData('البنك الأهلي المصري - NBE', '', 'رصيد الحساب', '28,450.00',
-      '4410', 'AHMED AHMED', kBankCardThemes['nbe']!),
-  CardData('بنك مصر - Banque Misr', '', 'رصيد الحساب', '9,850.00',
-      '3091', 'AHMED AHMED', kBankCardThemes['banque_misr']!),
+  CardData(
+    'البنك التجاري الدولي - CIB',
+    'Titanium pattern',
+    'الحد الائتماني المتاح',
+    '47,700.00',
+    '6520',
+    'AHMED AHMED',
+    kBankCardThemes['cib']!,
+  ),
+  CardData(
+    'البنك الأهلي المصري - NBE',
+    '',
+    'رصيد الحساب',
+    '28,450.00',
+    '4410',
+    'AHMED AHMED',
+    kBankCardThemes['nbe']!,
+  ),
+  CardData(
+    'بنك مصر - Banque Misr',
+    '',
+    'رصيد الحساب',
+    '9,850.00',
+    '3091',
+    'AHMED AHMED',
+    kBankCardThemes['banque_misr']!,
+  ),
 ];
 
 Future<void> _font(String path, String family) async {
@@ -112,7 +140,11 @@ Future<void> _font(String path, String family) async {
     throw StateError('font missing: $path');
   }
   final FontLoader l = FontLoader(family)
-    ..addFont(Future<ByteData>.value(ByteData.view(Uint8List.fromList(f.readAsBytesSync()).buffer)));
+    ..addFont(
+      Future<ByteData>.value(
+        ByteData.view(Uint8List.fromList(f.readAsBytesSync()).buffer),
+      ),
+    );
   await l.load();
 }
 
@@ -127,8 +159,9 @@ class WalletScreen extends StatefulWidget {
 }
 
 class _WalletScreenState extends State<WalletScreen> {
-  late final PageController _cards =
-      PageController(viewportFraction: (M.cardW + M.cardGap * 2) / 100);
+  late final PageController _cards = PageController(
+    viewportFraction: (M.cardW + M.cardGap * 2) / 100,
+  );
   int _page = 0;
 
   @override
@@ -192,20 +225,22 @@ class _WalletScreenState extends State<WalletScreen> {
               child: Column(
                 children: <Widget>[
                   Padding(
-                  padding: EdgeInsets.only(top: p(M.cardTopPad)),
-                  child: SizedBox(
-                    height: p(M.cards),
-                    child: PageView.builder(
-                      key: kCards,
-                      controller: _cards,
-                      padEnds: false,
-                      itemCount: kCardsData.length,
-                      itemBuilder: (BuildContext ctx, int i) => Padding(
-                        padding: EdgeInsets.symmetric(horizontal: p(M.cardGap)),
-                        child: _bankCard(i, kCardsData[i]),
+                    padding: EdgeInsets.only(top: p(M.cardTopPad)),
+                    child: SizedBox(
+                      height: p(M.cards),
+                      child: PageView.builder(
+                        key: kCards,
+                        controller: _cards,
+                        padEnds: false,
+                        itemCount: kCardsData.length,
+                        itemBuilder: (BuildContext ctx, int i) => Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: p(M.cardGap),
+                          ),
+                          child: _bankCard(i, kCardsData[i]),
+                        ),
                       ),
                     ),
-                  ),
                   ),
                   const Spacer(),
                   _dots(),
@@ -237,8 +272,14 @@ class _WalletScreenState extends State<WalletScreen> {
       padding: EdgeInsets.symmetric(horizontal: p(M.inset)),
       child: Row(
         children: <Widget>[
-          Text('14:30',
-              style: TextStyle(color: cText, fontSize: p(F.status), fontWeight: FontWeight.w600)),
+          Text(
+            '14:30',
+            style: TextStyle(
+              color: cText,
+              fontSize: p(F.status),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const Spacer(),
           Icon(Icons.signal_cellular_alt, color: cText, size: p(4.2)),
           SizedBox(width: p(1.2)),
@@ -255,9 +296,15 @@ class _WalletScreenState extends State<WalletScreen> {
       padding: EdgeInsets.symmetric(horizontal: p(M.inset)),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
-        child: Text('الحسابات والبطاقات البنكية',
-            maxLines: 1,
-            style: TextStyle(color: cText, fontSize: p(F.title), fontWeight: FontWeight.bold)),
+        child: Text(
+          'الحسابات والبطاقات البنكية',
+          maxLines: 1,
+          style: TextStyle(
+            color: cText,
+            fontSize: p(F.title),
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       ),
     );
   }
@@ -271,13 +318,13 @@ class _WalletScreenState extends State<WalletScreen> {
           fit: BoxFit.scaleDown,
           alignment: AlignmentDirectional.centerStart,
           child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            _pill('يعمل أوفلاين (آمن 100%)'),
-            SizedBox(width: p(1.4)),
-            _pill('النسخ الاحتياطي: محفوظ'),
-          ],
-        ),
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              _pill('يعمل أوفلاين (آمن 100%)'),
+              SizedBox(width: p(1.4)),
+              _pill('النسخ الاحتياطي: محفوظ'),
+            ],
+          ),
         ),
       ),
     );
@@ -295,11 +342,19 @@ class _WalletScreenState extends State<WalletScreen> {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Container(
-              width: p(2.4),
-              height: p(2.4),
-              decoration: const BoxDecoration(color: kGreen, shape: BoxShape.circle)),
+            width: p(2.4),
+            height: p(2.4),
+            decoration: const BoxDecoration(
+              color: kGreen,
+              shape: BoxShape.circle,
+            ),
+          ),
           SizedBox(width: p(1.0)),
-          Text(label, maxLines: 1, style: TextStyle(color: cMuted, fontSize: p(F.pill))),
+          Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(color: cMuted, fontSize: p(F.pill)),
+          ),
         ],
       ),
     );
@@ -307,14 +362,27 @@ class _WalletScreenState extends State<WalletScreen> {
 
   Widget _button() {
     return DecoratedBox(
-      decoration: BoxDecoration(color: kGreen, borderRadius: BorderRadius.circular(p(4.2))),
+      decoration: BoxDecoration(
+        color: kGreen,
+        borderRadius: BorderRadius.circular(p(4.2)),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: <Widget>[
-          Text('إضافة حساب أو بطاقة',
-              style: TextStyle(color: Colors.white, fontSize: p(F.button), fontWeight: FontWeight.bold)),
+          Text(
+            'إضافة حساب أو بطاقة',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: p(F.button),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           SizedBox(width: p(2.0)),
-          Icon(Icons.account_balance_wallet_outlined, color: Colors.white, size: p(4.6)),
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            color: Colors.white,
+            size: p(4.6),
+          ),
         ],
       ),
     );
@@ -326,10 +394,17 @@ class _WalletScreenState extends State<WalletScreen> {
       padding: EdgeInsets.symmetric(horizontal: p(2.8), vertical: p(1.7)),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-            colors: <Color>[d.a, d.b], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          colors: <Color>[d.a, d.b],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(p(4.6)),
         boxShadow: <BoxShadow>[
-          BoxShadow(color: d.b.withOpacity( 0.5), blurRadius: p(3.2), offset: Offset(0, p(1.2))),
+          BoxShadow(
+            color: d.b.withOpacity(0.5),
+            blurRadius: p(3.2),
+            offset: Offset(0, p(1.2)),
+          ),
         ],
       ),
       child: Stack(
@@ -341,105 +416,150 @@ class _WalletScreenState extends State<WalletScreen> {
             ),
           ),
           Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              _bankBadge(d.theme),
-              SizedBox(width: p(1.8)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(d.bank,
-                        maxLines: 1,
-                        style: TextStyle(
-                            color: d.theme.textPrimary,
-                            fontSize: p(F.bank),
-                            fontWeight: FontWeight.bold)),
-                    if (d.pattern.isNotEmpty)
-                      Text(d.pattern,
-                          maxLines: 1,
-                          style: TextStyle(color: d.theme.textSecondary, fontSize: p(F.pattern))),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          Row(
-            children: <Widget>[
-              _chip(),
-              SizedBox(width: p(1.4)),
-              Icon(Icons.contactless, color: Colors.white70, size: p(4.6)),
-              SizedBox(width: p(1.2)),
-              Expanded(
-                child: Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: AlignmentDirectional.centerEnd,
+              Row(
+                children: <Widget>[
+                  _bankBadge(d.theme),
+                  SizedBox(width: p(1.8)),
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text(d.label, style: TextStyle(color: Colors.white70, fontSize: p(F.label))),
-                        SizedBox(height: p(1.2)),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: <Widget>[
-                            Text(d.amount,
-                                key: i == 0 ? kAmount0 : (i == 1 ? kAmount1 : Key('amount-$i')),
-                                textDirection: TextDirection.ltr,
-                                maxLines: 1,
-                                style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: p(F.amount),
-                                    height: 1.15,
-                                    fontWeight: FontWeight.bold)),
-                            SizedBox(width: p(0.9)),
-                            Padding(
-                              padding: EdgeInsets.only(bottom: p(0.6)),
-                              child: Text('ج.م',
-                                  style: TextStyle(color: Colors.white, fontSize: p(F.currency))),
-                            ),
-                          ],
+                        Text(
+                          d.bank,
+                          maxLines: 1,
+                          style: TextStyle(
+                            color: d.theme.textPrimary,
+                            fontSize: p(F.bank),
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
+                        if (d.pattern.isNotEmpty)
+                          Text(
+                            d.pattern,
+                            maxLines: 1,
+                            style: TextStyle(
+                              color: d.theme.textSecondary,
+                              fontSize: p(F.pattern),
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                ),
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Text('•••• •••• •••• ${d.last4}',
-                  textDirection: TextDirection.ltr,
-                  maxLines: 1,
-                  style: TextStyle(color: Colors.white, fontSize: p(F.masked), letterSpacing: p(0.3))),
-              SizedBox(height: p(0.6)),
-              Row(
-                children: <Widget>[
-                  Text('EXPIRES SINCE 12/28',
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(color: Colors.white70, fontSize: p(F.expires))),
-                  const Spacer(),
-                  Text('MEMBER SINCE 2021',
-                      textDirection: TextDirection.ltr,
-                      style: TextStyle(color: Colors.white70, fontSize: p(F.expires))),
                 ],
               ),
-              SizedBox(height: p(0.4)),
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: Text(d.holder,
+              Row(
+                children: <Widget>[
+                  _chip(),
+                  SizedBox(width: p(1.4)),
+                  Icon(Icons.contactless, color: Colors.white70, size: p(4.6)),
+                  SizedBox(width: p(1.2)),
+                  Expanded(
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: <Widget>[
+                            Text(
+                              d.label,
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: p(F.label),
+                              ),
+                            ),
+                            SizedBox(height: p(1.2)),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: <Widget>[
+                                Text(
+                                  d.amount,
+                                  key: i == 0
+                                      ? kAmount0
+                                      : (i == 1 ? kAmount1 : Key('amount-$i')),
+                                  textDirection: TextDirection.ltr,
+                                  maxLines: 1,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: p(F.amount),
+                                    height: 1.15,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                SizedBox(width: p(0.9)),
+                                Padding(
+                                  padding: EdgeInsets.only(bottom: p(0.6)),
+                                  child: Text(
+                                    'ج.م',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: p(F.currency),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  Text(
+                    '•••• •••• •••• ${d.last4}',
                     textDirection: TextDirection.ltr,
                     maxLines: 1,
-                    style: TextStyle(color: d.theme.textPrimary, fontSize: p(F.holder))),
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: p(F.masked),
+                      letterSpacing: p(0.3),
+                    ),
+                  ),
+                  SizedBox(height: p(0.6)),
+                  Row(
+                    children: <Widget>[
+                      Text(
+                        'EXPIRES SINCE 12/28',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: p(F.expires),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        'MEMBER SINCE 2021',
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: p(F.expires),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: p(0.4)),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Text(
+                      d.holder,
+                      textDirection: TextDirection.ltr,
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: d.theme.textPrimary,
+                        fontSize: p(F.holder),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
             ],
           ),
         ],
@@ -452,9 +572,18 @@ class _WalletScreenState extends State<WalletScreen> {
       width: p(7.0),
       height: p(4.8),
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(p(1.1))),
-      child: Text(t.logoLetters,
-          style: TextStyle(color: t.secondary, fontSize: p(2.6), fontWeight: FontWeight.w800)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(p(1.1)),
+      ),
+      child: Text(
+        t.logoLetters,
+        style: TextStyle(
+          color: t.secondary,
+          fontSize: p(2.6),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
     );
   }
 
@@ -464,9 +593,10 @@ class _WalletScreenState extends State<WalletScreen> {
       height: p(5.8),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-            colors: <Color>[Color(0xFFF7E7A0), Color(0xFFCBA54A)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight),
+          colors: <Color>[Color(0xFFF7E7A0), Color(0xFFCBA54A)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(p(1.2)),
       ),
       child: Column(
@@ -493,7 +623,9 @@ class _WalletScreenState extends State<WalletScreen> {
             height: p(1.5),
             margin: EdgeInsets.symmetric(horizontal: p(0.7)),
             decoration: BoxDecoration(
-              color: i == _page ? cText : (dark ? const Color(0xFF3E4C50) : const Color(0xFFCBD5E1)),
+              color: i == _page
+                  ? cText
+                  : (dark ? const Color(0xFF3E4C50) : const Color(0xFFCBD5E1)),
               shape: BoxShape.circle,
             ),
           ),
@@ -506,9 +638,15 @@ class _WalletScreenState extends State<WalletScreen> {
       padding: EdgeInsets.symmetric(horizontal: p(M.inset)),
       child: Row(
         children: <Widget>[
-          Text('الحسابات والمحافظ المرتبطة',
-              maxLines: 1,
-              style: TextStyle(color: cText, fontSize: p(F.section), fontWeight: FontWeight.bold)),
+          Text(
+            'الحسابات والمحافظ المرتبطة',
+            maxLines: 1,
+            style: TextStyle(
+              color: cText,
+              fontSize: p(F.section),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           const Spacer(),
           Container(
             padding: EdgeInsets.symmetric(horizontal: p(1.8), vertical: p(0.4)),
@@ -519,9 +657,21 @@ class _WalletScreenState extends State<WalletScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text('3', style: TextStyle(color: const Color(0xFF6FE3B0), fontSize: p(2.6))),
+                Text(
+                  '3',
+                  style: TextStyle(
+                    color: const Color(0xFF6FE3B0),
+                    fontSize: p(2.6),
+                  ),
+                ),
                 SizedBox(width: p(0.8)),
-                Text('نشطة', style: TextStyle(color: const Color(0xFF6FE3B0), fontSize: p(2.6))),
+                Text(
+                  'نشطة',
+                  style: TextStyle(
+                    color: const Color(0xFF6FE3B0),
+                    fontSize: p(2.6),
+                  ),
+                ),
               ],
             ),
           ),
@@ -532,12 +682,33 @@ class _WalletScreenState extends State<WalletScreen> {
 
   // row colours come from the second reference image (gradients sampled there)
   static const List<List<String>> _rows = <List<String>>[
-    <String>['بنك مصر - Banque Misr', 'حساب جاري •••• 3091', '14,200.00', 'BM', '0xFF7F1D1D',
-      '0xFF5A2438', '0xFF3E1729'],
-    <String>['فودافون كاش - Vodafone Cash', 'محفظتك رقم: 010****5678', '1,499.00', 'V', '0xFFE60000',
-      '0xFFA32A2E', '0xFF761518'],
-    <String>['إنستاباي - InstaPay', 'حساب مرتبط: insta@nbe', '6,850.00', 'IPN', '0xFF5B21B6',
-      '0xFF6B2E8F', '0xFFE07B39'],
+    <String>[
+      'بنك مصر - Banque Misr',
+      'حساب جاري •••• 3091',
+      '14,200.00',
+      'BM',
+      '0xFF7F1D1D',
+      '0xFF5A2438',
+      '0xFF3E1729',
+    ],
+    <String>[
+      'فودافون كاش - Vodafone Cash',
+      'محفظتك رقم: 010****5678',
+      '1,499.00',
+      'V',
+      '0xFFE60000',
+      '0xFFA32A2E',
+      '0xFF761518',
+    ],
+    <String>[
+      'إنستاباي - InstaPay',
+      'حساب مرتبط: insta@nbe',
+      '6,850.00',
+      'IPN',
+      '0xFF5B21B6',
+      '0xFF6B2E8F',
+      '0xFFE07B39',
+    ],
   ];
 
   Widget _row(int i) {
@@ -548,9 +719,10 @@ class _WalletScreenState extends State<WalletScreen> {
       padding: EdgeInsetsDirectional.only(start: p(2.6), end: p(4.4)),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-            colors: <Color>[Color(int.parse(r[5])), Color(int.parse(r[6]))],
-            begin: AlignmentDirectional.centerStart,
-            end: AlignmentDirectional.centerEnd),
+          colors: <Color>[Color(int.parse(r[5])), Color(int.parse(r[6]))],
+          begin: AlignmentDirectional.centerStart,
+          end: AlignmentDirectional.centerEnd,
+        ),
         borderRadius: BorderRadius.circular(p(4.0)),
       ),
       child: Row(
@@ -559,9 +731,18 @@ class _WalletScreenState extends State<WalletScreen> {
             width: p(9.4),
             height: p(9.4),
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: logo, borderRadius: BorderRadius.circular(p(2.4))),
-            child: Text(r[3],
-                style: TextStyle(color: Colors.white, fontSize: p(2.4), fontWeight: FontWeight.bold)),
+            decoration: BoxDecoration(
+              color: logo,
+              borderRadius: BorderRadius.circular(p(2.4)),
+            ),
+            child: Text(
+              r[3],
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: p(2.4),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
           SizedBox(width: p(2.4)),
           Expanded(
@@ -572,20 +753,30 @@ class _WalletScreenState extends State<WalletScreen> {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(r[0],
-                      key: Key('row-title-$i'),
-                      maxLines: 1,
-                      style: TextStyle(
-                          color: Colors.white, fontSize: p(F.rowTitle), fontWeight: FontWeight.bold)),
+                  child: Text(
+                    r[0],
+                    key: Key('row-title-$i'),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: p(F.rowTitle),
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 SizedBox(height: p(0.4)),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: AlignmentDirectional.centerStart,
-                  child: Text(r[1],
-                      key: Key('row-sub-$i'),
-                      maxLines: 1,
-                      style: TextStyle(color: const Color(0xFFE8E8E8), fontSize: p(F.rowSub))),
+                  child: Text(
+                    r[1],
+                    key: Key('row-sub-$i'),
+                    maxLines: 1,
+                    style: TextStyle(
+                      color: const Color(0xFFE8E8E8),
+                      fontSize: p(F.rowSub),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -597,16 +788,26 @@ class _WalletScreenState extends State<WalletScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                Text(r[2],
-                    key: i == 0 ? kRowAmount : Key('row-amount-$i'),
-                    textDirection: TextDirection.ltr,
-                    maxLines: 1,
-                    style: TextStyle(
-                        color: Colors.white, fontSize: p(F.rowAmount), fontWeight: FontWeight.bold)),
+                Text(
+                  r[2],
+                  key: i == 0 ? kRowAmount : Key('row-amount-$i'),
+                  textDirection: TextDirection.ltr,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: p(F.rowAmount),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 SizedBox(width: p(0.9)),
-                Text('ج.م',
-                    key: Key('row-cur-$i'),
-                    style: TextStyle(color: const Color(0xFFE8E8E8), fontSize: p(F.currency))),
+                Text(
+                  'ج.م',
+                  key: Key('row-cur-$i'),
+                  style: TextStyle(
+                    color: const Color(0xFFE8E8E8),
+                    fontSize: p(F.currency),
+                  ),
+                ),
               ],
             ),
           ),
@@ -623,7 +824,10 @@ class _WalletScreenState extends State<WalletScreen> {
       <String>['المحفظة', 'wallet'],
     ];
     return DecoratedBox(
-      decoration: BoxDecoration(color: cBar, border: Border(top: BorderSide(color: cBorder))),
+      decoration: BoxDecoration(
+        color: cBar,
+        border: Border(top: BorderSide(color: cBorder)),
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: items.map((List<String> it) {
@@ -641,12 +845,18 @@ class _WalletScreenState extends State<WalletScreen> {
             children: <Widget>[
               Icon(icon, color: c, size: p(5.2)),
               SizedBox(height: p(0.6)),
-              Text(it[0], style: TextStyle(color: c, fontSize: p(F.barLabel))),
+              Text(
+                it[0],
+                style: TextStyle(color: c, fontSize: p(F.barLabel)),
+              ),
             ],
           );
           return active
               ? Container(
-                  padding: EdgeInsets.symmetric(horizontal: p(3.2), vertical: p(1.2)),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: p(3.2),
+                    vertical: p(1.2),
+                  ),
                   decoration: BoxDecoration(
                     color: dark ? kSurface : const Color(0xFFEAF6F1),
                     borderRadius: BorderRadius.circular(p(4.0)),
@@ -669,84 +879,133 @@ void main() {
     await _font('$noto/NotoSansArabic-Bold.ttf', 'AppFont');
     // Noto Sans Arabic has no Latin letters and no bullets; DejaVu fills those.
     await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'LatinFill');
-    await _font('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'LatinFill');
     await _font(
-        '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        'MaterialIcons');
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+      'LatinFill',
+    );
+    await _font(
+      '${Platform.environment['FLUTTER_ROOT'] ?? '${Platform.environment['HOME']}/flutter'}/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      'MaterialIcons',
+    );
   });
 
   for (final bool dark in <bool>[true, false]) {
-  final String mode = dark ? 'dark' : 'light';
-  testWidgets('wallet screen at the measured reference proportions ($mode)',
-      (WidgetTester tester) async {
-    const double w = 360;
-    final double h = w * M.ratio;
-    tester.view.physicalSize = Size(w, h);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.reset);
+    final String mode = dark ? 'dark' : 'light';
+    testWidgets('wallet screen at the measured reference proportions ($mode)', (
+      WidgetTester tester,
+    ) async {
+      const double w = 360;
+      final double h = w * M.ratio;
+      tester.view.physicalSize = Size(w, h);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        fontFamily: 'AppFont',
-        fontFamilyFallback: const <String>['LatinFill'],
-        useMaterial3: true,
-      ),
-      home: WalletScreen(w: w, dark: dark),
-    ));
-    await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            brightness: Brightness.dark,
+            fontFamily: 'AppFont',
+            fontFamilyFallback: const <String>['LatinFill'],
+            useMaterial3: true,
+          ),
+          home: WalletScreen(w: w, dark: dark),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
 
-    final Rect screen = Offset.zero & Size(w, h);
-    final Rect card0 = tester.getRect(find.byKey(kCard0));
-    final Rect a0 = tester.getRect(find.byKey(kAmount0));
-    final Rect a1 = tester.getRect(find.byKey(kAmount1));
-    final Rect rowAmt = tester.getRect(find.byKey(kRowAmount));
-    final Rect bankName = tester.getRect(find.text(kCardsData[0].bank));
-    final Rect cardType = tester.getRect(find.text(kCardsData[0].pattern));
+      final Rect screen = Offset.zero & Size(w, h);
+      final Rect card0 = tester.getRect(find.byKey(kCard0));
+      final Rect a0 = tester.getRect(find.byKey(kAmount0));
+      final Rect a1 = tester.getRect(find.byKey(kAmount1));
+      final Rect rowAmt = tester.getRect(find.byKey(kRowAmount));
+      final Rect bankName = tester.getRect(find.text(kCardsData[0].bank));
+      final Rect cardType = tester.getRect(find.text(kCardsData[0].pattern));
 
-    debugPrint('MEASURE screen=${_r(screen)}');
-    debugPrint('MEASURE card0=${_r(card0)} pct w=${_pct(card0.width, w)} h=${_pct(card0.height, w)}');
-    debugPrint('MEASURE amount0=${_r(a0)} amount1=${_r(a1)} rowAmount=${_r(rowAmt)}');
-    debugPrint('MEASURE amount0_in_card=${card0.contains(a0.topLeft) && card0.contains(a0.bottomRight)}');
-    debugPrint('MEASURE card0_in_screen=${screen.contains(card0.topLeft) && screen.contains(card0.bottomRight)}');
-    debugPrint('MEASURE amount0_in_screen=${screen.contains(a0.topLeft) && screen.contains(a0.bottomRight)}');
-    debugPrint('MEASURE rowAmount_in_screen=${screen.contains(rowAmt.topLeft) && screen.contains(rowAmt.bottomRight)}');
-    debugPrint('MEASURE bank_name_line h=${_pct(bankName.height, w)} card_type_line h=${_pct(cardType.height, w)}');
-    for (int i = 0; i < 3; i++) {
-      final Rect rr = tester.getRect(find.byKey(Key('row-$i')));
-      final Rect ti = tester.getRect(find.byKey(Key('row-title-$i')));
-      final Rect su = tester.getRect(find.byKey(Key('row-sub-$i')));
-      final Rect cu = tester.getRect(find.byKey(Key('row-cur-$i')));
-      final Rect am = tester.getRect(find.byKey(Key('row-amount-$i')));
-      debugPrint('MEASURE row$i top=${_pct(rr.top, w)} title_in=${rr.contains(ti.topLeft) && rr.contains(ti.bottomRight)} '
+      debugPrint('MEASURE screen=${_r(screen)}');
+      debugPrint(
+        'MEASURE card0=${_r(card0)} pct w=${_pct(card0.width, w)} h=${_pct(card0.height, w)}',
+      );
+      debugPrint(
+        'MEASURE amount0=${_r(a0)} amount1=${_r(a1)} rowAmount=${_r(rowAmt)}',
+      );
+      debugPrint(
+        'MEASURE amount0_in_card=${card0.contains(a0.topLeft) && card0.contains(a0.bottomRight)}',
+      );
+      debugPrint(
+        'MEASURE card0_in_screen=${screen.contains(card0.topLeft) && screen.contains(card0.bottomRight)}',
+      );
+      debugPrint(
+        'MEASURE amount0_in_screen=${screen.contains(a0.topLeft) && screen.contains(a0.bottomRight)}',
+      );
+      debugPrint(
+        'MEASURE rowAmount_in_screen=${screen.contains(rowAmt.topLeft) && screen.contains(rowAmt.bottomRight)}',
+      );
+      debugPrint(
+        'MEASURE bank_name_line h=${_pct(bankName.height, w)} card_type_line h=${_pct(cardType.height, w)}',
+      );
+      for (int i = 0; i < 3; i++) {
+        final Rect rr = tester.getRect(find.byKey(Key('row-$i')));
+        final Rect ti = tester.getRect(find.byKey(Key('row-title-$i')));
+        final Rect su = tester.getRect(find.byKey(Key('row-sub-$i')));
+        final Rect cu = tester.getRect(find.byKey(Key('row-cur-$i')));
+        final Rect am = tester.getRect(find.byKey(Key('row-amount-$i')));
+        debugPrint(
+          'MEASURE row$i top=${_pct(rr.top, w)} title_in=${rr.contains(ti.topLeft) && rr.contains(ti.bottomRight)} '
           'sub_in=${rr.contains(su.topLeft) && rr.contains(su.bottomRight)} '
           'amount_in=${rr.contains(am.topLeft) && rr.contains(am.bottomRight)} '
-          'cur_in=${rr.contains(cu.topLeft) && rr.contains(cu.bottomRight)}');
-      expect(rr.contains(ti.topLeft) && rr.contains(ti.bottomRight), isTrue,
-          reason: 'row $i title clipped');
-      expect(rr.contains(su.topLeft) && rr.contains(su.bottomRight), isTrue,
-          reason: 'row $i subtitle clipped');
-      expect(rr.contains(am.topLeft) && rr.contains(am.bottomRight), isTrue,
-          reason: 'row $i amount clipped');
-      expect(rr.contains(cu.topLeft) && rr.contains(cu.bottomRight), isTrue,
-          reason: 'row $i currency clipped');
-    }
+          'cur_in=${rr.contains(cu.topLeft) && rr.contains(cu.bottomRight)}',
+        );
+        expect(
+          rr.contains(ti.topLeft) && rr.contains(ti.bottomRight),
+          isTrue,
+          reason: 'row $i title clipped',
+        );
+        expect(
+          rr.contains(su.topLeft) && rr.contains(su.bottomRight),
+          isTrue,
+          reason: 'row $i subtitle clipped',
+        );
+        expect(
+          rr.contains(am.topLeft) && rr.contains(am.bottomRight),
+          isTrue,
+          reason: 'row $i amount clipped',
+        );
+        expect(
+          rr.contains(cu.topLeft) && rr.contains(cu.bottomRight),
+          isTrue,
+          reason: 'row $i currency clipped',
+        );
+      }
 
-    // Visibility is proven by rectangles, not by the absence of overflow errors.
-    expect(screen.contains(card0.topLeft) && screen.contains(card0.bottomRight), isTrue,
-        reason: 'الكارت الأول خارج الشاشة');
-    expect(card0.contains(a0.topLeft) && card0.contains(a0.bottomRight), isTrue,
-        reason: 'مبلغ الكارت الأول مقطوع جوه الكارت');
-    expect(screen.contains(a0.topLeft) && screen.contains(a0.bottomRight), isTrue,
-        reason: 'مبلغ الكارت الأول خارج الشاشة');
-    expect(screen.contains(rowAmt.topLeft) && screen.contains(rowAmt.bottomRight), isTrue,
-        reason: 'مبلغ الصف خارج الشاشة');
-    // The peek: card 1 exists and is partly off screen.
-    expect(tester.getRect(find.byKey(const Key('card-1'))).left < w, isTrue,
-        reason: 'مفيش كارت تاني ظاهر (peek)');
-
-  });
+      // Visibility is proven by rectangles, not by the absence of overflow errors.
+      expect(
+        screen.contains(card0.topLeft) && screen.contains(card0.bottomRight),
+        isTrue,
+        reason: 'الكارت الأول خارج الشاشة',
+      );
+      expect(
+        card0.contains(a0.topLeft) && card0.contains(a0.bottomRight),
+        isTrue,
+        reason: 'مبلغ الكارت الأول مقطوع جوه الكارت',
+      );
+      expect(
+        screen.contains(a0.topLeft) && screen.contains(a0.bottomRight),
+        isTrue,
+        reason: 'مبلغ الكارت الأول خارج الشاشة',
+      );
+      expect(
+        screen.contains(rowAmt.topLeft) && screen.contains(rowAmt.bottomRight),
+        isTrue,
+        reason: 'مبلغ الصف خارج الشاشة',
+      );
+      // The peek: card 1 exists and is partly off screen.
+      expect(
+        tester.getRect(find.byKey(const Key('card-1'))).left < w,
+        isTrue,
+        reason: 'مفيش كارت تاني ظاهر (peek)',
+      );
+    });
   }
 }
 
@@ -766,13 +1025,17 @@ class _PatternPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final Paint paint = Paint()
-      ..color = theme.textPrimary.withOpacity( 0.07)
+      ..color = theme.textPrimary.withOpacity(0.07)
       ..style = PaintingStyle.stroke
       ..strokeWidth = unit * 0.5;
     switch (theme.pattern) {
       case CardPattern.diagonalLines:
         for (double x = -size.height; x < size.width; x += unit * 6) {
-          canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), paint);
+          canvas.drawLine(
+            Offset(x, size.height),
+            Offset(x + size.height, 0),
+            paint,
+          );
         }
       case CardPattern.hexGrid:
         final double r = unit * 4;
@@ -781,7 +1044,10 @@ class _PatternPainter extends CustomPainter {
             final Path hex = Path();
             for (int k = 0; k < 6; k++) {
               final double a = math.pi / 3 * k;
-              final Offset pt = Offset(x + r * math.cos(a), y + r * math.sin(a));
+              final Offset pt = Offset(
+                x + r * math.cos(a),
+                y + r * math.sin(a),
+              );
               k == 0 ? hex.moveTo(pt.dx, pt.dy) : hex.lineTo(pt.dx, pt.dy);
             }
             hex.close();
@@ -790,13 +1056,20 @@ class _PatternPainter extends CustomPainter {
         }
       case CardPattern.arcs:
         for (double i = 1; i <= 4; i++) {
-          canvas.drawCircle(Offset(size.width * 0.15, size.height * 0.9), unit * 9 * i, paint);
+          canvas.drawCircle(
+            Offset(size.width * 0.15, size.height * 0.9),
+            unit * 9 * i,
+            paint,
+          );
         }
       case CardPattern.dots:
         for (double y = unit * 3; y < size.height; y += unit * 5) {
           for (double x = unit * 3; x < size.width; x += unit * 5) {
             canvas.drawCircle(
-                Offset(x, y), unit * 0.7, Paint()..color = theme.textPrimary.withOpacity( 0.10));
+              Offset(x, y),
+              unit * 0.7,
+              Paint()..color = theme.textPrimary.withOpacity(0.10),
+            );
           }
         }
       case CardPattern.waves:
@@ -822,5 +1095,6 @@ class _PatternPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PatternPainter old) => old.theme.id != theme.id || old.unit != unit;
+  bool shouldRepaint(_PatternPainter old) =>
+      old.theme.id != theme.id || old.unit != unit;
 }

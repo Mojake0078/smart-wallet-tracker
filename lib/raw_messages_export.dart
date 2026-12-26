@@ -47,16 +47,16 @@ class RawMessage {
   final Map<String, Object?>? parsed;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'kind': kind,
-        'id': id,
-        'simulated': simulated,
-        'sender': sender,
-        if (receivedAt != null) 'received_at': receivedAt,
-        if (recordedAt != null) 'recorded_at': recordedAt,
-        if (status != null) 'status': status,
-        'raw': raw,
-        'parsed': parsed,
-      };
+    'kind': kind,
+    'id': id,
+    'simulated': simulated,
+    'sender': sender,
+    if (receivedAt != null) 'received_at': receivedAt,
+    if (recordedAt != null) 'recorded_at': recordedAt,
+    if (status != null) 'status': status,
+    'raw': raw,
+    'parsed': parsed,
+  };
 
   String toJsonLine() => jsonEncode(toJson());
 }
@@ -90,14 +90,13 @@ Map<String, Object?> rawMessagesHeader({
   required String appVersion,
   required DateTime exportedAt,
   required int messageCount,
-}) =>
-    <String, Object?>{
-      'kind': 'header',
-      'format': 'jsonl/1',
-      'app_version': appVersion,
-      'exported_at': exportedAt.toIso8601String(),
-      'messages': messageCount,
-    };
+}) => <String, Object?>{
+  'kind': 'header',
+  'format': 'jsonl/1',
+  'app_version': appVersion,
+  'exported_at': exportedAt.toIso8601String(),
+  'messages': messageCount,
+};
 
 /// بيبني الملف من الرسايل. أول سطر تعريف بالملف، وبعده كل رسالة سطر واحد،
 /// والأسطر بتتقسّم على أجزاء [partBytes] من غير ما يتقص أي سطر.
@@ -138,18 +137,13 @@ RawMessagesFile buildRawMessagesFile(
   }
   flush();
 
-  return RawMessagesFile(
-    parts: parts,
-    messageCount: count,
-    byteCount: bytes,
-  );
+  return RawMessagesFile(parts: parts, messageCount: count, byteCount: bytes);
 }
 
 /// اسم الجزء: جزء واحد بياخد الاسم من غير رقم، وأكتر من جزء بياخدوا أرقام.
 String rawMessagesFileName(int part, int totalParts, DateTime when) {
   String two(int v) => v.toString().padLeft(2, '0');
-  final String stamp =
-      '${when.year}-${two(when.month)}-${two(when.day)}';
+  final String stamp = '${when.year}-${two(when.month)}-${two(when.day)}';
   if (totalParts <= 1) return 'raw-messages-$stamp.jsonl';
   return 'raw-messages-$stamp-part-$part-of-$totalParts.jsonl';
 }

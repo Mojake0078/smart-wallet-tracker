@@ -37,8 +37,11 @@ class LuxuryBadge extends StatelessWidget {
         ),
       ),
       alignment: Alignment.center,
-      child: Icon(Icons.auto_awesome,
-          size: size * 0.58, color: const Color(0xFF1B1400)),
+      child: Icon(
+        Icons.auto_awesome,
+        size: size * 0.58,
+        color: const Color(0xFF1B1400),
+      ),
     );
   }
 }

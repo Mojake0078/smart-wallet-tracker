@@ -21,15 +21,22 @@ void main() {
   Future<Database> v19WithSavings() async {
     final Database db = await databaseFactory.openDatabase(
       inMemoryDatabasePath,
-      options: OpenDatabaseOptions(version: 19, onCreate: (db, _) async {
-        await db.execute('CREATE TABLE savings_goals ('
+      options: OpenDatabaseOptions(
+        version: 19,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE savings_goals ('
             'id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, '
             'target REAL NOT NULL, monthly_deposit REAL, '
-            'opening_balance REAL)');
-        await db.execute('CREATE TABLE savings_deposits ('
+            'opening_balance REAL)',
+          );
+          await db.execute(
+            'CREATE TABLE savings_deposits ('
             'id INTEGER PRIMARY KEY AUTOINCREMENT, goal_id INTEGER, '
-            'amount REAL NOT NULL)');
-      }),
+            'amount REAL NOT NULL)',
+          );
+        },
+      ),
     );
     await db.insert('savings_goals', <String, Object?>{
       'name': 'عربية',
@@ -50,8 +57,7 @@ void main() {
 
     await migrateLedgerToPiastres(db);
 
-    final Map<String, Object?> goal =
-        (await db.query('savings_goals')).single;
+    final Map<String, Object?> goal = (await db.query('savings_goals')).single;
     expect(goal['target'], 15000025);
     expect(goal['monthly_deposit'], 250050);
     expect(goal['opening_balance'], 10000);
@@ -59,10 +65,13 @@ void main() {
     expect((await db.query('savings_deposits')).single['amount'], 7556);
 
     // والنوع بقى INTEGER، فقيمة بكسر قرش مابقتش تدخل.
-    final List<Map<String, Object?>> info =
-        await db.rawQuery('PRAGMA table_info("savings_deposits")');
+    final List<Map<String, Object?>> info = await db.rawQuery(
+      'PRAGMA table_info("savings_deposits")',
+    );
     expect(
-      info.firstWhere((Map<String, Object?> c) => c['name'] == 'amount')['type'],
+      info.firstWhere(
+        (Map<String, Object?> c) => c['name'] == 'amount',
+      )['type'],
       'INTEGER',
     );
     expect(
@@ -77,14 +86,19 @@ void main() {
   test('تحويل أرصدة الكروت بيرفض يشتغل على قاعدة بالقرش', () async {
     final Database db = await databaseFactory.openDatabase(
       inMemoryDatabasePath,
-      options: OpenDatabaseOptions(version: 20, onCreate: (db, _) async {
-        await db.execute('CREATE TABLE accounts ('
+      options: OpenDatabaseOptions(
+        version: 20,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE accounts ('
             'id INTEGER PRIMARY KEY AUTOINCREMENT, bank_name TEXT NOT NULL, '
             'account_type TEXT NOT NULL, last4 TEXT NOT NULL, '
             'balance INTEGER NOT NULL, closed_at TEXT, wallet_number TEXT, '
             'credit_limit INTEGER, statement_day INTEGER, due_day INTEGER, '
-            'legacy_available INTEGER NOT NULL DEFAULT 0)');
-      }),
+            'legacy_available INTEGER NOT NULL DEFAULT 0)',
+          );
+        },
+      ),
     );
     addTearDown(db.close);
     await db.insert('accounts', <String, Object?>{

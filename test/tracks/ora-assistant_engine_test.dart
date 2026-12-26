@@ -19,8 +19,10 @@ AssistantAnswer ask(String text, {AssistantData? data}) =>
 void main() {
   group('صرفت كام النهاردة', () {
     test('بيجمع مصروف النهاردة بس، ومعه الفترة وعدد الحركات', () {
-      final AssistantAnswer answer =
-          askAssistant(fixture(), 'صرفت كام النهاردة؟');
+      final AssistantAnswer answer = askAssistant(
+        fixture(),
+        'صرفت كام النهاردة؟',
+      );
       expect(answer.refused, isFalse);
       expect(answer.amount, 180.5);
       expect(answer.figure, formatMoney(180.5));
@@ -43,8 +45,10 @@ void main() {
 
   group('صرفت كام الشهر ده', () {
     test('بيجمع مصروف الشهر كله قبل الاسترداد', () {
-      final AssistantAnswer answer =
-          askAssistant(fixture(), 'صرفت كام الشهر ده؟');
+      final AssistantAnswer answer = askAssistant(
+        fixture(),
+        'صرفت كام الشهر ده؟',
+      );
       expect(answer.amount, 1180.5);
       expect(answer.basis, contains('من 01/12/2026'));
       expect(answer.basis, contains('5 حركة'));
@@ -53,8 +57,10 @@ void main() {
 
   group('فاضل لي كام من الميزانية', () {
     test('الباقي = حدود الميزانيات ناقص المصروف عليها', () {
-      final AssistantAnswer answer =
-          askAssistant(fixture(), 'فاضل لي كام من الميزانية؟');
+      final AssistantAnswer answer = askAssistant(
+        fixture(),
+        'فاضل لي كام من الميزانية؟',
+      );
       // 1000 + 800 = 1800، اتصرف 420.50 + 500 = 920.50.
       expect(answer.amount, 879.5);
       expect(answer.details.first, contains('1,800.00'));
@@ -75,8 +81,10 @@ void main() {
 
   group('أكبر تصنيف', () {
     test('بيرجع التصنيف الأعلى بمبلغه ونسبته', () {
-      final AssistantAnswer answer =
-          askAssistant(fixture(), 'إيه أكبر تصنيف صرفت فيه الشهر ده؟');
+      final AssistantAnswer answer = askAssistant(
+        fixture(),
+        'إيه أكبر تصنيف صرفت فيه الشهر ده؟',
+      );
       expect(answer.amount, 500);
       expect(answer.statement, contains('مطاعم'));
       expect(answer.statement, contains('42%'));
@@ -104,8 +112,10 @@ void main() {
 
   group('المستحق قبل الراتب', () {
     test('يوم الراتب من آخر رواتب، والمستحق من الأقساط والاشتراكات', () {
-      final AssistantAnswer answer =
-          askAssistant(fixture(), 'إيه المستحق قبل الراتب؟');
+      final AssistantAnswer answer = askAssistant(
+        fixture(),
+        'إيه المستحق قبل الراتب؟',
+      );
       // قسط 1,200 يوم 20/12 + اشتراك 250 يوم 22/12.
       expect(answer.amount, 1450);
       expect(answer.statement, contains('25/12/2026'));
@@ -193,8 +203,9 @@ void main() {
     });
 
     test('الصياغة اللي فيها كلمات السؤال بتوصل لسؤالها', () {
-      final AssistantAnswer aboutBudget =
-          ask('فاضل عندي كام في الميزانية بالظبط');
+      final AssistantAnswer aboutBudget = ask(
+        'فاضل عندي كام في الميزانية بالظبط',
+      );
       expect(aboutBudget.refused, isFalse);
       expect(aboutBudget.title, 'الفاضل من الميزانية');
       final AssistantAnswer aboutSalary = ask('هو الراتب بيوصل امتى');
@@ -242,8 +253,11 @@ void main() {
           ...answer.gaps,
         ];
         for (final String text in texts) {
-          expect(RegExp('[A-Za-z]').hasMatch(text), isFalse,
-              reason: '«$text» فيها حروف إنجليزي');
+          expect(
+            RegExp('[A-Za-z]').hasMatch(text),
+            isFalse,
+            reason: '«$text» فيها حروف إنجليزي',
+          );
         }
       }
     });

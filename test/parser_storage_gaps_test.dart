@@ -69,57 +69,79 @@ void main() {
   databaseFactory = databaseFactoryFfi;
   setUpAll(isolateTestDatabases);
 
-  test('28b: a version 1 file opens at the current version through the app path, '
-      'and every row and balance survives the whole chain', () async {
-    final Directory dir = await Directory.systemTemp.createTemp('swt_v1_');
-    addTearDown(() => dir.delete(recursive: true));
-    final String path = '${dir.path}/smart_wallet_egypt_approved.db';
-    await _createV1(path);
+  test(
+    '28b: a version 1 file opens at the current version through the app path, '
+    'and every row and balance survives the whole chain',
+    () async {
+      final Directory dir = await Directory.systemTemp.createTemp('swt_v1_');
+      addTearDown(() => dir.delete(recursive: true));
+      final String path = '${dir.path}/smart_wallet_egypt_approved.db';
+      await _createV1(path);
 
-    final DatabaseService service =
-        await DatabaseService.openForTesting(path: path);
-    addTearDown(service.closeForTesting);
+      final DatabaseService service = await DatabaseService.openForTesting(
+        path: path,
+      );
+      addTearDown(service.closeForTesting);
 
-    final Database db = await service.database;
-    final int version =
-        (await db.rawQuery('PRAGMA user_version')).first.values.first! as int;
-    expect(version, greaterThan(1),
-        reason: 'الملف لازم يكون اتطوّر للإصدار الحالي، مش فضل على ١');
+      final Database db = await service.database;
+      final int version =
+          (await db.rawQuery('PRAGMA user_version')).first.values.first! as int;
+      expect(
+        version,
+        greaterThan(1),
+        reason: 'الملف لازم يكون اتطوّر للإصدار الحالي، مش فضل على ١',
+      );
 
-    final List<Map<String, Object?>> accounts = await service.getAccounts();
-    expect(accounts, hasLength(1), reason: 'الحساب القديم مايتفقدش في الترقية');
-    expect(accounts.single['bank_name'], 'NBE');
-    expect((accounts.single['balance'] as num).toDouble(), 4321.75,
-        reason: 'الرصيد مايتحركش أثناء أي ترقية');
+      final List<Map<String, Object?>> accounts = await service.getAccounts();
+      expect(
+        accounts,
+        hasLength(1),
+        reason: 'الحساب القديم مايتفقدش في الترقية',
+      );
+      expect(accounts.single['bank_name'], 'NBE');
+      expect(
+        (accounts.single['balance'] as num).toDouble(),
+        4321.75,
+        reason: 'الرصيد مايتحركش أثناء أي ترقية',
+      );
 
-    final List<Map<String, dynamic>> rows = await service.getTransactions();
-    expect(rows, hasLength(1), reason: 'الحركة القديمة مايتفقدش');
-    expect(rows.single['title'], 'CARREFOUR');
-    expect((rows.single['amount'] as num).toDouble(), 100.0);
+      final List<Map<String, dynamic>> rows = await service.getTransactions();
+      expect(rows, hasLength(1), reason: 'الحركة القديمة مايتفقدش');
+      expect(rows.single['title'], 'CARREFOUR');
+      expect((rows.single['amount'] as num).toDouble(), 100.0);
 
-    // الأعمدة والجداول اللي الترقيات ضفتها: لو أي ترقية اتخطّت، واحد منهم هيغيب.
-    final Set<String> columns = <String>{
-      for (final Map<String, Object?> c in await db.rawQuery('PRAGMA table_info(transactions)'))
-        c['name']! as String,
-    };
-    expect(columns, contains('received_at'));
-    expect(columns, contains('dedupe_key'));
-    expect(columns, contains('manual_account_choice'));
-    expect(columns, contains('sync_balance_excluded'));
-    final Set<String> accountColumns = <String>{
-      for (final Map<String, Object?> c in await db.rawQuery('PRAGMA table_info(accounts)'))
-        c['name']! as String,
-    };
-    expect(accountColumns, contains('closed_at'));
-    expect(accountColumns, contains('wallet_number'));
-  });
+      // الأعمدة والجداول اللي الترقيات ضفتها: لو أي ترقية اتخطّت، واحد منهم هيغيب.
+      final Set<String> columns = <String>{
+        for (final Map<String, Object?> c in await db.rawQuery(
+          'PRAGMA table_info(transactions)',
+        ))
+          c['name']! as String,
+      };
+      expect(columns, contains('received_at'));
+      expect(columns, contains('dedupe_key'));
+      expect(columns, contains('manual_account_choice'));
+      expect(columns, contains('sync_balance_excluded'));
+      final Set<String> accountColumns = <String>{
+        for (final Map<String, Object?> c in await db.rawQuery(
+          'PRAGMA table_info(accounts)',
+        ))
+          c['name']! as String,
+      };
+      expect(accountColumns, contains('closed_at'));
+      expect(accountColumns, contains('wallet_number'));
+    },
+  );
 
   test('25b: restoring the same backup a second time does not move the balance '
       'of an account that already exists', () async {
     final DatabaseService source = await DatabaseService.openForTesting();
     addTearDown(source.closeForTesting);
     await source.createAccount(
-        bankName: 'NBE', accountType: 'bank_account', last4: '1234', initialBalance: 1000);
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 1000,
+    );
     expect(
       await source.processIncomingSms(
         'NBE',
@@ -130,11 +152,14 @@ void main() {
     );
     // The old additive account/transaction format keeps its behavior.
     // Complete snapshots refuse conflicts rather than merging ledgers.
-    final snapshot = jsonDecode(await source.exportBackupJson()) as Map<String, dynamic>;
+    final snapshot =
+        jsonDecode(await source.exportBackupJson()) as Map<String, dynamic>;
     final String backup = jsonEncode({
-      'app': 'SmartBankTrackerEgypt', 'version': '1.1.0',
+      'app': 'SmartBankTrackerEgypt',
+      'version': '1.1.0',
       'card_balance_model': 'debt',
-      'accounts': snapshot['accounts'], 'transactions': snapshot['transactions'],
+      'accounts': snapshot['accounts'],
+      'transactions': snapshot['transactions'],
     });
 
     final DatabaseService target = await DatabaseService.openForTesting();
@@ -154,15 +179,22 @@ void main() {
     );
     final double afterNewImport =
         ((await target.getAccounts()).single['balance'] as num).toDouble();
-    expect(afterNewImport, isNot(afterFirst),
-        reason: 'الحركة الجديدة لازم تكون حرّكت الرصيد، وإلا الاختبار مش بيقيس حاجة');
+    expect(
+      afterNewImport,
+      isNot(afterFirst),
+      reason:
+          'الحركة الجديدة لازم تكون حرّكت الرصيد، وإلا الاختبار مش بيقيس حاجة',
+    );
 
     // نفس النسخة تاني: مفيش معاملة جديدة، والرصيد مايرجعش لورا.
     expect(await target.restoreBackupJson(backup), 0);
     final double afterSecondRestore =
         ((await target.getAccounts()).single['balance'] as num).toDouble();
-    expect(afterSecondRestore, afterNewImport,
-        reason: 'الاستعادة التانية بترجّع رصيد النسخة القديمة وتسيبه متناقض مع الحركات');
+    expect(
+      afterSecondRestore,
+      afterNewImport,
+      reason: 'الاستعادة التانية بترجّع رصيد النسخة القديمة وتسيبه متناقض مع الحركات',
+    );
     expect(await target.getTransactions(), hasLength(2));
   });
 }

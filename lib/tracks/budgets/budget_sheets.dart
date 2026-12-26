@@ -68,8 +68,10 @@ Future<double?> showBudgetLimitDialog(
           FilledButton(
             key: const Key('budget-limit-save'),
             onPressed: () {
-              final String raw =
-                  controller.text.replaceAll(',', '').replaceAll('٬', '').trim();
+              final String raw = controller.text
+                  .replaceAll(',', '')
+                  .replaceAll('٬', '')
+                  .trim();
               Navigator.of(ctx).pop(double.tryParse(raw) ?? 0);
             },
             child: const Text('حفظ'),
@@ -91,12 +93,13 @@ Future<Map<String, double>> showBudgetSuggestionsSheet(
   final Set<String> enabled = <String>{};
   for (final BudgetSuggestion row in set.rows) {
     if (!row.hasSuggestion) continue;
-    fields[row.categoryId] =
-        TextEditingController(text: row.suggested!.toStringAsFixed(0));
+    fields[row.categoryId] = TextEditingController(
+      text: row.suggested!.toStringAsFixed(0),
+    );
     enabled.add(row.categoryId);
   }
-  final Map<String, double>? result =
-      await showModalBottomSheet<Map<String, double>>(
+  final Map<String, double>?
+  result = await showModalBottomSheet<Map<String, double>>(
     context: context,
     isScrollControlled: true,
     builder: (BuildContext ctx) {
@@ -119,7 +122,9 @@ Future<Map<String, double>> showBudgetSuggestionsSheet(
                         const Text(
                           'اقتراح حدود من شهورك',
                           style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold),
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -173,8 +178,12 @@ Future<Map<String, double>> showBudgetSuggestionsSheet(
                               : () {
                                   final Map<String, double> out =
                                       <String, double>{};
-                                  for (final MapEntry<String, TextEditingController>
-                                      entry in fields.entries) {
+                                  for (final MapEntry<
+                                        String,
+                                        TextEditingController
+                                      >
+                                      entry
+                                      in fields.entries) {
                                     if (!enabled.contains(entry.key)) continue;
                                     final String raw = entry.value.text
                                         .replaceAll(',', '')
@@ -208,7 +217,9 @@ String _suggestionHeader(SuggestionSet set) {
   if (set.months.isEmpty) {
     return 'مفيش شهر كامل في بياناتك لسه، فالاقتراح مش هينفع.';
   }
-  final String names = set.months.map((CompleteMonth m) => monthLabel(m.month)).join('، ');
+  final String names = set.months
+      .map((CompleteMonth m) => monthLabel(m.month))
+      .join('، ');
   return 'حللنا ${set.months.length} من 3 شهور كاملة ($names). '
       'الحد المقترح = متوسط مصروف التصنيف في الشهور دي، مقرّب لفوق لأقرب 50. '
       'عدّل الرقم أو شيل العلامة لو مش عايزه.';
@@ -247,8 +258,13 @@ Widget _suggestionRow(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(category.label,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+              Text(
+                category.label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               Text(
                 row.reason ?? '',
                 style: TextStyle(
@@ -287,8 +303,9 @@ Future<Map<String, SpendingPriority>?> showPrioritySheet(
   required List<Map<String, dynamic>> transactions,
   required DateTime now,
 }) {
-  final Map<String, SpendingPriority> working =
-      <String, SpendingPriority>{...overrides};
+  final Map<String, SpendingPriority> working = <String, SpendingPriority>{
+    ...overrides,
+  };
   return showModalBottomSheet<Map<String, SpendingPriority>>(
     context: context,
     isScrollControlled: true,
@@ -297,8 +314,11 @@ Future<Map<String, SpendingPriority>?> showPrioritySheet(
         textDirection: TextDirection.rtl,
         child: StatefulBuilder(
           builder: (BuildContext ctx, StateSetter setSheet) {
-            final PrioritySplit split =
-                prioritySplit(transactions, now: now, overrides: working);
+            final PrioritySplit split = prioritySplit(
+              transactions,
+              now: now,
+              overrides: working,
+            );
             return ConstrainedBox(
               constraints: BoxConstraints(
                 maxHeight: MediaQuery.of(ctx).size.height * 0.85,
@@ -315,7 +335,9 @@ Future<Map<String, SpendingPriority>?> showPrioritySheet(
                         const Text(
                           'أساسي ولا كمالي؟',
                           style: TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.bold),
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
@@ -380,7 +402,9 @@ Widget _priorityRow(
       children: <Widget>[
         Icon(category.icon, size: 15, color: category.color),
         const SizedBox(width: 8),
-        Expanded(child: Text(category.label, style: const TextStyle(fontSize: 12))),
+        Expanded(
+          child: Text(category.label, style: const TextStyle(fontSize: 12)),
+        ),
         for (final SpendingPriority priority in SpendingPriority.values)
           Padding(
             padding: const EdgeInsetsDirectional.only(start: 6),
@@ -446,21 +470,48 @@ Future<SavingsGoal?> showGoalSheet(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      kind == GoalKind.emergency ? 'صندوق طوارئ' : 'هدف ادخار جديد',
+                      kind == GoalKind.emergency
+                          ? 'صندوق طوارئ'
+                          : 'هدف ادخار جديد',
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 10),
-                    _field(name, 'اسم الهدف', TextInputType.text,
-                        onChanged: setSheet),
-                    _field(target, 'المبلغ المطلوب', TextInputType.number,
-                        suffix: 'ج.م', onChanged: setSheet),
-                    _field(monthly, 'بتدّخر كام كل شهر', TextInputType.number,
-                        suffix: 'ج.م', onChanged: setSheet),
-                    _field(day, 'يوم الإيداع في الشهر', TextInputType.number,
-                        helper: 'من 1 لـ28', onChanged: setSheet),
-                    _field(months, 'عايز توصل بعد كام شهر؟ (اختياري)',
-                        TextInputType.number, onChanged: setSheet),
+                    _field(
+                      name,
+                      'اسم الهدف',
+                      TextInputType.text,
+                      onChanged: setSheet,
+                    ),
+                    _field(
+                      target,
+                      'المبلغ المطلوب',
+                      TextInputType.number,
+                      suffix: 'ج.م',
+                      onChanged: setSheet,
+                    ),
+                    _field(
+                      monthly,
+                      'بتدّخر كام كل شهر',
+                      TextInputType.number,
+                      suffix: 'ج.م',
+                      onChanged: setSheet,
+                    ),
+                    _field(
+                      day,
+                      'يوم الإيداع في الشهر',
+                      TextInputType.number,
+                      helper: 'من 1 لـ28',
+                      onChanged: setSheet,
+                    ),
+                    _field(
+                      months,
+                      'عايز توصل بعد كام شهر؟ (اختياري)',
+                      TextInputType.number,
+                      onChanged: setSheet,
+                    ),
                     if (eta != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -505,42 +556,55 @@ Future<SavingsGoal?> showGoalSheet(
                               // كتبه للتو لسه مابوصلش لإعادة رسم الورقة.
                               final String title = name.text.trim();
                               final double targetNow =
-                                  double.tryParse(target.text.replaceAll(',', '')) ?? 0;
+                                  double.tryParse(
+                                    target.text.replaceAll(',', ''),
+                                  ) ??
+                                  0;
                               final double monthlyNow =
-                                  double.tryParse(monthly.text.replaceAll(',', '')) ?? 0;
-                              final int monthsNow = int.tryParse(months.text) ?? 0;
+                                  double.tryParse(
+                                    monthly.text.replaceAll(',', ''),
+                                  ) ??
+                                  0;
+                              final int monthsNow =
+                                  int.tryParse(months.text) ?? 0;
                               final int dayValue = int.tryParse(day.text) ?? 0;
                               if (title.isEmpty) {
                                 setSheet(() => error = 'اكتب اسم الهدف');
                                 return;
                               }
                               if (targetNow <= 0) {
-                                setSheet(() =>
-                                    error = 'اكتب المبلغ المطلوب');
+                                setSheet(() => error = 'اكتب المبلغ المطلوب');
                                 return;
                               }
                               if (monthlyNow <= 0) {
-                                setSheet(() =>
-                                    error = 'اكتب مبلغ الإيداع الشهري');
+                                setSheet(
+                                  () => error = 'اكتب مبلغ الإيداع الشهري',
+                                );
                                 return;
                               }
                               if (dayValue < 1 || dayValue > 28) {
-                                setSheet(() => error =
-                                    'يوم الإيداع من 1 لـ28، عشان كل الشهور فيها اليوم ده');
+                                setSheet(
+                                  () => error = 'يوم الإيداع من 1 لـ28، عشان كل الشهور فيها اليوم ده',
+                                );
                                 return;
                               }
-                              Navigator.of(ctx).pop(SavingsGoal(
-                                name: title,
-                                kind: kind,
-                                target: targetNow,
-                                monthlyDeposit: monthlyNow,
-                                depositDay: dayValue,
-                                createdAt: now,
-                                targetDate: monthsNow > 0
-                                    ? DateTime(
-                                        now.year, now.month + monthsNow, 1)
-                                    : null,
-                              ));
+                              Navigator.of(ctx).pop(
+                                SavingsGoal(
+                                  name: title,
+                                  kind: kind,
+                                  target: targetNow,
+                                  monthlyDeposit: monthlyNow,
+                                  depositDay: dayValue,
+                                  createdAt: now,
+                                  targetDate: monthsNow > 0
+                                      ? DateTime(
+                                          now.year,
+                                          now.month + monthsNow,
+                                          1,
+                                        )
+                                      : null,
+                                ),
+                              );
                             },
                             child: const Text('حفظ الهدف'),
                           ),
@@ -575,23 +639,22 @@ Widget _field(
   String? suffix,
   String? helper,
   void Function(void Function())? onChanged,
-}) =>
-    Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: TextField(
-        controller: controller,
-        keyboardType: keyboard,
-        onChanged: onChanged == null ? null : (String _) => onChanged(() {}),
-        textDirection: TextDirection.rtl,
-        decoration: InputDecoration(
-          labelText: label,
-          suffixText: suffix,
-          helperText: helper,
-          border: const OutlineInputBorder(),
-          isDense: true,
-        ),
-      ),
-    );
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 8),
+  child: TextField(
+    controller: controller,
+    keyboardType: keyboard,
+    onChanged: onChanged == null ? null : (String _) => onChanged(() {}),
+    textDirection: TextDirection.rtl,
+    decoration: InputDecoration(
+      labelText: label,
+      suffixText: suffix,
+      helperText: helper,
+      border: const OutlineInputBorder(),
+      isDense: true,
+    ),
+  ),
+);
 
 /// تفاصيل هدف: الأرقام، والإيداعات، واللي اتعرف عليه وليه.
 Future<void> showGoalDetailSheet(
@@ -623,7 +686,9 @@ Future<void> showGoalDetailSheet(
                   Text(
                     goal.name,
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold),
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   MoneyText(
@@ -637,9 +702,9 @@ Future<void> showGoalDetailSheet(
                   Text(
                     goal.kind == GoalKind.emergency
                         ? (progress.coverageMonths == null
-                            ? 'التغطية محتاجة شهر كامل من المصروف الأساسي عشان تتحسب.'
-                            : 'بيغطي ${progress.coverageMonths!.toStringAsFixed(1)} '
-                                'شهر من مصروفك الأساسي.')
+                              ? 'التغطية محتاجة شهر كامل من المصروف الأساسي عشان تتحسب.'
+                              : 'بيغطي ${progress.coverageMonths!.toStringAsFixed(1)} '
+                                    'شهر من مصروفك الأساسي.')
                         : 'فاضل ${formatMoney(progress.remaining)}',
                     style: TextStyle(
                       fontSize: 11,

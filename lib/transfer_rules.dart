@@ -15,9 +15,8 @@ import 'piastres.dart';
 /// arriving from someone: those are a real expense and a real income.
 bool isOwnAccountTransferText(String text) {
   final lower = text.toLowerCase();
-  final fromMine = RegExp(
-    r'من حساب(ك|كم|ى)|from your account|من بطاقت(ك|كم)',
-  ).hasMatch(lower);
+  final fromMine = RegExp(r'من حساب(ك|كم|ى)|from your account|من بطاقت(ك|كم)')
+      .hasMatch(lower);
   final toMine = RegExp(
     r'إلى حساب(ك|كم|ى)|الى حساب(ك|كم|ى)|إلي حساب|to your (other )?account|'
     r'إلى بطاقت(ك|كم)|الى بطاقت(ك|كم)',

@@ -44,7 +44,7 @@ void main() {
         db.getTransactions().then((rows) => rows.length),
     ];
     final backups = <Future<String>>[
-      for (var i = 0; i < 3; i++) db.exportBackupJson()
+      for (var i = 0; i < 3; i++) db.exportBackupJson(),
     ];
 
     final saved = await Future.wait(imports);

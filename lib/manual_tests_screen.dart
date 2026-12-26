@@ -28,9 +28,9 @@ class ManualTestResult {
   final String note;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'status': status.name,
-        'note': note,
-      };
+    'status': status.name,
+    'note': note,
+  };
 
   static ManualTestResult? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -41,7 +41,10 @@ class ManualTestResult {
         .cast<ManualTestStatus?>()
         .firstWhere((ManualTestStatus? s) => true, orElse: () => null);
     if (parsed == null) return null;
-    return ManualTestResult(status: parsed, note: (raw['note'] ?? '').toString());
+    return ManualTestResult(
+      status: parsed,
+      note: (raw['note'] ?? '').toString(),
+    );
   }
 }
 
@@ -101,13 +104,16 @@ String buildManualTestsReport(
   final int remaining = kManualTests.length - passed - failed;
   final StringBuffer out = StringBuffer()
     ..writeln('نتائج الاختبار اليدوي — $kAppName')
-    ..writeln('التاريخ: ${stamp.day}/${stamp.month}/${stamp.year} '
-        '${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}')
-    ..writeln('عدّى: $passed · فشل: $failed · متبقي: $remaining '
-        '(من ${kManualTests.length})');
+    ..writeln(
+      'التاريخ: ${stamp.day}/${stamp.month}/${stamp.year} '
+      '${stamp.hour.toString().padLeft(2, '0')}:${stamp.minute.toString().padLeft(2, '0')}',
+    )
+    ..writeln(
+      'عدّى: $passed · فشل: $failed · متبقي: $remaining '
+      '(من ${kManualTests.length})',
+    );
   final List<ManualTest> failures = kManualTests
-      .where((ManualTest t) =>
-          results[t.id]?.status == ManualTestStatus.failed)
+      .where((ManualTest t) => results[t.id]?.status == ManualTestStatus.failed)
       .toList();
   if (failures.isNotEmpty) {
     out
@@ -115,8 +121,10 @@ String buildManualTestsReport(
       ..writeln('الاختبارات الفاشلة:');
     for (final ManualTest t in failures) {
       final String note = results[t.id]!.note.trim();
-      out.writeln('- ${t.number} (${t.items}) ${t.title}'
-          '${note.isEmpty ? '' : ' — ملاحظة: $note'}');
+      out.writeln(
+        '- ${t.number} (${t.items}) ${t.title}'
+        '${note.isEmpty ? '' : ' — ملاحظة: $note'}',
+      );
     }
   }
   return out.toString().trimRight();
@@ -164,8 +172,9 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
   }
 
   Future<void> _editNote(ManualTest test) async {
-    final TextEditingController controller =
-        TextEditingController(text: _results[test.id]?.note ?? '');
+    final TextEditingController controller = TextEditingController(
+      text: _results[test.id]?.note ?? '',
+    );
     final String? note = await showDialog<String>(
       context: context,
       builder: (context) => Directionality(
@@ -230,8 +239,10 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الاختبار اليدوي',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text(
+          'الاختبار اليدوي',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
         actions: <Widget>[
           IconButton(
             tooltip: 'انسخ النتايج',
@@ -247,8 +258,9 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
           const SizedBox(height: 16),
           for (final String section in kManualTestSections) ...<Widget>[
             _sectionHeader(section, passed, failed),
-            for (final ManualTest test in kManualTests
-                .where((ManualTest t) => t.section == section))
+            for (final ManualTest test in kManualTests.where(
+              (ManualTest t) => t.section == section,
+            ))
               _testCard(test),
             const SizedBox(height: 10),
           ],
@@ -267,8 +279,10 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('${kManualTests.length} اختبار — ${kManualTestSections.length} أقسام',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+          Text(
+            '${kManualTests.length} اختبار — ${kManualTestSections.length} أقسام',
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+          ),
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
@@ -287,14 +301,18 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
               style: OutlinedButton.styleFrom(
                 side: BorderSide(color: AppColors.credit(context)),
                 shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               onPressed: _copyResults,
               icon: Icon(Icons.copy_all, color: AppColors.credit(context)),
-              label: Text('انسخ النتايج كنص',
-                  style: TextStyle(
-                      color: AppColors.credit(context),
-                      fontWeight: FontWeight.bold)),
+              label: Text(
+                'انسخ النتايج كنص',
+                style: TextStyle(
+                  color: AppColors.credit(context),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
         ],
@@ -312,12 +330,21 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
         ),
         child: Column(
           children: <Widget>[
-            Text('$value',
-                style: TextStyle(
-                    color: color, fontWeight: FontWeight.bold, fontSize: 20)),
-            Text(label,
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            Text(
+              '$value',
+              style: TextStyle(
+                color: color,
+                fontWeight: FontWeight.bold,
+                fontSize: 20,
+              ),
+            ),
+            Text(
+              label,
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
           ],
         ),
       ),
@@ -325,25 +352,33 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
   }
 
   Widget _sectionHeader(String section, int passed, int failed) {
-    final List<ManualTest> inSection =
-        kManualTests.where((ManualTest t) => t.section == section).toList();
+    final List<ManualTest> inSection = kManualTests
+        .where((ManualTest t) => t.section == section)
+        .toList();
     final int done = inSection
-        .where((ManualTest t) =>
-            _results[t.id]?.status == ManualTestStatus.passed ||
-            _results[t.id]?.status == ManualTestStatus.failed)
+        .where(
+          (ManualTest t) =>
+              _results[t.id]?.status == ManualTestStatus.passed ||
+              _results[t.id]?.status == ManualTestStatus.failed,
+        )
         .length;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10, top: 6),
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(section,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text(
+              section,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ),
-          Text('$done/${inSection.length}',
-              style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 12)),
+          Text(
+            '$done/${inSection.length}',
+            style: TextStyle(
+              color: AppColors.secondaryText(context),
+              fontSize: 12,
+            ),
+          ),
         ],
       ),
     );
@@ -364,10 +399,11 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
         borderRadius: BorderRadius.circular(16),
         border: Border(
           right: BorderSide(
-              color: result == null
-                  ? Colors.transparent
-                  : accent.withOpacity(0.55),
-              width: 4),
+            color: result == null
+                ? Colors.transparent
+                : accent.withOpacity(0.55),
+            width: 4,
+          ),
         ),
       ),
       child: Column(
@@ -376,34 +412,40 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
           Row(
             children: <Widget>[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
                   color: accent.withOpacity(0.14),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Text(test.number,
-                    style: TextStyle(
-                        color: accent,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 12)),
+                child: Text(
+                  test.number,
+                  style: TextStyle(
+                    color: accent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
               if (test.items.isNotEmpty)
                 Flexible(
-                  child: Text(test.items,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: AppColors.secondaryText(context),
-                          fontSize: 11)),
+                  child: Text(
+                    test.items,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.secondaryText(context),
+                      fontSize: 11,
+                    ),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(test.title,
-              style:
-                  const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+          Text(
+            test.title,
+            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+          ),
           const SizedBox(height: 8),
           _field('اعمل', test.does),
           const SizedBox(height: 6),
@@ -411,14 +453,20 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
           const SizedBox(height: 6),
           Row(
             children: <Widget>[
-              Icon(Icons.place_outlined,
-                  size: 14, color: AppColors.secondaryText(context)),
+              Icon(
+                Icons.place_outlined,
+                size: 14,
+                color: AppColors.secondaryText(context),
+              ),
               const SizedBox(width: 4),
               Expanded(
-                child: Text(test.where,
-                    style: TextStyle(
-                        color: AppColors.secondaryText(context),
-                        fontSize: 11)),
+                child: Text(
+                  test.where,
+                  style: TextStyle(
+                    color: AppColors.secondaryText(context),
+                    fontSize: 11,
+                  ),
+                ),
               ),
             ],
           ),
@@ -430,8 +478,10 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
                 color: accent.withOpacity(0.08),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text('ملاحظتك: ${result.note}',
-                  style: const TextStyle(fontSize: 11)),
+              child: Text(
+                'ملاحظتك: ${result.note}',
+                style: const TextStyle(fontSize: 11),
+              ),
             ),
           ],
           const SizedBox(height: 10),
@@ -447,10 +497,15 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
                 tooltip: 'ملاحظة',
                 padding: EdgeInsets.zero,
                 visualDensity: VisualDensity.compact,
-                constraints:
-                    const BoxConstraints.tightFor(width: 32, height: 32),
-                icon: Icon(Icons.edit_note,
-                    size: 20, color: AppColors.secondaryText(context)),
+                constraints: const BoxConstraints.tightFor(
+                  width: 32,
+                  height: 32,
+                ),
+                icon: Icon(
+                  Icons.edit_note,
+                  size: 20,
+                  color: AppColors.secondaryText(context),
+                ),
                 onPressed: () => _editNote(test),
               ),
             ],
@@ -464,19 +519,21 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                color: AppColors.secondaryText(context),
-                fontSize: 11,
-                fontWeight: FontWeight.bold)),
+        Text(
+          label,
+          style: TextStyle(
+            color: AppColors.secondaryText(context),
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         const SizedBox(height: 2),
         Text(value, style: const TextStyle(fontSize: 13, height: 1.35)),
       ],
     );
   }
 
-  Widget _statusButton(
-      ManualTest test, ManualTestStatus status, String label) {
+  Widget _statusButton(ManualTest test, ManualTestStatus status, String label) {
     final bool selected = _results[test.id]?.status == status;
     final Color color = switch (status) {
       ManualTestStatus.passed => AppColors.credit(context),
@@ -491,15 +548,19 @@ class _ManualTestsScreenState extends State<ManualTestsScreen> {
           color: selected ? color.withOpacity(0.18) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-              color: selected
-                  ? color
-                  : AppColors.secondaryText(context).withOpacity(0.35)),
+            color: selected
+                ? color
+                : AppColors.secondaryText(context).withOpacity(0.35),
+          ),
         ),
-        child: Text(label,
-            style: TextStyle(
-                color: selected ? color : AppColors.secondaryText(context),
-                fontSize: 12,
-                fontWeight: selected ? FontWeight.bold : FontWeight.normal)),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected ? color : AppColors.secondaryText(context),
+            fontSize: 12,
+            fontWeight: selected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
       ),
     );
   }

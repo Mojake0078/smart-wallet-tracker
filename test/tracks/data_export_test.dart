@@ -32,11 +32,14 @@ void main() {
     });
 
     test('من غير فترة: كل الحركات، واللي من غير تاريخ بتتكتب كده', () {
-      final List<List<Object?>> rows =
-          oraTransactionRows(oraFixtureTransactions(), oraFixtureAccounts());
+      final List<List<Object?>> rows = oraTransactionRows(
+        oraFixtureTransactions(),
+        oraFixtureAccounts(),
+      );
       expect(rows.length - 1, oraFixtureTransactions().length);
-      final List<Object?> undated =
-          rows.firstWhere((List<Object?> row) => row[0] == 'من غير تاريخ');
+      final List<Object?> undated = rows.firstWhere(
+        (List<Object?> row) => row[0] == 'من غير تاريخ',
+      );
       expect(undated[4], 'من غير تاريخ');
     });
 
@@ -46,8 +49,9 @@ void main() {
         oraFixtureAccounts(),
         period: OraPeriod(DateTime(2026, 12, 1), DateTime(2027, 1, 1)),
       );
-      final List<Object?> unlinked =
-          rows.firstWhere((List<Object?> row) => row[4] == 'حاجة صغيرة');
+      final List<Object?> unlinked = rows.firstWhere(
+        (List<Object?> row) => row[4] == 'حاجة صغيرة',
+      );
       expect(unlinked[5], 'من غير حساب');
     });
 
@@ -57,8 +61,9 @@ void main() {
         oraFixtureAccounts(),
         period: OraPeriod(DateTime(2026, 12, 1), DateTime(2027, 1, 1)),
       );
-      final List<Object?> simulated =
-          rows.firstWhere((List<Object?> row) => row[4] == 'حركة محاكاة');
+      final List<Object?> simulated = rows.firstWhere(
+        (List<Object?> row) => row[4] == 'حركة محاكاة',
+      );
       expect(simulated.last, 'نعم');
     });
   });
@@ -67,7 +72,17 @@ void main() {
     test('بيبدأ بعلامة الترميز وكل سطر بينتهي CRLF', () {
       final String csv = buildOraCsv(<List<Object?>>[
         kOraTransactionHeaders,
-        <Object?>['2026-12-02 10:15', 'خصم', 300.0, 'أكل', 'سوبر ماركت', 'CIB • 6520', 'CIB', '', 'لا'],
+        <Object?>[
+          '2026-12-02 10:15',
+          'خصم',
+          300.0,
+          'أكل',
+          'سوبر ماركت',
+          'CIB • 6520',
+          'CIB',
+          '',
+          'لا',
+        ],
       ]);
       expect(csv.startsWith('\uFEFF'), isTrue);
       expect(csv.endsWith('\r\n'), isTrue);
@@ -99,7 +114,17 @@ void main() {
       final Uint8List bytes = buildOraXlsx(<OraXlsxSheet>[
         oraTransactionsSheet(<List<Object?>>[
           kOraTransactionHeaders,
-          <Object?>['2026-12-02 10:15', 'خصم', 300.0, 'أكل', 'سوبر ماركت', 'CIB • 6520', 'CIB', '', 'لا'],
+          <Object?>[
+            '2026-12-02 10:15',
+            'خصم',
+            300.0,
+            'أكل',
+            'سوبر ماركت',
+            'CIB • 6520',
+            'CIB',
+            '',
+            'لا',
+          ],
           <Object?>['إجمالي', null, 3, null, null, null, null, null, null],
         ]),
       ]);
@@ -113,9 +138,12 @@ void main() {
 
     test('اسم الورقة الطويل بيتقص والأسماء الممنوعة بتتشال', () {
       final Uint8List bytes = buildOraXlsx(<OraXlsxSheet>[
-        OraXlsxSheet(name: 'اسم طويل جداً جداً جداً جداً جداً جداً جداً [ممنوع]/', rows: <List<Object?>>[
-          <Object?>['x'],
-        ]),
+        OraXlsxSheet(
+          name: 'اسم طويل جداً جداً جداً جداً جداً جداً جداً [ممنوع]/',
+          rows: <List<Object?>>[
+            <Object?>['x'],
+          ],
+        ),
       ]);
       final String workbook = readStoredZip(bytes)['xl/workbook.xml']!;
       final RegExpMatch? match = RegExp(r'name="([^"]+)"').firstMatch(workbook);
@@ -127,9 +155,12 @@ void main() {
 
     test('كل ملف xlsx فيه الأجزاء اللي إكسل محتاجها', () {
       final Uint8List bytes = buildOraXlsx(<OraXlsxSheet>[
-        OraXlsxSheet(name: 'ورقة', rows: <List<Object?>>[
-          <Object?>['أ'],
-        ]),
+        OraXlsxSheet(
+          name: 'ورقة',
+          rows: <List<Object?>>[
+            <Object?>['أ'],
+          ],
+        ),
       ]);
       final Map<String, String> parts = readStoredZip(bytes);
       for (final String required in <String>[
@@ -143,18 +174,33 @@ void main() {
         expect(parts.containsKey(required), isTrue, reason: 'ناقص $required');
       }
       // UTF-8 صريح في الإعلان، والعربي مكتوب زي ما هو.
-      expect(utf8.decode(utf8.encode(parts['xl/worksheets/sheet1.xml']!)), contains('أ'));
+      expect(
+        utf8.decode(utf8.encode(parts['xl/worksheets/sheet1.xml']!)),
+        contains('أ'),
+      );
     });
   });
 
   group('الفترات', () {
     test('الفترات الجاهزة بتحسب صح', () {
       final DateTime now = oraTestNow();
-      expect(oraPeriodFor(OraPeriodPreset.thisMonth, now).labelAr, 'من 1 ديسمبر 2026 إلى 31 ديسمبر 2026');
-      expect(oraPeriodFor(OraPeriodPreset.lastMonth, now).labelAr, 'من 1 نوفمبر 2026 إلى 30 نوفمبر 2026');
+      expect(
+        oraPeriodFor(OraPeriodPreset.thisMonth, now).labelAr,
+        'من 1 ديسمبر 2026 إلى 31 ديسمبر 2026',
+      );
+      expect(
+        oraPeriodFor(OraPeriodPreset.lastMonth, now).labelAr,
+        'من 1 نوفمبر 2026 إلى 30 نوفمبر 2026',
+      );
       expect(oraPeriodFor(OraPeriodPreset.last30Days, now).dayCount, 30);
-      expect(oraPeriodFor(OraPeriodPreset.thisYear, now).start, DateTime(2026, 1, 1));
-      expect(oraPeriodFor(OraPeriodPreset.lastYear, now).endExclusive, DateTime(2026, 1, 1));
+      expect(
+        oraPeriodFor(OraPeriodPreset.thisYear, now).start,
+        DateTime(2026, 1, 1),
+      );
+      expect(
+        oraPeriodFor(OraPeriodPreset.lastYear, now).endExclusive,
+        DateTime(2026, 1, 1),
+      );
     });
 
     test('فترة «كل الحركات» بتغطي من أول حركة لآخرها', () {

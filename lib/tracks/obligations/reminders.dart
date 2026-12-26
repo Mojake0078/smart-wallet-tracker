@@ -43,7 +43,7 @@ ObligationReminderScheduler obligationReminderScheduler =
 
 class LocalObligationReminderScheduler implements ObligationReminderScheduler {
   LocalObligationReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
@@ -151,7 +151,8 @@ Future<CardReminderStatus> applyCardReminder({
   }
   final DateTime? at = planned.at;
   final DateTime? due = nextDueDate(terms.dueDay, now);
-  final bool scheduled = at != null &&
+  final bool scheduled =
+      at != null &&
       due != null &&
       await target.schedule(
         id: cardReminderId(terms.accountId),

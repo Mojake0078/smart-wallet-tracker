@@ -34,9 +34,9 @@ class _MemoryMetaStore implements OraMetaStore {
 }
 
 OraData _data() => OraData(
-      transactions: oraFixtureTransactions(),
-      accounts: oraFixtureAccounts(),
-    );
+  transactions: oraFixtureTransactions(),
+  accounts: oraFixtureAccounts(),
+);
 
 /// سطح أكبر من الافتراضي: الشاشات دي طويلة (كروت فوق بعض)، والأزرار تحت
 /// الخط في مقاس 800×600، فالضغط عليها كان بيقع بره الشاشة.
@@ -47,17 +47,17 @@ void _sizeSurface(WidgetTester tester) {
 }
 
 Widget _app(Widget page) => MaterialApp(
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: harnessTheme(Brightness.light),
-      home: page,
-    );
+  debugShowCheckedModeBanner: false,
+  locale: const Locale('ar'),
+  supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+  localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+    GlobalMaterialLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+  ],
+  theme: harnessTheme(Brightness.light),
+  home: page,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -70,16 +70,20 @@ void main() {
     testWidgets('زر PDF بيجهّز ملف ويسلّمه للحفظ', (WidgetTester tester) async {
       final List<OraFileRequest> saved = <OraFileRequest>[];
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraReportsPage(
-        load: () async => _data(),
-        now: oraTestNow(),
-        buildPdf: (OraPeriodReport report) async =>
-            Uint8List.fromList(utf8.encode('%PDF-1.4 fake')),
-        saveFile: (OraFileRequest request) async {
-          saved.add(request);
-          return OraSaveResult.saved;
-        },
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraReportsPage(
+            load: () async => _data(),
+            now: oraTestNow(),
+            buildPdf: (OraPeriodReport report) async =>
+                Uint8List.fromList(utf8.encode('%PDF-1.4 fake')),
+            saveFile: (OraFileRequest request) async {
+              saved.add(request);
+              return OraSaveResult.saved;
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('5,000.00'), findsOneWidget);
@@ -96,14 +100,18 @@ void main() {
     testWidgets('زر إكسل بيطلّع ملف xlsx', (WidgetTester tester) async {
       final List<OraFileRequest> saved = <OraFileRequest>[];
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraReportsPage(
-        load: () async => _data(),
-        now: oraTestNow(),
-        saveFile: (OraFileRequest request) async {
-          saved.add(request);
-          return OraSaveResult.saved;
-        },
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraReportsPage(
+            load: () async => _data(),
+            now: oraTestNow(),
+            saveFile: (OraFileRequest request) async {
+              saved.add(request);
+              return OraSaveResult.saved;
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('ora-reports-save-xlsx')));
       await tester.pumpAndSettle();
@@ -112,39 +120,52 @@ void main() {
       expect(saved.single.bytes.sublist(0, 2), <int>[0x50, 0x4B]);
     });
 
-    testWidgets('فترة فاضية: مفيش ملف، والزر مقفول', (WidgetTester tester) async {
+    testWidgets('فترة فاضية: مفيش ملف، والزر مقفول', (
+      WidgetTester tester,
+    ) async {
       int saves = 0;
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraReportsPage(
-        load: () async => const OraData.empty(),
-        now: oraTestNow(),
-        saveFile: (OraFileRequest request) async {
-          saves++;
-          return OraSaveResult.saved;
-        },
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraReportsPage(
+            load: () async => const OraData.empty(),
+            now: oraTestNow(),
+            saveFile: (OraFileRequest request) async {
+              saves++;
+              return OraSaveResult.saved;
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('ora-reports-empty')), findsOneWidget);
       final FilledButton pdf = tester.widget<FilledButton>(
-          find.byKey(const Key('ora-reports-save-pdf')));
+        find.byKey(const Key('ora-reports-save-pdf')),
+      );
       expect(pdf.onPressed, isNull);
       expect(saves, 0);
     });
   });
 
   group('شاشة التصدير', () {
-    testWidgets('CSV بيتطلب حفظه ومحتواه فيه الحركات', (WidgetTester tester) async {
+    testWidgets('CSV بيتطلب حفظه ومحتواه فيه الحركات', (
+      WidgetTester tester,
+    ) async {
       final List<OraFileRequest> saved = <OraFileRequest>[];
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraExportPage(
-        load: () async => _data(),
-        now: oraTestNow(),
-        saveFile: (OraFileRequest request) async {
-          saved.add(request);
-          return OraSaveResult.saved;
-        },
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraExportPage(
+            load: () async => _data(),
+            now: oraTestNow(),
+            saveFile: (OraFileRequest request) async {
+              saved.add(request);
+              return OraSaveResult.saved;
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('9'), findsWidgets);
@@ -164,14 +185,18 @@ void main() {
     testWidgets('اختيار فترة بيغيّر عدد الصفوف', (WidgetTester tester) async {
       final List<OraFileRequest> saved = <OraFileRequest>[];
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraExportPage(
-        load: () async => _data(),
-        now: oraTestNow(),
-        saveFile: (OraFileRequest request) async {
-          saved.add(request);
-          return OraSaveResult.saved;
-        },
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraExportPage(
+            load: () async => _data(),
+            now: oraTestNow(),
+            saveFile: (OraFileRequest request) async {
+              saved.add(request);
+              return OraSaveResult.saved;
+            },
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const Key('ora-export-scope-lastMonth')));
@@ -187,24 +212,35 @@ void main() {
   });
 
   group('شاشة الجرد', () {
-    testWidgets('كتابة رصيد مختلف بتسجّل فرق وبتحكي اللي مش معروف',
-        (WidgetTester tester) async {
+    testWidgets('كتابة رصيد مختلف بتسجّل فرق وبتحكي اللي مش معروف', (
+      WidgetTester tester,
+    ) async {
       final _MemoryMetaStore meta = _MemoryMetaStore();
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraReconPage(
-        load: () async => _data(),
-        store: OraReconStore(meta),
-        now: oraTestNow(),
-        useNotifications: false,
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraReconPage(
+            load: () async => _data(),
+            store: OraReconStore(meta),
+            now: oraTestNow(),
+            useNotifications: false,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('ora-recon-empty')), findsOneWidget);
       await tester.tap(find.byKey(const Key('ora-recon-run-1')));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('ora-recon-statement')), '9,675.50');
-      await tester.enterText(find.byKey(const Key('ora-recon-note')), 'رسوم بنك');
+      await tester.enterText(
+        find.byKey(const Key('ora-recon-statement')),
+        '9,675.50',
+      );
+      await tester.enterText(
+        find.byKey(const Key('ora-recon-note')),
+        'رسوم بنك',
+      );
       await tester.tap(find.byKey(const Key('ora-recon-confirm')));
       await tester.pumpAndSettle();
 
@@ -221,20 +257,28 @@ void main() {
       expect(journal.entries.single.verdict, OraReconVerdict.difference);
     });
 
-    testWidgets('رقم مش مفهوم بيترفض ومفيش صورة بتتسجل',
-        (WidgetTester tester) async {
+    testWidgets('رقم مش مفهوم بيترفض ومفيش صورة بتتسجل', (
+      WidgetTester tester,
+    ) async {
       final _MemoryMetaStore meta = _MemoryMetaStore();
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraReconPage(
-        load: () async => _data(),
-        store: OraReconStore(meta),
-        now: oraTestNow(),
-        useNotifications: false,
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraReconPage(
+            load: () async => _data(),
+            store: OraReconStore(meta),
+            now: oraTestNow(),
+            useNotifications: false,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('ora-recon-run-1')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('ora-recon-statement')), 'مش رقم');
+      await tester.enterText(
+        find.byKey(const Key('ora-recon-statement')),
+        'مش رقم',
+      );
       await tester.tap(find.byKey(const Key('ora-recon-confirm')));
       await tester.pumpAndSettle();
 
@@ -245,16 +289,23 @@ void main() {
     testWidgets('تغيير التذكير بيتحفظ', (WidgetTester tester) async {
       final _MemoryMetaStore meta = _MemoryMetaStore();
       _sizeSurface(tester);
-      await tester.pumpWidget(_app(OraReconPage(
-        load: () async => _data(),
-        store: OraReconStore(meta),
-        now: oraTestNow(),
-        useNotifications: false,
-      )));
+      await tester.pumpWidget(
+        _app(
+          OraReconPage(
+            load: () async => _data(),
+            store: OraReconStore(meta),
+            now: oraTestNow(),
+            useNotifications: false,
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('ora-recon-cadence-monthly')));
       await tester.pumpAndSettle();
-      expect((await OraReconStore(meta).load()).cadence, OraReconCadence.monthly);
+      expect(
+        (await OraReconStore(meta).load()).cadence,
+        OraReconCadence.monthly,
+      );
     });
   });
 
@@ -263,7 +314,10 @@ void main() {
       _sizeSurface(tester);
       await tester.pumpWidget(_app(const OraBankDirectoryPage()));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('ora-banks-search')), 'الراجحي');
+      await tester.enterText(
+        find.byKey(const Key('ora-banks-search')),
+        'الراجحي',
+      );
       await tester.pumpAndSettle();
       expect(find.text('مصرف الراجحي'), findsOneWidget);
       expect(find.text('بنك ظفار'), findsNothing);

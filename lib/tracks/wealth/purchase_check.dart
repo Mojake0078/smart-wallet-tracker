@@ -87,17 +87,21 @@ PurchaseCheck checkPurchase({
 
   if (difference.abs() > tolerance) {
     if (makingCharge == null && difference > 0) {
-      issues.add('المبلغ أعلى من قيمة الذهب بسعرك بـ ${_money(difference)} ج.م. '
-          'غالبًا فيه مصنعية مش مكتوبة — اكتبها في خانة المصنعية لو تحب '
-          'الحساب يطابق.');
+      issues.add(
+        'المبلغ أعلى من قيمة الذهب بسعرك بـ ${_money(difference)} ج.م. '
+        'غالبًا فيه مصنعية مش مكتوبة — اكتبها في خانة المصنعية لو تحب '
+        'الحساب يطابق.',
+      );
     } else {
       final String breakdown = makingCharge == null
           ? '${_money(grams)} جرام × ${_money(perGram)} = ${_money(goldValue)}'
           : '${_money(grams)} جرام × ${_money(perGram)} = ${_money(goldValue)}'
-              ' + مصنعية ${_money(makingCharge)} = ${_money(expected)}';
-      issues.add('الحساب مش مطابق: $breakdown، '
-          'واللي مكتوب ${_money(amount)} ج.م. '
-          'راجع الوزن أو العيار أو المبلغ.');
+                ' + مصنعية ${_money(makingCharge)} = ${_money(expected)}';
+      issues.add(
+        'الحساب مش مطابق: $breakdown، '
+        'واللي مكتوب ${_money(amount)} ج.م. '
+        'راجع الوزن أو العيار أو المبلغ.',
+      );
     }
   }
 

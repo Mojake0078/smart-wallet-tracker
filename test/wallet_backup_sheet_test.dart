@@ -58,9 +58,7 @@ void main() {
       // الصف آخر القايمة، وأي صف جديد فوقه بينزّله: في رن 2.1.0 نزل لحد
       // y=711 وشاشة الاختبار ٧٠٠، فالدوسة طلعت بره الشجرة والورقة ما فتحتش.
       // بنسحب لحد ما الصف يبقى قابل للدوس فعلًا، مش لحد ما يبقى موجود بس.
-      for (var i = 0;
-          i < 6 && tile.hitTestable().evaluate().isEmpty;
-          i++) {
+      for (var i = 0; i < 6 && tile.hitTestable().evaluate().isEmpty; i++) {
         await tester.drag(list.first, const Offset(0, -120));
         await tester.pumpAndSettle();
       }

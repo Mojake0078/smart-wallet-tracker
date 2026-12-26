@@ -76,8 +76,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
     setState(() => _month = DateTime(_month.year, _month.month + delta));
   }
 
-  MonthlyReport get _report =>
-      buildMonthlyReport(_transactions, month: _month);
+  MonthlyReport get _report => buildMonthlyReport(_transactions, month: _month);
 
   Future<void> _shareImage() async {
     setState(() => _sharing = true);
@@ -90,18 +89,16 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
       if (bytes == null) {
         // الصورة ماعملهاش: بنبعت النص بدلها بدل ما الزرار يعمل حاجة من غير
         // ما المستخدم يعرف.
-        await doShare(<XFile>[],
-            monthlyReportText(_report, arabic: _arabic));
+        await doShare(<XFile>[], monthlyReportText(_report, arabic: _arabic));
         return;
       }
       final File file = await writeReportImage(
-          bytes, monthlyReportFileName(_report));
-      await doShare(
-        <XFile>[XFile(file.path, mimeType: 'image/png')],
-        _arabic
-            ? 'تقرير الشهر — $kAppName'
-            : 'Monthly report — $kAppNameEn',
+        bytes,
+        monthlyReportFileName(_report),
       );
+      await doShare(<XFile>[
+        XFile(file.path, mimeType: 'image/png'),
+      ], _arabic ? 'تقرير الشهر — $kAppName' : 'Monthly report — $kAppNameEn');
     } finally {
       if (mounted) setState(() => _sharing = false);
     }
@@ -111,10 +108,7 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
     final Future<void> Function(List<XFile>, String) doShare =
         widget.share ?? _shareViaSystem;
     // النص بيتشارك من غير ملف: نفس الشيت، وبيتبعت كنص عادي.
-    await doShare(
-      <XFile>[],
-      monthlyReportText(_report, arabic: _arabic),
-    );
+    await doShare(<XFile>[], monthlyReportText(_report, arabic: _arabic));
   }
 
   @override
@@ -193,8 +187,10 @@ class _MonthlyReportPageState extends State<MonthlyReportPage> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: <Widget>[
-        for (final MapEntry<String, bool> option
-            in <String, bool>{'عربي': true, 'English': false}.entries)
+        for (final MapEntry<String, bool> option in <String, bool>{
+          'عربي': true,
+          'English': false,
+        }.entries)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: ChoiceChip(
@@ -310,8 +306,10 @@ class MonthlyReportCard extends StatelessWidget {
               )
             else ...<Widget>[
               Text(
-                _t('أكبر ${report.top.length} مصارف',
-                    'Top ${report.top.length}'),
+                _t(
+                  'أكبر ${report.top.length} مصارف',
+                  'Top ${report.top.length}',
+                ),
                 style: TextStyle(fontSize: 12, color: secondary),
               ),
               const SizedBox(height: 10),
@@ -323,9 +321,11 @@ class MonthlyReportCard extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             Text(
-              _t('${arabicTransactionsCount(report.transactionCount)} — من رسايل البنك على تليفونك.',
-                  '${report.transactionCount} transactions — from your bank '
-                      'messages on your phone.'),
+              _t(
+                '${arabicTransactionsCount(report.transactionCount)} — من رسايل البنك على تليفونك.',
+                '${report.transactionCount} transactions — from your bank '
+                    'messages on your phone.',
+              ),
               key: const Key('report-count'),
               style: TextStyle(fontSize: 11, color: secondary),
             ),
@@ -345,10 +345,13 @@ class MonthlyReportCard extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                fontSize: big ? 14 : 13,
-                color: AppColors.secondaryText(context))),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: big ? 14 : 13,
+            color: AppColors.secondaryText(context),
+          ),
+        ),
         const SizedBox(width: 8),
         Flexible(
           child: Text(
@@ -376,8 +379,10 @@ class MonthlyReportCard extends StatelessWidget {
       children: <Widget>[
         Row(
           children: <Widget>[
-            Text('${index + 1}. ',
-                style: TextStyle(fontSize: 12, color: secondary)),
+            Text(
+              '${index + 1}. ',
+              style: TextStyle(fontSize: 12, color: secondary),
+            ),
             Expanded(
               child: Text(
                 line.label,
@@ -420,8 +425,7 @@ class MonthlyReportCard extends StatelessWidget {
             value: line.share.clamp(0, 1),
             minHeight: 5,
             backgroundColor: secondary.withOpacity(0.15),
-            valueColor:
-                AlwaysStoppedAnimation<Color>(AppColors.debit(context)),
+            valueColor: AlwaysStoppedAnimation<Color>(AppColors.debit(context)),
           ),
         ),
       ],

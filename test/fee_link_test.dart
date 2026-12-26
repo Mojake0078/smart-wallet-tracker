@@ -30,8 +30,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -43,18 +44,17 @@ Map<String, dynamic> _transfer({
   int? accountId,
   DateTime? at,
   String title = 'ahmed.ali@instapay',
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'type': 'debit',
-      'category': 'تحويلات',
-      'amount': amount,
-      'account_id': accountId,
-      'source_sender': 'instapay',
-      'title': title,
-      'raw_sms': 'تم تنفيذ معاملة تحويل لحظي بمبلغ $amount جم إلى $title بنجاح.',
-      'received_at': (at ?? DateTime(2026, 12, 14, 11, 5)).toIso8601String(),
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'type': 'debit',
+  'category': 'تحويلات',
+  'amount': amount,
+  'account_id': accountId,
+  'source_sender': 'instapay',
+  'title': title,
+  'raw_sms': 'تم تنفيذ معاملة تحويل لحظي بمبلغ $amount جم إلى $title بنجاح.',
+  'received_at': (at ?? DateTime(2026, 12, 14, 11, 5)).toIso8601String(),
+};
 
 Map<String, dynamic> _fee({
   int id = 2,
@@ -62,18 +62,17 @@ Map<String, dynamic> _fee({
   int? accountId,
   DateTime? at,
   String text = 'رسوم تحويل',
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'type': 'debit',
-      'category': 'رسوم بنكية',
-      'amount': amount,
-      'account_id': accountId,
-      'source_sender': 'cib',
-      'title': 'خصم من الحساب',
-      'raw_sms': 'تم خصم مبلغ $amount جم من حسابك رقم ***5207 $text.',
-      'received_at': (at ?? DateTime(2026, 12, 14, 11, 6)).toIso8601String(),
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'type': 'debit',
+  'category': 'رسوم بنكية',
+  'amount': amount,
+  'account_id': accountId,
+  'source_sender': 'cib',
+  'title': 'خصم من الحساب',
+  'raw_sms': 'تم خصم مبلغ $amount جم من حسابك رقم ***5207 $text.',
+  'received_at': (at ?? DateTime(2026, 12, 14, 11, 6)).toIso8601String(),
+};
 
 Future<void> _insertTx(
   app.DatabaseService db, {
@@ -102,12 +101,12 @@ Future<void> _insertTx(
 }
 
 Widget _harness(app.DatabaseService db) => MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: TransactionsPage(
-          load: (TransactionsFilter filter, int limit, int offset) =>
-              db.transactionsSearch(
+  theme: harnessTheme(Brightness.dark),
+  home: Directionality(
+    textDirection: TextDirection.rtl,
+    child: TransactionsPage(
+      load: (TransactionsFilter filter, int limit, int offset) =>
+          db.transactionsSearch(
             query: filter.query,
             type: filter.type,
             month: filter.month,
@@ -117,26 +116,26 @@ Widget _harness(app.DatabaseService db) => MaterialApp(
             limit: limit,
             offset: offset,
           ),
-          count: (TransactionsFilter filter) => db.transactionsSearchCount(
-            query: filter.query,
-            type: filter.type,
-            month: filter.month,
-            billsOnly: filter.billsOnly,
-            unlinkedOnly: filter.unlinkedOnly,
-          ),
-          totals: (TransactionsFilter filter) => db.transactionsSearchTotals(
-            query: filter.query,
-            type: filter.type,
-            month: filter.month,
-            billsOnly: filter.billsOnly,
-            unlinkedOnly: filter.unlinkedOnly,
-          ),
-          months: () => db.transactionMonths(),
-          accounts: const <Map<String, dynamic>>[],
-          onOpen: (Map<String, dynamic> _) {},
-        ),
+      count: (TransactionsFilter filter) => db.transactionsSearchCount(
+        query: filter.query,
+        type: filter.type,
+        month: filter.month,
+        billsOnly: filter.billsOnly,
+        unlinkedOnly: filter.unlinkedOnly,
       ),
-    );
+      totals: (TransactionsFilter filter) => db.transactionsSearchTotals(
+        query: filter.query,
+        type: filter.type,
+        month: filter.month,
+        billsOnly: filter.billsOnly,
+        unlinkedOnly: filter.unlinkedOnly,
+      ),
+      months: () => db.transactionMonths(),
+      accounts: const <Map<String, dynamic>>[],
+      onOpen: (Map<String, dynamic> _) {},
+    ),
+  ),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -148,14 +147,18 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
   group('قاعدة الربط', () {
     test('تحويل إنستاباي ورسومه بعد دقيقة بيتربطوا', () {
-      final Map<int, int> links =
-          linkTransferFees(<Map<String, dynamic>>[_transfer(), _fee()]);
+      final Map<int, int> links = linkTransferFees(<Map<String, dynamic>>[
+        _transfer(),
+        _fee(),
+      ]);
       expect(links, <int, int>{2: 1});
     });
 
@@ -217,38 +220,41 @@ void main() {
       await db.clearAllForTesting();
     });
 
-    testWidgets('التحويل ورسومه في بطاقة واحدة، والإجمالي مجموعهم',
-        (WidgetTester tester) async {
+    testWidgets('التحويل ورسومه في بطاقة واحدة، والإجمالي مجموعهم', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
         await db.addAccount(
-            bankName: 'البنك التجاري الدولي - CIB',
-            accountType: 'debit_card',
-            last4: '5207',
-            initialBalance: 40000);
-        final int account =
-            ((await db.getAccounts()).first['id']) as int;
-        await _insertTx(db,
-            title: 'ahmed.ali@instapay',
-            type: 'debit',
-            amount: 750.75,
-            category: 'تحويلات',
-            at: DateTime(2026, 12, 14, 11, 5),
-            sender: 'instapay',
-            raw:
-                'تم تنفيذ معاملة تحويل لحظي بمبلغ 750.75 جم إلى ahmed.ali@instapay بنجاح. رقم المرجع 610948271.');
-        await _insertTx(db,
-            title: 'خصم من الحساب',
-            type: 'debit',
-            amount: 0.75,
-            category: 'رسوم بنكية',
-            at: DateTime(2026, 12, 14, 11, 6),
-            accountId: account,
-            raw:
-                'تم خصم مبلغ 0.75 جم من حسابك رقم ***5207 رسوم تحويل بتاريخ 14/12/2026.');
+          bankName: 'البنك التجاري الدولي - CIB',
+          accountType: 'debit_card',
+          last4: '5207',
+          initialBalance: 40000,
+        );
+        final int account = ((await db.getAccounts()).first['id']) as int;
+        await _insertTx(
+          db,
+          title: 'ahmed.ali@instapay',
+          type: 'debit',
+          amount: 750.75,
+          category: 'تحويلات',
+          at: DateTime(2026, 12, 14, 11, 5),
+          sender: 'instapay',
+          raw: 'تم تنفيذ معاملة تحويل لحظي بمبلغ 750.75 جم إلى ahmed.ali@instapay بنجاح. رقم المرجع 610948271.',
+        );
+        await _insertTx(
+          db,
+          title: 'خصم من الحساب',
+          type: 'debit',
+          amount: 0.75,
+          category: 'رسوم بنكية',
+          at: DateTime(2026, 12, 14, 11, 6),
+          accountId: account,
+          raw: 'تم خصم مبلغ 0.75 جم من حسابك رقم ***5207 رسوم تحويل بتاريخ 14/12/2026.',
+        );
       });
 
       await tester.pumpWidget(_harness(db));
@@ -262,26 +268,31 @@ void main() {
       expect(find.text('2 معاملتان'), findsOneWidget);
     });
 
-    testWidgets('من غير دليل كافي: صفين عاديين مش بطاقة',
-        (WidgetTester tester) async {
+    testWidgets('من غير دليل كافي: صفين عاديين مش بطاقة', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       await tester.runAsync(() async {
-        await _insertTx(db,
-            title: 'ahmed.ali@instapay',
-            type: 'debit',
-            amount: 750.75,
-            category: 'تحويلات',
-            at: DateTime(2026, 12, 14, 11, 5),
-            sender: 'instapay');
-        await _insertTx(db,
-            title: 'خصم من الحساب',
-            type: 'debit',
-            amount: 0.75,
-            category: 'رسوم بنكية',
-            at: DateTime(2026, 12, 14, 15, 30));
+        await _insertTx(
+          db,
+          title: 'ahmed.ali@instapay',
+          type: 'debit',
+          amount: 750.75,
+          category: 'تحويلات',
+          at: DateTime(2026, 12, 14, 11, 5),
+          sender: 'instapay',
+        );
+        await _insertTx(
+          db,
+          title: 'خصم من الحساب',
+          type: 'debit',
+          amount: 0.75,
+          category: 'رسوم بنكية',
+          at: DateTime(2026, 12, 14, 15, 30),
+        );
       });
 
       await tester.pumpWidget(_harness(db));

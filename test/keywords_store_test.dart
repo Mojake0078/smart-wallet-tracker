@@ -25,7 +25,8 @@ void main() {
     addTearDown(db.closeForTesting);
     final raw = await db.database;
     final tables = await raw.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='keywords'");
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='keywords'",
+    );
     expect(tables, isNotEmpty);
     final columns = await raw.rawQuery('PRAGMA table_info(transactions)');
     expect(columns.any((c) => c['name'] == 'keyword_word'), isTrue);
@@ -44,16 +45,26 @@ void main() {
     final db = await open();
     addTearDown(db.closeForTesting);
     await db.addAccount(
-        bankName: 'CIB', accountType: 'credit_card', last4: '6520', initialBalance: 5000);
+      bankName: 'CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 5000,
+    );
     final store = await db.keywordsStore();
 
     final mine = await store.add(
-        word: 'خصم', meaning: KeywordMeaning.income, accountId: 1);
+      word: 'خصم',
+      meaning: KeywordMeaning.income,
+      accountId: 1,
+    );
     expect(mine.id, isNotNull);
 
     final entries = await store.entries();
     // «خصم» ظهرت مرة واحدة: بمعناه هو، في الأول.
-    expect(entries.where((e) => foldKeyword(e.word) == foldKeyword('خصم')).length, 1);
+    expect(
+      entries.where((e) => foldKeyword(e.word) == foldKeyword('خصم')).length,
+      1,
+    );
     expect(entries.first.word, 'خصم');
     expect(entries.first.meaning, KeywordMeaning.income);
     expect(entries.first.accountLabel, contains('6520'));
@@ -65,7 +76,11 @@ void main() {
     addTearDown(db.closeForTesting);
     final store = await db.keywordsStore();
     expect(
-      () => store.add(word: 'كشف', meaning: KeywordMeaning.expense, accountId: 99),
+      () => store.add(
+        word: 'كشف',
+        meaning: KeywordMeaning.expense,
+        accountId: 99,
+      ),
       throwsA(isA<StateError>()),
     );
     expect((await store.entries()).length, seedKeywordEntries().length);
@@ -75,10 +90,17 @@ void main() {
     final db = await open();
     addTearDown(db.closeForTesting);
     await db.addAccount(
-        bankName: 'CIB', accountType: 'credit_card', last4: '6520', initialBalance: 5000);
+      bankName: 'CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 5000,
+    );
     final store = await db.keywordsStore();
     final mine = await store.add(
-        word: 'كشف', meaning: KeywordMeaning.expense, accountId: 1);
+      word: 'كشف',
+      meaning: KeywordMeaning.expense,
+      accountId: 1,
+    );
 
     final raw = await db.database;
     final now = DateTime(2026, 12, 14, 10).toIso8601String();

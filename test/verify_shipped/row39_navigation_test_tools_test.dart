@@ -28,8 +28,9 @@ const List<String> _mockedChannels = <String>[
 
 Future<void> _settle(WidgetTester tester, {int frames = 8}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
     await tester.pump(const Duration(milliseconds: 120));
     drainPlatformExceptions(tester);
   }
@@ -47,12 +48,15 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('التلات وجهات، وكل واحدة بتفتح بشريطها',
-      (WidgetTester tester) async {
+  testWidgets('التلات وجهات، وكل واحدة بتفتح بشريطها', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -60,7 +64,8 @@ void main() {
     await tester.runAsync(() => db.clearAllForTesting());
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     await _settle(tester, frames: 9);
 
     // التلات وجهات موجودة.
@@ -82,18 +87,24 @@ void main() {
     expect(find.byKey(const Key('settings-list')), findsOneWidget);
   });
 
-  testWidgets('أدوات الاختبار في الإعدادات بتفتح المُحاكي',
-      (WidgetTester tester) async {
+  testWidgets('أدوات الاختبار في الإعدادات بتفتح المُحاكي', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
 
-    expect(kShowTestMenu, isTrue, reason: 'بناء الاختبار بيشيل علم أدوات الاختبار');
+    expect(
+      kShowTestMenu,
+      isTrue,
+      reason: 'بناء الاختبار بيشيل علم أدوات الاختبار',
+    );
 
     await tester.runAsync(() => db.clearAllForTesting());
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     await _settle(tester, frames: 9);
 
     await tester.tap(find.text('الإعدادات').last);
@@ -102,16 +113,29 @@ void main() {
     final Finder simulator = find.byKey(const Key('settings-simulator'));
     // قايمة الإعدادات طويلة، والصفوف اللي تحت مش بتتبني غير لما تتدخل الشاشة،
     // فبننزل للصف الأول وبعدين نتأكد إنه موجود.
-    await tester.scrollUntilVisible(simulator, 200,
-        scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      simulator,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
-    expect(simulator, findsOneWidget, reason: 'صف المُحاكي ظاهر في بناء الاختبار');
-    expect(find.byKey(const Key('settings-test-list')), findsOneWidget,
-        reason: 'قائمة الاختبار اليدوي ظاهرة');
+    expect(
+      simulator,
+      findsOneWidget,
+      reason: 'صف المُحاكي ظاهر في بناء الاختبار',
+    );
+    expect(
+      find.byKey(const Key('settings-test-list')),
+      findsOneWidget,
+      reason: 'قائمة الاختبار اليدوي ظاهرة',
+    );
 
     await tester.tap(simulator);
     await _settle(tester, frames: 4);
-    expect(find.text('مُحاكي الرسائل البنكية'), findsWidgets,
-        reason: 'دوسة الصف بتفتح شاشة المُحاكي');
+    expect(
+      find.text('مُحاكي الرسائل البنكية'),
+      findsWidgets,
+      reason: 'دوسة الصف بتفتح شاشة المُحاكي',
+    );
   });
 }

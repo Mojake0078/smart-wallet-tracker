@@ -71,7 +71,7 @@ const String kReminderChannelId = 'subscriptions';
 
 class LocalRenewalNotifier implements RenewalNotifier {
   LocalRenewalNotifier({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
@@ -192,13 +192,16 @@ Future<ReminderToggleResult> enableSubscriptionReminder({
     daysBefore: daysBefore,
     now: now ?? DateTime.now(),
   );
-  if (at == null || dueAt == null) return ReminderToggleResult.grantedNothingToSchedule;
-  await target.schedule(PlannedReminder(
-    subscriptionId: subscriptionId,
-    at: at,
-    title: kReminderTitle,
-    body: reminderBodyFor(label: label, amount: amount, dueAt: dueAt),
-  ));
+  if (at == null || dueAt == null)
+    return ReminderToggleResult.grantedNothingToSchedule;
+  await target.schedule(
+    PlannedReminder(
+      subscriptionId: subscriptionId,
+      at: at,
+      title: kReminderTitle,
+      body: reminderBodyFor(label: label, amount: amount, dueAt: dueAt),
+    ),
+  );
   return ReminderToggleResult.granted;
 }
 
@@ -209,8 +212,10 @@ Future<void> reconcileSubscriptionReminders(
   RenewalNotifier? notifier,
 }) async {
   final RenewalNotifier target = notifier ?? renewalNotifier;
-  final List<PlannedReminder> plan =
-      planReminders(subscriptions, now: now ?? DateTime.now());
+  final List<PlannedReminder> plan = planReminders(
+    subscriptions,
+    now: now ?? DateTime.now(),
+  );
   await target.reconcile(
     subscriptionIds: <int>[
       for (final Map<String, dynamic> row in subscriptions)

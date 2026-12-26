@@ -73,35 +73,36 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('قفل اليوم')),
-          body: FutureBuilder<InsightSnapshot>(
-            future: _snapshot,
-            builder: (BuildContext context,
-                AsyncSnapshot<InsightSnapshot> async) {
-              if (async.connectionState != ConnectionState.done ||
-                  _book == null) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final InsightSnapshot? snapshot = async.data;
-              if (snapshot == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: InsightEmptyState(
-                    title: 'مقدرناش نقرا بياناتك',
-                    note: 'جرّب تفتح الشاشة تاني.',
-                  ),
-                );
-              }
-              return _body(context, snapshot, _book!);
-            },
-          ),
-        ),
-      );
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('قفل اليوم')),
+      body: FutureBuilder<InsightSnapshot>(
+        future: _snapshot,
+        builder: (BuildContext context, AsyncSnapshot<InsightSnapshot> async) {
+          if (async.connectionState != ConnectionState.done || _book == null) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final InsightSnapshot? snapshot = async.data;
+          if (snapshot == null) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: InsightEmptyState(
+                title: 'مقدرناش نقرا بياناتك',
+                note: 'جرّب تفتح الشاشة تاني.',
+              ),
+            );
+          }
+          return _body(context, snapshot, _book!);
+        },
+      ),
+    ),
+  );
 
   Widget _body(
-      BuildContext context, InsightSnapshot snapshot, DayCloseBook book) {
+    BuildContext context,
+    InsightSnapshot snapshot,
+    DayCloseBook book,
+  ) {
     final DayClose? today = book.of(snapshot.now);
     final DayStreak streak = streakOf(book, snapshot.now);
     final HealthScore health = moneyHealth(snapshot);
@@ -123,7 +124,9 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
                     child: Text(
                       'النهارده ${insightDateAr(snapshot.now)}',
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                   InsightChip(
@@ -137,8 +140,11 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
               const SizedBox(height: 10),
               Row(
                 children: <Widget>[
-                  _figure(context, 'صرفت',
-                      today?.spent ?? todayTotals.expenseGross),
+                  _figure(
+                    context,
+                    'صرفت',
+                    today?.spent ?? todayTotals.expenseGross,
+                  ),
                   _figure(context, 'دخل', today?.income ?? todayTotals.income),
                   _figure(context, 'الصافي', today?.net ?? todayTotals.net),
                 ],
@@ -191,11 +197,13 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
           key: const Key('insight-day-streak'),
           child: Row(
             children: <Widget>[
-              Icon(AppIcons.listChecks,
-                  size: 20,
-                  color: streak.isNew
-                      ? AppColors.secondaryText(context)
-                      : AppColors.credit(context)),
+              Icon(
+                AppIcons.listChecks,
+                size: 20,
+                color: streak.isNew
+                    ? AppColors.secondaryText(context)
+                    : AppColors.credit(context),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -218,7 +226,9 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
   }
 
   Widget _figure(BuildContext context, String label, double amount) {
-    final Color color = amount < 0 ? AppColors.debit(context) : AppColors.credit(context);
+    final Color color = amount < 0
+        ? AppColors.debit(context)
+        : AppColors.credit(context);
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -226,13 +236,18 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
           Text(
             label,
             style: TextStyle(
-                fontSize: 11, color: AppColors.secondaryText(context)),
+              fontSize: 11,
+              color: AppColors.secondaryText(context),
+            ),
           ),
           const SizedBox(height: 2),
           MoneyText(
             formatMoney(amount, decimals: false),
             style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w700, color: color),
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -254,7 +269,9 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
                   '${health.score}',
                   key: const Key('insight-health-score'),
                   style: const TextStyle(
-                      fontSize: 34, fontWeight: FontWeight.w700),
+                    fontSize: 34,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6, right: 4),
@@ -283,7 +300,10 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
           Text(
             'سبب الدرجة',
             style: TextStyle(
-                fontSize: 11.5, fontWeight: FontWeight.w700, color: muted),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: muted,
+            ),
           ),
           const SizedBox(height: 8),
           for (final HealthAxis axis in health.axes)
@@ -298,14 +318,16 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
                         child: Text(
                           axis.labelAr,
                           style: const TextStyle(
-                              fontSize: 12.5, fontWeight: FontWeight.w600),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                       InsightChip(
-                        text: axis.hasValue ? '${axis.percent}%' : 'ناقص بيانات',
-                        color: axis.hasValue
-                            ? const Color(0xFF10B981)
-                            : muted,
+                        text: axis.hasValue
+                            ? '${axis.percent}%'
+                            : 'ناقص بيانات',
+                        color: axis.hasValue ? const Color(0xFF10B981) : muted,
                       ),
                     ],
                   ),
@@ -319,13 +341,19 @@ class _InsightDayCloseScreenState extends State<InsightDayCloseScreen> {
                     Text(
                       axis.detailAr,
                       style: TextStyle(
-                          fontSize: 11.5, height: 1.6, color: muted),
+                        fontSize: 11.5,
+                        height: 1.6,
+                        color: muted,
+                      ),
                     ),
                   ] else
                     Text(
                       axis.missingAr ?? '',
                       style: TextStyle(
-                          fontSize: 11.5, height: 1.6, color: muted),
+                        fontSize: 11.5,
+                        height: 1.6,
+                        color: muted,
+                      ),
                     ),
                 ],
               ),
@@ -373,9 +401,12 @@ class _InsightDayCloseCardState extends State<InsightDayCloseCard> {
         final InsightSnapshot? snapshot = async.data;
         final DayCloseBook book = _book ?? const DayCloseBook.empty();
         final bool ready = snapshot != null && _book != null;
-        final DayStreak streak =
-            snapshot == null ? const DayStreak(days: 0, todayClosed: false, lastClosed: null) : streakOf(book, snapshot.now);
-        final HealthScore? health = snapshot == null ? null : moneyHealth(snapshot);
+        final DayStreak streak = snapshot == null
+            ? const DayStreak(days: 0, todayClosed: false, lastClosed: null)
+            : streakOf(book, snapshot.now);
+        final HealthScore? health = snapshot == null
+            ? null
+            : moneyHealth(snapshot);
         return InkWell(
           key: const Key('insight-home-card'),
           borderRadius: BorderRadius.circular(20),
@@ -386,18 +417,26 @@ class _InsightDayCloseCardState extends State<InsightDayCloseCard> {
               children: <Widget>[
                 Row(
                   children: <Widget>[
-                    Icon(AppIcons.gauge,
-                        size: 18, color: AppColors.secondaryText(context)),
+                    Icon(
+                      AppIcons.gauge,
+                      size: 18,
+                      color: AppColors.secondaryText(context),
+                    ),
                     const SizedBox(width: 8),
                     const Expanded(
                       child: Text(
                         'قفل اليوم وصحة الفلوس',
                         style: TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w700),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    Icon(AppIcons.caretLeft,
-                        size: 16, color: AppColors.secondaryText(context)),
+                    Icon(
+                      AppIcons.caretLeft,
+                      size: 16,
+                      color: AppColors.secondaryText(context),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -405,7 +444,7 @@ class _InsightDayCloseCardState extends State<InsightDayCloseCard> {
                   !ready
                       ? 'بنقرا بياناتك…'
                       : '${streak.labelAr} '
-                          '${health != null && health.hasScore ? 'درجتك ${health.score} من 100.' : ''}',
+                            '${health != null && health.hasScore ? 'درجتك ${health.score} من 100.' : ''}',
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.6,

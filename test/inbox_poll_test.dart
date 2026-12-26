@@ -40,9 +40,12 @@ void main() {
 
   test('a closed poller never starts again', () async {
     int started = 0;
-    final InboxPoller poller = InboxPoller(const Duration(seconds: 5), () async {
-      started++;
-    });
+    final InboxPoller poller = InboxPoller(
+      const Duration(seconds: 5),
+      () async {
+        started++;
+      },
+    );
 
     expect(await poller.tick(), isTrue);
     poller.close();
@@ -59,10 +62,12 @@ void main() {
 
   test('stop pauses the ticks and start resumes them', () async {
     int started = 0;
-    final InboxPoller poller =
-        InboxPoller(const Duration(milliseconds: 20), () async {
-      started++;
-    });
+    final InboxPoller poller = InboxPoller(
+      const Duration(milliseconds: 20),
+      () async {
+        started++;
+      },
+    );
 
     poller.start();
     await Future<void>.delayed(const Duration(milliseconds: 90));

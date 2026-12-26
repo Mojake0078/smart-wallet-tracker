@@ -34,18 +34,24 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.importSms(
-        'CIB', 'تم خصم مبلغ 250.00 جم من بطاقتك ***5678 لدى CARREFOUR.',
-        receivedAt: DateTime(2026, 12, 10, 20, 0));
+      'CIB',
+      'تم خصم مبلغ 250.00 جم من بطاقتك ***5678 لدى CARREFOUR.',
+      receivedAt: DateTime(2026, 12, 10, 20, 0),
+    );
     await db.addAccount(
-        bankName: 'البنك التجاري الدولي - CIB',
-        accountType: 'debit_card',
-        last4: '01012345678',
-        initialBalance: 5000);
+      bankName: 'البنك التجاري الدولي - CIB',
+      accountType: 'debit_card',
+      last4: '01012345678',
+      initialBalance: 5000,
+    );
     final Map<String, dynamic> acc = (await db.getAccounts()).single;
     expect(acc['last4'], '5678');
     final AccountSyncPreview plan = await db.previewAccountSync();
     expect(plan.links.length, 1);
     await db.applyAccountSync(plan, AccountSyncMode.linkAndAdjust);
-    expect(((await db.getAccounts()).single['balance'] as num).toDouble(), 4750);
+    expect(
+      ((await db.getAccounts()).single['balance'] as num).toDouble(),
+      4750,
+    );
   });
 }

@@ -15,14 +15,21 @@ double cashInAccounts(Iterable<Map<String, dynamic>> accounts) =>
 
 int cashInAccountsPiastres(Iterable<Map<String, dynamic>> accounts) => accounts
     .where((Map<String, dynamic> account) => account['closed_at'] == null)
-    .where((Map<String, dynamic> account) =>
-        account['account_type'] != 'credit_card')
-    .fold<int>(0, (int sum, Map<String, dynamic> account) =>
-        sum + rowPoundsToPiastres(account['balance']));
+    .where(
+      (Map<String, dynamic> account) =>
+          account['account_type'] != 'credit_card',
+    )
+    .fold<int>(
+      0,
+      (int sum, Map<String, dynamic> account) =>
+          sum + rowPoundsToPiastres(account['balance']),
+    );
 
 /// عدد الحسابات اللي ليها كاش. صفر معناه إن مفيش رصيد نبدأ منه حساب.
 int cashAccountCount(Iterable<Map<String, dynamic>> accounts) => accounts
     .where((Map<String, dynamic> account) => account['closed_at'] == null)
-    .where((Map<String, dynamic> account) =>
-        account['account_type'] != 'credit_card')
+    .where(
+      (Map<String, dynamic> account) =>
+          account['account_type'] != 'credit_card',
+    )
     .length;

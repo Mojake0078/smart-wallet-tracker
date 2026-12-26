@@ -30,14 +30,17 @@ Future<void> _boot(WidgetTester tester) async {
   for (final String name in _mockedChannels) {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            MethodChannel(name), (MethodCall call) async => null);
+          MethodChannel(name),
+          (MethodCall call) async => null,
+        );
   }
   final app.DatabaseService db = app.DatabaseService.instance;
   await tester.runAsync(() => db.clearAllForTesting());
   await tester.pumpWidget(const app.SmartBankTrackerApp());
   for (var i = 0; i < 9; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     drainPlatformExceptions(tester);
   }
@@ -49,25 +52,33 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  testWidgets('بدون أي خطة: كارت الرئيسية بيفتح صفحة الأقساط',
-      (WidgetTester tester) async {
+  testWidgets('بدون أي خطة: كارت الرئيسية بيفتح صفحة الأقساط', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
 
     final Finder card = find.byKey(const Key('inst-home-empty'));
     await tester.ensureVisible(card);
     await tester.pump(const Duration(milliseconds: 200));
-    expect(card, findsOneWidget,
-        reason: 'من غير خطط مفيش مدخل للأقساط على الرئيسية');
+    expect(
+      card,
+      findsOneWidget,
+      reason: 'من غير خطط مفيش مدخل للأقساط على الرئيسية',
+    );
 
     await tester.tap(card);
     await pumpRealTime(tester, rounds: 10, stepMs: 200);
     drainPlatformExceptions(tester);
-    expect(find.text('الأقساط النشطة'), findsWidgets,
-        reason: 'الصفحة ما فتحتش من كارت الرئيسية');
+    expect(
+      find.text('الأقساط النشطة'),
+      findsWidgets,
+      reason: 'الصفحة ما فتحتش من كارت الرئيسية',
+    );
   });
 
-  testWidgets('صف الإعدادات بيفتح صفحة الأقساط كمان',
-      (WidgetTester tester) async {
+  testWidgets('صف الإعدادات بيفتح صفحة الأقساط كمان', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
 
     await tester.tap(find.text('الإعدادات').last);
@@ -80,7 +91,10 @@ void main() {
     await tester.tap(row);
     await pumpRealTime(tester, rounds: 10, stepMs: 200);
     drainPlatformExceptions(tester);
-    expect(find.text('الأقساط النشطة'), findsWidgets,
-        reason: 'الصفحة ما فتحتش من الإعدادات');
+    expect(
+      find.text('الأقساط النشطة'),
+      findsWidgets,
+      reason: 'الصفحة ما فتحتش من الإعدادات',
+    );
   }, timeout: const Timeout(Duration(minutes: 4)));
 }

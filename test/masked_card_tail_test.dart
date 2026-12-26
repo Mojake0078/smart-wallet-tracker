@@ -15,30 +15,44 @@ const String _emiratesNbd =
 
 void main() {
   test('masked tail XXX-7655 and the merchant named after the amount', () {
-    final ParsedSmsResult? parsed =
-        EgyptSmsParser.parse('EmiratesNBD', _emiratesNbd);
+    final ParsedSmsResult? parsed = EgyptSmsParser.parse(
+      'EmiratesNBD',
+      _emiratesNbd,
+    );
 
     expect(parsed, isNotNull);
     expect(parsed!.amount, 463.75);
-    expect(parsed.last4Digits, '7655',
-        reason: 'the masked tail XXX-7655 must still yield the last four digits');
-    expect(parsed.merchant, 'My Fawry',
-        reason: 'the message names the merchant after the amount');
+    expect(
+      parsed.last4Digits,
+      '7655',
+      reason: 'the masked tail XXX-7655 must still yield the last four digits',
+    );
+    expect(
+      parsed.merchant,
+      'My Fawry',
+      reason: 'the message names the merchant after the amount',
+    );
     expect(parsed.newAvailableCredit, 21821.25);
     expect(parsed.type, 'debit');
   });
 
-  test('a bank name is never used as the merchant when the message names one', () {
-    final ParsedSmsResult? parsed =
-        EgyptSmsParser.parse('EmiratesNBD', _emiratesNbd);
+  test(
+    'a bank name is never used as the merchant when the message names one',
+    () {
+      final ParsedSmsResult? parsed = EgyptSmsParser.parse(
+        'EmiratesNBD',
+        _emiratesNbd,
+      );
 
-    expect(parsed!.merchant.toLowerCase(), isNot(contains('emirates')));
-  });
+      expect(parsed!.merchant.toLowerCase(), isNot(contains('emirates')));
+    },
+  );
 
   // The emulator's canonical injected message: the Arabic «المنتهية بـ 6520»
   // wording must yield the tail, the amount and the merchant.
   test('canonical emulator message with the Arabic ending wording', () {
-    const String sms = 'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 '
+    const String sms =
+        'CIB: تم خصم مبلغ 250.00 EGP من بطاقتك المنتهية بـ 6520 '
         'لدى CARREFOUR. الرصيد المتاح 4750.00 EGP';
     final ParsedSmsResult? parsed = EgyptSmsParser.parse('01012345678', sms);
     expect(parsed, isNotNull);
@@ -49,8 +63,10 @@ void main() {
     expect(parsed.newBalance, 4750.00);
   });
 
-  group('merchant is never the bank name when the body names one',
-      merchantGuardTests);
+  group(
+    'merchant is never the bank name when the body names one',
+    merchantGuardTests,
+  );
 
   group('masked tail variants', () {
     const Map<String, String> cases = <String, String>{
@@ -66,8 +82,7 @@ void main() {
           'Your card ending with 7655 was charged for EGP 100.00 at CARREFOUR.',
       'ending NNNN':
           'Your card ending 7655 was charged for EGP 100.00 at CARREFOUR.',
-      'card ...NNNN':
-          'Card ...7655 was charged for EGP 100.00 at CARREFOUR.',
+      'card ...NNNN': 'Card ...7655 was charged for EGP 100.00 at CARREFOUR.',
       'Arabic masked tail':
           'تم خصم مبلغ 100.00 جم من بطاقتك XXX-7655 لدى كارفور.',
       'Arabic ending with':
@@ -76,7 +91,10 @@ void main() {
 
     cases.forEach((String name, String sms) {
       test(name, () {
-        final ParsedSmsResult? parsed = EgyptSmsParser.parse('EmiratesNBD', sms);
+        final ParsedSmsResult? parsed = EgyptSmsParser.parse(
+          'EmiratesNBD',
+          sms,
+        );
         expect(parsed, isNotNull, reason: sms);
         expect(parsed!.last4Digits, '7655', reason: sms);
       });
@@ -99,9 +117,7 @@ void merchantGuardTests() {
       'تم خصم مبلغ 250.00 جم من بطاقتك ***6520 لدى كارفور بتاريخ 11/12/2026.',
       'تم الشراء في أمازون بمبلغ 100.00 جم من بطاقتك 6520.',
     ],
-    'NBE': <String>[
-      'Card ...4410 was charged for EGP 75.50 at UBER EGYPT.',
-    ],
+    'NBE': <String>['Card ...4410 was charged for EGP 75.50 at UBER EGYPT.'],
   };
 
   cases.forEach((String sender, List<String> messages) {
@@ -109,8 +125,12 @@ void merchantGuardTests() {
       test('$sender merchant is not the bank name: $sms', () {
         final ParsedSmsResult? parsed = EgyptSmsParser.parse(sender, sms);
         expect(parsed, isNotNull, reason: sms);
-        expect(parsed!.merchant.toLowerCase(), isNot(equals(sender.toLowerCase())),
-            reason: 'the body names a merchant, so the sender must not be used: $sms');
+        expect(
+          parsed!.merchant.toLowerCase(),
+          isNot(equals(sender.toLowerCase())),
+          reason:
+              'the body names a merchant, so the sender must not be used: $sms',
+        );
         expect(parsed.merchant.trim(), isNotEmpty, reason: sms);
       });
     }

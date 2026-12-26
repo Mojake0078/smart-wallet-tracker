@@ -7,19 +7,25 @@ import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  Future<Size> badgeSize(WidgetTester tester, int number, {double size = 34}) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: BankLogoBadge(
-            number: number,
-            monogram: 'XX',
-            arabicName: 'بنك',
-            size: size,
+  Future<Size> badgeSize(
+    WidgetTester tester,
+    int number, {
+    double size = 34,
+  }) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: BankLogoBadge(
+              number: number,
+              monogram: 'XX',
+              arabicName: 'بنك',
+              size: size,
+            ),
           ),
         ),
       ),
-    ));
+    );
     return tester.getSize(find.byKey(const Key('account-logo-square')));
   }
 
@@ -30,8 +36,9 @@ void main() {
     expect(bankLogoIsWide(null), isFalse);
   });
 
-  testWidgets('a wide mark gets twice the width, a symbol stays square',
-      (tester) async {
+  testWidgets('a wide mark gets twice the width, a symbol stays square', (
+    tester,
+  ) async {
     final Size vodafone = await badgeSize(tester, 101);
     expect(vodafone.width, 68);
     expect(vodafone.height, 34);
@@ -45,8 +52,7 @@ void main() {
     expect(symbol.height, 34);
   });
 
-  test('the plate follows the theme, and a mark with no white version keeps a light plate',
-      () {
+  test('the plate follows the theme, and a mark with no white version keeps a light plate', () {
     // 101 (فودافون كاش) بقى الدائرة الحمرا في مربع ١٦٠×١٦٠ بخلفية بيضا من
     // الملف نفسه، مش حبر أبيض على شفاف زي النسخة القديمة. فمفيش darkPlate:
     // البلاطة الافتراضية (غامقة في الغامق، بيضا في الفاتح) هي اللي بتقرا.

@@ -33,8 +33,7 @@ class NotificationTrackerService {
 
   /// مبلغ بخانتين عشريتين من غير عملة («500.00»): دي الصيغة اللي البنوك
   /// بتكتب بيها المبلغ، والنسبة المئوية («20%») مابتتحسبش.
-  static final RegExp _twoDecimals =
-      RegExp(r'\d[\d,]*[.,]\d{2}(?!\s*%)');
+  static final RegExp _twoDecimals = RegExp(r'\d[\d,]*[.,]\d{2}(?!\s*%)');
 
   /// هل النص فيه مبلغ؟ الشرط ده هو عزل المحافظ التلاتة: الإشعار اللي مالوش
   /// مبلغ مش إشعار معاملة، فمابيتقراش أصلاً.
@@ -72,7 +71,8 @@ class NotificationTrackerService {
     String? body,
   }) {
     final bool messageApp = isMessageNotificationPackage(packageName);
-    final bool known = messageApp ||
+    final bool known =
+        messageApp ||
         bankNotificationSource(packageName) != null ||
         isUnattributedNotificationPackage(packageName) ||
         _walletAppsNeedingAmount.contains(packageName);
@@ -83,6 +83,7 @@ class NotificationTrackerService {
     }
     return true;
   }
+
   static Function? _onNewTransactionCallback;
   static StreamSubscription<dynamic>? _notificationSubscription;
 
@@ -112,39 +113,42 @@ class NotificationTrackerService {
     Future<InboxImportOutcome> Function(String sender, String body)? save,
     Future<int> Function(List<InboxSms> messages)? quarantine,
   }) async {
-    if (!shouldReadNotification(packageName,
-        smsPermissionGranted: smsPermissionGranted, body: content)) {
+    if (!shouldReadNotification(
+      packageName,
+      smsPermissionGranted: smsPermissionGranted,
+      body: content,
+    )) {
       return false;
     }
     // تطبيق بنك: الحزمة بتقول البنك، فالمُرسل مايفضلش جملة زي «تنبيه».
     // تطبيق رسايل أو إنستاباي: العنوان هو اللي بيقول، ومابنضيفش بنك من عندنا.
     final BankNotificationSource? source = bankNotificationSource(packageName);
-    final String sender =
-        source == null ? (title ?? 'Unknown') : notificationSenderName(source, title);
+    final String sender = source == null
+        ? (title ?? 'Unknown')
+        : notificationSenderName(source, title);
     final String body = content ?? '';
-    final InboxImportOutcome outcome = await (save ??
-        (String sender, String body) =>
-            DatabaseService.instance.importSms(sender, body))(sender, body);
+    final InboxImportOutcome outcome =
+        await (save ??
+            (String sender, String body) =>
+                DatabaseService.instance.importSms(sender, body))(sender, body);
     if (outcome == InboxImportOutcome.rejected) {
       // نسخة قبل ما نرجّع false. لو الحفظ نفسه فشل، الرسالة بتضيع زي الأول،
       // بس بنقولها في اللوج بدل ما نسكت.
       final DateTime at = capturedAt ?? DateTime.now();
       try {
         await (quarantine ??
-            DatabaseService.instance.quarantineRejectedMessages)(
-          <InboxSms>[
-            InboxSms(
-              sender: sender,
-              body: body,
-              receivedAt: at.toIso8601String(),
-              parts: 1,
-              source: 'notification:$packageName',
-              // الحزمة ومعرّف الإشعار جوّه المفتاح: إشعارين من غير عنوان من
-              // نفس الحزمة في نفس اللحظة صفين مش صف واحد.
-              identity: 'notification:$packageName#${notificationId ?? ''}',
-            ),
-          ],
-        );
+            DatabaseService.instance.quarantineRejectedMessages)(<InboxSms>[
+          InboxSms(
+            sender: sender,
+            body: body,
+            receivedAt: at.toIso8601String(),
+            parts: 1,
+            source: 'notification:$packageName',
+            // الحزمة ومعرّف الإشعار جوّه المفتاح: إشعارين من غير عنوان من
+            // نفس الحزمة في نفس اللحظة صفين مش صف واحد.
+            identity: 'notification:$packageName#${notificationId ?? ''}',
+          ),
+        ]);
       } catch (error) {
         debugPrint('Notification quarantine failed for $packageName: $error');
       }
@@ -188,34 +192,41 @@ class NotificationTrackerService {
     }
     if (_notificationSubscription != null) return true;
 
-    _notificationSubscription =
-        NotificationListenerService.notificationsStream.listen((event) async {
-      final String? packageName = event.packageName;
-      if (packageName == null) return;
-      bool smsGranted = false;
-      try {
-        smsGranted = (await Permission.sms.status).isGranted;
-      } catch (error) {
-        debugPrint('SMS permission check failed: $error');
-      }
-      if (!shouldReadNotification(packageName,
-          smsPermissionGranted: smsGranted, body: event.content)) {
-        return;
-      }
-      await handleNotification(
-        packageName,
-        title: event.title,
-        content: event.content,
-        notificationId: event.id,
-        smsPermissionGranted: smsGranted,
-      );
-    }, onError: (Object error, StackTrace stackTrace) {
-      // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
-      // بتتكتب ومحدش بيقراها.
-      debugPrint('Notification stream error: $error');
-    }, onDone: () {
-      _notificationSubscription = null;
-    });
+    _notificationSubscription = NotificationListenerService.notificationsStream
+        .listen(
+          (event) async {
+            final String? packageName = event.packageName;
+            if (packageName == null) return;
+            bool smsGranted = false;
+            try {
+              smsGranted = (await Permission.sms.status).isGranted;
+            } catch (error) {
+              debugPrint('SMS permission check failed: $error');
+            }
+            if (!shouldReadNotification(
+              packageName,
+              smsPermissionGranted: smsGranted,
+              body: event.content,
+            )) {
+              return;
+            }
+            await handleNotification(
+              packageName,
+              title: event.title,
+              content: event.content,
+              notificationId: event.id,
+              smsPermissionGranted: smsGranted,
+            );
+          },
+          onError: (Object error, StackTrace stackTrace) {
+            // الحالة الحقيقية هي _notificationSubscription؛ مفيش داعي لعلامة تانية
+            // بتتكتب ومحدش بيقراها.
+            debugPrint('Notification stream error: $error');
+          },
+          onDone: () {
+            _notificationSubscription = null;
+          },
+        );
     return true;
   }
 }

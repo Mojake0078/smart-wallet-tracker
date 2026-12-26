@@ -13,32 +13,103 @@ import '../../digits.dart';
 /// ومش مكتوب في السجل. المفاتيح معرّفات تصنيفات موجودة في `categories.dart`.
 const Map<String, List<String>> _spokenKeywords = <String, List<String>>{
   'coffee': <String>[
-    'قهوة', 'كافيه', 'كوفي', 'ستاربكس', 'كافيتيريا', 'نسكافيه',
+    'قهوة',
+    'كافيه',
+    'كوفي',
+    'ستاربكس',
+    'كافيتيريا',
+    'نسكافيه',
   ],
   'restaurants': <String>[
-    'مطعم', 'عشاء', 'غدا', 'فطار', 'برجر', 'بيتزا', 'كشري', 'فول', 'طعمية',
-    'ساندوتش', 'وجبة', 'ماكدونالدز', 'كنتاكي', 'بوفيه',
+    'مطعم',
+    'عشاء',
+    'غدا',
+    'فطار',
+    'برجر',
+    'بيتزا',
+    'كشري',
+    'فول',
+    'طعمية',
+    'ساندوتش',
+    'وجبة',
+    'ماكدونالدز',
+    'كنتاكي',
+    'بوفيه',
   ],
   'food': <String>[
-    'سوبر ماركت', 'بقالة', 'خضار', 'فاكهة', 'جبنة', 'لحمة', 'فراخ', 'سمك',
-    'سوق', 'اكل', 'طعام',
+    'سوبر ماركت',
+    'بقالة',
+    'خضار',
+    'فاكهة',
+    'جبنة',
+    'لحمة',
+    'فراخ',
+    'سمك',
+    'سوق',
+    'اكل',
+    'طعام',
   ],
   'transport': <String>[
-    'تاكسي', 'اوبر', 'كريم', 'مترو', 'اتوبيس', 'ميكروباص', 'مشوار', 'توك توك',
-    'قطر', 'قطار', 'اندرايف',
+    'تاكسي',
+    'اوبر',
+    'كريم',
+    'مترو',
+    'اتوبيس',
+    'ميكروباص',
+    'مشوار',
+    'توك توك',
+    'قطر',
+    'قطار',
+    'اندرايف',
   ],
   'fuel': <String>['بنزين', 'وقود', 'محطة', 'تعبية', 'سولار', 'ديزل'],
   'pharmacy': <String>['صيدلية', 'دوا', 'ادوية', 'روشتة', 'فيتامين'],
-  'health': <String>['دكتور', 'عيادة', 'مستشفى', 'تحليل', 'اشعة', 'اسنان', 'سنان'],
+  'health': <String>[
+    'دكتور',
+    'عيادة',
+    'مستشفى',
+    'تحليل',
+    'اشعة',
+    'اسنان',
+    'سنان',
+  ],
   'bills': <String>['فاتورة', 'كهربا', 'غاز', 'مياه', 'تليفون ارضي'],
   'internet_mobile': <String>[
-    'انترنت', 'نت', 'باقة', 'شحن', 'فودافون', 'اورنج', 'اتصالات', 'وي',
+    'انترنت',
+    'نت',
+    'باقة',
+    'شحن',
+    'فودافون',
+    'اورنج',
+    'اتصالات',
+    'وي',
   ],
-  'clothing': <String>['هدوم', 'ملابس', 'جزمة', 'تيشيرت', 'بنطلون', 'قميص', 'فستان'],
-  'electronics': <String>['موبايل', 'لاب توب', 'شاشة', 'سماعة', 'تليفزيون', 'شاحن'],
+  'clothing': <String>[
+    'هدوم',
+    'ملابس',
+    'جزمة',
+    'تيشيرت',
+    'بنطلون',
+    'قميص',
+    'فستان',
+  ],
+  'electronics': <String>[
+    'موبايل',
+    'لاب توب',
+    'شاشة',
+    'سماعة',
+    'تليفزيون',
+    'شاحن',
+  ],
   'entertainment': <String>['سينما', 'فيلم', 'لعبة', 'خروجة', 'حفلة'],
   'education': <String>['كورس', 'مدرسة', 'جامعة', 'كتاب', 'دروس', 'مذكرات'],
-  'subscriptions': <String>['اشتراك', 'نتفليكس', 'سبوتيفاي', 'شاهد', 'يوتيوب بريميوم'],
+  'subscriptions': <String>[
+    'اشتراك',
+    'نتفليكس',
+    'سبوتيفاي',
+    'شاهد',
+    'يوتيوب بريميوم',
+  ],
   'gifts': <String>['هدية', 'هدايا'],
   'charity': <String>['صدقة', 'تبرع'],
   'sports': <String>['جيم', 'نادي', 'رياضة'],
@@ -89,19 +160,21 @@ String normalizeForMatch(String input) {
 }
 
 /// كلمات النص، من غير علامات ولا أرقام هندية (اللي اتحوّلت قبل كده).
-List<String> tokensOf(String text) => normalizeForMatch(text)
-    .split(RegExp(r'[^0-9a-z\u0621-\u064a]+'))
-    .where((String token) => token.isNotEmpty)
-    .toList();
+List<String> tokensOf(String text) =>
+    normalizeForMatch(text)
+        .split(RegExp(r'[^0-9a-z\u0621-\u064a]+'))
+        .where((String token) => token.isNotEmpty)
+        .toList();
 
 /// النص اللي بيتعرض للمستخدم: أرقام لاتينية ومن غير تشكيل، والحروف زي ما
 /// كتبها. المطابقة بتستخدم [normalizeForMatch]، لكن الاسم اللي بيتحفظ لازم
 /// يفضل «القهوة» مش «القهوه».
-String displayText(String input) => normalizeDigits(input)
-    .replaceAll(RegExp(r'[\u064B-\u0652\u0670\u0640]'), '')
-    .replaceAll(RegExp(r'[\u200e\u200f\u061c\u202a-\u202e]'), ' ')
-    .replaceAll(RegExp(r'\s+'), ' ')
-    .trim();
+String displayText(String input) =>
+    normalizeDigits(input)
+        .replaceAll(RegExp(r'[\u064B-\u0652\u0670\u0640]'), '')
+        .replaceAll(RegExp(r'[\u200e\u200f\u061c\u202a-\u202e]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
 
 /// «ال» في أول الكلمة مش بتغيّر معناها: «القهوة» هي «قهوة».
 String _bare(String token) =>
@@ -111,10 +184,12 @@ String _bare(String token) =>
 ///
 /// المطابقة الجزئية كانت هتخلّي «نت» تطابق «بنت»، و«سوق» تطابق «سواق».
 bool containsPhrase(String text, String phrase) {
-  final List<String> haystack =
-      tokensOf(text).map(_bare).toList(growable: false);
-  final List<String> needle =
-      tokensOf(phrase).map(_bare).toList(growable: false);
+  final List<String> haystack = tokensOf(text)
+      .map(_bare)
+      .toList(growable: false);
+  final List<String> needle = tokensOf(phrase)
+      .map(_bare)
+      .toList(growable: false);
   if (needle.isEmpty || haystack.length < needle.length) return false;
   for (int i = 0; i + needle.length <= haystack.length; i++) {
     var matched = true;
@@ -164,8 +239,9 @@ double? parseMoneyToken(String token) {
     normalized = cleaned.replaceAll(',', '');
   } else if (hasComma) {
     final int after = cleaned.length - cleaned.lastIndexOf(',') - 1;
-    normalized =
-        after == 3 ? cleaned.replaceAll(',', '') : cleaned.replaceAll(',', '.');
+    normalized = after == 3
+        ? cleaned.replaceAll(',', '')
+        : cleaned.replaceAll(',', '.');
   } else {
     normalized = cleaned;
   }
@@ -181,13 +257,11 @@ double? parseMoneyToken(String token) {
 List<double> moneyNumbersIn(String line) {
   final String text = normalizeDigits(line);
   final List<double> out = <double>[];
-  final RegExp pattern =
-      RegExp(r'\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?');
+  final RegExp pattern = RegExp(r'\d+(?:[.,]\d{3})*(?:[.,]\d{1,2})?');
   for (final RegExpMatch match in pattern.allMatches(text)) {
     final String token = match.group(0)!;
     final String before = match.start > 0 ? text[match.start - 1] : '';
-    final String after =
-        match.end < text.length ? text[match.end] : '';
+    final String after = match.end < text.length ? text[match.end] : '';
     if (before == '/' || before == ':' || before == '%' || before == '-') {
       continue;
     }
@@ -212,18 +286,24 @@ List<double> moneyNumbersIn(String line) {
 DateTime? dateFromText(String text, {DateTime? now}) {
   final DateTime today = now ?? DateTime.now();
   final String normalized = normalizeDigits(text);
-  final RegExpMatch? iso =
-      RegExp(r'(\d{4})-(\d{2})-(\d{2})').firstMatch(normalized);
+  final RegExpMatch? iso = RegExp(r'(\d{4})-(\d{2})-(\d{2})')
+      .firstMatch(normalized);
   if (iso != null) {
-    final DateTime? parsed = _safeDate(int.parse(iso.group(1)!),
-        int.parse(iso.group(2)!), int.parse(iso.group(3)!));
+    final DateTime? parsed = _safeDate(
+      int.parse(iso.group(1)!),
+      int.parse(iso.group(2)!),
+      int.parse(iso.group(3)!),
+    );
     if (parsed != null) return parsed;
   }
-  final RegExpMatch? dmy =
-      RegExp(r'(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})').firstMatch(normalized);
+  final RegExpMatch? dmy = RegExp(r'(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{4})')
+      .firstMatch(normalized);
   if (dmy != null) {
-    final DateTime? parsed = _safeDate(int.parse(dmy.group(3)!),
-        int.parse(dmy.group(2)!), int.parse(dmy.group(1)!));
+    final DateTime? parsed = _safeDate(
+      int.parse(dmy.group(3)!),
+      int.parse(dmy.group(2)!),
+      int.parse(dmy.group(1)!),
+    );
     if (parsed != null) return parsed;
   }
   final DateTime day = DateTime(today.year, today.month, today.day);

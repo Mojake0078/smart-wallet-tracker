@@ -60,7 +60,8 @@ class _LoansPageState extends State<LoansPage> {
   Future<void> _addEvent(Loan loan, LoanEventKind kind) async {
     final double? amount = await showOraSheet<double>(
       context,
-      builder: (BuildContext sheetContext) => _EventSheet(loan: loan, kind: kind),
+      builder: (BuildContext sheetContext) =>
+          _EventSheet(loan: loan, kind: kind),
     );
     if (amount == null) return;
     await widget.repository.addLoanEvent(
@@ -103,9 +104,10 @@ class _LoansPageState extends State<LoansPage> {
                           ),
                         ),
                         Container(
-                            width: 1,
-                            height: 34,
-                            color: colors.outlineVariant),
+                          width: 1,
+                          height: 34,
+                          color: colors.outlineVariant,
+                        ),
                         Expanded(
                           child: _stat(
                             'على الناس',
@@ -114,9 +116,10 @@ class _LoansPageState extends State<LoansPage> {
                           ),
                         ),
                         Container(
-                            width: 1,
-                            height: 34,
-                            color: colors.outlineVariant),
+                          width: 1,
+                          height: 34,
+                          color: colors.outlineVariant,
+                        ),
                         Expanded(
                           child: _stat(
                             'رجّعوا',
@@ -137,7 +140,8 @@ class _LoansPageState extends State<LoansPage> {
                     const OraEmptyState(
                       icon: AppIcons.handHeart,
                       title: 'مفيش سلف',
-                      subtitle: 'سجّل اللي دفعته لحد، ونصيبك انت منه، '
+                      subtitle:
+                          'سجّل اللي دفعته لحد، ونصيبك انت منه، '
                           'والتطبيق يتابع اللي عليه واللي رجّعه.',
                     )
                   else ...<Widget>[
@@ -157,10 +161,13 @@ class _LoansPageState extends State<LoansPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 2),
         OraMoney(value, size: 14, color: color),
       ],
@@ -179,14 +186,20 @@ class _LoansPageState extends State<LoansPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(loan.person,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w800)),
+                    Text(
+                      loan.person,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     Text(
                       'دفعت ${shortArabicDate(loan.openedAt)} · '
                       'نصيبك ${formatMoney(loan.myShare)}',
                       style: TextStyle(
-                          fontSize: 11, color: colors.onSurfaceVariant),
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -204,12 +217,18 @@ class _LoansPageState extends State<LoansPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('عليه دلوقتي',
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
-                    OraMoney(loan.outstanding,
-                        size: 15,
-                        color: loan.settled ? colors.primary : colors.error),
+                    Text(
+                      'عليه دلوقتي',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    OraMoney(
+                      loan.outstanding,
+                      size: 15,
+                      color: loan.settled ? colors.primary : colors.error,
+                    ),
                   ],
                 ),
               ),
@@ -217,9 +236,13 @@ class _LoansPageState extends State<LoansPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('مصروفك',
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
+                    Text(
+                      'مصروفك',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
                     OraMoney(loan.myExpense, size: 13),
                   ],
                 ),
@@ -228,9 +251,13 @@ class _LoansPageState extends State<LoansPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('رجّع',
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
+                    Text(
+                      'رجّع',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
                     OraMoney(loan.repayments, size: 13),
                   ],
                 ),
@@ -296,8 +323,7 @@ class _LoanSheetState extends State<_LoanSheet> {
   void _save() {
     final double? total = double.tryParse(normalizeDigits(_total.text).trim());
     final String shareRaw = normalizeDigits(_share.text).trim();
-    final double? share =
-        shareRaw.isEmpty ? 0 : double.tryParse(shareRaw);
+    final double? share = shareRaw.isEmpty ? 0 : double.tryParse(shareRaw);
     final Loan draft = Loan(
       id: 0,
       person: _person.text.trim(),
@@ -323,25 +349,34 @@ class _LoanSheetState extends State<_LoanSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('سلفة جديدة',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const Text(
+              'سلفة جديدة',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             OraField(controller: _person, label: 'اسم الشخص'),
             OraField(
               controller: _total,
               label: 'المبلغ اللي دفعته',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               prefix: 'ج.م ',
             ),
             OraField(
               controller: _share,
               label: 'نصيبك انت من المبلغ',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               prefix: 'ج.م ',
               hint: 'الباقي بيتحسب سلفة عليه',
             ),
             if (_error != null) ...<Widget>[
-              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: colors.error, fontSize: 12),
+              ),
               const SizedBox(height: 8),
             ],
             OraPrimaryButton(label: 'احفظ السلفة', onPressed: _save),
@@ -374,13 +409,14 @@ class _EventSheetState extends State<_EventSheet> {
   }
 
   void _save() {
-    final double? amount = double.tryParse(normalizeDigits(_amount.text).trim());
+    final double? amount = double.tryParse(
+      normalizeDigits(_amount.text).trim(),
+    );
     if (amount == null) {
       setState(() => _error = 'اكتب مبلغ.');
       return;
     }
-    final String? problem =
-        loanEventProblem(widget.loan, widget.kind, amount);
+    final String? problem = loanEventProblem(widget.loan, widget.kind, amount);
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -408,11 +444,16 @@ class _EventSheetState extends State<_EventSheet> {
             OraField(
               controller: _amount,
               label: 'المبلغ',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               prefix: 'ج.م ',
             ),
             if (_error != null) ...<Widget>[
-              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: colors.error, fontSize: 12),
+              ),
               const SizedBox(height: 8),
             ],
             OraPrimaryButton(label: 'سجّل', onPressed: _save),

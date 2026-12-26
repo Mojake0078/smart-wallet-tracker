@@ -66,7 +66,9 @@ List<InboxSms> parseInbox(
           throw const FormatException('Incomplete SMS inbox tail');
         }
       } on FormatException {
-        throw const FormatException('Incomplete SMS inbox tail; batch retained');
+        throw const FormatException(
+          'Incomplete SMS inbox tail; batch retained',
+        );
       }
     }
   }
@@ -89,13 +91,15 @@ List<InboxSms> parseInbox(
         onMalformed?.call('empty body');
         continue;
       }
-      out.add(InboxSms(
-        sender: (decoded['sender'] as String?) ?? '',
-        body: body,
-        receivedAt: (decoded['received_at'] as String?) ?? '',
-        parts: (decoded['parts'] as num?)?.toInt() ?? 1,
-        source: (decoded['source'] as String?) ?? 'sms_receiver',
-      ));
+      out.add(
+        InboxSms(
+          sender: (decoded['sender'] as String?) ?? '',
+          body: body,
+          receivedAt: (decoded['received_at'] as String?) ?? '',
+          parts: (decoded['parts'] as num?)?.toInt() ?? 1,
+          source: (decoded['source'] as String?) ?? 'sms_receiver',
+        ),
+      );
     } on FormatException {
       rethrow;
     } catch (error) {

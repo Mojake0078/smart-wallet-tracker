@@ -32,14 +32,21 @@ void main() {
     final Text text = tester.widget<Text>(find.byType(Text));
     expect(text.data, '44,209.00 ج.م');
     expect(text.style?.fontFamily, AppTheme.fontFamily);
-    expect(text.style?.fontFeatures, contains(const FontFeature.tabularFigures()));
+    expect(
+      text.style?.fontFeatures,
+      contains(const FontFeature.tabularFigures()),
+    );
   });
 
   test('العائلة معرّفة في pubspec بخمس أوزان وملفاتها موجودة', () {
     final String pubspec = File('pubspec.yaml').readAsStringSync();
     expect(pubspec, contains('family: ${AppTheme.fontFamily}'));
     for (final String weight in <String>['400', '500', '600', '700']) {
-      expect(pubspec, contains('weight: $weight'), reason: 'وزن $weight مش في pubspec');
+      expect(
+        pubspec,
+        contains('weight: $weight'),
+        reason: 'وزن $weight مش في pubspec',
+      );
     }
     for (final String name in <String>[
       'Regular',
@@ -49,7 +56,11 @@ void main() {
     ]) {
       final File font = File('assets/fonts/plex/IBMPlexSansArabic-$name.ttf');
       expect(font.existsSync(), isTrue, reason: 'ملف $name مش موجود');
-      expect(font.lengthSync(), greaterThan(100000), reason: '$name مش خط كامل');
+      expect(
+        font.lengthSync(),
+        greaterThan(100000),
+        reason: '$name مش خط كامل',
+      );
     }
   });
 }

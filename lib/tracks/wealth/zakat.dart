@@ -89,14 +89,16 @@ ZakatResult computeZakat({
   for (final WealthLine line in breakdown.assets) {
     final bool defaultIn = line.kind.zakatableByDefault;
     final bool included = choices[line.key] ?? defaultIn;
-    lines.add(ZakatLine(
-      key: line.key,
-      label: line.label,
-      amount: line.amount,
-      included: included,
-      defaultIncluded: defaultIn,
-      missingRate: line.missingRate,
-    ));
+    lines.add(
+      ZakatLine(
+        key: line.key,
+        label: line.label,
+        amount: line.amount,
+        included: included,
+        defaultIncluded: defaultIn,
+        missingRate: line.missingRate,
+      ),
+    );
   }
 
   final double eligible = lines

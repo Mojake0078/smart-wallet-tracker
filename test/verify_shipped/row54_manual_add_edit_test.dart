@@ -41,8 +41,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 8}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
     await tester.pump(const Duration(milliseconds: 120));
     _drain(tester);
   }
@@ -60,18 +61,22 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('إضافة حركة من الشاشة: صف واحد في القاعدة ورصيد الحساب بيقل',
-      (WidgetTester tester) async {
+  testWidgets('إضافة حركة من الشاشة: صف واحد في القاعدة ورصيد الحساب بيقل', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
 
-    final Directory queueDir =
-        (await tester.runAsync(() => Directory.systemTemp.createTemp('ora_q_')))!;
+    final Directory queueDir = (await tester.runAsync(
+      () => Directory.systemTemp.createTemp('ora_q_'),
+    ))!;
     addTearDown(() => queueDir.delete(recursive: true));
 
     late int accountId;
@@ -86,30 +91,34 @@ void main() {
       accountId = (await db.getAccounts()).first['id'] as int;
     });
 
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: OraAddEntryScreen(
-        queue: OfflineEntryQueue(
-          directory: () async => queueDir,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: OraAddEntryScreen(
+          queue: OfflineEntryQueue(
+            directory: () async => queueDir,
+            now: () => DateTime(2026, 12, 17, 12, 30),
+          ),
+          isOnline: () async => true,
           now: () => DateTime(2026, 12, 17, 12, 30),
+          loadAccounts: () => db.getAccounts(),
         ),
-        isOnline: () async => true,
-        now: () => DateTime(2026, 12, 17, 12, 30),
-        loadAccounts: () => db.getAccounts(),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     // الحسابات بتتقري من القاعدة في زمن حقيقي بعد أول رسم.
     for (var i = 0; i < 4; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
 
+    await tester.enterText(find.byKey(const Key('ora-add-amount')), '250.50');
     await tester.enterText(
-        find.byKey(const Key('ora-add-amount')), '250.50');
-    await tester.enterText(
-        find.byKey(const Key('ora-add-title')), 'كافيه النيل');
+      find.byKey(const Key('ora-add-title')),
+      'كافيه النيل',
+    );
     await tester.pump();
 
     // الحساب: من القائمة المنسدلة الحقيقية اللي بتقرا حسابات القاعدة.
@@ -124,30 +133,43 @@ void main() {
     await tester.tap(find.byKey(const Key('ora-add-save')));
     await _settle(tester, frames: 10);
 
-    final List<Map<String, dynamic>> rows =
-        (await tester.runAsync(() => db.getTransactions()))!;
+    final List<Map<String, dynamic>> rows = (await tester.runAsync(
+      () => db.getTransactions(),
+    ))!;
     expect(rows.length, 1, reason: 'حركة واحدة اتسجلت، مش صفر ولا اتنين');
     final Map<String, dynamic> tx = rows.single;
     expect(tx['amount'], closeTo(250.50, 0.001));
     expect(tx['title'], 'كافيه النيل');
     expect(tx['category'], 'food');
     expect(tx['type'], 'debit');
-    expect(tx['account_id'], accountId,
-        reason: 'الحركة اتعلقت بالحساب اللي المستخدم اختاره');
+    expect(
+      tx['account_id'],
+      accountId,
+      reason: 'الحركة اتعلقت بالحساب اللي المستخدم اختاره',
+    );
 
-    final List<Map<String, dynamic>> accounts =
-        (await tester.runAsync(() => db.getAccounts()))!;
-    expect(accounts.single['balance'], closeTo(9749.50, 0.001),
-        reason: 'الرصيد نزل بقيمة الحركة');
+    final List<Map<String, dynamic>> accounts = (await tester.runAsync(
+      () => db.getAccounts(),
+    ))!;
+    expect(
+      accounts.single['balance'],
+      closeTo(9749.50, 0.001),
+      reason: 'الرصيد نزل بقيمة الحركة',
+    );
 
-    final List<QueuedEntry> queued = (await tester.runAsync(() =>
-        OfflineEntryQueue(directory: () async => queueDir).all()))!;
-    expect(queued, isEmpty,
-        reason: 'الإدخال اتسجل في القاعدة، فمايفضلش في طابور الأوفلاين');
+    final List<QueuedEntry> queued = (await tester.runAsync(
+      () => OfflineEntryQueue(directory: () async => queueDir).all(),
+    ))!;
+    expect(
+      queued,
+      isEmpty,
+      reason: 'الإدخال اتسجل في القاعدة، فمايفضلش في طابور الأوفلاين',
+    );
   });
 
-  testWidgets('تعديل التصنيف واسم المتجر من ورقة التفاصيل بيتكتب في القاعدة',
-      (WidgetTester tester) async {
+  testWidgets('تعديل التصنيف واسم المتجر من ورقة التفاصيل بيتكتب في القاعدة', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -155,17 +177,22 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 50000);
-      await db.importSms('CIB', _carrefourSms,
-          receivedAt: DateTime(2026, 12, 10, 18, 20));
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 50000,
+      );
+      await db.importSms(
+        'CIB',
+        _carrefourSms,
+        receivedAt: DateTime(2026, 12, 10, 18, 20),
+      );
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     await _settle(tester, frames: 9);
 
     // افتح تفاصيل المعاملة من الرئيسية.
@@ -174,54 +201,68 @@ void main() {
       240,
       scrollable: find
           .descendant(
-              of: find.byType(ListView).first,
-              matching: find.byType(Scrollable))
+            of: find.byType(ListView).first,
+            matching: find.byType(Scrollable),
+          )
           .first,
     );
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(find.textContaining('CARREFOUR'));
     await tester.pumpAndSettle();
     await _settle(tester, frames: 3);
-    expect(find.text('تفاصيل المعاملة'), findsOneWidget,
-        reason: 'الورقة اللي فيها التعديل لازم تكون مفتوحة');
+    expect(
+      find.text('تفاصيل المعاملة'),
+      findsOneWidget,
+      reason: 'الورقة اللي فيها التعديل لازم تكون مفتوحة',
+    );
 
     // ١. التصنيف: من «أكل» لـ «صحة».
-    final Map<String, dynamic> before = (await tester
-        .runAsync(() => db.getTransactions()))!
-        .single;
+    final Map<String, dynamic> before = (await tester.runAsync(
+      () => db.getTransactions(),
+    ))!.single;
     expect(before['category'], isNot('health'));
 
     await tester.tap(find.byKey(const Key('tx-category-row')));
     await tester.pumpAndSettle();
     await _settle(tester, frames: 2);
     await tester.scrollUntilVisible(
-        find.byKey(const Key('tx-category-health')), 200,
-        scrollable: find.byType(Scrollable).last);
+      find.byKey(const Key('tx-category-health')),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('tx-category-health')));
     await tester.pumpAndSettle();
     await _settle(tester, frames: 3);
 
-    final Map<String, dynamic> afterCategory = (await tester
-        .runAsync(() => db.getTransactions()))!
-        .single;
+    final Map<String, dynamic> afterCategory = (await tester.runAsync(
+      () => db.getTransactions(),
+    ))!.single;
     expect(afterCategory['id'], before['id']);
-    expect(afterCategory['category'], 'health',
-        reason: 'التصنيف اللي اتختار في الورقة هو اللي في القاعدة');
+    expect(
+      afterCategory['category'],
+      'health',
+      reason: 'التصنيف اللي اتختار في الورقة هو اللي في القاعدة',
+    );
 
     // ٢. اسم المتجر: من اسم المحلل لاسم كتبه المستخدم.
     await tester.enterText(
-        find.byKey(const Key('tx-merchant-field')), 'سوبر ماركت النيل');
+      find.byKey(const Key('tx-merchant-field')),
+      'سوبر ماركت النيل',
+    );
     await tester.pump();
     await tester.tap(find.byKey(const Key('tx-merchant-save')));
     await tester.pumpAndSettle();
     await _settle(tester, frames: 3);
 
-    final Map<String, dynamic> afterTitle = (await tester
-        .runAsync(() => db.getTransactions()))!
-        .single;
+    final Map<String, dynamic> afterTitle = (await tester.runAsync(
+      () => db.getTransactions(),
+    ))!.single;
     expect(afterTitle['title'], 'سوبر ماركت النيل');
-    expect(afterTitle['amount'], closeTo(before['amount'] as double, 0.001),
-        reason: 'التعديل غيّر الاسم، مش المبلغ');
+    expect(
+      afterTitle['amount'],
+      closeTo(before['amount'] as double, 0.001),
+      reason: 'التعديل غيّر الاسم، مش المبلغ',
+    );
   });
 }

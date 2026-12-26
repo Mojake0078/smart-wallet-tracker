@@ -91,8 +91,12 @@ class CardAccountPage extends StatelessWidget {
   final CardAccountData data;
 
   /// بيحفظ التلاتة. القيمة اللي بتوصل null معناها «امسحها، مش متسجلة».
-  final Future<void> Function(
-      {double? creditLimit, int? statementDay, int? dueDay}) onSaveSettings;
+  final Future<void> Function({
+    double? creditLimit,
+    int? statementDay,
+    int? dueDay,
+  })
+  onSaveSettings;
 
   /// الوضع اللي الشاشة بتترسم بيه. الكارت نفسه بيفضل غامق في الاتنين.
   final bool dark;
@@ -128,9 +132,10 @@ class CardAccountPage extends StatelessWidget {
               Text(
                 'الفاتورة بتتحسب مرة واحدة لما تسددها — مش مع كل مشترى على حدة.',
                 style: TextStyle(
-                    fontSize: 9.5,
-                    color: dark ? InstTokens.dim : const Color(0xFF6B7A80),
-                    height: 1.4),
+                  fontSize: 9.5,
+                  color: dark ? InstTokens.dim : const Color(0xFF6B7A80),
+                  height: 1.4,
+                ),
               ),
             ],
           ),
@@ -148,30 +153,42 @@ class CardAccountPage extends StatelessWidget {
           key: const Key('card-account-back'),
           onTap: () => Navigator.of(context).maybePop(),
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(end: 10, top: 2, bottom: 2),
+            padding: const EdgeInsetsDirectional.only(
+              end: 10,
+              top: 2,
+              bottom: 2,
+            ),
             // في العربي «رجوع» بيشاور لليمين (ناحية بداية السطر). الأيقونة
             // دي بتتقلب لوحدها في RTL، فبنثبتها LTR عشان تشاور يمين دايماً.
-            child: Icon(Icons.arrow_forward_ios,
-                textDirection: TextDirection.ltr,
-                size: 17,
-                color: dark ? InstTokens.text : const Color(0xFF12262B)),
+            child: Icon(
+              Icons.arrow_forward_ios,
+              textDirection: TextDirection.ltr,
+              size: 17,
+              color: dark ? InstTokens.text : const Color(0xFF12262B),
+            ),
           ),
         ),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('بطاقة ${_shortBank()} الائتمانية',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: dark ? InstTokens.text : const Color(0xFF12262B))),
+              Text(
+                'بطاقة ${_shortBank()} الائتمانية',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: dark ? InstTokens.text : const Color(0xFF12262B),
+                ),
+              ),
               const SizedBox(height: 2),
-              Text('**** ${data.last4}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: dark ? InstTokens.muted : const Color(0xFF5B6B71))),
+              Text(
+                '**** ${data.last4}',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: dark ? InstTokens.muted : const Color(0xFF5B6B71),
+                ),
+              ),
             ],
           ),
         ),
@@ -205,45 +222,57 @@ class CardAccountPage extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text(_shortBank(),
-                  style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white)),
+              Text(
+                _shortBank(),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
               if (data.productName != null) ...<Widget>[
                 const SizedBox(width: 6),
                 Flexible(
-                  child: Text(data.productName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 10.5, color: Colors.white70)),
+                  child: Text(
+                    data.productName!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 10.5,
+                      color: Colors.white70,
+                    ),
+                  ),
                 ),
               ],
               const Spacer(),
-              const Icon(Icons.contactless,
-                  size: 24, color: Colors.white70),
+              const Icon(Icons.contactless, size: 24, color: Colors.white70),
             ],
           ),
           const SizedBox(height: 16),
-          const Text('الحد الائتماني المتاح',
-              style: TextStyle(fontSize: 10, color: Colors.white70)),
+          const Text(
+            'الحد الائتماني المتاح',
+            style: TextStyle(fontSize: 10, color: Colors.white70),
+          ),
           const SizedBox(height: 2),
           Text(
             available == null ? 'لسه مش متسجل' : formatMoney(available),
             key: const Key('card-account-available'),
             style: TextStyle(
-                fontSize: available == null ? 16 : 22,
-                fontWeight: FontWeight.w700,
-                color: Colors.white),
+              fontSize: available == null ? 16 : 22,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
           ),
           const SizedBox(height: 14),
-          Text('****  ****  ****  ${data.last4}',
-              textDirection: TextDirection.ltr,
-              style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white)),
+          Text(
+            '****  ****  ****  ${data.last4}',
+            textDirection: TextDirection.ltr,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Colors.white,
+            ),
+          ),
         ],
       ),
     );
@@ -264,24 +293,31 @@ class CardAccountPage extends StatelessWidget {
         color: dark ? InstTokens.surface : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-            color: dark ? InstTokens.border : const Color(0xFFE1E7E9)),
+          color: dark ? InstTokens.border : const Color(0xFFE1E7E9),
+        ),
       ),
       child: Column(
         children: <Widget>[
           Row(
             children: <Widget>[
-              _figure('الحد الكلي',
-                  limit == null ? unknown : formatMoney(limit),
-                  dark ? InstTokens.text : const Color(0xFF12262B),
-                  keyName: 'card-account-limit'),
-              _figure('المستخدم',
-                  used == null ? unknown : formatMoney(used),
-                  const Color(0xFF3B82F6),
-                  keyName: 'card-account-used'),
-              _figure('المتاح',
-                  available == null ? unknown : formatMoney(available),
-                  InstTokens.green,
-                  keyName: 'card-account-available-figure'),
+              _figure(
+                'الحد الكلي',
+                limit == null ? unknown : formatMoney(limit),
+                dark ? InstTokens.text : const Color(0xFF12262B),
+                keyName: 'card-account-limit',
+              ),
+              _figure(
+                'المستخدم',
+                used == null ? unknown : formatMoney(used),
+                const Color(0xFF3B82F6),
+                keyName: 'card-account-used',
+              ),
+              _figure(
+                'المتاح',
+                available == null ? unknown : formatMoney(available),
+                InstTokens.green,
+                keyName: 'card-account-available-figure',
+              ),
             ],
           ),
           if (fraction != null) ...<Widget>[
@@ -293,7 +329,8 @@ class CardAccountPage extends StatelessWidget {
                 minHeight: 7,
                 backgroundColor: const Color(0xFF3B82F6).withOpacity(0.15),
                 valueColor: const AlwaysStoppedAnimation<Color>(
-                    Color(0xFF3B82F6)),
+                  Color(0xFF3B82F6),
+                ),
               ),
             ),
             const SizedBox(height: 7),
@@ -303,25 +340,28 @@ class CardAccountPage extends StatelessWidget {
             Row(
               children: <Widget>[
                 Flexible(
-                  child: Text('استخدمت ${(fraction * 100).round()}% من الحد',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 10,
-                          color:
-                              dark ? InstTokens.dim : const Color(0xFF6B7A80))),
+                  child: Text(
+                    'استخدمت ${(fraction * 100).round()}% من الحد',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: dark ? InstTokens.dim : const Color(0xFF6B7A80),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Text(_daysLine(),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                          fontSize: 10,
-                          color: dark
-                              ? InstTokens.muted
-                              : const Color(0xFF5B6B71))),
+                  child: Text(
+                    _daysLine(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontSize: 10,
+                      color: dark ? InstTokens.muted : const Color(0xFF5B6B71),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 6),
                 _editButton(context, keyName: 'card-account-edit-days'),
@@ -340,9 +380,10 @@ class CardAccountPage extends StatelessWidget {
                     'فالمستخدم والنسبة مش بيتحسبوا. اكتبه وأنت اللي بتحدده.',
                     key: const Key('card-account-limit-missing'),
                     style: TextStyle(
-                        fontSize: 10,
-                        height: 1.4,
-                        color: dark ? InstTokens.dim : const Color(0xFF6B7A80)),
+                      fontSize: 10,
+                      height: 1.4,
+                      color: dark ? InstTokens.dim : const Color(0xFF6B7A80),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -359,31 +400,44 @@ class CardAccountPage extends StatelessWidget {
     final String statement = data.statementDay == null
         ? 'يوم الكشف لسه مش متسجل'
         : 'يوم الكشف ${data.statementDay}';
-    final String due =
-        data.dueDay == null ? 'يوم السداد لسه مش متسجل' : 'يوم السداد ${data.dueDay}';
+    final String due = data.dueDay == null
+        ? 'يوم السداد لسه مش متسجل'
+        : 'يوم السداد ${data.dueDay}';
     return '$statement • $due';
   }
 
-  Widget _figure(String label, String value, Color color,
-      {required String keyName}) {
+  Widget _figure(
+    String label,
+    String value,
+    Color color, {
+    required String keyName,
+  }) {
     return Expanded(
       child: Column(
         children: <Widget>[
-          Text(label,
-              style: TextStyle(
-                  fontSize: 9.5,
-                  color: dark ? InstTokens.muted : const Color(0xFF5B6B71))),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 9.5,
+              color: dark ? InstTokens.muted : const Color(0xFF5B6B71),
+            ),
+          ),
           const SizedBox(height: 3),
           // الرقم بيفضل على سطر واحد: لو أطول من التلت بتاعه بيصغر شوية،
           // مش بينزل «ج.م» على سطر تاني.
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(value,
-                key: Key(keyName),
-                maxLines: 1,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    fontSize: 11.5, fontWeight: FontWeight.w700, color: color)),
+            child: Text(
+              value,
+              key: Key(keyName),
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
           ),
         ],
       ),
@@ -406,11 +460,14 @@ class CardAccountPage extends StatelessWidget {
           children: <Widget>[
             Icon(Icons.edit_outlined, size: 11, color: InstTokens.green),
             SizedBox(width: 3),
-            Text('عدّل',
-                style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w700,
-                    color: InstTokens.green)),
+            Text(
+              'عدّل',
+              style: TextStyle(
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
+                color: InstTokens.green,
+              ),
+            ),
           ],
         ),
       ),
@@ -422,16 +479,22 @@ class CardAccountPage extends StatelessWidget {
   Widget _purchasesHeader() {
     return Row(
       children: <Widget>[
-        Text('مشتريات على البطاقة',
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: dark ? InstTokens.text : const Color(0xFF12262B))),
+        Text(
+          'مشتريات على البطاقة',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: dark ? InstTokens.text : const Color(0xFF12262B),
+          ),
+        ),
         const Spacer(),
-        Text('${data.purchases.length}',
-            style: TextStyle(
-                fontSize: 11,
-                color: dark ? InstTokens.muted : const Color(0xFF5B6B71))),
+        Text(
+          '${data.purchases.length}',
+          style: TextStyle(
+            fontSize: 11,
+            color: dark ? InstTokens.muted : const Color(0xFF5B6B71),
+          ),
+        ),
       ],
     );
   }
@@ -443,28 +506,33 @@ class CardAccountPage extends StatelessWidget {
         color: dark ? InstTokens.surface : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-            color: dark ? InstTokens.border : const Color(0xFFE1E7E9)),
+          color: dark ? InstTokens.border : const Color(0xFFE1E7E9),
+        ),
       ),
-      child: Text('لسه مفيش مشتريات على البطاقة دي.',
-          key: const Key('card-account-no-purchases'),
-          style: TextStyle(
-              fontSize: 10.5,
-              color: dark ? InstTokens.dim : const Color(0xFF6B7A80))),
+      child: Text(
+        'لسه مفيش مشتريات على البطاقة دي.',
+        key: const Key('card-account-no-purchases'),
+        style: TextStyle(
+          fontSize: 10.5,
+          color: dark ? InstTokens.dim : const Color(0xFF6B7A80),
+        ),
+      ),
     );
   }
 
   Widget _purchaseRow(CardPurchase p) {
-    final String when = <String?>[p.dateText, p.timeText]
-        .whereType<String>()
-        .where((String s) => s.isNotEmpty)
-        .join(' • ');
+    final String when = <String?>[
+      p.dateText,
+      p.timeText,
+    ].whereType<String>().where((String s) => s.isNotEmpty).join(' • ');
     return Container(
       padding: const EdgeInsets.fromLTRB(13, 10, 13, 10),
       decoration: BoxDecoration(
         color: dark ? InstTokens.surface : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-            color: dark ? InstTokens.border : const Color(0xFFE1E7E9)),
+          color: dark ? InstTokens.border : const Color(0xFFE1E7E9),
+        ),
       ),
       child: Row(
         children: <Widget>[
@@ -472,30 +540,38 @@ class CardAccountPage extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(p.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                        color:
-                            dark ? InstTokens.text : const Color(0xFF12262B))),
+                Text(
+                  p.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: dark ? InstTokens.text : const Color(0xFF12262B),
+                  ),
+                ),
                 if (when.isNotEmpty) ...<Widget>[
                   const SizedBox(height: 2),
-                  Text(when,
-                      style: TextStyle(
-                          fontSize: 9.5,
-                          color: dark ? InstTokens.dim : const Color(0xFF6B7A80))),
+                  Text(
+                    when,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      color: dark ? InstTokens.dim : const Color(0xFF6B7A80),
+                    ),
+                  ),
                 ],
               ],
             ),
           ),
           const SizedBox(width: 8),
-          Text(formatMoney(p.amount),
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: dark ? InstTokens.text : const Color(0xFF12262B))),
+          Text(
+            formatMoney(p.amount),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: dark ? InstTokens.text : const Color(0xFF12262B),
+            ),
+          ),
         ],
       ),
     );
@@ -505,12 +581,17 @@ class CardAccountPage extends StatelessWidget {
 
   /// محرر التلاتة. الخانة الفاضية معناها «امسحها» — مش صفر.
   Future<void> _openEditor(BuildContext context) async {
-    final TextEditingController limit =
-        TextEditingController(text: data.creditLimit == null ? '' : '${data.creditLimit!.toStringAsFixed(0)}');
+    final TextEditingController limit = TextEditingController(
+      text: data.creditLimit == null
+          ? ''
+          : '${data.creditLimit!.toStringAsFixed(0)}',
+    );
     final TextEditingController statement = TextEditingController(
-        text: data.statementDay == null ? '' : '${data.statementDay}');
+      text: data.statementDay == null ? '' : '${data.statementDay}',
+    );
     final TextEditingController due = TextEditingController(
-        text: data.dueDay == null ? '' : '${data.dueDay}');
+      text: data.dueDay == null ? '' : '${data.dueDay}',
+    );
     String? error;
 
     await showModalBottomSheet<void>(
@@ -525,7 +606,8 @@ class CardAccountPage extends StatelessWidget {
         child: StatefulBuilder(
           builder: (BuildContext ctx, StateSetter setSheet) => Padding(
             padding: EdgeInsets.only(
-                bottom: MediaQuery.of(ctx).viewInsets.bottom),
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
+            ),
             child: SafeArea(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -533,43 +615,57 @@ class CardAccountPage extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    Text('حد البطاقة ويومي الكشف والسداد',
-                        style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color: InstTokens.text)),
+                    Text(
+                      'حد البطاقة ويومي الكشف والسداد',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: InstTokens.text,
+                      ),
+                    ),
                     const SizedBox(height: 4),
-                    Text('انت اللي بتكتبهم. سيب أي خانة فاضية لو مش عارفها.',
-                        style: TextStyle(
-                            fontSize: 10, color: InstTokens.dim)),
+                    Text(
+                      'انت اللي بتكتبهم. سيب أي خانة فاضية لو مش عارفها.',
+                      style: TextStyle(fontSize: 10, color: InstTokens.dim),
+                    ),
                     const SizedBox(height: 12),
-                    _field('الحد الكلي (ج.م)', limit,
-                        keyName: 'card-edit-limit',
-                        keyboard: const TextInputType.numberWithOptions(
-                            decimal: true)),
+                    _field(
+                      'الحد الكلي (ج.م)',
+                      limit,
+                      keyName: 'card-edit-limit',
+                      keyboard: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                    ),
                     const SizedBox(height: 10),
-                    _field('يوم الكشف (١–٣١)', statement,
-                        keyName: 'card-edit-statement'),
+                    _field(
+                      'يوم الكشف (١–٣١)',
+                      statement,
+                      keyName: 'card-edit-statement',
+                    ),
                     const SizedBox(height: 10),
                     _field('يوم السداد (١–٣١)', due, keyName: 'card-edit-due'),
                     if (error != null) ...<Widget>[
                       const SizedBox(height: 10),
-                      Text(error!,
-                          key: const Key('card-edit-error'),
-                          style: TextStyle(
-                              fontSize: 10, color: InstTokens.amber)),
+                      Text(
+                        error!,
+                        key: const Key('card-edit-error'),
+                        style: TextStyle(fontSize: 10, color: InstTokens.amber),
+                      ),
                     ],
                     const SizedBox(height: 14),
                     FilledButton(
                       key: const Key('card-edit-save'),
                       style: FilledButton.styleFrom(
-                          backgroundColor: InstTokens.green,
-                          foregroundColor: Colors.white),
+                        backgroundColor: InstTokens.green,
+                        foregroundColor: Colors.white,
+                      ),
                       onPressed: () async {
                         final double? limitValue = _parseMoney(limit.text);
                         final int? statementValue = _parseDay(statement.text);
                         final int? dueValue = _parseDay(due.text);
-                        if (limit.text.trim().isNotEmpty && limitValue == null) {
+                        if (limit.text.trim().isNotEmpty &&
+                            limitValue == null) {
                           setSheet(() => error = 'الحد لازم يكون رقم.');
                           return;
                         }
@@ -601,13 +697,16 @@ class CardAccountPage extends StatelessWidget {
     );
   }
 
-  Widget _field(String label, TextEditingController controller,
-      {required String keyName, TextInputType? keyboard}) {
+  Widget _field(
+    String label,
+    TextEditingController controller, {
+    required String keyName,
+    TextInputType? keyboard,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(fontSize: 9.5, color: InstTokens.muted)),
+        Text(label, style: TextStyle(fontSize: 9.5, color: InstTokens.muted)),
         const SizedBox(height: 4),
         TextField(
           key: Key(keyName),
@@ -615,9 +714,10 @@ class CardAccountPage extends StatelessWidget {
           keyboardType: keyboard ?? TextInputType.number,
           textDirection: TextDirection.ltr,
           style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: InstTokens.text),
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: InstTokens.text,
+          ),
           decoration: InputDecoration(
             isDense: true,
             filled: true,
@@ -625,9 +725,10 @@ class CardAccountPage extends StatelessWidget {
             border: OutlineInputBorder(borderSide: BorderSide.none),
             hintText: 'لسه مش متسجل',
             hintStyle: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w400,
-                color: InstTokens.dim),
+              fontSize: 12,
+              fontWeight: FontWeight.w400,
+              color: InstTokens.dim,
+            ),
           ),
         ),
       ],

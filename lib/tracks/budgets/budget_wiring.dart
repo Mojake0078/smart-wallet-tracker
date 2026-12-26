@@ -20,12 +20,11 @@ Future<BudgetAlertResult> onBudgetsAfterImport({
   BudgetStore? store,
   DateTime? now,
   BudgetNotifier? notifier,
-}) =>
-    refreshBudgetAlerts(
-      store: store ?? BudgetStore(),
-      now: now,
-      notifier: notifier ?? budgetNotifier,
-    );
+}) => refreshBudgetAlerts(
+  store: store ?? BudgetStore(),
+  now: now,
+  notifier: notifier ?? budgetNotifier,
+);
 
 /// مرة عند فتح التطبيق: نفس الحساب، عشان حد عدّى من غير رسالة جديدة
 /// (استيراد قديم، أو تعديل يدوي) يبان برضه.
@@ -33,9 +32,8 @@ Future<BudgetAlertResult> onBudgetsAtStart({
   BudgetStore? store,
   DateTime? now,
   BudgetNotifier? notifier,
-}) =>
-    refreshBudgetAlerts(
-      store: store ?? BudgetStore(),
-      now: now,
-      notifier: notifier ?? budgetNotifier,
-    );
+}) => refreshBudgetAlerts(
+  store: store ?? BudgetStore(),
+  now: now,
+  notifier: notifier ?? budgetNotifier,
+);

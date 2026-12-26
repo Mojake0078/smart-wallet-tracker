@@ -151,8 +151,8 @@ const List<String> _arabicMonths = <String>[
 /// `2026-12-14` → `14 ديسمبر 2026`. التاريخ اللي مش بالشكل ده بيرجع زي ما هو،
 /// عشان ما نخترعش تاريخ مش مكتوب.
 String formatChangelogDate(String isoDate) {
-  final RegExpMatch? match =
-      RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(isoDate.trim());
+  final RegExpMatch? match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$')
+      .firstMatch(isoDate.trim());
   if (match == null) return isoDate;
   final int month = int.parse(match.group(2)!);
   if (month < 1 || month > 12) return isoDate;
@@ -178,8 +178,8 @@ const List<String> _englishMonths = <String>[
 /// `2026-12-14` → `14 December 2026` للإنجليزي، وبنفس قواعد العربية: التاريخ
 /// اللي مش بالشكل ده بيرجع زي ما هو.
 String formatChangelogDateEn(String isoDate) {
-  final RegExpMatch? match =
-      RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(isoDate.trim());
+  final RegExpMatch? match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$')
+      .firstMatch(isoDate.trim());
   if (match == null) return isoDate;
   final int month = int.parse(match.group(2)!);
   if (month < 1 || month > 12) return isoDate;
@@ -190,8 +190,8 @@ String formatChangelogDateEn(String isoDate) {
 /// التاريخ بلغة الواجهة.
 String formatChangelogDateFor(String isoDate, String languageCode) =>
     isArabicLanguage(languageCode)
-        ? formatChangelogDate(isoDate)
-        : formatChangelogDateEn(isoDate);
+    ? formatChangelogDate(isoDate)
+    : formatChangelogDateEn(isoDate);
 
 /// بتفتح شاشة «الجديد» لبنود [changes]. لو مفيش بنود مش بتفتح حاجة.
 Future<void> showWhatsNewSheet(
@@ -229,8 +229,9 @@ class WhatsNewSheet extends StatelessWidget {
     // باللي الواجهة بتتكلم بيه، واللي مكتوب بلغة واحدة بيتعرض بيها في الحالتين.
     final String language = Localizations.localeOf(context).languageCode;
     final Color card = Theme.of(context).colorScheme.surfaceContainerLow;
-    final Color primary =
-        dark ? const Color(0xFF10B981) : const Color(0xFF065F46);
+    final Color primary = dark
+        ? const Color(0xFF10B981)
+        : const Color(0xFF065F46);
     final Color secondary = AppColors.secondaryText(context);
     final String date = changes.first.date;
 
@@ -290,14 +291,15 @@ class WhatsNewSheet extends StatelessWidget {
                               : 'What\'s new in $version',
                           key: const Key('whats-new-title'),
                           style: const TextStyle(
-                              fontSize: 19, fontWeight: FontWeight.bold),
+                            fontSize: 19,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         if (date.isNotEmpty) ...<Widget>[
                           const SizedBox(height: 3),
                           Text(
                             formatChangelogDateFor(date, language),
-                            style:
-                                TextStyle(fontSize: 12, color: secondary),
+                            style: TextStyle(fontSize: 12, color: secondary),
                           ),
                         ],
                       ],
@@ -316,8 +318,9 @@ class WhatsNewSheet extends StatelessWidget {
                       Padding(
                         // مسافة بين المجموعات، وبس: أول مجموعة بتبدأ من فوق.
                         padding: EdgeInsets.only(
-                            top: i == 0 ? 0 : 14,
-                            bottom: i == changes.length - 1 ? 0 : 2),
+                          top: i == 0 ? 0 : 14,
+                          bottom: i == changes.length - 1 ? 0 : 2,
+                        ),
                         child: _ChangeEntry(
                           key: Key('whats-new-group-$i'),
                           number: i + 1,
@@ -345,9 +348,13 @@ class WhatsNewSheet extends StatelessWidget {
                     ),
                   ),
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(isArabicLanguage(language) ? 'تمام' : 'Done',
-                      style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    isArabicLanguage(language) ? 'تمام' : 'Done',
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -396,14 +403,19 @@ class _ChangeEntry extends StatelessWidget {
                   height: 24,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: primary.withOpacity(0.18)),
+                    shape: BoxShape.circle,
+                    color: primary.withOpacity(0.18),
+                  ),
                   child: Text(
-                      isArabicLanguage(language) ? _arabicDigits(number) : '$number',
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: primary)),
+                    isArabicLanguage(language)
+                        ? _arabicDigits(number)
+                        : '$number',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: primary,
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 9),
                 Expanded(
@@ -411,9 +423,10 @@ class _ChangeEntry extends StatelessWidget {
                     title,
                     key: const Key('whats-new-heading'),
                     style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: primary),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: primary,
+                    ),
                   ),
                 ),
               ],
@@ -428,7 +441,9 @@ class _ChangeEntry extends StatelessWidget {
                 : TextDirection.ltr,
             child: Padding(
               padding: EdgeInsets.only(
-                  bottom: 8, right: title.isEmpty ? 0 : 33),
+                bottom: 8,
+                right: title.isEmpty ? 0 : 33,
+              ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
@@ -458,8 +473,16 @@ class _ChangeEntry extends StatelessWidget {
 /// أرقام عربي للعرض: ١ ٢ ٣ ٤ بدل 1 2 3 4 وسط نص عربي.
 String _arabicDigits(int n) {
   const List<String> digits = <String>[
-    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
+    '٠',
+    '١',
+    '٢',
+    '٣',
+    '٤',
+    '٥',
+    '٦',
+    '٧',
+    '٨',
+    '٩',
   ];
   return '$n'.split('').map((String d) => digits[int.parse(d)]).join();
 }
-

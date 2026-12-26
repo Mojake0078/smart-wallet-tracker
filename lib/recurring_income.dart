@@ -67,7 +67,9 @@ class RecurringIncome {
   /// ليه التذكير ممكن ما يشتغلش. الجملة دي بتتعرض للمستخدم، ومفيش تذكير
   /// «صامت»: التطبيق بيقول إنه مش هيقدر ينبّه بدل ما يسيب المستخدم يفتكره.
   String? get reminderBlocker {
-    if (!nextExpected.isAfter(DateTime(nextExpected.year, nextExpected.month, nextExpected.day))) {
+    if (!nextExpected.isAfter(
+      DateTime(nextExpected.year, nextExpected.month, nextExpected.day),
+    )) {
       return 'اليوم المتوقع فات، فمفيش تذكير هيتجدول.';
     }
     return null;
@@ -124,8 +126,9 @@ List<RecurringIncome> detectRecurringIncome(
 
   for (final Map<String, dynamic> tx in transactions) {
     if (!countsAsIncome(tx)) continue;
-    final DateTime? when =
-        DateTime.tryParse('${tx['received_at'] ?? tx['created_at'] ?? ''}');
+    final DateTime? when = DateTime.tryParse(
+      '${tx['received_at'] ?? tx['created_at'] ?? ''}',
+    );
     if (when == null) continue;
     final DateTime day = dayStart(when);
     if (day.isAfter(today)) continue;
@@ -135,74 +138,91 @@ List<RecurringIncome> detectRecurringIncome(
     labels.putIfAbsent(key, () => title);
     byKey
         .putIfAbsent(key, () => <IncomeOccurrence>[])
-        .add(IncomeOccurrence(
-          day: day,
-          amount: (tx['amount'] as num?)?.toDouble() ?? 0,
-        ));
+        .add(
+          IncomeOccurrence(
+            day: day,
+            amount: (tx['amount'] as num?)?.toDouble() ?? 0,
+          ),
+        );
   }
 
   final List<RecurringIncome> out = <RecurringIncome>[];
   for (final MapEntry<String, List<IncomeOccurrence>> entry in byKey.entries) {
     final List<IncomeOccurrence> items = entry.value
-      ..sort((IncomeOccurrence a, IncomeOccurrence b) => a.day.compareTo(b.day));
+      ..sort(
+        (IncomeOccurrence a, IncomeOccurrence b) => a.day.compareTo(b.day),
+      );
     if (items.length < kRecurringIncomeMinOccurrences) continue;
 
     final List<int> gaps = <int>[
       for (int i = 1; i < items.length; i++)
         items[i].day.difference(items[i - 1].day).inDays,
     ];
-    final double medianGap = _median(gaps.map((int g) => g.toDouble()).toList());
+    final double medianGap = _median(
+      gaps.map((int g) => g.toDouble()).toList(),
+    );
     if (medianGap < kRecurringIncomeMinCadence ||
         medianGap > kRecurringIncomeMaxCadence) {
       continue;
     }
-    final bool gapsHold = gaps.every((int gap) =>
-        (gap - medianGap).abs() <= kRecurringIncomeCadenceTolerance);
+    final bool gapsHold = gaps.every(
+      (int gap) => (gap - medianGap).abs() <= kRecurringIncomeCadenceTolerance,
+    );
     if (!gapsHold) continue;
 
-    final List<double> amounts =
-        items.map((IncomeOccurrence o) => o.amount).toList();
+    final List<double> amounts = items
+        .map((IncomeOccurrence o) => o.amount)
+        .toList();
     final double medianAmount = _median(amounts);
     if (medianAmount <= 0) continue;
-    final bool amountsHold = amounts.every((double amount) =>
-        (amount - medianAmount).abs() <= medianAmount * kRecurringIncomeAmountTolerance);
+    final bool amountsHold = amounts.every(
+      (double amount) =>
+          (amount - medianAmount).abs() <=
+          medianAmount * kRecurringIncomeAmountTolerance,
+    );
     if (!amountsHold) continue;
 
     // الثقة: مرتين = ٠٫٥، وكل مرة زيادة +٠٫١٢، ونقص بسيط لو الفاصل مش منتظم
     // بالظبط. السقف ٠٫٩ لأن التوقع عمره ما يبقى يقين.
     final double jitter = gaps.isEmpty
         ? 0
-        : gaps.map((int g) => (g - medianGap).abs()).reduce((a, b) => a > b ? a : b) /
-            kRecurringIncomeCadenceTolerance;
+        : gaps
+                  .map((int g) => (g - medianGap).abs())
+                  .reduce((a, b) => a > b ? a : b) /
+              kRecurringIncomeCadenceTolerance;
     final double confidence = (0.5 + 0.12 * (items.length - 2) - 0.08 * jitter)
         .clamp(0.2, 0.9)
         .toDouble();
 
-    out.add(RecurringIncome(
-      key: entry.key,
-      label: labels[entry.key] ?? entry.key,
-      occurrences: items,
-      amount: medianAmount,
-      cadenceDays: medianGap.round(),
-      // الشهر الجاي بنفس اليوم، مش +٣٠ يوم.
-      nextExpected: nextIncomeDay(
-        RecurringIncome(
-          key: entry.key,
-          label: labels[entry.key] ?? entry.key,
-          occurrences: items,
-          amount: medianAmount,
-          cadenceDays: medianGap.round(),
-          nextExpected: items.last.day,
-          confidence: 0,
+    out.add(
+      RecurringIncome(
+        key: entry.key,
+        label: labels[entry.key] ?? entry.key,
+        occurrences: items,
+        amount: medianAmount,
+        cadenceDays: medianGap.round(),
+        // الشهر الجاي بنفس اليوم، مش +٣٠ يوم.
+        nextExpected: nextIncomeDay(
+          RecurringIncome(
+            key: entry.key,
+            label: labels[entry.key] ?? entry.key,
+            occurrences: items,
+            amount: medianAmount,
+            cadenceDays: medianGap.round(),
+            nextExpected: items.last.day,
+            confidence: 0,
+          ),
+          items.last.day,
         ),
-        items.last.day,
+        confidence: confidence,
       ),
-      confidence: confidence,
-    ));
+    );
   }
 
-  out.sort((RecurringIncome a, RecurringIncome b) =>
-      a.nextExpected.compareTo(b.nextExpected));
+  out.sort(
+    (RecurringIncome a, RecurringIncome b) =>
+        a.nextExpected.compareTo(b.nextExpected),
+  );
   return out;
 }
 

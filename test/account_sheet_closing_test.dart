@@ -32,8 +32,11 @@ Future<void> _waitForAccountSave(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>(() {}));
     await tester.pump();
   }
-  expect(saved, findsOneWidget,
-      reason: 'The account write and dashboard refresh must finish.');
+  expect(
+    saved,
+    findsOneWidget,
+    reason: 'The account write and dashboard refresh must finish.',
+  );
 }
 
 void main() {
@@ -46,10 +49,11 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك التجاري الدولي - CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 1200);
+      bankName: 'البنك التجاري الدولي - CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 1200,
+    );
     Map<String, dynamic> card = (await db.getAccounts()).single;
     expect(needsCreditLimit(card), isTrue);
 
@@ -63,10 +67,11 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك الأهلي المصري - NBE',
-        accountType: 'debit_card',
-        last4: '4512',
-        initialBalance: 1000);
+      bankName: 'البنك الأهلي المصري - NBE',
+      accountType: 'debit_card',
+      last4: '4512',
+      initialBalance: 1000,
+    );
     final int id = (await db.getAccounts()).single['id'] as int;
 
     await db.saveAccountWritings(id, <String>['4512', 'x512', '*4512']);
@@ -84,15 +89,18 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك الأهلي المصري - NBE',
-        accountType: 'debit_card',
-        last4: '4512',
-        initialBalance: 1000);
+      bankName: 'البنك الأهلي المصري - NBE',
+      accountType: 'debit_card',
+      last4: '4512',
+      initialBalance: 1000,
+    );
     final int id = (await db.getAccounts()).single['id'] as int;
     await db.saveAccountWritings(id, <String>['4512', 'X512']);
-    await db.importSms('NBE',
-        'Purchase of EGP 120.00 on card ***4512 at UBER EGYPT on 10/12/2026 22:10.',
-        receivedAt: DateTime(2026, 12, 10, 22, 0));
+    await db.importSms(
+      'NBE',
+      'Purchase of EGP 120.00 on card ***4512 at UBER EGYPT on 10/12/2026 22:10.',
+      receivedAt: DateTime(2026, 12, 10, 22, 0),
+    );
     expect(await db.messagesMatchedByWriting(id, '4512'), 1);
 
     // شيل الكتابة التانية بس: الرسايل مابتتلمسش.
@@ -102,30 +110,35 @@ void main() {
     expect((await db.getTransactions()).single['account_id'], id);
   });
 
-  testWidgets('كارت من غير حد بيوري السطر، وبيختفي بعد ما يتحفظ',
-      (WidgetTester tester) async {
+  testWidgets('كارت من غير حد بيوري السطر، وبيختفي بعد ما يتحفظ', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 1200);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 1200,
+      );
     });
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     Future<void> settle([int frames = 9]) async {
       for (var i = 0; i < frames; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -139,14 +152,17 @@ void main() {
     expect(find.byKey(const Key('edit-account-dialog')), findsOneWidget);
     expect(find.byKey(const Key('edit-account-credit-limit')), findsOneWidget);
     await tester.enterText(
-        find.byKey(const Key('edit-account-credit-limit')), '30000');
+      find.byKey(const Key('edit-account-credit-limit')),
+      '30000',
+    );
     await tester.tap(find.byKey(const Key('edit-account-save')));
     await _waitForAccountSave(tester);
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('card-needs-limit')), findsNothing);
-    final List<Map<String, dynamic>> accounts =
-        (await tester.runAsync(() => db.getAccounts()))!;
+    final List<Map<String, dynamic>> accounts = (await tester.runAsync(
+      () => db.getAccounts(),
+    ))!;
     expect((accounts.single['credit_limit'] as num).toDouble(), 30000);
     await tester.pump(const Duration(seconds: 5));
   });
@@ -158,22 +174,26 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 12480);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 12480,
+      );
     });
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     Future<void> settle([int frames = 9]) async {
       for (var i = 0; i < frames; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -182,11 +202,13 @@ void main() {
     await settle();
     // من غير حد: الكارت مابيسمّيش الرقم حد ائتماني، والتنبيه موجود.
     expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
-    expect(find.text('الحد الائتماني المتاح'), findsNothing,
-        reason: 'الرقم على الكارت هو الرصيد مش الحد');
+    expect(
+      find.text('الحد الائتماني المتاح'),
+      findsNothing,
+      reason: 'الرقم على الكارت هو الرصيد مش الحد',
+    );
     expect(find.text('المستحق على الكارت'), findsOneWidget);
     expect(find.byKey(const Key('card-credit-limit-line')), findsNothing);
-
   });
 
   test('الرصيد على الكارت مديونية: الحد ناقص المتاح', () async {
@@ -195,39 +217,47 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك التجاري الدولي - CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 0);
+      bankName: 'البنك التجاري الدولي - CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 0,
+    );
     final int id = (await db.getAccounts()).single['id'] as int;
     await db.saveAccountCreditLimit(id, 60000);
-    await db.importSms('CIB',
-        'Your Credit Card ending with 6520 was used for EGP 12,300.00 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 47,700.00.',
-        receivedAt: DateTime(2026, 12, 10, 18, 20));
+    await db.importSms(
+      'CIB',
+      'Your Credit Card ending with 6520 was used for EGP 12,300.00 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 47,700.00.',
+      receivedAt: DateTime(2026, 12, 10, 18, 20),
+    );
     final Map<String, dynamic> card = (await db.getAccounts()).single;
     // 60,000 − 47,700 = 12,300: المديونية، مش المتاح.
     expect((card['balance'] as num).toDouble(), 12300);
     expect((card['balance'] as num).toDouble(), isNot(47700));
   });
 
-  testWidgets('نفس الشيت بيضيف كتابة ويتحقق من التكرار', (WidgetTester tester) async {
+  testWidgets('نفس الشيت بيضيف كتابة ويتحقق من التكرار', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     late int accountId;
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 1200);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 1200,
+      );
       accountId = (await db.getAccounts()).single['id'] as int;
       await db.saveAccountWritings(accountId, <String>['6520', 'X520']);
     });
@@ -235,7 +265,8 @@ void main() {
     Future<void> settle([int frames = 9]) async {
       for (var i = 0; i < frames; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -250,25 +281,32 @@ void main() {
 
     // كتابة مكررة بعد التوحيد: «6520 » هي الأساسي نفسه.
     await tester.enterText(
-        find.byKey(const Key('edit-account-writing-input')), '6520 ');
+      find.byKey(const Key('edit-account-writing-input')),
+      '6520 ',
+    );
     await tester.tap(find.byKey(const Key('edit-account-writing-add')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.textContaining('مضافة فوق'), findsOneWidget);
 
     // كتابة جديدة بتتوحّد قبل الحفظ.
     await tester.enterText(
-        find.byKey(const Key('edit-account-writing-input')), 'x*20');
+      find.byKey(const Key('edit-account-writing-input')),
+      'x*20',
+    );
     await tester.tap(find.byKey(const Key('edit-account-writing-add')));
     await tester.pump(const Duration(milliseconds: 200));
     expect(find.byKey(const Key('edit-account-writing-XX20')), findsOneWidget);
 
     await tester.enterText(
-        find.byKey(const Key('edit-account-credit-limit')), '30000');
+      find.byKey(const Key('edit-account-credit-limit')),
+      '30000',
+    );
     await tester.tap(find.byKey(const Key('edit-account-save')));
     await settle(6);
 
-    final List<String> writings =
-        (await tester.runAsync(() => db.accountWritings(accountId)))!;
+    final List<String> writings = (await tester.runAsync(
+      () => db.accountWritings(accountId),
+    ))!;
     expect(writings.first, '6520');
     expect(writings, containsAll(<String>['X520', 'XX20']));
     await tester.pump(const Duration(seconds: 5));

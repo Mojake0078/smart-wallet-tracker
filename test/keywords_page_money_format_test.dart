@@ -9,8 +9,11 @@ import 'package:smart_bank_tracker_egypt/money_format.dart';
 void main() {
   test('keywords_page بيرسم المبلغ بـformatMoney مش toStringAsFixed', () {
     final String page = File('lib/keywords_page.dart').readAsStringSync();
-    expect(page.contains('toStringAsFixed'), isFalse,
-        reason: 'الملف رجع ينسّق المبلغ بإيده بدل formatMoney');
+    expect(
+      page.contains('toStringAsFixed'),
+      isFalse,
+      reason: 'الملف رجع ينسّق المبلغ بإيده بدل formatMoney',
+    );
     expect(page.contains('formatMoney('), isTrue);
     expect(page.contains("import 'money_format.dart';"), isTrue);
   });

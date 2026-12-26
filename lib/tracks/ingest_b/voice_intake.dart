@@ -47,7 +47,9 @@ Future<bool> requestMicrophonePermission() async {
 
 /// التعرف الصوتي من خدمة الجهاز، أوفلاين.
 class PlatformSpeechRecognizer implements SpeechRecognizer {
-  const PlatformSpeechRecognizer({this.ensurePermission = requestMicrophonePermission});
+  const PlatformSpeechRecognizer({
+    this.ensurePermission = requestMicrophonePermission,
+  });
 
   /// طلب الإذن. الاختبار بيحط دالة مكانها عشان مايفتحش قناة النظام.
   final MicrophonePermission ensurePermission;
@@ -63,11 +65,13 @@ class PlatformSpeechRecognizer implements SpeechRecognizer {
     } catch (error) {
       // طلب الإذن نفسه فشل: مفيش سماع، والسبب بيتقال زي ما هو.
       return const SpeechOutcome.failed(
-          'التطبيق محتاج إذن الميكروفون عشان يسمعك.');
+        'التطبيق محتاج إذن الميكروفون عشان يسمعك.',
+      );
     }
     if (!allowed) {
       return const SpeechOutcome.failed(
-          'التطبيق محتاج إذن الميكروفون عشان يسمعك.');
+        'التطبيق محتاج إذن الميكروفون عشان يسمعك.',
+      );
     }
     try {
       final String? text = await channel.invokeMethod<String>(
@@ -80,7 +84,8 @@ class PlatformSpeechRecognizer implements SpeechRecognizer {
       return SpeechOutcome.recognized(text);
     } on MissingPluginException {
       return const SpeechOutcome.failed(
-          'التعرف على الكلام مش متاح في النسخة دي من التطبيق.');
+        'التعرف على الكلام مش متاح في النسخة دي من التطبيق.',
+      );
     } on PlatformException catch (error) {
       return SpeechOutcome.failed(speechErrorInArabic(error.code));
     }
@@ -89,11 +94,11 @@ class PlatformSpeechRecognizer implements SpeechRecognizer {
 
 /// كود الخطأ اللي جاي من أندرويد، بالعربي اللي المستخدم يفهمه.
 String speechErrorInArabic(String? code) => switch (code) {
-      'offline_unavailable' =>
-        'التعرف أوفلاين مش متاح. نزّل حزمة اللغة العربية من إعدادات الجهاز، أو اكتب الجملة.',
-      'no_match' => 'ما سمعتش جملة واضحة. جرّب تاني في مكان أهدى.',
-      'busy' => 'التعرف مشغول دلوقتي. استنى ثانية وجرّب تاني.',
-      'permission' => 'التطبيق محتاج إذن الميكروفون عشان يسمعك.',
-      'unavailable' => 'خدمة التعرف على الكلام مش على الجهاز. تقدر تكتب الجملة بدل الصوت.',
-      _ => 'التعرف على الكلام ما اشتغلش. جرّب تاني أو اكتب الجملة.',
-    };
+  'offline_unavailable' => 'التعرف أوفلاين مش متاح. نزّل حزمة اللغة العربية من إعدادات الجهاز، أو اكتب الجملة.',
+  'no_match' => 'ما سمعتش جملة واضحة. جرّب تاني في مكان أهدى.',
+  'busy' => 'التعرف مشغول دلوقتي. استنى ثانية وجرّب تاني.',
+  'permission' => 'التطبيق محتاج إذن الميكروفون عشان يسمعك.',
+  'unavailable' =>
+    'خدمة التعرف على الكلام مش على الجهاز. تقدر تكتب الجملة بدل الصوت.',
+  _ => 'التعرف على الكلام ما اشتغلش. جرّب تاني أو اكتب الجملة.',
+};

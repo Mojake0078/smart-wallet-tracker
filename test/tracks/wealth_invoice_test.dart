@@ -20,8 +20,10 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  final GoldRate rate =
-      GoldRate(perGram24: 6000, enteredAt: DateTime(2026, 12, 17));
+  final GoldRate rate = GoldRate(
+    perGram24: 6000,
+    enteredAt: DateTime(2026, 12, 17),
+  );
 
   group('فحص أرقام الفاتورة', () {
     test('الحساب المطابق مابيسألش', () {
@@ -105,28 +107,38 @@ void main() {
     // كل اختبار بيبدأ بجداول المسار فاضية: الملف الواحد بيشارك قاعدة واحدة.
     setUp(() => WealthStore().clearAllForTesting());
 
-    testWidgets('بتقول بصراحة إنها مابتقراش الفاتورة', (WidgetTester tester) async {
+    testWidgets('بتقول بصراحة إنها مابتقراش الفاتورة', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       final WealthStore store = WealthStore();
-      await tester.pumpWidget(MaterialApp(
-        theme: harnessTheme(Brightness.dark),
-        home: GoldInvoicePage(store: store, now: () => DateTime(2026, 12, 17, 12)),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: GoldInvoicePage(
+            store: store,
+            now: () => DateTime(2026, 12, 17, 12),
+          ),
+        ),
+      );
       await pumpUntilFound(tester, find.byKey(const Key('invoice-honesty')));
       expect(find.byKey(const Key('invoice-honesty')), findsOneWidget);
       expect(find.byKey(const Key('invoice-no-rate')), findsOneWidget);
     });
 
-    testWidgets('الصورة بتتربط، والمبلغ بيتحفظ، والوزن بيدخل الثروة',
-        (WidgetTester tester) async {
+    testWidgets('الصورة بتتربط، والمبلغ بيتحفظ، والوزن بيدخل الثروة', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
-      final Directory temp = Directory.systemTemp.createTempSync('ora_invoice_');
+      final Directory temp = Directory.systemTemp.createTempSync(
+        'ora_invoice_',
+      );
       addTearDown(() => temp.deleteSync(recursive: true));
 
       final WealthStore store = WealthStore();
@@ -148,19 +160,24 @@ void main() {
         0x42, 0x60, 0x82,
       ];
 
-      await tester.pumpWidget(MaterialApp(
-        theme: harnessTheme(Brightness.dark),
-        home: GoldInvoicePage(
-          store: store,
-          photoStore: InvoicePhotoStore(baseDirectory: temp.path),
-          now: () => now,
-          pickImage: () async => png,
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: GoldInvoicePage(
+            store: store,
+            photoStore: InvoicePhotoStore(baseDirectory: temp.path),
+            now: () => now,
+            pickImage: () async => png,
+          ),
         ),
-      ));
+      );
       await pumpUntilFound(tester, find.byKey(const Key('invoice-save')));
 
       await tester.tap(find.byKey(const Key('invoice-pick-photo')));
-      await pumpUntilFound(tester, find.byKey(const Key('invoice-photo-preview')));
+      await pumpUntilFound(
+        tester,
+        find.byKey(const Key('invoice-photo-preview')),
+      );
 
       await tester.enterText(find.byKey(const Key('invoice-amount')), '12000');
       await tester.enterText(find.byKey(const Key('invoice-grams')), '2');
@@ -194,11 +211,14 @@ void main() {
       expect(gold.single.grams, 2);
       expect(gold.single.karat, 21);
       await pumpUntilFound(
-          tester, find.byKey(Key('invoice-row-${purchases.single.id}')));
+        tester,
+        find.byKey(Key('invoice-row-${purchases.single.id}')),
+      );
     });
 
-    testWidgets('من غير صورة كمان بتتحفظ: الصورة اختيارية مش شرط',
-        (WidgetTester tester) async {
+    testWidgets('من غير صورة كمان بتتحفظ: الصورة اختيارية مش شرط', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
@@ -208,10 +228,12 @@ void main() {
       await tester.runAsync(() async {
         await store.saveGoldRate(6000, now: now);
       });
-      await tester.pumpWidget(MaterialApp(
-        theme: harnessTheme(Brightness.dark),
-        home: GoldInvoicePage(store: store, now: () => now),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: GoldInvoicePage(store: store, now: () => now),
+        ),
+      );
       await pumpUntilFound(tester, find.byKey(const Key('invoice-save')));
 
       await tester.enterText(find.byKey(const Key('invoice-amount')), '10500');

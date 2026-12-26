@@ -17,14 +17,19 @@ class _FakeMeta implements BackupMetaStore {
 }
 
 class _FakeStorage implements BackupStorage {
-  _FakeStorage({this.path = 'Download/SmartWallet/smart-wallet-auto-2026-12-05.zip'});
+  _FakeStorage({
+    this.path = 'Download/SmartWallet/smart-wallet-auto-2026-12-05.zip',
+  });
 
   final String? path;
   String? fileName;
   Uint8List? bytes;
 
   @override
-  Future<String?> save({required String fileName, required Uint8List bytes}) async {
+  Future<String?> save({
+    required String fileName,
+    required Uint8List bytes,
+  }) async {
     this.fileName = fileName;
     this.bytes = bytes;
     return path;
@@ -75,7 +80,9 @@ void main() {
   });
 
   test('مسار العرض بيبان للمستخدم', () {
-    expect(backupDisplayPath('smart-wallet-auto-2026-12-05.zip'),
-        'Download/SmartWallet/smart-wallet-auto-2026-12-05.zip');
+    expect(
+      backupDisplayPath('smart-wallet-auto-2026-12-05.zip'),
+      'Download/SmartWallet/smart-wallet-auto-2026-12-05.zip',
+    );
   });
 }

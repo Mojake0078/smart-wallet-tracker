@@ -41,7 +41,8 @@ void main() {
 
         final captured = <String>[];
         final previous = FlutterError.onError;
-        FlutterError.onError = (details) => captured.add(details.exceptionAsString());
+        FlutterError.onError = (details) =>
+            captured.add(details.exceptionAsString());
 
         await tester.pumpWidget(harness(dark: false));
         await settle(tester);

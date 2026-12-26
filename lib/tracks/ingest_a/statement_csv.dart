@@ -62,7 +62,9 @@ class StatementReading {
 
   /// مجموع اللي هيتسجل، بالإشارة اللي هتتسجل بيها.
   double get readyTotal => ready.fold<double>(
-      0, (double sum, StatementLine line) => sum + (line.amount ?? 0));
+    0,
+    (double sum, StatementLine line) => sum + (line.amount ?? 0),
+  );
 }
 
 const String kStatementEmptyReason = 'الملف فاضي';
@@ -129,18 +131,17 @@ const Set<String> _descriptionHeaders = <String>{
   'reference',
 };
 
-final RegExp _currencyTokens =
-    RegExp(r'ج\.م|جنيه|جم|EGP|LE|USD|\$', caseSensitive: false);
+final RegExp _currencyTokens = RegExp(
+  r'ج\.م|جنيه|جم|EGP|LE|USD|\$',
+  caseSensitive: false,
+);
 
 /// بيقرا ملف كشف حساب.
 ///
 /// [direction]: 'auto' بيقرا السالب مصروف والموجب دخل، و'debit' بياخد كل
 /// الأرقام مصاريف، و'credit' بياخدها دخل. الاختيار ده للمستخدم في الشاشة،
 /// والافتراضي هو اللي الملف بيقوله.
-StatementReading readStatementCsv(
-  String text, {
-  String direction = 'auto',
-}) {
+StatementReading readStatementCsv(String text, {String direction = 'auto'}) {
   final String body = text.replaceAll('\uFEFF', '');
   final List<String> rawLines = body.split(RegExp(r'\r\n|\r|\n'));
   final List<int> numbers = <int>[];
@@ -150,7 +151,8 @@ StatementReading readStatementCsv(
     numbers.add(i + 1);
     lines.add(rawLines[i]);
   }
-  if (lines.isEmpty) return const StatementReading(fileReason: kStatementEmptyReason);
+  if (lines.isEmpty)
+    return const StatementReading(fileReason: kStatementEmptyReason);
 
   final String delimiter = _delimiterOf(lines.first);
   final List<List<String>> rows = <List<String>>[
@@ -164,15 +166,19 @@ StatementReading readStatementCsv(
     start = 1;
     notes.add('العناوين اتقريت من أول سطر في الملف.');
   } else {
-    notes.add('مفيش سطر عناوين، فبنقرا كل سطر: أول تاريخ فيه، وبعده أول مبلغ، والباقي وصف.');
+    notes.add(
+      'مفيش سطر عناوين، فبنقرا كل سطر: أول تاريخ فيه، وبعده أول مبلغ، والباقي وصف.',
+    );
   }
   notes.add('التواريخ اتقريت يوم/شهر/سنة.');
 
   final List<StatementLine> parsed = <StatementLine>[];
   for (int i = start; i < rows.length; i++) {
-    parsed.add(header != null
-        ? _lineFromHeaderRow(rows[i], numbers[i], header, direction)
-        : _lineFromLooseRow(rows[i], numbers[i], direction));
+    parsed.add(
+      header != null
+          ? _lineFromHeaderRow(rows[i], numbers[i], header, direction)
+          : _lineFromLooseRow(rows[i], numbers[i], direction),
+    );
   }
   if (parsed.isEmpty) {
     return StatementReading(
@@ -181,13 +187,16 @@ StatementReading readStatementCsv(
       fileReason: kStatementNoRowsReason,
     );
   }
-  final List<StatementLine> ready =
-      parsed.where((StatementLine line) => line.ok).toList();
+  final List<StatementLine> ready = parsed
+      .where((StatementLine line) => line.ok)
+      .toList();
   if (ready.isEmpty) {
     notes.add('كل السطور فيها مشكلة، فمفيش حاجة هتتسجل من الملف ده.');
   } else if (direction == 'auto' &&
       ready.every((StatementLine line) => line.type == 'credit')) {
-    notes.add('كل الأرقام في الملف موجبة فاتقريت دخل. لو دي مصاريف، اختار «كل الأرقام مصاريف».');
+    notes.add(
+      'كل الأرقام في الملف موجبة فاتقريت دخل. لو دي مصاريف، اختار «كل الأرقام مصاريف».',
+    );
   }
   return StatementReading(lines: parsed, notes: notes);
 }
@@ -292,13 +301,15 @@ StatementLine _lineFromHeaderRow(
   String direction,
 ) {
   final DateTime? date = parseStatementDate(_cell(row, header, 'date'));
-  final double? debit =
-      header.containsKey('debit') ? parseStatementAmount(_cell(row, header, 'debit')) : null;
+  final double? debit = header.containsKey('debit')
+      ? parseStatementAmount(_cell(row, header, 'debit'))
+      : null;
   final double? credit = header.containsKey('credit')
       ? parseStatementAmount(_cell(row, header, 'credit'))
       : null;
-  final double? amount =
-      header.containsKey('amount') ? parseStatementAmount(_cell(row, header, 'amount')) : null;
+  final double? amount = header.containsKey('amount')
+      ? parseStatementAmount(_cell(row, header, 'amount'))
+      : null;
   final String description = _cell(row, header, 'description');
 
   if (date == null) {
@@ -308,7 +319,11 @@ StatementLine _lineFromHeaderRow(
       issue: kStatementNoDateReason,
     );
   }
-  final double? value = _pickAmount(debit: debit, credit: credit, amount: amount);
+  final double? value = _pickAmount(
+    debit: debit,
+    credit: credit,
+    amount: amount,
+  );
   if (value == null) {
     return StatementLine(
       lineNumber: lineNumber,
@@ -455,8 +470,8 @@ double? parseStatementAmount(String raw) {
 DateTime? parseStatementDate(String raw) {
   final String text = normalizeDigits(raw).trim();
   if (text.isEmpty) return null;
-  final RegExpMatch? iso =
-      RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})').firstMatch(text);
+  final RegExpMatch? iso = RegExp(r'^(\d{4})-(\d{1,2})-(\d{1,2})')
+      .firstMatch(text);
   if (iso != null) {
     return _buildDate(
       int.parse(iso[1]!),
@@ -464,8 +479,8 @@ DateTime? parseStatementDate(String raw) {
       int.parse(iso[3]!),
     );
   }
-  final RegExpMatch? dmy =
-      RegExp(r'^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})').firstMatch(text);
+  final RegExpMatch? dmy = RegExp(r'^(\d{1,2})[/\-.](\d{1,2})[/\-.](\d{2,4})')
+      .firstMatch(text);
   if (dmy != null) {
     int year = int.parse(dmy[3]!);
     if (year < 100) year += 2000;

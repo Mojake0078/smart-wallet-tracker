@@ -242,7 +242,8 @@ class SpendToday {
   }
 
   /// مجموع الالتزامات.
-  double get commitmentsTotal => sumPounds(commitments.map((commitment) => commitment.amount));
+  double get commitmentsTotal =>
+      sumPounds(commitments.map((commitment) => commitment.amount));
 }
 
 /// «تقدر تصرف كام النهاردة» من البيانات اللي مع التطبيق.
@@ -290,7 +291,9 @@ SpendToday spendToday({
     // آخر يوم قبل المرتب. يوم المرتب نفسه بيبدأ دورة جديدة.
     to: period.end.subtract(const Duration(days: 1)),
   );
-  final double committed = sumPounds(due.map((commitment) => commitment.amount));
+  final double committed = sumPounds(
+    due.map((commitment) => commitment.amount),
+  );
 
   final double usual = pace.averageDailySpend * period.lengthDays;
   final double remaining = math.max(0, usual - spent);
@@ -375,12 +378,15 @@ class BalancePath {
 
   /// مجموع الدخل المتوقع على المسار كله.
   double get expectedIncomeTotal => points.fold<double>(
-      0, (double sum, BalancePoint point) => sum + point.income);
+    0,
+    (double sum, BalancePoint point) => sum + point.income,
+  );
 
   /// أول نقطة هي النهاردة، وآخر نقطة هي آخر يوم في المسار.
   final List<BalancePoint> points;
 
-  double get committedTotal => sumPounds(commitments.map((commitment) => commitment.amount));
+  double get committedTotal =>
+      sumPounds(commitments.map((commitment) => commitment.amount));
 
   /// رصيد آخر يوم في المسار.
   double get endBalance => points.isEmpty ? startBalance : points.last.balance;
@@ -477,12 +483,15 @@ BalancePath balancePath({
     committedSoFar += onDay;
     incomeSoFar += incomeOnDay;
     final double variable = forecast.averageDailySpend * (i + 1);
-    points.add(BalancePoint(
-      day: day,
-      balance: forecast.startBalance - committedSoFar - variable + incomeSoFar,
-      committed: onDay,
-      income: incomeOnDay,
-    ));
+    points.add(
+      BalancePoint(
+        day: day,
+        balance:
+            forecast.startBalance - committedSoFar - variable + incomeSoFar,
+        committed: onDay,
+        income: incomeOnDay,
+      ),
+    );
   }
 
   return BalancePath(

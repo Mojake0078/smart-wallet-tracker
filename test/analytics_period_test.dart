@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/analytics_range.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 import 'shot_helper.dart';
 
@@ -34,11 +35,18 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 ///
 /// `processIncomingSms` بيسجّل وقت الاستيراد، والفترات بتتحسب من وقت الحركة،
 /// فمن غير التثبيت ده كل الصفوف هتبقى «اليوم» ومفيش فترة تانية هتتجرّب.
-Future<void> _importAt(WidgetTester tester, app.DatabaseService db, String sms,
-    DateTime when) async {
+Future<void> _importAt(
+  WidgetTester tester,
+  app.DatabaseService db,
+  String sms,
+  DateTime when,
+) async {
   await tester.runAsync(() async {
-    expect(await db.processIncomingSms('CIB', sms), isTrue,
-        reason: 'الرسالة مااتقريتش: $sms');
+    expect(
+      await db.processIncomingSms('CIB', sms),
+      isTrue,
+      reason: 'الرسالة مااتقريتش: $sms',
+    );
     final raw = await db.database;
     await raw.rawUpdate(
       'UPDATE transactions SET received_at = ?, created_at = ? '
@@ -56,32 +64,47 @@ Future<void> _seed(WidgetTester tester, app.DatabaseService db) async {
   await tester.runAsync(() async {
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك التجاري الدولي - CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 50000);
+      bankName: 'البنك التجاري الدولي - CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 50000,
+    );
   });
   // اليوم: 1000 مصروف + 5000 دخل + 200 استرداد.
-  await _importAt(tester, db, _debit(1000, 'CARREFOUR', '14-DEC-2026', '10:00'),
-      DateTime(2026, 12, 14, 10));
   await _importAt(
-      tester,
-      db,
-      'Your account was credited with EGP 5,000.00 salary on 14-DEC-2026 11:00. '
-          'Available credit limit is EGP 54,000.00.',
-      DateTime(2026, 12, 14, 11));
+    tester,
+    db,
+    _debit(1000, 'CARREFOUR', '14-DEC-2026', '10:00'),
+    DateTime(2026, 12, 14, 10),
+  );
   await _importAt(
-      tester,
-      db,
-      'Your Credit Card ending with 6520 was refunded EGP 200.00 from CARREFOUR '
-          'on 14-DEC-2026 12:00. Available credit limit is EGP 54,200.00.',
-      DateTime(2026, 12, 14, 12));
+    tester,
+    db,
+    'Your account was credited with EGP 5,000.00 salary on 14-DEC-2026 11:00. '
+    'Available credit limit is EGP 54,000.00.',
+    DateTime(2026, 12, 14, 11),
+  );
+  await _importAt(
+    tester,
+    db,
+    'Your Credit Card ending with 6520 was refunded EGP 200.00 from CARREFOUR '
+    'on 14-DEC-2026 12:00. Available credit limit is EGP 54,200.00.',
+    DateTime(2026, 12, 14, 12),
+  );
   // هذا الأسبوع (بيبدأ السبت 12): 300، وأمس (13) فاضي.
-  await _importAt(tester, db, _debit(300, 'AMAZON', '12-DEC-2026', '09:00'),
-      DateTime(2026, 12, 12, 9));
+  await _importAt(
+    tester,
+    db,
+    _debit(300, 'AMAZON', '12-DEC-2026', '09:00'),
+    DateTime(2026, 12, 12, 9),
+  );
   // الشهر الماضي: 900.
-  await _importAt(tester, db, _debit(900, 'IKEA', '20-NOV-2026', '09:00'),
-      DateTime(2026, 11, 20, 9));
+  await _importAt(
+    tester,
+    db,
+    _debit(900, 'IKEA', '20-NOV-2026', '09:00'),
+    DateTime(2026, 11, 20, 9),
+  );
 }
 
 Future<void> _boot(WidgetTester tester) async {
@@ -90,8 +113,9 @@ Future<void> _boot(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const app.SmartBankTrackerApp());
   for (var i = 0; i < 9; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -137,25 +161,31 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
   setUp(() => debugAnalyticsNow = _now);
   tearDown(() => debugAnalyticsNow = null);
 
-  testWidgets('الفترة الافتراضية شهر، والقايمة بتحرّك الهيدر',
-      (WidgetTester tester) async {
+  testWidgets('الفترة الافتراضية شهر، والقايمة بتحرّك الهيدر', (
+    WidgetTester tester,
+  ) async {
     final db = app.DatabaseService.instance;
-    await tester.runAsync(() => app.DatabaseService.useInMemoryDatabaseForTesting());
+    await tester.runAsync(
+      () => app.DatabaseService.useInMemoryDatabaseForTesting(),
+    );
     await _seed(tester, db);
     await _boot(tester);
     await _openAnalytics(tester);
 
     // الافتراضي هو نفسه اللي الشاشة كانت بتعرضه قبل الاختيار: الشهر الحالي.
     expect(
-        tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
-        'هذا الشهر');
+      tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
+      'هذا الشهر',
+    );
     // ديسمبر: دخل 5000، مصروف 1300، استرداد 200، الصافي 3900.
     expect(find.text(_money('+', '5,000')), findsOneWidget);
     expect(find.text(_money('-', '1,300')), findsOneWidget);
@@ -170,8 +200,11 @@ void main() {
     // القايمة: ست فترات، وكل واحدة جنبها رقمها.
     await _openSheet(tester);
     for (final AnalyticsRange r in AnalyticsRange.values) {
-      expect(find.byKey(Key('analytics-period-${r.name}')), findsOneWidget,
-          reason: 'الفترة ${r.labelAr} مش في القايمة');
+      expect(
+        find.byKey(Key('analytics-period-${r.name}')),
+        findsOneWidget,
+        reason: 'الفترة ${r.labelAr} مش في القايمة',
+      );
     }
     // اليوم: 5000 دخل − 1000 مصروف + 200 استرداد.
     expect(find.text(_money('+', '4,200')), findsOneWidget);
@@ -186,19 +219,24 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(
-        tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
-        'هذا الشهر');
+      tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
+      'هذا الشهر',
+    );
 
     // «اليوم»: الهيدر والترتيب بيمشوا مع الفترة.
     await _pick(tester, AnalyticsRange.today);
     expect(
-        tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
-        'اليوم');
+      tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
+      'اليوم',
+    );
     expect(find.text(_money('+', '5,000')), findsOneWidget);
     expect(find.text(_money('-', '1,000')), findsOneWidget);
     expect(find.text(_money('+', '4,200')), findsOneWidget);
     // السطر تحت العنوان بيقول الفترة، عشان الرقم اللي تحت يبقى مفهوم.
-    expect(find.textContaining('اليوم — توزيع إجمالي الخصومات'), findsOneWidget);
+    expect(
+      find.textContaining('اليوم — توزيع إجمالي الخصومات'),
+      findsOneWidget,
+    );
 
     // «هذا الأسبوع» من السبت 12: 1000 + 300 مصروف.
     await _pick(tester, AnalyticsRange.thisWeek);
@@ -208,7 +246,10 @@ void main() {
     // «أمس» فاضي: أصفار حقيقية وسطر بيقول كده، مش لودنج ومش «—».
     await _pick(tester, AnalyticsRange.yesterday);
     expect(find.byKey(const Key('analytics-period-empty')), findsOneWidget);
-    expect(find.textContaining('مفيش حركات مسجّلة في الفترة دي'), findsOneWidget);
+    expect(
+      find.textContaining('مفيش حركات مسجّلة في الفترة دي'),
+      findsOneWidget,
+    );
     expect(find.byType(CircularProgressIndicator), findsNothing);
     expect(find.text('—'), findsNothing);
     // تلات خانات في الهيدر (دخل، مصروف، الصافي) كلها صفر، وسطر الاسترداد
@@ -220,8 +261,9 @@ void main() {
     expect(find.text(_money('-', '900')), findsNWidgets(2));
     expect(find.byKey(const Key('analytics-period-empty')), findsNothing);
     expect(
-        tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
-        'الشهر الماضي');
+      tester.widget<Text>(find.byKey(const Key('analytics-period-label'))).data,
+      'الشهر الماضي',
+    );
 
     // مقارنة الشهور لسه في آخر الصفحة، بس بعنوان وسطر بيقولوا إنها شهرية ومش
     // متأثرة بالفترة. القايمة بتتبني باللي ظاهر، فبننزل لها الأول.
@@ -230,42 +272,57 @@ void main() {
       await tester.pump();
       await pumpRealTime(tester, rounds: 3);
     }
-    expect(find.byKey(const Key('analytics-month-compare-note')), findsOneWidget);
+    expect(
+      find.byKey(const Key('analytics-month-compare-note')),
+      findsOneWidget,
+    );
     expect(find.textContaining('مقارنة شهرية كاملة'), findsOneWidget);
   });
 
-  testWidgets('الكارت بيجمع لبعضه لما المبالغ فيها كسور',
-      (WidgetTester tester) async {
+  testWidgets('الكارت بيجمع لبعضه لما المبالغ فيها كسور', (
+    WidgetTester tester,
+  ) async {
     // 1,240.50 + 64 = 1,304.50 مصروف. التقريب لوحده كان بيطلع المصروف 1,305
     // والصافي 1,896، واللي بيجمع الأربعة كان يوصل 1,895.
     final db = app.DatabaseService.instance;
-    await tester
-        .runAsync(() => app.DatabaseService.useInMemoryDatabaseForTesting());
+    await tester.runAsync(
+      () => app.DatabaseService.useInMemoryDatabaseForTesting(),
+    );
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 50000);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 50000,
+      );
     });
     await _importAt(
-        tester, db, _debit(1240.50, 'CARREFOUR', '14-DEC-2026', '10:00'),
-        DateTime(2026, 12, 14, 10));
-    await _importAt(tester, db, _debit(64, 'UBER TRIP', '14-DEC-2026', '08:10'),
-        DateTime(2026, 12, 14, 8, 10));
+      tester,
+      db,
+      _debit(1240.50, 'CARREFOUR', '14-DEC-2026', '10:00'),
+      DateTime(2026, 12, 14, 10),
+    );
     await _importAt(
-        tester,
-        db,
-        'Your account was credited with EGP 3,000.00 salary on 14-DEC-2026 09:00. '
-            'Available credit limit is EGP 54,000.00.',
-        DateTime(2026, 12, 14, 9));
+      tester,
+      db,
+      _debit(64, 'UBER TRIP', '14-DEC-2026', '08:10'),
+      DateTime(2026, 12, 14, 8, 10),
+    );
     await _importAt(
-        tester,
-        db,
-        'Your Credit Card ending with 6520 was refunded EGP 200.00 from CARREFOUR '
-            'on 14-DEC-2026 12:00. Available credit limit is EGP 54,200.00.',
-        DateTime(2026, 12, 14, 12));
+      tester,
+      db,
+      'Your account was credited with EGP 3,000.00 salary on 14-DEC-2026 09:00. '
+      'Available credit limit is EGP 54,000.00.',
+      DateTime(2026, 12, 14, 9),
+    );
+    await _importAt(
+      tester,
+      db,
+      'Your Credit Card ending with 6520 was refunded EGP 200.00 from CARREFOUR '
+      'on 14-DEC-2026 12:00. Available credit limit is EGP 54,200.00.',
+      DateTime(2026, 12, 14, 12),
+    );
     await _boot(tester);
     await _openAnalytics(tester);
     await _pick(tester, AnalyticsRange.today);
@@ -283,7 +340,9 @@ void main() {
       await pumpRealTime(tester, rounds: 3);
     }
     // ignore: avoid_print
-    print('AP breakdown: ${tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).where((String? d) => d != null && d.contains('ج.م')).toList()}');
+    print(
+      'AP breakdown: ${tester.widgetList<Text>(find.byType(Text)).map((Text t) => t.data).where((String? d) => d != null && d.contains('ج.م')).toList()}',
+    );
     expect(find.text('1,241 ج.م'), findsOneWidget);
     expect(find.text('64 ج.م'), findsOneWidget);
     // والجمع: 3,000 − 1,305 + 200 = 1,895، و1,241 + 64 = 1,305.

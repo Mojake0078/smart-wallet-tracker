@@ -71,22 +71,26 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
   }
 
   String _sourceLabel(Object? source) => switch ('$source') {
-        'paste' => 'من رسالة بنك',
-        'csv' => 'من كشف حساب',
-        _ => 'إدخال بإيدك',
-      };
+    'paste' => 'من رسالة بنك',
+    'csv' => 'من كشف حساب',
+    _ => 'إدخال بإيدك',
+  };
 
   String _dateText(DateTime date) =>
       '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
-    const String rule = 'الإدخالات اللي بتتحفظ والشبكة مش موجودة بتفضل هنا لحد ما '
+    const String rule =
+        'الإدخالات اللي بتتحفظ والشبكة مش موجودة بتفضل هنا لحد ما '
         'تتزامن. مفيش إدخال بيتشال بالمدة: اللي كتبته بيتسجل، مهما اتأخر.';
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('الإدخالات المنتظرة'), centerTitle: true),
+        appBar: AppBar(
+          title: const Text('الإدخالات المنتظرة'),
+          centerTitle: true,
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
@@ -112,7 +116,8 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
                 ),
               )
             else
-              for (final QueuedEntry entry in _entries) _entryCard(context, entry),
+              for (final QueuedEntry entry in _entries)
+                _entryCard(context, entry),
             const SizedBox(height: 16),
             SizedBox(
               height: 48,
@@ -149,8 +154,7 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
     final LedgerEntry? draft = LedgerEntry.fromJson(entry.draft);
     final int days = entry.remainingDays(_now);
     final String title = draft?.title ?? 'إدخال';
-    final String amount =
-        draft == null ? '' : formatMoney(draft.amount);
+    final String amount = draft == null ? '' : formatMoney(draft.amount);
     final String category = draft == null
         ? ''
         : categoryById(draft.categoryId).label;
@@ -166,7 +170,9 @@ class _OraQueueScreenState extends State<OraQueueScreen> {
                   child: Text(
                     title,
                     style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 MoneyText(

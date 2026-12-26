@@ -135,21 +135,24 @@ void main() {
 
     test('رسالة تحقق مالهاش حركة وليها سبب مكتوب', () {
       final PastedReading reading = readPastedBankMessage(
-          'رمز التحقق الخاص بك هو 482913. لا تشارك الرمز مع أي شخص.');
+        'رمز التحقق الخاص بك هو 482913. لا تشارك الرمز مع أي شخص.',
+      );
       expect(reading.ok, isFalse);
       expect(reading.reason, kPastedNoMovementReason);
     });
 
     test('عملية مرفوضة مالهاش حركة وليها سبب مكتوب', () {
       final PastedReading reading = readPastedBankMessage(
-          'تم رفض عملية شراء بمبلغ 300.00 جم على بطاقتك ***1234 لدى NOON.');
+        'تم رفض عملية شراء بمبلغ 300.00 جم على بطاقتك ***1234 لدى NOON.',
+      );
       expect(reading.ok, isFalse);
       expect(reading.reason, kPastedNoMovementReason);
     });
 
     test('رسالة من غير رقم حساب بتقول كده بدل ما تخمّن', () {
       final PastedReading reading = readPastedBankMessage(
-          'عزيزنا العميل، تم سداد فاتورة الكهرباء بمبلغ 320.50 جم من حسابك المنتهي بـ 8821.');
+        'عزيزنا العميل، تم سداد فاتورة الكهرباء بمبلغ 320.50 جم من حسابك المنتهي بـ 8821.',
+      );
       expect(reading.ok, isTrue);
       expect(reading.accountTail, isNull);
       expect(
@@ -170,7 +173,8 @@ void main() {
 
   group('بند ٥: استيراد كشف حساب', () {
     test('عناوين عربية وأرقام بإشارة', () {
-      const String csv = 'التاريخ,المبلغ,الوصف\n'
+      const String csv =
+          'التاريخ,المبلغ,الوصف\n'
           '2026-12-01,-250.00,CARREFOUR EGYPT\n'
           '05/12/2026,1200,راتب شهر ديسمبر\n';
       final StatementReading reading = readStatementCsv(csv);
@@ -184,7 +188,8 @@ void main() {
     });
 
     test('أرقام عربية في التاريخ والمبلغ', () {
-      const String csv = 'التاريخ;المبلغ;الوصف\n'
+      const String csv =
+          'التاريخ;المبلغ;الوصف\n'
           '٠٥/١٢/٢٠٢٦;١٢٠٠٫٥٠;سوبر ماركت\n';
       final StatementReading reading = readStatementCsv(csv);
       expect(reading.readyCount, 1);
@@ -193,7 +198,8 @@ void main() {
     });
 
     test('عمودين مدين ودائن', () {
-      const String csv = 'Date,Debit,Credit,Description\n'
+      const String csv =
+          'Date,Debit,Credit,Description\n'
           '2026-12-02,300,,TALABAT\n'
           '2026-12-03,,5000,مرتب\n';
       final StatementReading reading = readStatementCsv(csv);
@@ -216,7 +222,8 @@ void main() {
     });
 
     test('سطر مش مفهوم بيطلع بسبب مكتوب مش صفر', () {
-      const String csv = 'التاريخ,المبلغ,الوصف\n'
+      const String csv =
+          'التاريخ,المبلغ,الوصف\n'
           'مش تاريخ,250,حاجة\n'
           '2026-12-06,مش مبلغ,حاجة تانية\n'
           '2026-12-07,0,صفر\n';
@@ -230,7 +237,8 @@ void main() {
     });
 
     test('وصف فيه فاصلة بين علامات اقتباس', () {
-      const String csv = 'التاريخ,المبلغ,الوصف\n'
+      const String csv =
+          'التاريخ,المبلغ,الوصف\n'
           '2026-12-08,-60.00,"CARREFOUR, MAADI"\n';
       final StatementReading reading = readStatementCsv(csv);
       expect(reading.lines.single.description, 'CARREFOUR, MAADI');
@@ -247,8 +255,10 @@ void main() {
       const String csv = 'التاريخ,المبلغ,الوصف\n2026-12-10,250,CARREFOUR\n';
       final StatementReading auto = readStatementCsv(csv);
       expect(auto.lines.single.type, 'credit');
-      final StatementReading expenses =
-          readStatementCsv(csv, direction: 'debit');
+      final StatementReading expenses = readStatementCsv(
+        csv,
+        direction: 'debit',
+      );
       expect(expenses.lines.single.type, 'debit');
     });
 
@@ -261,19 +271,17 @@ void main() {
     late Directory dir;
     late DateTime clock;
 
-    OfflineEntryQueue queue() => OfflineEntryQueue(
-          directory: () async => dir,
-          now: () => clock,
-        );
+    OfflineEntryQueue queue() =>
+        OfflineEntryQueue(directory: () async => dir, now: () => clock);
 
     Map<String, Object?> draft(String title) => LedgerEntry(
-          title: title,
-          type: 'debit',
-          amount: 250,
-          categoryId: 'food',
-          date: DateTime(2026, 12, 12, 12),
-          dedupeKey: 'k-$title',
-        ).toJson();
+      title: title,
+      type: 'debit',
+      amount: 250,
+      categoryId: 'food',
+      date: DateTime(2026, 12, 12, 12),
+      dedupeKey: 'k-$title',
+    ).toJson();
 
     setUp(() async {
       dir = await Directory.systemTemp.createTemp('ora_ingest_a_');
@@ -325,8 +333,10 @@ void main() {
       final OfflineEntryQueue q = queue();
       await q.add(draft('CARREFOUR'));
       final _FakeLedger ledger = _FakeLedger();
-      final QueueSyncReport report =
-          await syncQueuedEntries(queue: q, ledger: ledger);
+      final QueueSyncReport report = await syncQueuedEntries(
+        queue: q,
+        ledger: ledger,
+      );
       expect(report.saved, 1);
       expect(ledger.written.single.title, 'CARREFOUR');
       expect(await q.pending(), isEmpty);
@@ -336,8 +346,10 @@ void main() {
       final OfflineEntryQueue q = queue();
       await q.add(draft('CARREFOUR'));
       final _FakeLedger ledger = _FakeLedger()..throws = true;
-      final QueueSyncReport report =
-          await syncQueuedEntries(queue: q, ledger: ledger);
+      final QueueSyncReport report = await syncQueuedEntries(
+        queue: q,
+        ledger: ledger,
+      );
       expect(report.failed, 1);
       expect((await q.pending()).length, 1);
     });
@@ -347,9 +359,13 @@ void main() {
       await q.add(draft('CARREFOUR'));
       final _FakeLedger ledger = _FakeLedger()
         ..result = const LedgerResult(
-            duplicate: true, reason: kDuplicateMovementReason);
-      final QueueSyncReport report =
-          await syncQueuedEntries(queue: q, ledger: ledger);
+          duplicate: true,
+          reason: kDuplicateMovementReason,
+        );
+      final QueueSyncReport report = await syncQueuedEntries(
+        queue: q,
+        ledger: ledger,
+      );
       expect(report.duplicates, 1);
       expect(await q.pending(), isEmpty);
     });
@@ -373,34 +389,35 @@ void main() {
         last4: '4456',
         initialBalance: 1000,
       );
-      final List<Map<String, dynamic>> accounts =
-          await DatabaseService.instance.getAccounts();
+      final List<Map<String, dynamic>> accounts = await DatabaseService.instance
+          .getAccounts();
       final int accountId = accounts.single['id'] as int;
 
-      final LedgerResult result = await const DatabaseLedger().write(LedgerEntry(
-        title: 'CARREFOUR',
-        type: 'debit',
-        amount: 250,
-        categoryId: 'food',
-        date: DateTime(2026, 12, 12, 12, 30),
-        accountId: accountId,
-        rawText: 'رسالة',
-        sourceLabel: 'paste',
-        dedupeKey: 'ora-ingest-a|test|1',
-      ));
+      final LedgerResult result = await const DatabaseLedger().write(
+        LedgerEntry(
+          title: 'CARREFOUR',
+          type: 'debit',
+          amount: 250,
+          categoryId: 'food',
+          date: DateTime(2026, 12, 12, 12, 30),
+          accountId: accountId,
+          rawText: 'رسالة',
+          sourceLabel: 'paste',
+          dedupeKey: 'ora-ingest-a|test|1',
+        ),
+      );
       expect(result.saved, isTrue);
 
-      final List<Map<String, dynamic>> rows =
-          await DatabaseService.instance.getTransactions();
+      final List<Map<String, dynamic>> rows = await DatabaseService.instance
+          .getTransactions();
       expect(rows.length, 1);
       expect(rows.single['title'], 'CARREFOUR');
       expect(rows.single['category'], 'food');
       expect(rows.single['type'], 'debit');
       expect(rows.single['account_id'], accountId);
 
-      final Map<String, dynamic> account = (await DatabaseService.instance
-              .getAccounts())
-          .single;
+      final Map<String, dynamic> account =
+          (await DatabaseService.instance.getAccounts()).single;
       expect((account['balance'] as num).toDouble(), 750);
     });
 

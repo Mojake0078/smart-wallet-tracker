@@ -53,21 +53,25 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
   }
 
   Future<void> _load() async {
-    final ObligationSources sources =
-        await widget.repository.loadObligationSources();
+    final ObligationSources sources = await widget.repository
+        .loadObligationSources();
     final List<PaidMark> marks = await widget.repository.loadMarks();
-    final List<BillRow> rows = billRows(
-      plans: sources.plans,
-      subscriptions: sources.subscriptions,
-      marks: marks,
-      now: _now,
-    )..sort((BillRow a, BillRow b) {
-        if (a.paid != b.paid) return a.paid ? 1 : -1;
-        return a.dueDate.compareTo(b.dueDate);
-      });
+    final List<BillRow> rows =
+        billRows(
+          plans: sources.plans,
+          subscriptions: sources.subscriptions,
+          marks: marks,
+          now: _now,
+        )..sort((BillRow a, BillRow b) {
+          if (a.paid != b.paid) return a.paid ? 1 : -1;
+          return a.dueDate.compareTo(b.dueDate);
+        });
     final Set<String> seen = <String>{
       for (final BillRow row in rows)
-        if (expenseAlreadyRecorded(bill: row, transactions: sources.transactions))
+        if (expenseAlreadyRecorded(
+          bill: row,
+          transactions: sources.transactions,
+        ))
           '${row.kind.id}:${row.sourceId}:${row.periodKey}',
     };
     if (!mounted) return;
@@ -92,11 +96,14 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
       now: _now,
     );
     if (result.outcome == MarkPaidOutcome.alreadyPaid) {
-      _snack('«${row.name}» معلّم مدفوع بالفعل لشهر ${_periodLabel(row.dueDate)}.');
+      _snack(
+        '«${row.name}» معلّم مدفوع بالفعل لشهر ${_periodLabel(row.dueDate)}.',
+      );
       return;
     }
-    final MarkPaidOutcome outcome =
-        await widget.repository.saveMark(result.marks.last);
+    final MarkPaidOutcome outcome = await widget.repository.saveMark(
+      result.marks.last,
+    );
     if (outcome == MarkPaidOutcome.alreadyPaid) {
       await _load();
       _snack('«${row.name}» معلّم مدفوع بالفعل.');
@@ -148,7 +155,8 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
                     const OraEmptyState(
                       icon: AppIcons.receipt,
                       title: 'مفيش التزامات في المدى ده',
-                      subtitle: 'الأقساط والاشتراكات اللي جاية في الشهر الجاي '
+                      subtitle:
+                          'الأقساط والاشتراكات اللي جاية في الشهر الجاي '
                           'هتظهر هنا، وتقدر تعلّمها مدفوعة بلمسة.',
                     )
                   else ...<Widget>[
@@ -168,9 +176,7 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
     return OraCard(
       child: Row(
         children: <Widget>[
-          Expanded(
-            child: _stat('متبقي', _summary.remaining, colors.error),
-          ),
+          Expanded(child: _stat('متبقي', _summary.remaining, colors.error)),
           Container(width: 1, height: 34, color: colors.outlineVariant),
           Expanded(
             child: _stat('اتعلم مدفوع', _summary.paidTotal, colors.primary),
@@ -180,9 +186,13 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text('الحالة',
-                    style: TextStyle(
-                        fontSize: 11, color: colors.onSurfaceVariant)),
+                Text(
+                  'الحالة',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   _summary.lateCount > 0
@@ -208,10 +218,13 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 2),
         OraMoney(value, size: 14, color: color),
       ],
@@ -257,14 +270,18 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
                     Text(
                       row.name,
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       '${row.kind.arabicLabel} · ${shortArabicDate(row.dueDate)}'
                       ' · ${relativeDaysLabel(row.dueDate, _now)}',
                       style: TextStyle(
-                          fontSize: 11, color: colors.onSurfaceVariant),
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -292,7 +309,9 @@ class _PaidMarksPageState extends State<PaidMarksPage> {
               const Spacer(),
               if (!row.paid)
                 FilledButton(
-                  key: Key('mark-paid-${row.kind.id}-${row.sourceId}-${row.periodKey}'),
+                  key: Key(
+                    'mark-paid-${row.kind.id}-${row.sourceId}-${row.periodKey}',
+                  ),
                   onPressed: () => _markPaid(row),
                   style: FilledButton.styleFrom(
                     visualDensity: VisualDensity.compact,

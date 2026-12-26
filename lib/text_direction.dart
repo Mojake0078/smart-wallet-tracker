@@ -12,7 +12,8 @@ import 'dart:ui' show TextDirection;
 final RegExp _arabic = RegExp(r'[\u0600-\u06FF]');
 
 /// النص لاتيني بحت: فيه حروف، ومفيش ولا حرف عربي.
-bool isLatinOnly(String text) => text.trim().isNotEmpty && !_arabic.hasMatch(text);
+bool isLatinOnly(String text) =>
+    text.trim().isNotEmpty && !_arabic.hasMatch(text);
 
 /// اتجاه السطر اللي بيتعرض بيه النص: LTR للاتيني البحت، وnull يعني
 /// «سيبه على اتجاه الواجهة».

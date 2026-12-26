@@ -61,10 +61,11 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'فودافون كاش',
-        accountType: 'wallet',
-        last4: '9923',
-        initialBalance: 1000);
+      bankName: 'فودافون كاش',
+      accountType: 'wallet',
+      last4: '9923',
+      initialBalance: 1000,
+    );
     final int accountId = (await db.getAccounts()).single['id'] as int;
     final int id = await _insertLegacyRow(
       db,
@@ -117,15 +118,18 @@ void main() {
     expect((await db.getTransactions()).single['title'], 'صف قديم');
   });
 
-  testWidgets('الصف في الإعدادات بيعرض العدد قبل ما ينفّذ',
-      (WidgetTester tester) async {
+  testWidgets('الصف في الإعدادات بيعرض العدد قبل ما ينفّذ', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     await tester.runAsync(() async {
@@ -143,7 +147,8 @@ void main() {
     Future<void> settle([int frames = 8]) async {
       for (var i = 0; i < frames; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -154,11 +159,15 @@ void main() {
     await settle();
 
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
-    for (var i = 0;
-        i < 10 &&
-            find.byKey(const Key('settings-reparse-all')).evaluate().isEmpty;
-        i++) {
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
+    for (
+      var i = 0;
+      i < 10 &&
+          find.byKey(const Key('settings-reparse-all')).evaluate().isEmpty;
+      i++
+    ) {
       await tester.drag(list.first, const Offset(0, -240));
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -173,8 +182,10 @@ void main() {
 
     await tester.tap(find.byKey(const Key('reparse-confirm')));
     await settle(6);
-    expect((await tester.runAsync(() => db.getTransactions()))!.single['title'],
-        'تحويل إلى محفظة 01012345678');
+    expect(
+      (await tester.runAsync(() => db.getTransactions()))!.single['title'],
+      'تحويل إلى محفظة 01012345678',
+    );
     // السنيك بار بيسيب مؤقت شغّال، والاختبار لازم يخليه يخلص.
     await tester.pump(const Duration(seconds: 5));
     await settle(2);

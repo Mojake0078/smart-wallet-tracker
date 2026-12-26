@@ -20,39 +20,52 @@ void main() {
       expect(oraTracks.map((OraTrack t) => t.id), contains('ingest-b'));
     });
 
-    testWidgets('الصف اللي في الإعدادات بيرسم ويفتح الشاشة',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Builder(
-            builder: (BuildContext context) => buildIngestBSettingsRow(context),
+    testWidgets('الصف اللي في الإعدادات بيرسم ويفتح الشاشة', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) =>
+                  buildIngestBSettingsRow(context),
+            ),
           ),
         ),
-      ));
+      );
       expect(find.byKey(const Key('settings-ora-ingest-b')), findsOneWidget);
       expect(find.text('سجّل مصروف'), findsOneWidget);
 
       await tester.tap(find.byKey(const Key('settings-ora-ingest-b')));
       await tester.pumpAndSettle();
-      expect(find.text('سجّل مصروف'), findsWidgets,
-          reason: 'الشاشة اتفتحت من الصف');
+      expect(
+        find.text('سجّل مصروف'),
+        findsWidgets,
+        reason: 'الشاشة اتفتحت من الصف',
+      );
     });
   });
 
   group('إذن الميكروفون', () {
     test('الإذن مكتوب في الـmanifest', () {
-      final String manifest =
-          File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
-      expect(manifest, contains('android.permission.RECORD_AUDIO'),
-          reason: 'من غير السطر ده النظام بيرفض السماع حتى لو المستخدم وافق');
+      final String manifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync();
+      expect(
+        manifest,
+        contains('android.permission.RECORD_AUDIO'),
+        reason: 'من غير السطر ده النظام بيرفض السماع حتى لو المستخدم وافق',
+      );
     });
 
     test('القناة الأندرويدية متوصلة في MainActivity', () {
       final String activity = File(
-              'android/app/src/main/kotlin/com/example/smart_bank_tracker_egypt/MainActivity.kt')
-          .readAsStringSync();
-      expect(activity, contains('OraIngestBVoice.attach(flutterEngine, this)'),
-          reason: 'القناة من غير attach بترجع MissingPluginException');
+        'android/app/src/main/kotlin/com/example/smart_bank_tracker_egypt/MainActivity.kt',
+      ).readAsStringSync();
+      expect(
+        activity,
+        contains('OraIngestBVoice.attach(flutterEngine, this)'),
+        reason: 'القناة من غير attach بترجع MissingPluginException',
+      );
     });
   });
 
@@ -60,17 +73,20 @@ void main() {
     test('إذن مرفوض: رسالة عربية والقناة ما بتتناداش', () async {
       int calls = 0;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel,
-              (MethodCall call) async {
-        calls += 1;
-        return 'تم خصم 50 جم';
-      });
-      addTearDown(() => TestDefaultBinaryMessengerBinding
-          .instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null));
+          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, (
+            MethodCall call,
+          ) async {
+            calls += 1;
+            return 'تم خصم 50 جم';
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null),
+      );
 
-      const PlatformSpeechRecognizer recognizer =
-          PlatformSpeechRecognizer(ensurePermission: _denied);
+      const PlatformSpeechRecognizer recognizer = PlatformSpeechRecognizer(
+        ensurePermission: _denied,
+      );
       final SpeechOutcome outcome = await recognizer.listenOnce();
 
       expect(outcome.hasText, isFalse);
@@ -80,18 +96,21 @@ void main() {
 
     test('إذن ممنوح: بيتكلم مع القناة ويرجّع النص', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel,
-              (MethodCall call) async {
-        expect(call.method, 'recognize');
-        expect((call.arguments as Map)['locale'], 'ar-EG');
-        return 'تم خصم 50 جم من كارفور';
-      });
-      addTearDown(() => TestDefaultBinaryMessengerBinding
-          .instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null));
+          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, (
+            MethodCall call,
+          ) async {
+            expect(call.method, 'recognize');
+            expect((call.arguments as Map)['locale'], 'ar-EG');
+            return 'تم خصم 50 جم من كارفور';
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null),
+      );
 
-      const PlatformSpeechRecognizer recognizer =
-          PlatformSpeechRecognizer(ensurePermission: _granted);
+      const PlatformSpeechRecognizer recognizer = PlatformSpeechRecognizer(
+        ensurePermission: _granted,
+      );
       final SpeechOutcome outcome = await recognizer.listenOnce();
 
       expect(outcome.hasText, isTrue);
@@ -99,8 +118,9 @@ void main() {
     });
 
     test('طلب الإذن نفسه بيرمي: رسالة الإذن مش رسالة عامة', () async {
-      const PlatformSpeechRecognizer recognizer =
-          PlatformSpeechRecognizer(ensurePermission: _throws);
+      const PlatformSpeechRecognizer recognizer = PlatformSpeechRecognizer(
+        ensurePermission: _throws,
+      );
       final SpeechOutcome outcome = await recognizer.listenOnce();
       expect(outcome.error, contains('إذن الميكروفون'));
     });

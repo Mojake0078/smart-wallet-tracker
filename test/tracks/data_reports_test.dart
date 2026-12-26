@@ -28,10 +28,10 @@ import 'zip_reader.dart';
 OraPeriod _december() => OraPeriod(DateTime(2026, 12, 1), DateTime(2027, 1, 1));
 
 OraPeriodReport _decemberReport() => buildOraPeriodReport(
-      oraFixtureTransactions(),
-      oraFixtureAccounts(),
-      _december(),
-    );
+  oraFixtureTransactions(),
+  oraFixtureAccounts(),
+  _december(),
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -61,7 +61,10 @@ void main() {
       final OraPeriodReport december = _decemberReport();
       expect(december.expenseGross, isNot(closeTo(999, 0.01)));
       expect(december.undatedCount, 1);
-      expect(december.unknowns.any((String line) => line.contains('من غير تاريخ')), isTrue);
+      expect(
+        december.unknowns.any((String line) => line.contains('من غير تاريخ')),
+        isTrue,
+      );
 
       final OraPeriodReport november = buildOraPeriodReport(
         oraFixtureTransactions(),
@@ -75,26 +78,39 @@ void main() {
     test('الحركة اللي من غير حساب بتتعد وتتقال', () {
       final OraPeriodReport report = _decemberReport();
       expect(report.unlinkedCount, 1);
-      expect(report.unknowns.any((String line) => line.contains('مش مربوطة بحساب')), isTrue);
+      expect(
+        report.unknowns.any((String line) => line.contains('مش مربوطة بحساب')),
+        isTrue,
+      );
     });
 
     test('التصنيفات مرتبة والنسب بتجمع 100', () {
       final OraPeriodReport report = _decemberReport();
       expect(report.categories.first.label, 'أكل');
       expect(report.categories.first.amount, 300.00);
-      final int total = report.categories.fold<int>(0, (int sum, OraReportLine line) => sum + line.sharePercent);
+      final int total = report.categories.fold<int>(
+        0,
+        (int sum, OraReportLine line) => sum + line.sharePercent,
+      );
       expect(total, 100);
-      final double amounts = report.categories.fold<double>(0, (double sum, OraReportLine line) => sum + line.amount);
+      final double amounts = report.categories.fold<double>(
+        0,
+        (double sum, OraReportLine line) => sum + line.amount,
+      );
       expect(amounts, closeTo(report.expenseGross, 0.001));
     });
 
     test('صافي الحساب بيحسب بالتحويل المحايد صفر', () {
       final OraPeriodReport report = _decemberReport();
-      final OraReportAccountLine first = report.accounts.firstWhere((OraReportAccountLine line) => line.label.contains('6520'));
+      final OraReportAccountLine first = report.accounts.firstWhere(
+        (OraReportAccountLine line) => line.label.contains('6520'),
+      );
       // −300 −120.50 +5000 −10، والتحويل بين الحسابات صفر.
       expect(first.net, closeTo(4689.50, 0.001));
       expect(first.count, 6);
-      final OraReportAccountLine card = report.accounts.firstWhere((OraReportAccountLine line) => line.label.contains('4512'));
+      final OraReportAccountLine card = report.accounts.firstWhere(
+        (OraReportAccountLine line) => line.label.contains('4512'),
+      );
       expect(card.net, closeTo(-75.25, 0.001));
       expect(card.count, 1);
     });
@@ -112,9 +128,15 @@ void main() {
 
     test('الفترة اللي كلها تحويلات بتتقال مش بتتسيب أصفار', () {
       final List<Map<String, dynamic>> onlyTransfer = <Map<String, dynamic>>[
-        oraFixtureTransactions().firstWhere((Map<String, dynamic> tx) => tx['type'] == 'transfer'),
+        oraFixtureTransactions().firstWhere(
+          (Map<String, dynamic> tx) => tx['type'] == 'transfer',
+        ),
       ];
-      final OraPeriodReport report = buildOraPeriodReport(onlyTransfer, oraFixtureAccounts(), _december());
+      final OraPeriodReport report = buildOraPeriodReport(
+        onlyTransfer,
+        oraFixtureAccounts(),
+        _december(),
+      );
       expect(report.hasNoMoney, isTrue);
       expect(report.transactionCount, 1);
     });
@@ -122,7 +144,9 @@ void main() {
 
   group('ملف PDF', () {
     test('كاتب الـPDF بيطلع ملف سليم بصفحتين', () {
-      final Uint8List page = Uint8List.fromList(List<int>.filled(3 * 4 * 4, 200));
+      final Uint8List page = Uint8List.fromList(
+        List<int>.filled(3 * 4 * 4, 200),
+      );
       final Uint8List pdf = buildOraPdfFromRgbPages(
         <Uint8List>[page, page],
         width: 4,
@@ -150,10 +174,12 @@ void main() {
       expect(pdf.length, greaterThan(20000));
       expect(latin1.decode(pdf.sublist(0, 8)), '%PDF-1.4');
 
-      final Directory dir = Directory('${Directory.systemTemp.path}/ora-evidence')
-        ..createSync(recursive: true);
-      final File file = File('${dir.path}/ora-report-${report.period.labelAr.hashCode.abs()}.pdf')
-        ..writeAsBytesSync(pdf);
+      final Directory dir = Directory(
+        '${Directory.systemTemp.path}/ora-evidence',
+      )..createSync(recursive: true);
+      final File file = File(
+        '${dir.path}/ora-report-${report.period.labelAr.hashCode.abs()}.pdf',
+      )..writeAsBytesSync(pdf);
       // الملف بيتحفظ عشان يتفتح ويتشاف؛ الاختبار نفسه بيتأكد إنه مش فاضي.
       expect(file.lengthSync(), greaterThan(20000));
       // ignore: avoid_print
@@ -169,7 +195,11 @@ void main() {
       final List<Map<String, dynamic>> one = <Map<String, dynamic>>[
         oraFixtureTransactions().first,
       ];
-      final OraPeriodReport report = buildOraPeriodReport(one, oraFixtureAccounts(), _december());
+      final OraPeriodReport report = buildOraPeriodReport(
+        one,
+        oraFixtureAccounts(),
+        _december(),
+      );
       final Uint8List pdf = await buildOraReportPdf(
         report,
         appVersion: '1.11.0',
@@ -192,12 +222,27 @@ void main() {
       expect(bytes.sublist(0, 4), <int>[0x50, 0x4B, 0x03, 0x04]);
 
       final Map<String, String> parts = readStoredZip(bytes);
-      expect(parts.keys.any((String name) => name == 'xl/workbook.xml'), isTrue);
-      expect(parts.keys.where((String name) => name.startsWith('xl/worksheets/sheet')).length, 6);
+      expect(
+        parts.keys.any((String name) => name == 'xl/workbook.xml'),
+        isTrue,
+      );
+      expect(
+        parts.keys
+            .where((String name) => name.startsWith('xl/worksheets/sheet'))
+            .length,
+        6,
+      );
       expect(parts['xl/styles.xml'], contains('#,##0.00'));
 
       final String workbook = parts['xl/workbook.xml']!;
-      for (final String name in <String>['الملخص', 'التصنيفات', 'أكبر المتاجر', 'الحسابات', 'الحركات', 'ملاحظات']) {
+      for (final String name in <String>[
+        'الملخص',
+        'التصنيفات',
+        'أكبر المتاجر',
+        'الحسابات',
+        'الحركات',
+        'ملاحظات',
+      ]) {
         expect(workbook, contains(name));
       }
 
@@ -217,8 +262,9 @@ void main() {
     test('بيكتب PDF وإكسل وCSV في مجلد واحد عشان تتفتح وتتشاف', () async {
       await loadAlexandria();
       final OraPeriodReport report = _decemberReport();
-      final Directory dir = Directory('${Directory.systemTemp.path}/ora-evidence')
-        ..createSync(recursive: true);
+      final Directory dir = Directory(
+        '${Directory.systemTemp.path}/ora-evidence',
+      )..createSync(recursive: true);
 
       final Uint8List pdf = await buildOraReportPdf(
         report,
@@ -236,34 +282,49 @@ void main() {
       );
       File('${dir.path}/ora-report.xlsx').writeAsBytesSync(xlsx);
 
-      final String csv = buildOraCsv(oraTransactionRows(
-        oraFixtureTransactions(),
-        oraFixtureAccounts(),
-        period: report.period,
-      ));
-      File('${dir.path}/ora-transactions.csv')
-          .writeAsStringSync(csv, encoding: const Utf8Codec(allowMalformed: true));
+      final String csv = buildOraCsv(
+        oraTransactionRows(
+          oraFixtureTransactions(),
+          oraFixtureAccounts(),
+          period: report.period,
+        ),
+      );
+      File(
+        '${dir.path}/ora-transactions.csv',
+      ).writeAsStringSync(csv, encoding: const Utf8Codec(allowMalformed: true));
 
       // الأرقام اللي المفروض تتلاقى في الملفات، مكتوبة هنا بالإيد كمان عشان
       // المراجعة اللي بعد الاختبار تقارن نفس الأرقام.
-      File('${dir.path}/expected.json').writeAsStringSync(jsonEncode(<String, Object?>{
-        'period': report.period.labelAr,
-        'income': report.income,
-        'expense': report.expenseGross,
-        'refund': report.refund,
-        'net': report.net,
-        'transactions': report.transactionCount,
-        'categories': <Object?>[
-          for (final OraReportLine line in report.categories)
-            <String, Object?>{'label': line.label, 'amount': line.amount},
-        ],
-        'accounts': <Object?>[
-          for (final OraReportAccountLine line in report.accounts)
-            <String, Object?>{'label': line.label, 'net': line.net, 'count': line.count},
-        ],
-      }));
-      expect(File('${dir.path}/ora-report.xlsx').lengthSync(), greaterThan(1000));
-      expect(File('${dir.path}/ora-transactions.csv').lengthSync(), greaterThan(200));
+      File('${dir.path}/expected.json').writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'period': report.period.labelAr,
+          'income': report.income,
+          'expense': report.expenseGross,
+          'refund': report.refund,
+          'net': report.net,
+          'transactions': report.transactionCount,
+          'categories': <Object?>[
+            for (final OraReportLine line in report.categories)
+              <String, Object?>{'label': line.label, 'amount': line.amount},
+          ],
+          'accounts': <Object?>[
+            for (final OraReportAccountLine line in report.accounts)
+              <String, Object?>{
+                'label': line.label,
+                'net': line.net,
+                'count': line.count,
+              },
+          ],
+        }),
+      );
+      expect(
+        File('${dir.path}/ora-report.xlsx').lengthSync(),
+        greaterThan(1000),
+      );
+      expect(
+        File('${dir.path}/ora-transactions.csv').lengthSync(),
+        greaterThan(200),
+      );
       // ignore: avoid_print
       print('ORA_EVIDENCE_DIR=${dir.path}');
     });

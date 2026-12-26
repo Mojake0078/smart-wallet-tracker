@@ -41,7 +41,11 @@ class SafeJournal {
 
   /// Durably appends one message. Returns only after the bytes are flushed.
   void append(JournalRecord record) {
-    final body = jsonEncode(<String, dynamic>{'op': 'put', 'id': record.id, 'data': record.payload});
+    final body = jsonEncode(<String, dynamic>{
+      'op': 'put',
+      'id': record.id,
+      'data': record.payload,
+    });
     final line = '$body|${_crc(body)}\n';
     final file = _file;
     file.writeStringSync(line);
@@ -62,7 +66,11 @@ class SafeJournal {
     final tmp = File('$path.tmp');
     final sink = tmp.openSync(mode: FileMode.write);
     for (final r in pending) {
-      final body = jsonEncode(<String, dynamic>{'op': 'put', 'id': r.id, 'data': r.payload});
+      final body = jsonEncode(<String, dynamic>{
+        'op': 'put',
+        'id': r.id,
+        'data': r.payload,
+      });
       sink.writeStringSync('$body|${_crc(body)}\n');
     }
     sink.flushSync();

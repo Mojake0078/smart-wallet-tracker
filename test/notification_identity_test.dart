@@ -33,8 +33,11 @@ void main() {
         source: 'sms_receiver',
       );
       expect(plain.id, startsWith('CIB|2026-12-18T09:30:00.000|'));
-      expect(plain.id.split('|').length, 3,
-          reason: 'نفس الشكل القديم بالحرف: مرسل|وقت|نص');
+      expect(
+        plain.id.split('|').length,
+        3,
+        reason: 'نفس الشكل القديم بالحرف: مرسل|وقت|نص',
+      );
     });
 
     test('نفس المرسل والوقت والنص بهويتين مختلفتين = مفتاحين', () {
@@ -69,69 +72,84 @@ void main() {
       await db.closeForTesting();
     });
 
-    test('إشعارين بنفس النص ونفس اللحظة ومعرّفين مختلفين = صفين في المراجعة',
-        () async {
-      final DateTime at = DateTime(2026, 12, 18, 9, 30);
-      Future<bool> deliver(int notificationId) =>
-          NotificationTrackerService.handleNotification(
-            instapay,
-            title: null,
-            content: 'رسالة مش مقروءة ممكن تكون فلوس',
-            notificationId: notificationId,
-            capturedAt: at,
-            smsPermissionGranted: true,
-            save: (String sender, String body) => db.importSms(sender, body),
-            quarantine: db.quarantineRejectedMessages,
-          );
+    test(
+      'إشعارين بنفس النص ونفس اللحظة ومعرّفين مختلفين = صفين في المراجعة',
+      () async {
+        final DateTime at = DateTime(2026, 12, 18, 9, 30);
+        Future<bool> deliver(int notificationId) =>
+            NotificationTrackerService.handleNotification(
+              instapay,
+              title: null,
+              content: 'رسالة مش مقروءة ممكن تكون فلوس',
+              notificationId: notificationId,
+              capturedAt: at,
+              smsPermissionGranted: true,
+              save: (String sender, String body) => db.importSms(sender, body),
+              quarantine: db.quarantineRejectedMessages,
+            );
 
-      await deliver(1);
-      await deliver(2);
+        await deliver(1);
+        await deliver(2);
 
-      final Database raw = await db.database;
-      final List<Map<String, Object?>> rows =
-          await raw.query('sms_review_queue');
-      expect(rows, hasLength(2),
-          reason: 'ده اللي كان بيطلع صف واحد (rowsSame=1) قبل الإصلاح');
-      expect(rows.map((Map<String, Object?> r) => r['message_key']).toSet(),
-          hasLength(2));
-    });
+        final Database raw = await db.database;
+        final List<Map<String, Object?>> rows = await raw.query(
+          'sms_review_queue',
+        );
+        expect(
+          rows,
+          hasLength(2),
+          reason: 'ده اللي كان بيطلع صف واحد (rowsSame=1) قبل الإصلاح',
+        );
+        expect(
+          rows.map((Map<String, Object?> r) => r['message_key']).toSet(),
+          hasLength(2),
+        );
+      },
+    );
 
     test('نفس معرّف الإشعار مرتين لسه صف واحد', () async {
       final DateTime at = DateTime(2026, 12, 18, 9, 30);
-      Future<bool> deliver() =>
-          NotificationTrackerService.handleNotification(
-            instapay,
-            title: null,
-            content: 'رسالة مش مقروءة ممكن تكون فلوس',
-            notificationId: 7,
-            capturedAt: at,
-            smsPermissionGranted: true,
-            save: (String sender, String body) => db.importSms(sender, body),
-            quarantine: db.quarantineRejectedMessages,
-          );
-
-      await deliver();
-      await deliver();
-
-      final Database raw = await db.database;
-      expect(await raw.query('sms_review_queue'), hasLength(1),
-          reason: 'نفس الإشعار مش رسالتين');
-    });
-
-    test('الطابور نفسه زي ما هو: رسالتين بنفس المرسل والوقت والنص = صف واحد',
-        () async {
-      const InboxSms sms = InboxSms(
-        sender: 'CIB',
-        body: 'تم خصم 100.00 جم من بطاقتك',
-        receivedAt: '2026-12-18T09:30:00.000',
-        parts: 1,
-        source: 'sms_receiver',
+      Future<bool> deliver() => NotificationTrackerService.handleNotification(
+        instapay,
+        title: null,
+        content: 'رسالة مش مقروءة ممكن تكون فلوس',
+        notificationId: 7,
+        capturedAt: at,
+        smsPermissionGranted: true,
+        save: (String sender, String body) => db.importSms(sender, body),
+        quarantine: db.quarantineRejectedMessages,
       );
-      expect(await db.quarantineRejectedMessages(<InboxSms>[sms]), 1);
-      expect(await db.quarantineRejectedMessages(<InboxSms>[sms]), 1,
-          reason: 'الموجود بيتحسب محفوظ، ومفيش صف تاني');
+
+      await deliver();
+      await deliver();
+
       final Database raw = await db.database;
-      expect(await raw.query('sms_review_queue'), hasLength(1));
+      expect(
+        await raw.query('sms_review_queue'),
+        hasLength(1),
+        reason: 'نفس الإشعار مش رسالتين',
+      );
     });
+
+    test(
+      'الطابور نفسه زي ما هو: رسالتين بنفس المرسل والوقت والنص = صف واحد',
+      () async {
+        const InboxSms sms = InboxSms(
+          sender: 'CIB',
+          body: 'تم خصم 100.00 جم من بطاقتك',
+          receivedAt: '2026-12-18T09:30:00.000',
+          parts: 1,
+          source: 'sms_receiver',
+        );
+        expect(await db.quarantineRejectedMessages(<InboxSms>[sms]), 1);
+        expect(
+          await db.quarantineRejectedMessages(<InboxSms>[sms]),
+          1,
+          reason: 'الموجود بيتحسب محفوظ، ومفيش صف تاني',
+        );
+        final Database raw = await db.database;
+        expect(await raw.query('sms_review_queue'), hasLength(1));
+      },
+    );
   });
 }

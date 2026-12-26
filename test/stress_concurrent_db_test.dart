@@ -33,8 +33,7 @@ void main() {
     await db.clearAllForTesting();
   });
 
-  test('parallel import + read + backup loses no row and leaves no lock',
-      () async {
+  test('parallel import + read + backup loses no row and leaves no lock', () async {
     final Database database = await db.database;
     final String dbPath = database.path;
     expect(File(dbPath).existsSync(), isTrue);
@@ -67,8 +66,12 @@ void main() {
           final InboxImportOutcome outcome = await db.importSms(
             _sender,
             body,
-            receivedAt: DateTime.utc(2026, 12, 10, 8)
-                .add(Duration(minutes: worker * 1000 + i)),
+            receivedAt: DateTime.utc(
+              2026,
+              12,
+              10,
+              8,
+            ).add(Duration(minutes: worker * 1000 + i)),
           );
           switch (outcome) {
             case InboxImportOutcome.saved:
@@ -142,12 +145,19 @@ void main() {
     expect(failures, isEmpty, reason: 'الضغط طلّع أخطاء');
     expect(lockedErrors, 0, reason: 'قفل قاعدة البيانات اتكسر تحت الضغط');
 
-    expect(saved + duplicates + rejected, _importers * _perImporter,
-        reason: 'رسالة من الضغط ضاعت');
-    final List<Map<String, Object?>> count = await database
-        .rawQuery('SELECT COUNT(*) AS n FROM transactions');
-    expect(count.first['n'], saved,
-        reason: 'عدد الصفوف في القاعدة مش زي اللي اتسجل');
+    expect(
+      saved + duplicates + rejected,
+      _importers * _perImporter,
+      reason: 'رسالة من الضغط ضاعت',
+    );
+    final List<Map<String, Object?>> count = await database.rawQuery(
+      'SELECT COUNT(*) AS n FROM transactions',
+    );
+    expect(
+      count.first['n'],
+      saved,
+      reason: 'عدد الصفوف في القاعدة مش زي اللي اتسجل',
+    );
     final List<Map<String, Object?>> repeated = await database.rawQuery(
       'SELECT dedupe_key FROM transactions WHERE dedupe_key IS NOT NULL '
       'GROUP BY dedupe_key HAVING COUNT(*) > 1',
@@ -169,16 +179,24 @@ void main() {
       receivedAt: DateTime.utc(2026, 12, 12, 9),
     );
     after.stop();
-    expect(last, InboxImportOutcome.saved,
-        reason: 'كتابة بعد الضغط ما نجحتش (قفل دايم؟)');
-    expect(after.elapsedMilliseconds, lessThan(5000),
-        reason: 'الكتابة بعد الضغط خدت وقت طويل');
+    expect(
+      last,
+      InboxImportOutcome.saved,
+      reason: 'كتابة بعد الضغط ما نجحتش (قفل دايم؟)',
+    );
+    expect(
+      after.elapsedMilliseconds,
+      lessThan(5000),
+      reason: 'الكتابة بعد الضغط خدت وقت طويل',
+    );
 
     // ignore: avoid_print
-    print('STRESS rows=${count.first['n']} saved=$saved dup=$duplicates '
-        'rejected=$rejected reads=$reads backups=$backups '
-        'locked=$lockedErrors '
-        'ms=${clock.elapsedMilliseconds}');
+    print(
+      'STRESS rows=${count.first['n']} saved=$saved dup=$duplicates '
+      'rejected=$rejected reads=$reads backups=$backups '
+      'locked=$lockedErrors '
+      'ms=${clock.elapsedMilliseconds}',
+    );
   }, timeout: const Timeout(Duration(minutes: 6)));
 
   // اتصال تاني على نفس الملف بيكتب في نفس الوقت. القياس هنا هو اللي بيحدد
@@ -199,8 +217,7 @@ void main() {
         await db.importSms(
           _sender,
           'تم خصم مبلغ ${100 + i}.00 جم من حسابك ***9000',
-          receivedAt: DateTime.utc(2026, 12, 10, 8)
-              .add(Duration(minutes: i)),
+          receivedAt: DateTime.utc(2026, 12, 10, 8).add(Duration(minutes: i)),
         );
       }
     }
@@ -213,22 +230,31 @@ void main() {
         options: OpenDatabaseOptions(singleInstance: false),
       );
       await second.rawQuery('PRAGMA busy_timeout = 5000');
-      final List<Map<String, Object?>> busy =
-          await second.rawQuery('PRAGMA busy_timeout');
+      final List<Map<String, Object?>> busy = await second.rawQuery(
+        'PRAGMA busy_timeout',
+      );
       // نفس سياسة الطابور اللي في DatabaseService.serializedWrite: إعادة
       // محاولة بفاصل قصير بدل ما «database is locked» توصل للمستخدم.
-      const List<int> retryDelays = <int>[40, 120, 300, 700, 1500, 1500, 1500, 1500];
+      const List<int> retryDelays = <int>[
+        40,
+        120,
+        300,
+        700,
+        1500,
+        1500,
+        1500,
+        1500,
+      ];
       final Stopwatch clock = Stopwatch()..start();
       int attempts = 0;
       String outcome = '';
       for (int attempt = 0; attempt <= retryDelays.length; attempt++) {
         attempts++;
         try {
-          await second.insert(
-            'app_meta',
-            <String, Object?>{'key': 'second_writer', 'value': '1'},
-            conflictAlgorithm: ConflictAlgorithm.replace,
-          );
+          await second.insert('app_meta', <String, Object?>{
+            'key': 'second_writer',
+            'value': '1',
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
           outcome = 'ok';
           break;
         } catch (error) {
@@ -239,16 +265,20 @@ void main() {
             break;
           }
           await Future<void>.delayed(
-              Duration(milliseconds: retryDelays[attempt]));
+            Duration(milliseconds: retryDelays[attempt]),
+          );
         }
       }
-      outcomes.add('second writer $outcome after '
-          '${clock.elapsedMilliseconds}ms in $attempts attempt(s) '
-          '(busy_timeout=${busy.first.values.first})');
+      outcomes.add(
+        'second writer $outcome after '
+        '${clock.elapsedMilliseconds}ms in $attempts attempt(s) '
+        '(busy_timeout=${busy.first.values.first})',
+      );
 
       // وفي نفس اللحظة: القارئ على الاتصال التاني مابيتقفلش بفضل WAL.
-      final List<Map<String, Object?>> readDuring =
-          await second.rawQuery('SELECT COUNT(*) AS n FROM transactions');
+      final List<Map<String, Object?>> readDuring = await second.rawQuery(
+        'SELECT COUNT(*) AS n FROM transactions',
+      );
       outcomes.add('reader during import saw ${readDuring.first['n']} rows');
     } finally {
       await second?.close();
@@ -260,12 +290,18 @@ void main() {
     // ignore: avoid_print
     print('SECOND WRITER ${outcomes.join(' | ')}');
     expect(outcomes, isNotEmpty);
-    expect(outcomes.first, startsWith('second writer ok'),
-        reason: 'الكاتب التاني ما نجحش بعد WAL والطابور');
-    final List<Map<String, Object?>> mode =
-        await database.rawQuery('PRAGMA journal_mode');
-    expect('${mode.first.values.first}'.toLowerCase(), 'wal',
-        reason: 'قاعدة التطبيق مش في وضع WAL');
+    expect(
+      outcomes.first,
+      startsWith('second writer ok'),
+      reason: 'الكاتب التاني ما نجحش بعد WAL والطابور',
+    );
+    final List<Map<String, Object?>> mode = await database.rawQuery(
+      'PRAGMA journal_mode',
+    );
+    expect(
+      '${mode.first.values.first}'.toLowerCase(),
+      'wal',
+      reason: 'قاعدة التطبيق مش في وضع WAL',
+    );
   });
-
 }

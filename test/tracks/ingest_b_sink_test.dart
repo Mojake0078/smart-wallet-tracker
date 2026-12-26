@@ -36,8 +36,11 @@ void main() {
       initialBalance: 1000,
     );
     final List<Map<String, dynamic>> accounts = await sink.accounts();
-    accountId = accounts.firstWhere((Map<String, dynamic> a) =>
-        '${a['last4']}' == '6520')['id'] as int;
+    accountId =
+        accounts.firstWhere(
+              (Map<String, dynamic> a) => '${a['last4']}' == '6520',
+            )['id']
+            as int;
   });
 
   test('المدخل الغامض بيتحفظ في قايمة المراجعة ومش بيتسجل', () async {
@@ -49,14 +52,18 @@ void main() {
     expect(reviewId, greaterThan(0));
 
     final Database raw = await db.database;
-    final List<Map<String, Object?>> review = await raw.query('sms_review_queue',
-        where: 'id = ?', whereArgs: <Object?>[reviewId]);
+    final List<Map<String, Object?>> review = await raw.query(
+      'sms_review_queue',
+      where: 'id = ?',
+      whereArgs: <Object?>[reviewId],
+    );
     expect(review.single['status'], 'pending');
     expect(review.single['sender'], 'تسجيل صوتي');
     expect(review.single['body'], 'صرفت على القهوة');
 
-    final List<Map<String, Object?>> transactions =
-        await raw.query('transactions');
+    final List<Map<String, Object?>> transactions = await raw.query(
+      'transactions',
+    );
     expect(transactions, isEmpty);
     expect(await sink.pendingCount(), 1);
   });
@@ -82,8 +89,11 @@ void main() {
     expect(transactionId, greaterThan(0));
 
     final Database raw = await db.database;
-    final List<Map<String, Object?>> rows = await raw.query('transactions',
-        where: 'id = ?', whereArgs: <Object?>[transactionId]);
+    final List<Map<String, Object?>> rows = await raw.query(
+      'transactions',
+      where: 'id = ?',
+      whereArgs: <Object?>[transactionId],
+    );
     final Map<String, Object?> row = rows.single;
     expect(row['title'], 'القهوة');
     expect(row['amount'], 5000); // piastres
@@ -94,13 +104,19 @@ void main() {
     expect(row['raw_sms'], body);
     expect('${row['dedupe_key']}', startsWith('review|'));
 
-    final List<Map<String, Object?>> accounts = await raw.query('accounts',
-        where: 'id = ?', whereArgs: <Object?>[accountId]);
+    final List<Map<String, Object?>> accounts = await raw.query(
+      'accounts',
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+    );
     expect(accounts.single['balance'], 95000); // piastres
 
     // صف المراجعة اتعلم إنه اتسجل، فمش بيفضل مستني.
-    final List<Map<String, Object?>> review = await raw.query('sms_review_queue',
-        where: 'id = ?', whereArgs: <Object?>[reviewId]);
+    final List<Map<String, Object?>> review = await raw.query(
+      'sms_review_queue',
+      where: 'id = ?',
+      whereArgs: <Object?>[reviewId],
+    );
     expect(review.single['status'], 'created');
     expect(await sink.pendingCount(), pendingBefore);
   });
@@ -113,37 +129,58 @@ void main() {
       at: _now,
     );
     final IngestDraft draft = parseExpenseSentence(body, now: _now);
-    await sink.saveConfirmed(reviewId: reviewId, draft: draft, accountId: accountId);
+    await sink.saveConfirmed(
+      reviewId: reviewId,
+      draft: draft,
+      accountId: accountId,
+    );
     await expectLater(
-      sink.saveConfirmed(reviewId: reviewId, draft: draft, accountId: accountId),
+      sink.saveConfirmed(
+        reviewId: reviewId,
+        draft: draft,
+        accountId: accountId,
+      ),
       throwsA(isA<StateError>()),
     );
     final Database raw = await db.database;
-    final List<Map<String, Object?>> rows = await raw.query('transactions',
-        where: 'title = ?', whereArgs: <Object?>['المطعم']);
+    final List<Map<String, Object?>> rows = await raw.query(
+      'transactions',
+      where: 'title = ?',
+      whereArgs: <Object?>['المطعم'],
+    );
     expect(rows, hasLength(1));
   });
 
-  test('من غير حساب: المعاملة بتتسجل وبتظهر في «معاملات من غير حساب»',
-      () async {
-    const String body = 'صرفت 30 على التاكسي';
-    final int reviewId = await sink.queuePending(
-      source: IngestSource.voice,
-      body: body,
-      at: _now,
-    );
-    final IngestDraft draft = parseExpenseSentence(body, now: _now);
-    final int transactionId =
-        await sink.saveConfirmed(reviewId: reviewId, draft: draft);
-    final Database raw = await db.database;
-    final List<Map<String, Object?>> rows = await raw.query('transactions',
-        where: 'id = ?', whereArgs: <Object?>[transactionId]);
-    expect(rows.single['account_id'], isNull);
-    final List<Map<String, Object?>> accounts = await raw.query('accounts',
-        where: 'id = ?', whereArgs: <Object?>[accountId]);
-    // رصيد الحساب ما اتحركش، لأن المستخدم ما ربطش المعاملة بحساب.
-    expect(accounts.single['balance'], 100000); // piastres
-  });
+  test(
+    'من غير حساب: المعاملة بتتسجل وبتظهر في «معاملات من غير حساب»',
+    () async {
+      const String body = 'صرفت 30 على التاكسي';
+      final int reviewId = await sink.queuePending(
+        source: IngestSource.voice,
+        body: body,
+        at: _now,
+      );
+      final IngestDraft draft = parseExpenseSentence(body, now: _now);
+      final int transactionId = await sink.saveConfirmed(
+        reviewId: reviewId,
+        draft: draft,
+      );
+      final Database raw = await db.database;
+      final List<Map<String, Object?>> rows = await raw.query(
+        'transactions',
+        where: 'id = ?',
+        whereArgs: <Object?>[transactionId],
+      );
+      expect(rows.single['account_id'], isNull);
+      final List<Map<String, Object?>> accounts = await raw.query(
+        'accounts',
+        where: 'id = ?',
+        whereArgs: <Object?>[accountId],
+      );
+      // رصيد الحساب ما اتحركش، لأن المستخدم ما ربطش المعاملة بحساب.
+      expect(accounts.single['balance'], 100000); // piastres
+    },
+  );
 
   test('حصة الصوت بتتخزن في قاعدة التطبيق نفسها', () async {
     final DatabaseMetaStore meta = DatabaseMetaStore();
@@ -154,5 +191,4 @@ void main() {
     expect(readBack.used, 1);
     expect(readBack.month, '2026-12');
   });
-
 }

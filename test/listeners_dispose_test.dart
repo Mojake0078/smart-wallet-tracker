@@ -14,9 +14,12 @@ void main() {
   test('إلغاء مستمع الطابور بيوقف الكولباك فورًا', () async {
     final StreamController<dynamic> events = StreamController<dynamic>();
     int calls = 0;
-    final StreamSubscription<dynamic> sub = listenForQueuedSms(events.stream, () async {
-      calls++;
-    });
+    final StreamSubscription<dynamic> sub = listenForQueuedSms(
+      events.stream,
+      () async {
+        calls++;
+      },
+    );
 
     events.add(1);
     await Future<void>.delayed(Duration.zero);
@@ -33,9 +36,12 @@ void main() {
   test('خطأ في الطابور ما بيقفلش الاشتراك', () async {
     final StreamController<dynamic> events = StreamController<dynamic>();
     int calls = 0;
-    final StreamSubscription<dynamic> sub = listenForQueuedSms(events.stream, () async {
-      calls++;
-    });
+    final StreamSubscription<dynamic> sub = listenForQueuedSms(
+      events.stream,
+      () async {
+        calls++;
+      },
+    );
 
     events.addError(StateError('queue read failed'));
     await Future<void>.delayed(Duration.zero);
@@ -49,9 +55,12 @@ void main() {
 
   test('close على البوّابة بيوقف المؤقّت ويمنع أي تكتة جديدة', () async {
     int imports = 0;
-    final InboxPoller poller = InboxPoller(const Duration(minutes: 5), () async {
-      imports++;
-    });
+    final InboxPoller poller = InboxPoller(
+      const Duration(minutes: 5),
+      () async {
+        imports++;
+      },
+    );
 
     poller.start();
     expect(await poller.tick(), isTrue);

@@ -14,6 +14,7 @@ import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+
 import '../../reminder_zone.dart';
 
 import 'recon.dart';
@@ -39,7 +40,7 @@ const int kOraReconNotificationId = 770041;
 /// التنفيذ الحقيقي على الجهاز.
 class LocalOraReconNotifier implements OraReconNotifier {
   LocalOraReconNotifier({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;
@@ -92,8 +93,10 @@ class LocalOraReconNotifier implements OraReconNotifier {
       if (!status.isGranted) {
         status = await Permission.notification.request();
       }
-      if (status.isGranted || status.isLimited) return OraReconReminderResult.granted;
-      if (status.isPermanentlyDenied) return OraReconReminderResult.permanentlyDenied;
+      if (status.isGranted || status.isLimited)
+        return OraReconReminderResult.granted;
+      if (status.isPermanentlyDenied)
+        return OraReconReminderResult.permanentlyDenied;
       return OraReconReminderResult.denied;
     } catch (error) {
       debugPrint('ORA_RECON_PERMISSION_FAILED >>> $error');

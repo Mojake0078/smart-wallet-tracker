@@ -10,8 +10,10 @@ void main() {
   test('every queue event triggers an import', () async {
     final StreamController<dynamic> events = StreamController<dynamic>();
     var calls = 0;
-    final StreamSubscription<dynamic> sub =
-        listenForQueuedSms(events.stream, () async => calls++);
+    final StreamSubscription<dynamic> sub = listenForQueuedSms(
+      events.stream,
+      () async => calls++,
+    );
 
     events.add(null);
     events.add(null);
@@ -25,8 +27,10 @@ void main() {
   test('a stream error does not stop later events from importing', () async {
     final StreamController<dynamic> events = StreamController<dynamic>();
     var calls = 0;
-    final StreamSubscription<dynamic> sub =
-        listenForQueuedSms(events.stream, () async => calls++);
+    final StreamSubscription<dynamic> sub = listenForQueuedSms(
+      events.stream,
+      () async => calls++,
+    );
 
     events.addError(StateError('engine went away'));
     await Future<void>.delayed(const Duration(milliseconds: 20));

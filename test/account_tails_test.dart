@@ -14,7 +14,9 @@ Future<List<String>> _tailsFor(DatabaseService db, int accountId) async {
     whereArgs: <Object?>[accountId],
     orderBy: 'id',
   );
-  return <String>[for (final Map<String, Object?> row in rows) '${row['tail']}'];
+  return <String>[
+    for (final Map<String, Object?> row in rows) '${row['tail']}',
+  ];
 }
 
 void main() {
@@ -23,84 +25,101 @@ void main() {
   databaseFactory = databaseFactoryFfi;
   setUpAll(isolateTestDatabases);
 
-  test('every writing is stored, and the first one stays in the old column',
-      () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '6520',
-      initialBalance: 0,
-      tails: <String>['6520', 'x520', '520'],
-    );
-    final Map<String, dynamic> account = (await db.getAccounts()).single;
-    expect(account['last4'], '6520');
-    expect(await _tailsFor(db, account['id'] as int), <String>['6520', 'X520', '520']);
-  });
+  test(
+    'every writing is stored, and the first one stays in the old column',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 0,
+        tails: <String>['6520', 'x520', '520'],
+      );
+      final Map<String, dynamic> account = (await db.getAccounts()).single;
+      expect(account['last4'], '6520');
+      expect(await _tailsFor(db, account['id'] as int), <String>[
+        '6520',
+        'X520',
+        '520',
+      ]);
+    },
+  );
 
-  test('writing the account again adds to its writings instead of replacing',
-      () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '6520',
-      initialBalance: 0,
-      tails: <String>['6520', 'X520'],
-    );
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '6520',
-      initialBalance: 0,
-      tails: <String>['6520', 'X520', '4411'],
-    );
-    final Map<String, dynamic> account = (await db.getAccounts()).single;
-    expect(await _tailsFor(db, account['id'] as int),
-        <String>['6520', 'X520', '4411']);
-  });
+  test(
+    'writing the account again adds to its writings instead of replacing',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 0,
+        tails: <String>['6520', 'X520'],
+      );
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 0,
+        tails: <String>['6520', 'X520', '4411'],
+      );
+      final Map<String, dynamic> account = (await db.getAccounts()).single;
+      expect(await _tailsFor(db, account['id'] as int), <String>[
+        '6520',
+        'X520',
+        '4411',
+      ]);
+    },
+  );
 
-  test('a message written with a mask links through the extra writing',
-      () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '6520',
-      initialBalance: 0,
-      tails: <String>['6520', 'x520'],
-    );
-    // الرسالة بتكتب الحساب «x520»: من غير الكتابة التانية دي مكانت هتفضل
-    // من غير ربط.
-    final Map<String, Object?>? match = await DatabaseService.matchAccountForSms(
-      'CIB',
-      'تم خصم 250.00 جم من بطاقتك رقم x520 عند CARREFOUR يوم 10/12/2026.',
-    );
-    expect(match, isNotNull);
-    expect(match!['last4'], '6520');
-  });
+  test(
+    'a message written with a mask links through the extra writing',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 0,
+        tails: <String>['6520', 'x520'],
+      );
+      // الرسالة بتكتب الحساب «x520»: من غير الكتابة التانية دي مكانت هتفضل
+      // من غير ربط.
+      final Map<String, Object?>? match =
+          await DatabaseService.matchAccountForSms(
+            'CIB',
+            'تم خصم 250.00 جم من بطاقتك رقم x520 عند CARREFOUR يوم 10/12/2026.',
+          );
+      expect(match, isNotNull);
+      expect(match!['last4'], '6520');
+    },
+  );
 
-  test('a full four digit message never lands on a three digit writing',
-      () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '4411',
-      initialBalance: 0,
-      tails: <String>['4411', '520'],
-    );
-    // رسالة كتبت الأربعة كاملين مالهاش علاقة بكتابة من تلات خانات.
-    final Map<String, Object?>? match = await DatabaseService.matchAccountForSms(
-      'CIB',
-      'تم خصم 250.00 جم من بطاقتك رقم 6520 عند CARREFOUR يوم 10/12/2026.',
-    );
-    expect(match, isNull);
-  });
+  test(
+    'a full four digit message never lands on a three digit writing',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '4411',
+        initialBalance: 0,
+        tails: <String>['4411', '520'],
+      );
+      // رسالة كتبت الأربعة كاملين مالهاش علاقة بكتابة من تلات خانات.
+      final Map<String, Object?>? match =
+          await DatabaseService.matchAccountForSms(
+            'CIB',
+            'تم خصم 250.00 جم من بطاقتك رقم 6520 عند CARREFOUR يوم 10/12/2026.',
+          );
+      expect(match, isNull);
+    },
+  );
 
   test('the upgrade fills the new table from the old column', () async {
     final Database db = await databaseFactory.openDatabase(
@@ -129,8 +148,10 @@ void main() {
     });
     await DatabaseService.createAccountTails(db);
     await DatabaseService.backfillAccountTails(db);
-    final List<Map<String, Object?>> rows =
-        await db.query('account_tails', orderBy: 'id');
+    final List<Map<String, Object?>> rows = await db.query(
+      'account_tails',
+      orderBy: 'id',
+    );
     expect(rows, hasLength(1));
     expect(rows.single['tail'], '6520');
     await db.close();

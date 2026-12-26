@@ -14,30 +14,28 @@ Map<String, dynamic> _account({
   String type = 'bank_current',
   double balance = 10000,
   String? closedAt,
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'bank_name': 'CIB',
-      'account_type': type,
-      'last4': '1234',
-      'balance': balance,
-      'closed_at': closedAt,
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'bank_name': 'CIB',
+  'account_type': type,
+  'last4': '1234',
+  'balance': balance,
+  'closed_at': closedAt,
+};
 
 Map<String, dynamic> _tx({
   String title = 'CARREFOUR',
   String type = 'debit',
   double amount = 30,
   required String at,
-}) =>
-    <String, dynamic>{
-      'title': title,
-      'type': type,
-      'amount': amount,
-      'received_at': at,
-      'created_at': at,
-      'category': 'food',
-    };
+}) => <String, dynamic>{
+  'title': title,
+  'type': type,
+  'amount': amount,
+  'received_at': at,
+  'created_at': at,
+  'category': 'food',
+};
 
 /// ٣٠ يوم صرف، ٣٠ جنيه كل يوم، من ١٨ نوفمبر لـ١٧ ديسمبر.
 ///
@@ -54,9 +52,7 @@ List<Map<String, dynamic>> _dailySpend({
       _tx(
         title: title,
         amount: amount,
-        at: last
-            .subtract(Duration(days: i))
-            .toIso8601String(),
+        at: last.subtract(Duration(days: i)).toIso8601String(),
       ),
   ];
 }
@@ -89,14 +85,11 @@ Map<String, dynamic> _sub({double amount = 250, String label = 'NETFLIX'}) =>
 /// الحسابات الأساسية: ١٠٬٠٠٠ جاري + ٢٬٠٠٠ محفظة = ١٢٬٠٠٠ كاش.
 /// بطاقة ائتمان بـ٥٬٠٠٠ متاحة، وحساب مقفول بـ٩٩٩ — الاتنين مش كاش.
 List<Map<String, dynamic>> _accounts() => <Map<String, dynamic>>[
-      _account(id: 1, balance: 10000),
-      _account(id: 2, type: 'wallet', balance: 2000),
-      _account(id: 3, type: 'credit_card', balance: 5000),
-      _account(
-          id: 4,
-          balance: 999,
-          closedAt: '2026-11-01T00:00:00.000'),
-    ];
+  _account(id: 1, balance: 10000),
+  _account(id: 2, type: 'wallet', balance: 2000),
+  _account(id: 3, type: 'credit_card', balance: 5000),
+  _account(id: 4, balance: 999, closedAt: '2026-11-01T00:00:00.000'),
+];
 
 void main() {
   group('يوم المرتب', () {
@@ -130,8 +123,10 @@ void main() {
     });
 
     test('الدورة: من آخر مرتب للمرتب الجاي', () {
-      final MoneyPeriod p =
-          moneyPeriod(paydayDay: 25, now: DateTime(2026, 12, 17));
+      final MoneyPeriod p = moneyPeriod(
+        paydayDay: 25,
+        now: DateTime(2026, 12, 17),
+      );
       expect(p.start, DateTime(2026, 11, 25));
       expect(p.end, DateTime(2026, 12, 25));
       expect(p.daysLeft, 8);
@@ -248,39 +243,43 @@ void main() {
       expect(s.freeToSpread, 12000 - 1000 - 210);
     });
 
-    test('صرفت أكتر من معتادك: الفاضي هو اللي بيقل، مش المعتاد اللي بيبقى سالب',
-        () {
-      final SpendToday s = spendToday(
-        accounts: _accounts(),
-        transactions: _dailySpend(amount: 100),
-        plans: <InstalmentPlan>[_plan()],
-        subscriptions: <Map<String, dynamic>>[_sub()],
-        paydayDay: 25,
-        now: DateTime(2026, 12, 17),
-      );
-      // المعدل ١٠٠ في اليوم، والدورة ٣٠ يوم → ٣٠٠٠ معتاد، واتصرف ٢٣٠٠.
-      expect(s.usualSpendForPeriod, 3000);
-      expect(s.spentSoFar, 2300);
-      expect(s.remainingUsualSpend, 700);
-      expect(s.freeToSpread, 12000 - 750 - 700);
-    });
+    test(
+      'صرفت أكتر من معتادك: الفاضي هو اللي بيقل، مش المعتاد اللي بيبقى سالب',
+      () {
+        final SpendToday s = spendToday(
+          accounts: _accounts(),
+          transactions: _dailySpend(amount: 100),
+          plans: <InstalmentPlan>[_plan()],
+          subscriptions: <Map<String, dynamic>>[_sub()],
+          paydayDay: 25,
+          now: DateTime(2026, 12, 17),
+        );
+        // المعدل ١٠٠ في اليوم، والدورة ٣٠ يوم → ٣٠٠٠ معتاد، واتصرف ٢٣٠٠.
+        expect(s.usualSpendForPeriod, 3000);
+        expect(s.spentSoFar, 2300);
+        expect(s.remainingUsualSpend, 700);
+        expect(s.freeToSpread, 12000 - 750 - 700);
+      },
+    );
 
-    test('الالتزامات أكتر من الكاش: الرقم صفر، والشاشة بتقول إنه مش فاضي لحاجة',
-        () {
-      final SpendToday s = spendToday(
-        accounts: <Map<String, dynamic>>[_account(balance: 500)],
-        transactions: _dailySpend(),
-        plans: <InstalmentPlan>[_plan()],
-        subscriptions: <Map<String, dynamic>>[_sub()],
-        paydayDay: 25,
-        now: DateTime(2026, 12, 17),
-      );
-      expect(s.hasNumber, isTrue, reason: 'الداتا كاملة، الرقم صفر مش غايب');
-      // ٥٠٠ − ٧٥٠ − ٢١٠ = −٤٦٠.
-      expect(s.freeToSpread, -460);
-      expect(s.isShort, isTrue);
-      expect(s.perDay, 0);
-    });
+    test(
+      'الالتزامات أكتر من الكاش: الرقم صفر، والشاشة بتقول إنه مش فاضي لحاجة',
+      () {
+        final SpendToday s = spendToday(
+          accounts: <Map<String, dynamic>>[_account(balance: 500)],
+          transactions: _dailySpend(),
+          plans: <InstalmentPlan>[_plan()],
+          subscriptions: <Map<String, dynamic>>[_sub()],
+          paydayDay: 25,
+          now: DateTime(2026, 12, 17),
+        );
+        expect(s.hasNumber, isTrue, reason: 'الداتا كاملة، الرقم صفر مش غايب');
+        // ٥٠٠ − ٧٥٠ − ٢١٠ = −٤٦٠.
+        expect(s.freeToSpread, -460);
+        expect(s.isShort, isTrue);
+        expect(s.perDay, 0);
+      },
+    );
 
     test('مفيش حساب: مفيش رقم، والسبب مكتوب', () {
       final SpendToday s = spendToday(

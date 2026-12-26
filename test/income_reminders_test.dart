@@ -15,20 +15,22 @@ RecurringIncome _income({
   DateTime? next,
   String label = 'SALARY',
   double amount = 18000,
-}) =>
-    RecurringIncome(
-      key: label.toLowerCase(),
-      label: label,
-      occurrences: const <IncomeOccurrence>[],
-      amount: amount,
-      cadenceDays: 30,
-      nextExpected: next ?? DateTime(2027, 1, 25),
-      confidence: 0.62,
-    );
+}) => RecurringIncome(
+  key: label.toLowerCase(),
+  label: label,
+  occurrences: const <IncomeOccurrence>[],
+  amount: amount,
+  cadenceDays: 30,
+  nextExpected: next ?? DateTime(2027, 1, 25),
+  confidence: 0.62,
+);
 
 /// جدولة وهمية: بتسجّل اللي اتطلب منها وترجّع اللي الاختبار عايزه.
 class _FakeScheduler implements IncomeReminderScheduler {
-  _FakeScheduler({this.permission = ReminderToggleResult.granted, this.ok = true});
+  _FakeScheduler({
+    this.permission = ReminderToggleResult.granted,
+    this.ok = true,
+  });
 
   final ReminderToggleResult permission;
   final bool ok;
@@ -67,18 +69,16 @@ void main() {
 
     test('اليوم اللي فات أو اللي هو النهاردة ما بيتجدولش', () {
       expect(
-        planIncomeReminders(
-          <RecurringIncome>[_income(next: DateTime(2027, 1, 3))],
-          now: DateTime(2027, 1, 1),
-        ),
+        planIncomeReminders(<RecurringIncome>[
+          _income(next: DateTime(2027, 1, 3)),
+        ], now: DateTime(2027, 1, 1)),
         isEmpty,
         reason: 'التذكير كان يوم ١ يناير — النهاردة',
       );
       expect(
-        planIncomeReminders(
-          <RecurringIncome>[_income(next: DateTime(2026, 12, 1))],
-          now: DateTime(2026, 12, 26),
-        ),
+        planIncomeReminders(<RecurringIncome>[
+          _income(next: DateTime(2026, 12, 1)),
+        ], now: DateTime(2026, 12, 26)),
         isEmpty,
         reason: 'دخل فات معاده',
       );
@@ -131,39 +131,44 @@ void main() {
         subscriptions: const <Map<String, dynamic>>[],
         now: DateTime(2026, 12, 26),
       );
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: BalancePathPage(
-            path: path,
-            monthEnd: monthEndProjection(
-              accounts: <Map<String, dynamic>>[
-                <String, dynamic>{
-                  'id': 1,
-                  'account_type': 'bank_current',
-                  'balance': 5000.0,
-                  'closed_at': null,
-                },
-              ],
-              transactions: const <Map<String, dynamic>>[],
-              plans: const <InstalmentPlan>[],
-              subscriptions: const <Map<String, dynamic>>[],
-              now: DateTime(2026, 12, 26),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: BalancePathPage(
+              path: path,
+              monthEnd: monthEndProjection(
+                accounts: <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 1,
+                    'account_type': 'bank_current',
+                    'balance': 5000.0,
+                    'closed_at': null,
+                  },
+                ],
+                transactions: const <Map<String, dynamic>>[],
+                plans: const <InstalmentPlan>[],
+                subscriptions: const <Map<String, dynamic>>[],
+                now: DateTime(2026, 12, 26),
+              ),
+              incomeReminders: scheduler,
             ),
-            incomeReminders: scheduler,
           ),
         ),
-      ));
+      );
       await tester.pumpAndSettle();
     }
 
-    testWidgets('الإذن موجود: بيتظبط تذكير، والرسالة بتقول كده',
-        (WidgetTester tester) async {
+    testWidgets('الإذن موجود: بيتظبط تذكير، والرسالة بتقول كده', (
+      WidgetTester tester,
+    ) async {
       final _FakeScheduler scheduler = _FakeScheduler();
       await pump(tester, scheduler);
       expect(find.byKey(const Key('expected-income-card')), findsOneWidget);
-      await tester.ensureVisible(find.byKey(const Key('expected-income-reminder')));
+      await tester.ensureVisible(
+        find.byKey(const Key('expected-income-reminder')),
+      );
       await tester.tap(find.byKey(const Key('expected-income-reminder')));
       await tester.pumpAndSettle();
       expect(scheduler.permissionCalls, 1);
@@ -171,12 +176,16 @@ void main() {
       expect(find.textContaining('اتظبط'), findsOneWidget);
     });
 
-    testWidgets('الإذن مرفوض: مفيش جدولة، والرسالة بتقول إنه مش هيوصلك',
-        (WidgetTester tester) async {
-      final _FakeScheduler scheduler =
-          _FakeScheduler(permission: ReminderToggleResult.denied);
+    testWidgets('الإذن مرفوض: مفيش جدولة، والرسالة بتقول إنه مش هيوصلك', (
+      WidgetTester tester,
+    ) async {
+      final _FakeScheduler scheduler = _FakeScheduler(
+        permission: ReminderToggleResult.denied,
+      );
       await pump(tester, scheduler);
-      await tester.ensureVisible(find.byKey(const Key('expected-income-reminder')));
+      await tester.ensureVisible(
+        find.byKey(const Key('expected-income-reminder')),
+      );
       await tester.tap(find.byKey(const Key('expected-income-reminder')));
       await tester.pumpAndSettle();
       expect(scheduler.scheduled, isEmpty);

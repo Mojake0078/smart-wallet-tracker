@@ -63,8 +63,10 @@ class Gameya {
   final DateTime? stoppedAt;
   final DateTime? createdAt;
 
-  int get totalShares =>
-      members.fold<int>(0, (int sum, GameyaMember m) => sum + math.max(0, m.shares));
+  int get totalShares => members.fold<int>(
+    0,
+    (int sum, GameyaMember m) => sum + math.max(0, m.shares),
+  );
 
   /// قيمة القبض: مبلغ السهم × كل الأسهم.
   double get pot => shareAmount * totalShares;
@@ -84,18 +86,17 @@ class Gameya {
     String? adminName,
     DateTime? stoppedAt,
     bool clearStop = false,
-  }) =>
-      Gameya(
-        id: id,
-        name: name ?? this.name,
-        shareAmount: shareAmount ?? this.shareAmount,
-        monthlyDay: monthlyDay ?? this.monthlyDay,
-        startMonth: startMonth ?? this.startMonth,
-        members: members ?? this.members,
-        adminName: adminName ?? this.adminName,
-        stoppedAt: clearStop ? null : (stoppedAt ?? this.stoppedAt),
-        createdAt: createdAt,
-      );
+  }) => Gameya(
+    id: id,
+    name: name ?? this.name,
+    shareAmount: shareAmount ?? this.shareAmount,
+    monthlyDay: monthlyDay ?? this.monthlyDay,
+    startMonth: startMonth ?? this.startMonth,
+    members: members ?? this.members,
+    adminName: adminName ?? this.adminName,
+    stoppedAt: clearStop ? null : (stoppedAt ?? this.stoppedAt),
+    createdAt: createdAt,
+  );
 }
 
 /// دور واحد في الجمعية: شهر، وصاحبه، وحالته.
@@ -138,7 +139,9 @@ List<String> gameyaTurnNames(Gameya gameya) {
 /// يوم القبض للدور [index] (من ٠): شهر البداية + index شهر، واليوم مقصوص.
 DateTime gameyaPayoutDate(Gameya gameya, int index) {
   final DateTime month = addMonths(
-      DateTime(gameya.startMonth.year, gameya.startMonth.month), index);
+    DateTime(gameya.startMonth.year, gameya.startMonth.month),
+    index,
+  );
   return _dayInMonth(month.year, month.month, gameya.monthlyDay);
 }
 
@@ -155,13 +158,16 @@ List<GameyaTurn> gameyaTurns(Gameya gameya, DateTime now) {
     final DateTime date = gameyaPayoutDate(gameya, i);
     final bool reached = !date.isAfter(today);
     final bool beforeStop =
-        stopped == null || !date.isAfter(DateTime(stopped.year, stopped.month, stopped.day));
-    out.add(GameyaTurn(
-      index: i + 1,
-      memberName: names[i],
-      date: date,
-      collected: reached && beforeStop,
-    ));
+        stopped == null ||
+        !date.isAfter(DateTime(stopped.year, stopped.month, stopped.day));
+    out.add(
+      GameyaTurn(
+        index: i + 1,
+        memberName: names[i],
+        date: date,
+        collected: reached && beforeStop,
+      ),
+    );
   }
   return out;
 }

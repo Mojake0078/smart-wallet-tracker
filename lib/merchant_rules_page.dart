@@ -63,87 +63,94 @@ class _MerchantRulesPageState extends State<MerchantRulesPage> {
         appBar: AppBar(title: const Text('قواعد التصنيف')),
         body: FutureBuilder<List<MerchantRule>>(
           future: _rules,
-          builder: (BuildContext context,
-              AsyncSnapshot<List<MerchantRule>> result) {
-            if (result.hasError) {
-              return Center(
-                child: TextButton(
-                  onPressed: _refresh,
-                  child: const Text('التحميل ماكملش. جرّب تاني'),
-                ),
-              );
-            }
-            if (result.connectionState != ConnectionState.done ||
-                !result.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final List<MerchantRule> rules = result.data!;
-            if (rules.isEmpty) {
-              return const Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'مفيش قواعد لسه. لما تغيّر تصنيف معاملة من متجر، التطبيق '
-                  'هيتعلم التصنيف ده ويسجّل بيه رسايل المتجر نفسه بعد كده.',
-                  textAlign: TextAlign.center,
-                ),
-              );
-            }
-            return ListView.builder(
-              padding: const EdgeInsets.all(12),
-              itemCount: rules.length,
-              itemBuilder: (BuildContext context, int index) {
-                final MerchantRule rule = rules[index];
-                final AppCategory category = categoryFor(rule.category);
-                return Container(
-                  key: Key('rule-row-${rule.id}'),
-                  margin: const EdgeInsets.only(bottom: 10),
+          builder:
+              (BuildContext context, AsyncSnapshot<List<MerchantRule>> result) {
+                if (result.hasError) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: _refresh,
+                      child: const Text('التحميل ماكملش. جرّب تاني'),
+                    ),
+                  );
+                }
+                if (result.connectionState != ConnectionState.done ||
+                    !result.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final List<MerchantRule> rules = result.data!;
+                if (rules.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'مفيش قواعد لسه. لما تغيّر تصنيف معاملة من متجر، التطبيق '
+                      'هيتعلم التصنيف ده ويسجّل بيه رسايل المتجر نفسه بعد كده.',
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
+                return ListView.builder(
                   padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Row(
-                    children: <Widget>[
-                      Icon(category.icon, size: 22, color: category.color),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Text(rule.key,
-                                style: const TextStyle(
+                  itemCount: rules.length,
+                  itemBuilder: (BuildContext context, int index) {
+                    final MerchantRule rule = rules[index];
+                    final AppCategory category = categoryFor(rule.category);
+                    return Container(
+                      key: Key('rule-row-${rule.id}'),
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          Icon(category.icon, size: 22, color: category.color),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  rule.key,
+                                  style: const TextStyle(
                                     fontSize: 14,
-                                    fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 4),
-                            Text(
-                              'كل رسالة من «${rule.key}» بتتصنف '
-                              '«${category.nameAr}»',
-                              style: TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.secondaryText(context)),
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'كل رسالة من «${rule.key}» بتتصنف '
+                                  '«${category.nameAr}»',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: AppColors.secondaryText(context),
+                                  ),
+                                ),
+                                if (rule.createdAt != null)
+                                  Text(
+                                    'اتعلمتها ${_date(rule.createdAt)}',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      color: AppColors.secondaryText(context),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            if (rule.createdAt != null)
-                              Text(
-                                'اتعلمتها ${_date(rule.createdAt)}',
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    color: AppColors.secondaryText(context)),
-                              ),
-                          ],
-                        ),
+                          ),
+                          IconButton(
+                            key: Key('rule-delete-${rule.id}'),
+                            tooltip: 'امسح القاعدة',
+                            onPressed: _busy ? null : () => _delete(rule),
+                            icon: const Icon(Icons.delete_outline, size: 20),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        key: Key('rule-delete-${rule.id}'),
-                        tooltip: 'امسح القاعدة',
-                        onPressed: _busy ? null : () => _delete(rule),
-                        icon: const Icon(Icons.delete_outline, size: 20),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 );
               },
-            );
-          },
         ),
       ),
     );

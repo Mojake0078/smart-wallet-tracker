@@ -43,10 +43,11 @@ void main() {
     setUp(() async {
       db = await app.DatabaseService.openForTesting();
       await db.addAccount(
-          bankName: 'CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 50000);
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 50000,
+      );
     });
 
     tearDown(() async {
@@ -54,8 +55,10 @@ void main() {
     });
 
     test('قاعدة جديدة بترجع null (مفيش تصنيف قديم)', () async {
-      final String? previous =
-          await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
+      final String? previous = await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
       expect(previous, isNull);
       final MerchantRule rule = (await db.merchantRules()).single;
       expect(rule.key, 'كارفور');
@@ -65,28 +68,48 @@ void main() {
 
     test('تعديل التصنيف تاني بيحدّث نفس القاعدة وبيرجّع القديم', () async {
       await db.learnMerchantRule(merchant: 'CARREFOUR', category: 'health');
-      final String? previous =
-          await db.learnMerchantRule(merchant: 'Carrefour Egypt', category: 'food');
+      final String? previous = await db.learnMerchantRule(
+        merchant: 'Carrefour Egypt',
+        category: 'food',
+      );
       expect(previous, 'health');
-      expect((await db.merchantRules()).single.category, 'food',
-          reason: 'قاعدة واحدة للمتجر، مش واحدة لكل صيغة اسم');
+      expect(
+        (await db.merchantRules()).single.category,
+        'food',
+        reason: 'قاعدة واحدة للمتجر، مش واحدة لكل صيغة اسم',
+      );
     });
 
     test('رسالة جديدة من نفس المتجر بتتسجل بالتصنيف المتعلّم', () async {
-      await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
-      await db.importSms('CIB', _carrefourSms,
-          receivedAt: DateTime(2026, 12, 10, 18, 20));
+      await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
+      await db.importSms(
+        'CIB',
+        _carrefourSms,
+        receivedAt: DateTime(2026, 12, 10, 18, 20),
+      );
 
       final Map<String, dynamic> row = (await db.getTransactions()).single;
       expect(row['category'], 'health');
-      expect(row['category_rule'], 'كارفور',
-          reason: 'الصف بيقول التصنيف جه من قاعدة أنهي متجر');
+      expect(
+        row['category_rule'],
+        'كارفور',
+        reason: 'الصف بيقول التصنيف جه من قاعدة أنهي متجر',
+      );
     });
 
     test('متجر تاني ما بيتأثرش بالقاعدة', () async {
-      await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
-      await db.importSms('CIB', _talabatSms,
-          receivedAt: DateTime(2026, 12, 10, 21, 5));
+      await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
+      await db.importSms(
+        'CIB',
+        _talabatSms,
+        receivedAt: DateTime(2026, 12, 10, 21, 5),
+      );
 
       final Map<String, dynamic> row = (await db.getTransactions()).single;
       expect(row['category'], isNot('health'));
@@ -94,33 +117,51 @@ void main() {
     });
 
     test('الصفوف القديمة ما بتتغيّرش لما القاعدة تتعلم', () async {
-      await db.importSms('CIB', _carrefourSms,
-          receivedAt: DateTime(2026, 12, 10, 18, 20));
+      await db.importSms(
+        'CIB',
+        _carrefourSms,
+        receivedAt: DateTime(2026, 12, 10, 18, 20),
+      );
       final Map<String, dynamic> before = (await db.getTransactions()).single;
       expect(before['category'], isNot('health'));
 
-      await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
+      await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
 
       final Map<String, dynamic> after = (await db.getTransactions()).single;
-      expect(after['category'], before['category'],
-          reason: 'القاعدة للرسايل الجديدة بس، مش إعادة كتابة التاريخ');
+      expect(
+        after['category'],
+        before['category'],
+        reason: 'القاعدة للرسايل الجديدة بس، مش إعادة كتابة التاريخ',
+      );
       expect(after['category_rule'], isNull);
     });
 
     test('مسح القاعدة بيرجّع التصنيف التلقائي للرسايل الجديدة', () async {
-      await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
+      await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
       await db.deleteMerchantRule('كارفور');
       expect(await db.merchantRuleCount(), 0);
 
-      await db.importSms('CIB', _carrefourSms,
-          receivedAt: DateTime(2026, 12, 11, 9, 0));
+      await db.importSms(
+        'CIB',
+        _carrefourSms,
+        receivedAt: DateTime(2026, 12, 11, 9, 0),
+      );
       final Map<String, dynamic> row = (await db.getTransactions()).single;
       expect(row['category_rule'], isNull);
       expect(row['category'], isNot('health'));
     });
 
     test('التراجع بيرجّع القاعدة زي ما كانت', () async {
-      await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
+      await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
       await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'food');
       // تراجع عن التعديل التاني: كان 'health'.
       await db.restoreMerchantRule('كارفور', 'health');
@@ -132,38 +173,57 @@ void main() {
     });
 
     test('التصنيف اليدوي على صف قديم بيشيل علامة القاعدة', () async {
-      await db.learnMerchantRule(merchant: 'CARREFOUR EGYPT', category: 'health');
-      await db.importSms('CIB', _carrefourSms,
-          receivedAt: DateTime(2026, 12, 10, 18, 20));
+      await db.learnMerchantRule(
+        merchant: 'CARREFOUR EGYPT',
+        category: 'health',
+      );
+      await db.importSms(
+        'CIB',
+        _carrefourSms,
+        receivedAt: DateTime(2026, 12, 10, 18, 20),
+      );
       final Map<String, dynamic> row = (await db.getTransactions()).single;
       expect(row['category_rule'], 'كارفور');
 
       await db.updateTransactionFields(row['id'] as int, category: 'shopping');
       final Map<String, dynamic> after = (await db.getTransactions()).single;
       expect(after['category'], 'shopping');
-      expect(after['category_rule'], isNull,
-          reason: 'الصف بقى اختيار المستخدم، مش قاعدة');
+      expect(
+        after['category_rule'],
+        isNull,
+        reason: 'الصف بقى اختيار المستخدم، مش قاعدة',
+      );
     });
 
-    test('قاعدة متجرة على قاعدة موجودة في ملف القاعدة بعد إعادة الفتح', () async {
-      final String path = p.join(
-          Directory.systemTemp.createTempSync('swt_rules_').path, 'rules.db');
-      final app.DatabaseService first =
-          await app.DatabaseService.openForTesting(path: path);
-      await first.learnMerchantRule(merchant: 'CARREFOUR', category: 'health');
-      await first.closeForTesting();
+    test(
+      'قاعدة متجرة على قاعدة موجودة في ملف القاعدة بعد إعادة الفتح',
+      () async {
+        final String path = p.join(
+          Directory.systemTemp.createTempSync('swt_rules_').path,
+          'rules.db',
+        );
+        final app.DatabaseService first =
+            await app.DatabaseService.openForTesting(path: path);
+        await first.learnMerchantRule(
+          merchant: 'CARREFOUR',
+          category: 'health',
+        );
+        await first.closeForTesting();
 
-      final app.DatabaseService second =
-          await app.DatabaseService.openForTesting(path: path);
-      expect((await second.merchantRules()).single.category, 'health');
-      await second.closeForTesting();
-    });
+        final app.DatabaseService second =
+            await app.DatabaseService.openForTesting(path: path);
+        expect((await second.merchantRules()).single.category, 'health');
+        await second.closeForTesting();
+      },
+    );
   });
 
   test('صف الرسالة اللي المحلّل رفضها ما بيعملش قاعدة', () async {
     final app.DatabaseService db = await app.DatabaseService.openForTesting();
     final InboxImportOutcome outcome = await db.importSms(
-        'CIB', 'عزيزنا العميل، تم تحديث شروط الحساب.');
+      'CIB',
+      'عزيزنا العميل، تم تحديث شروط الحساب.',
+    );
     expect(outcome, InboxImportOutcome.rejected);
     expect(await db.merchantRuleCount(), 0);
     await db.closeForTesting();

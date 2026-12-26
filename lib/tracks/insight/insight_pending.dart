@@ -34,13 +34,13 @@ enum InsightPendingReason {
 extension InsightPendingReasonText on InsightPendingReason {
   /// السبب اللي المستخدم بيقراه.
   String get labelAr => switch (this) {
-        InsightPendingReason.unknownSender =>
-          'الرقم اللي بعت الرسالة مش معروف عندك',
-        InsightPendingReason.unknownCard =>
-          'المرسل معروف، بس البطاقة اللي في الرسالة مش مربوطة بأي حساب',
-        InsightPendingReason.unknownSenderAndCard =>
-          'الرقم مش معروف، والبطاقة كمان مش مربوطة بحساب',
-      };
+    InsightPendingReason.unknownSender =>
+      'الرقم اللي بعت الرسالة مش معروف عندك',
+    InsightPendingReason.unknownCard =>
+      'المرسل معروف، بس البطاقة اللي في الرسالة مش مربوطة بأي حساب',
+    InsightPendingReason.unknownSenderAndCard =>
+      'الرقم مش معروف، والبطاقة كمان مش مربوطة بحساب',
+  };
 }
 
 /// حكم واحد على مصدر رسالة.
@@ -76,14 +76,16 @@ InsightSourceVerdict classifyIncomingSource({
   required KnownSources known,
 }) {
   final String senderKey = insightSenderKey(sender);
-  final String? tailKey =
-      tail == null || tail.trim().isEmpty ? null : insightTailKey(tail);
+  final String? tailKey = tail == null || tail.trim().isEmpty
+      ? null
+      : insightTailKey(tail);
 
   if (tailKey != null && known.tails.contains(tailKey)) {
     return InsightSourceVerdict(tail: tailKey, senderKey: senderKey);
   }
 
-  final bool senderKnown = senderKey.isNotEmpty && known.senders.contains(senderKey);
+  final bool senderKnown =
+      senderKey.isNotEmpty && known.senders.contains(senderKey);
 
   if (tailKey == null) {
     return InsightSourceVerdict(
@@ -146,11 +148,9 @@ List<InsightPendingItem> pendingFromUnknownSources(
       known: known,
     );
     if (!verdict.isPending) continue;
-    items.add(InsightPendingItem(
-      message: message,
-      verdict: verdict,
-      prefill: prefill,
-    ));
+    items.add(
+      InsightPendingItem(message: message, verdict: verdict, prefill: prefill),
+    );
   }
   items.sort((InsightPendingItem a, InsightPendingItem b) {
     final DateTime? wa = a.receivedAt;

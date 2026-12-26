@@ -61,8 +61,9 @@ void main() {
 
   test('مصدر أرقام الودجت بيرجّع المبلغ بالجنيه زي الشاشة', () async {
     final DatabaseSurfaceDataSource source = DatabaseSurfaceDataSource(raw);
-    final List<Map<String, dynamic>> rows =
-        await source.transactionsInMonth(DateTime(2026, 12, 1));
+    final List<Map<String, dynamic>> rows = await source.transactionsInMonth(
+      DateTime(2026, 12, 1),
+    );
 
     expect(rows.length, 1);
     expect(rows.single['amount'], 1200.0);

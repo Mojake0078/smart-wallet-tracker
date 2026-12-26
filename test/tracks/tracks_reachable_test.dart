@@ -30,8 +30,9 @@ const List<String> _mockedChannels = <String>[
 
 Future<void> _settle(WidgetTester tester, {int frames = 8}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     drainPlatformExceptions(tester);
   }
@@ -49,14 +50,19 @@ Future<void> _openSettings(WidgetTester tester) async {
 Future<void> _tapSettingsRow(WidgetTester tester, Key key) async {
   final Finder row = find.byKey(key);
   final Finder list = find.descendant(
-      of: find.byType(SettingsPage), matching: find.byType(ListView));
+    of: find.byType(SettingsPage),
+    matching: find.byType(ListView),
+  );
   for (var i = 0; i < 20 && row.evaluate().isEmpty; i++) {
     await tester.drag(list.first, const Offset(0, -320));
     await tester.pump(const Duration(milliseconds: 120));
   }
   await _settle(tester, frames: 2);
-  expect(row, findsOneWidget,
-      reason: 'صف الإعدادات $key مش موجود - المسار مش مسجل في oraTracks');
+  expect(
+    row,
+    findsOneWidget,
+    reason: 'صف الإعدادات $key مش موجود - المسار مش مسجل في oraTracks',
+  );
   await tester.ensureVisible(row);
   await tester.pump(const Duration(milliseconds: 120));
   await tester.tap(row);
@@ -73,17 +79,24 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
   test('the registry holds every track that ships', () {
-    expect(oraTracks.map((OraTrack t) => t.id).toList(),
-        containsAll(<String>['ingest_a', 'insight', 'data', 'obligations']),
-        reason: 'المسارات الأربعة لازم يكونوا في oraTracks');
+    expect(
+      oraTracks.map((OraTrack t) => t.id).toList(),
+      containsAll(<String>['ingest_a', 'insight', 'data', 'obligations']),
+      reason: 'المسارات الأربعة لازم يكونوا في oraTracks',
+    );
     for (final OraTrack track in oraTracks) {
-      expect(track.arabicTitle.trim(), isNotEmpty,
-          reason: 'مسار ${track.id} مالوش عنوان عربي');
+      expect(
+        track.arabicTitle.trim(),
+        isNotEmpty,
+        reason: 'مسار ${track.id} مالوش عنوان عربي',
+      );
     }
   });
 

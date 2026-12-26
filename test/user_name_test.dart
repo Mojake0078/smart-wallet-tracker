@@ -55,13 +55,19 @@ Future<void> _pumpApp(WidgetTester tester) async {
 /// عنوان الشريط العلوي: هو التحية اللي المستخدم بيشوفها.
 String _appBarTitle(WidgetTester tester) {
   final Finder titles = find.descendant(
-      of: find.byType(AppBar), matching: find.byType(Text));
+    of: find.byType(AppBar),
+    matching: find.byType(Text),
+  );
   return tester.widget<Text>(titles.first).data ?? '';
 }
 
 Future<void> _openTab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(
-      of: find.byType(BottomNavigationBar), matching: find.text(label)));
+  await tester.tap(
+    find.descendant(
+      of: find.byType(BottomNavigationBar),
+      matching: find.text(label),
+    ),
+  );
   await _settle(tester, frames: 6);
   await pumpRealTime(tester, rounds: 3);
 }
@@ -149,12 +155,15 @@ void main() {
       for (final String name in _mockedChannels) {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-                MethodChannel(name), (MethodCall call) async => null);
+              MethodChannel(name),
+              (MethodCall call) async => null,
+            );
       }
     });
 
-    testWidgets('أول فتح: السؤال بيظهر، والتخطي بيسيب التحية من غير اسم',
-        (WidgetTester tester) async {
+    testWidgets('أول فتح: السؤال بيظهر، والتخطي بيسيب التحية من غير اسم', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
@@ -171,70 +180,83 @@ void main() {
       expect(_appBarTitle(tester), 'مرحباً');
       // التخطي قرار بيتحفظ: مفيش سؤال تاني في الفتحة الجاية.
       expect(
-          await tester.runAsync(() =>
-              app.DatabaseService.instance.readMeta(kUserNameAskedKey)),
-          '1');
+        await tester.runAsync(
+          () => app.DatabaseService.instance.readMeta(kUserNameAskedKey),
+        ),
+        '1',
+      );
       expect(
-          await tester.runAsync(
-              () => readUserName(app.DatabaseService.instance)),
-          '');
+        await tester.runAsync(() => readUserName(app.DatabaseService.instance)),
+        '',
+      );
     });
 
-    testWidgets('الاسم بيتحفظ من الحوار، بيتعرض في التحية، وبيتمسح من الإعدادات',
-        (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1080, 2400);
-      tester.view.devicePixelRatio = 2.625;
-      addTearDown(tester.view.reset);
-      // العلامة متسجّلة: الفتح ده مش أول فتح، فمفيش حوار فوق الشاشة.
-      await tester.runAsync(() async {
-        await _resetUserNameState();
-        await markUserNameAsked(app.DatabaseService.instance);
-      });
+    testWidgets(
+      'الاسم بيتحفظ من الحوار، بيتعرض في التحية، وبيتمسح من الإعدادات',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 2.625;
+        addTearDown(tester.view.reset);
+        // العلامة متسجّلة: الفتح ده مش أول فتح، فمفيش حوار فوق الشاشة.
+        await tester.runAsync(() async {
+          await _resetUserNameState();
+          await markUserNameAsked(app.DatabaseService.instance);
+        });
 
-      await _pumpApp(tester);
-      expect(find.byKey(const Key('user-name-dialog')), findsNothing);
-      expect(_appBarTitle(tester), 'مرحباً');
+        await _pumpApp(tester);
+        expect(find.byKey(const Key('user-name-dialog')), findsNothing);
+        expect(_appBarTitle(tester), 'مرحباً');
 
-      // الاسم من الإعدادات.
-      await _openTab(tester, 'الإعدادات');
-      await tester.tap(find.byKey(const Key('settings-user-name')));
-      await _settle(tester, frames: 8);
-      expect(find.byKey(const Key('user-name-dialog')), findsOneWidget);
-      await tester.enterText(find.byKey(const Key('user-name-field')), 'أحمد');
-      await _settle(tester, frames: 4);
-      await tester.tap(find.byKey(const Key('user-name-save')));
-      await _settle(tester, frames: 8);
-      await pumpRealTime(tester, rounds: 3);
+        // الاسم من الإعدادات.
+        await _openTab(tester, 'الإعدادات');
+        await tester.tap(find.byKey(const Key('settings-user-name')));
+        await _settle(tester, frames: 8);
+        expect(find.byKey(const Key('user-name-dialog')), findsOneWidget);
+        await tester.enterText(
+          find.byKey(const Key('user-name-field')),
+          'أحمد',
+        );
+        await _settle(tester, frames: 4);
+        await tester.tap(find.byKey(const Key('user-name-save')));
+        await _settle(tester, frames: 8);
+        await pumpRealTime(tester, rounds: 3);
 
-      expect(
+        expect(
           await tester.runAsync(
-              () => readUserName(app.DatabaseService.instance)),
-          'أحمد');
-      // الصف في الإعدادات بيعرض الاسم الجديد.
-      expect(
+            () => readUserName(app.DatabaseService.instance),
+          ),
+          'أحمد',
+        );
+        // الصف في الإعدادات بيعرض الاسم الجديد.
+        expect(
           find.descendant(
-              of: find.byKey(const Key('settings-user-name')),
-              matching: find.text('أحمد')),
-          findsOneWidget);
+            of: find.byKey(const Key('settings-user-name')),
+            matching: find.text('أحمد'),
+          ),
+          findsOneWidget,
+        );
 
-      await _openTab(tester, 'الرئيسية');
-      expect(_appBarTitle(tester), 'مرحباً، أحمد');
+        await _openTab(tester, 'الرئيسية');
+        expect(_appBarTitle(tester), 'مرحباً، أحمد');
 
-      // ومسحه بيرجّع التحية لوحدها.
-      await _openTab(tester, 'الإعدادات');
-      await tester.tap(find.byKey(const Key('settings-user-name')));
-      await _settle(tester, frames: 8);
-      expect(find.byKey(const Key('user-name-clear')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('user-name-clear')));
-      await _settle(tester, frames: 8);
-      await pumpRealTime(tester, rounds: 3);
+        // ومسحه بيرجّع التحية لوحدها.
+        await _openTab(tester, 'الإعدادات');
+        await tester.tap(find.byKey(const Key('settings-user-name')));
+        await _settle(tester, frames: 8);
+        expect(find.byKey(const Key('user-name-clear')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('user-name-clear')));
+        await _settle(tester, frames: 8);
+        await pumpRealTime(tester, rounds: 3);
 
-      expect(
+        expect(
           await tester.runAsync(
-              () => readUserName(app.DatabaseService.instance)),
-          '');
-      await _openTab(tester, 'الرئيسية');
-      expect(_appBarTitle(tester), 'مرحباً');
-    });
+            () => readUserName(app.DatabaseService.instance),
+          ),
+          '',
+        );
+        await _openTab(tester, 'الرئيسية');
+        expect(_appBarTitle(tester), 'مرحباً');
+      },
+    );
   });
 }

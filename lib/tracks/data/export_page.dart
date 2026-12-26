@@ -99,7 +99,8 @@ class _OraExportPageState extends State<OraExportPage> {
       } else {
         bytes = buildOraXlsx(<OraXlsxSheet>[oraTransactionsSheet(_rows)]);
         extension = 'xlsx';
-        mime = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+        mime =
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
       }
       final OraFileSaver saver = widget.saveFile ?? saveOraFile;
       final OraFileRequest request = OraFileRequest(
@@ -116,8 +117,10 @@ class _OraExportPageState extends State<OraExportPage> {
       final OraSaveResult result = await saver(request);
       if (!mounted) return;
       if (result == OraSaveResult.saved) {
-        _snack('خرج ${oraCountLabel(_rowCount, 'حركة', 'حركتين', 'حركات')} في '
-            '«${request.fileName}». التطبيق مابعتش حاجة.');
+        _snack(
+          'خرج ${oraCountLabel(_rowCount, 'حركة', 'حركتين', 'حركات')} في '
+          '«${request.fileName}». التطبيق مابعتش حاجة.',
+        );
       } else if (result == OraSaveResult.failed) {
         _snack('مقدرتش أحفظ الملف. جرّب تاني.');
       }
@@ -130,7 +133,8 @@ class _OraExportPageState extends State<OraExportPage> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -155,8 +159,13 @@ class _OraExportPageState extends State<OraExportPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        const Text('النطاق',
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                        const Text(
+                          'النطاق',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                         const SizedBox(height: 8),
                         Wrap(
                           spacing: 8,
@@ -166,14 +175,17 @@ class _OraExportPageState extends State<OraExportPage> {
                               key: const Key('ora-export-scope-all'),
                               label: const Text('كل الحركات'),
                               selected: _allTransactions,
-                              onSelected: (_) => setState(() => _allTransactions = true),
+                              onSelected: (_) =>
+                                  setState(() => _allTransactions = true),
                             ),
-                            for (final OraPeriodPreset preset in OraPeriodPreset.values)
+                            for (final OraPeriodPreset preset
+                                in OraPeriodPreset.values)
                               if (preset != OraPeriodPreset.custom)
                                 ChoiceChip(
                                   key: Key('ora-export-scope-${preset.name}'),
                                   label: Text(preset.labelAr),
-                                  selected: !_allTransactions && _preset == preset,
+                                  selected:
+                                      !_allTransactions && _preset == preset,
                                   onSelected: (_) => setState(() {
                                     _allTransactions = false;
                                     _preset = preset;
@@ -195,8 +207,8 @@ class _OraExportPageState extends State<OraExportPage> {
                           _rowCount == 0
                               ? 'مفيش حركات في النطاق ده، فمفيش ملف هيتولّد.'
                               : '${oraCountLabel(_rowCount, 'حركة', 'حركتين', 'حركات')} '
-                                  'هتخرج في الملف، '
-                                  '${oraCountLabel(kOraTransactionHeaders.length, 'عمود', 'عمودين', 'أعمدة')}.',
+                                    'هتخرج في الملف، '
+                                    '${oraCountLabel(kOraTransactionHeaders.length, 'عمود', 'عمودين', 'أعمدة')}.',
                           key: const Key('ora-export-count'),
                           style: const TextStyle(fontSize: 12),
                         ),
@@ -209,7 +221,9 @@ class _OraExportPageState extends State<OraExportPage> {
                       Expanded(
                         child: FilledButton.icon(
                           key: const Key('ora-export-csv'),
-                          onPressed: _busy || _rowCount == 0 ? null : () => _export(csv: true),
+                          onPressed: _busy || _rowCount == 0
+                              ? null
+                              : () => _export(csv: true),
                           icon: const Icon(AppIcons.fileText, size: 18),
                           label: const Text('CSV'),
                         ),
@@ -218,7 +232,9 @@ class _OraExportPageState extends State<OraExportPage> {
                       Expanded(
                         child: FilledButton.tonalIcon(
                           key: const Key('ora-export-xlsx'),
-                          onPressed: _busy || _rowCount == 0 ? null : () => _export(csv: false),
+                          onPressed: _busy || _rowCount == 0
+                              ? null
+                              : () => _export(csv: false),
                           icon: const Icon(AppIcons.squaresFour, size: 18),
                           label: const Text('إكسل'),
                         ),

@@ -19,13 +19,19 @@ void main() {
       expect(t.does.trim(), isNotEmpty, reason: '${t.id} بلا خطوات');
       expect(t.expected.trim(), isNotEmpty, reason: '${t.id} بلا متوقع');
       expect(t.where.trim(), isNotEmpty, reason: '${t.id} بلا مكان');
-      expect(kManualTestSections.contains(t.section), isTrue,
-          reason: '${t.id} في قسم غير معروف: ${t.section}');
+      expect(
+        kManualTestSections.contains(t.section),
+        isTrue,
+        reason: '${t.id} في قسم غير معروف: ${t.section}',
+      );
     }
     // كل قسم فيه اختبار واحد على الأقل.
     for (final String section in kManualTestSections) {
-      expect(kManualTests.any((ManualTest t) => t.section == section), isTrue,
-          reason: 'قسم فاضي: $section');
+      expect(
+        kManualTests.any((ManualTest t) => t.section == section),
+        isTrue,
+        reason: 'قسم فاضي: $section',
+      );
     }
   });
 
@@ -42,12 +48,17 @@ void main() {
     final ManualTest first = kManualTests.first;
     await store.save(<String, ManualTestResult>{
       first.id: const ManualTestResult(
-          status: ManualTestStatus.failed, note: 'الرصيد طلع 0.00'),
-      kManualTests[1].id: const ManualTestResult(status: ManualTestStatus.passed),
+        status: ManualTestStatus.failed,
+        note: 'الرصيد طلع 0.00',
+      ),
+      kManualTests[1].id: const ManualTestResult(
+        status: ManualTestStatus.passed,
+      ),
     });
 
-    final Map<String, ManualTestResult> reloaded =
-        await ManualTestResultsStore(path: path).load();
+    final Map<String, ManualTestResult> reloaded = await ManualTestResultsStore(
+      path: path,
+    ).load();
     expect(reloaded.length, 2);
     expect(reloaded[first.id]!.status, ManualTestStatus.failed);
     expect(reloaded[first.id]!.note, 'الرصيد طلع 0.00');
@@ -68,16 +79,16 @@ void main() {
   test('the copied report counts every state and names the failures', () {
     final ManualTest failed = kManualTests.first;
     final ManualTest passed = kManualTests[1];
-    final String report = buildManualTestsReport(
-      <String, ManualTestResult>{
-        failed.id: const ManualTestResult(
-            status: ManualTestStatus.failed, note: 'شاشة بيضا'),
-        passed.id: const ManualTestResult(status: ManualTestStatus.passed),
-        kManualTests[2].id:
-            const ManualTestResult(status: ManualTestStatus.skipped),
-      },
-      now: DateTime(2026, 12, 12, 0, 55),
-    );
+    final String report = buildManualTestsReport(<String, ManualTestResult>{
+      failed.id: const ManualTestResult(
+        status: ManualTestStatus.failed,
+        note: 'شاشة بيضا',
+      ),
+      passed.id: const ManualTestResult(status: ManualTestStatus.passed),
+      kManualTests[2].id: const ManualTestResult(
+        status: ManualTestStatus.skipped,
+      ),
+    }, now: DateTime(2026, 12, 12, 0, 55));
 
     expect(report, contains('عدّى: 1 · فشل: 1 · متبقي: 43'));
     expect(report, contains(failed.number));

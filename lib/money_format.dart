@@ -29,8 +29,14 @@ String formatMoney(
   // fractions of a piastre (e.g. 25.495 is still 25 when displaying no cents).
   if (!decimals) {
     final String whole = value.toDouble().abs().toStringAsFixed(0);
-    return _formatMoneyParts(whole, '', value < 0, withCurrency, showPlus,
-        isZero: value == 0);
+    return _formatMoneyParts(
+      whole,
+      '',
+      value < 0,
+      withCurrency,
+      showPlus,
+      isZero: value == 0,
+    );
   }
   return formatPiastres(
     piastresFromPounds(value),
@@ -48,16 +54,27 @@ String formatPiastres(
   bool showPlus = false,
 }) {
   final int absolute = value.abs();
-  final String whole = '${absolute ~/ 100 + (!decimals && absolute % 100 >= 50 ? 1 : 0)}';
+  final String whole =
+      '${absolute ~/ 100 + (!decimals && absolute % 100 >= 50 ? 1 : 0)}';
   final String cents = (absolute % 100).toString().padLeft(2, '0');
-  return _formatMoneyParts(whole, decimals ? '.$cents' : '',
-      value < 0, withCurrency, showPlus,
-      isZero: value == 0);
+  return _formatMoneyParts(
+    whole,
+    decimals ? '.$cents' : '',
+    value < 0,
+    withCurrency,
+    showPlus,
+    isZero: value == 0,
+  );
 }
 
-String _formatMoneyParts(String whole, String fraction, bool negative,
-    bool withCurrency, bool showPlus,
-    {required bool isZero}) {
+String _formatMoneyParts(
+  String whole,
+  String fraction,
+  bool negative,
+  bool withCurrency,
+  bool showPlus, {
+  required bool isZero,
+}) {
   final StringBuffer grouped = StringBuffer();
   for (int i = 0; i < whole.length; i++) {
     if (i > 0 && (whole.length - i) % 3 == 0) {
@@ -91,9 +108,9 @@ const List<FontFeature> kMoneyFontFeatures = <FontFeature>[
 /// النمط اللي بيتحط على أي مبلغ: بياخد [base] زي ما هو، وبيضيف عليه الخط
 /// والأرقام الثابتة. مفيش مكان بيكتب الاتنين بإيده، فمفيش مكان هينسى واحد منهم.
 TextStyle moneyStyle([TextStyle? base]) => (base ?? const TextStyle()).copyWith(
-      fontFamily: kMoneyFontFamily,
-      fontFeatures: kMoneyFontFeatures,
-    );
+  fontFamily: kMoneyFontFamily,
+  fontFeatures: kMoneyFontFeatures,
+);
 
 /// زي `Text` بالظبط، بس بيعدّي النمط على [moneyStyle] الأول.
 class MoneyText extends StatelessWidget {
@@ -135,18 +152,21 @@ class MoneyText extends StatelessWidget {
     }
     final double size = base.fontSize ?? 14;
     return Text.rich(
-      TextSpan(children: <InlineSpan>[
-        TextSpan(text: data.substring(0, cut)),
-        TextSpan(
-          text: data.substring(cut),
-          style: TextStyle(
-            fontSize: size * 0.55,
-            fontWeight: FontWeight.w600,
-            color:
-                (base.color ?? const Color(0xFF000000)).withValues(alpha: 0.75),
+      TextSpan(
+        children: <InlineSpan>[
+          TextSpan(text: data.substring(0, cut)),
+          TextSpan(
+            text: data.substring(cut),
+            style: TextStyle(
+              fontSize: size * 0.55,
+              fontWeight: FontWeight.w600,
+              color: (base.color ?? const Color(0xFF000000)).withValues(
+                alpha: 0.75,
+              ),
+            ),
           ),
-        ),
-      ]),
+        ],
+      ),
       style: base,
       textDirection: textDirection,
       textAlign: textAlign,

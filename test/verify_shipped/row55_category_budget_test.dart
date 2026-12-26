@@ -50,7 +50,8 @@ Future<void> _insert(
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 16; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
     await tester.pump(const Duration(milliseconds: 60));
   }
 }
@@ -63,8 +64,9 @@ void main() {
 
   final app.DatabaseService db = app.DatabaseService.instance;
 
-  testWidgets('الميزانية بتحسب تصنيفها وفروعه، وتعديل الحد بيتحفظ في القاعدة',
-      (WidgetTester tester) async {
+  testWidgets('الميزانية بتحسب تصنيفها وفروعه، وتعديل الحد بيتحفظ في القاعدة', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -72,29 +74,51 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'CIB',
-          accountType: 'debit_card',
-          last4: '4456',
-          initialBalance: 20000);
+        bankName: 'CIB',
+        accountType: 'debit_card',
+        last4: '4456',
+        initialBalance: 20000,
+      );
       final int accountId = (await db.getAccounts()).first['id'] as int;
       // الحد مكتوب من مسار التطبيق القديم (DatabaseService) عشان نتأكد إن
       // المخزن الجديد بيقرا نفس الجدول.
       await db.setCategoryBudget('food', 1000);
-      await _insert(db, title: 'سوبر ماركت', amount: 600, category: 'food', accountId: accountId);
-      await _insert(db, title: 'مطعم', amount: 900, category: 'restaurants', accountId: accountId);
-      await _insert(db, title: 'حاجة من غير تصنيف', amount: 500, category: '', accountId: accountId);
+      await _insert(
+        db,
+        title: 'سوبر ماركت',
+        amount: 600,
+        category: 'food',
+        accountId: accountId,
+      );
+      await _insert(
+        db,
+        title: 'مطعم',
+        amount: 900,
+        category: 'restaurants',
+        accountId: accountId,
+      );
+      await _insert(
+        db,
+        title: 'حاجة من غير تصنيف',
+        amount: 500,
+        category: '',
+        accountId: accountId,
+      );
     });
 
-    final List<BudgetLimit> budgets =
-        (await tester.runAsync(() => db.getCategoryBudgets()))!;
+    final List<BudgetLimit> budgets = (await tester.runAsync(
+      () => db.getCategoryBudgets(),
+    ))!;
     expect(budgets.length, 1, reason: 'ميزانية واحدة محفوظة');
     expect(budgets.single.categoryId, 'food');
 
     final BudgetStore store = BudgetStore(open: () => db.database);
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: BudgetHomePage(store: store, now: DateTime(2026, 12, 20)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: BudgetHomePage(store: store, now: DateTime(2026, 12, 20)),
+      ),
+    );
     await settle(tester);
 
     // صف الأكل: 1,500 من 1,000 (600 أكل + 900 مطاعم).
@@ -117,15 +141,18 @@ void main() {
     // تعديل الحد من الشاشة: 1000 → 1500.
     await tester.tap(find.byKey(const Key('budget-edit-food')));
     await settle(tester);
-    await tester.enterText(
-        find.byKey(const Key('budget-limit-field')), '1500');
+    await tester.enterText(find.byKey(const Key('budget-limit-field')), '1500');
     await tester.tap(find.byKey(const Key('budget-limit-save')));
     await settle(tester);
 
-    final List<BudgetLimit> saved =
-        (await tester.runAsync(() => db.getCategoryBudgets()))!;
+    final List<BudgetLimit> saved = (await tester.runAsync(
+      () => db.getCategoryBudgets(),
+    ))!;
     expect(saved.single.categoryId, 'food');
-    expect(saved.single.monthlyLimit, closeTo(1500, 0.001),
-        reason: 'الحد الجديد اتكتب في القاعدة من الشاشة');
+    expect(
+      saved.single.monthlyLimit,
+      closeTo(1500, 0.001),
+      reason: 'الحد الجديد اتكتب في القاعدة من الشاشة',
+    );
   });
 }

@@ -90,7 +90,8 @@ class AppVersion {
 AppVersion? _loadedVersion;
 
 /// النسخة المقروءة من الحزمة، أو التوقّع لو الحزمة مش موجودة (اختبار وحدة).
-AppVersion get appVersion => _loadedVersion ?? const AppVersion(kAppVersion, '');
+AppVersion get appVersion =>
+    _loadedVersion ?? const AppVersion(kAppVersion, '');
 
 /// بتقرا النسخة من بيانات الحزمة: نفس الرقم اللي في المانيفست، مش ثابت في
 /// الكود. لو المنصة مش موجودة (اختبارات بدون plugin) بنسيب التوقّع.
@@ -126,9 +127,9 @@ List<AppChange> get appChangelog => _changelog;
 /// كل سطور الإصدار [version]، ولو الإصدار متقسّم على أكتر من عنوان في الملف
 /// (زي 1.6.0 اللي اتنشر على أكتر من بناء) بتتجمع في قايمة واحدة.
 List<AppChange> changelogForVersion(String version) => <AppChange>[
-      for (final AppChange change in _changelog)
-        if (change.version == version) change,
-    ];
+  for (final AppChange change in _changelog)
+    if (change.version == version) change,
+];
 
 /// بتقرا `CHANGELOG.md` من أصول التطبيق. لو القراءة فشلت القايمة بتفضل
 /// فاضية، وشاشة «الجديد» مش بتظهر على قايمة فاضية — أسلم من إن الشاشة تعرض
@@ -183,7 +184,8 @@ bool _hiddenSection(String heading) {
 /// internal مش بيطلع إصدار خالص، فمش بياخد شاشة «الجديد».
 List<AppChange> parseChangelog(String markdown) {
   final RegExp heading = RegExp(
-      r'^##\s*\[([0-9]+\.[0-9]+\.[0-9]+)\]\s*-\s*(\d{4}-\d{2}-\d{2})');
+    r'^##\s*\[([0-9]+\.[0-9]+\.[0-9]+)\]\s*-\s*(\d{4}-\d{2}-\d{2})',
+  );
   final RegExp subheading = RegExp(r'^###\s+(.*)$');
   final List<_Section> sections = <_Section>[];
   String? version;
@@ -288,24 +290,29 @@ List<AppChange> _mergeLanguages(List<_Section> sections) {
   final List<AppChange> changes = <AppChange>[];
   for (final String version in order) {
     final List<_Section> all = byVersion[version]!;
-    final List<_Section> arabic =
-        all.where((_Section s) => isArabicLanguage(s.language)).toList();
-    final List<_Section> english =
-        all.where((_Section s) => !isArabicLanguage(s.language)).toList();
-    final int count =
-        arabic.length > english.length ? arabic.length : english.length;
+    final List<_Section> arabic = all
+        .where((_Section s) => isArabicLanguage(s.language))
+        .toList();
+    final List<_Section> english = all
+        .where((_Section s) => !isArabicLanguage(s.language))
+        .toList();
+    final int count = arabic.length > english.length
+        ? arabic.length
+        : english.length;
     for (int i = 0; i < count; i++) {
       final _Section? ar = i < arabic.length ? arabic[i] : null;
       final _Section? en = i < english.length ? english[i] : null;
       final _Section base = ar ?? en!;
-      changes.add(AppChange(
-        version: version,
-        date: base.date,
-        title: ar?.title ?? '',
-        lines: List<String>.unmodifiable(ar?.lines ?? const <String>[]),
-        titleEn: en?.title ?? '',
-        linesEn: List<String>.unmodifiable(en?.lines ?? const <String>[]),
-      ));
+      changes.add(
+        AppChange(
+          version: version,
+          date: base.date,
+          title: ar?.title ?? '',
+          lines: List<String>.unmodifiable(ar?.lines ?? const <String>[]),
+          titleEn: en?.title ?? '',
+          linesEn: List<String>.unmodifiable(en?.lines ?? const <String>[]),
+        ),
+      );
     }
   }
   return changes;

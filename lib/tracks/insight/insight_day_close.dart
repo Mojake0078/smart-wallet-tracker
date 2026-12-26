@@ -59,13 +59,13 @@ class DayClose {
   DateTime get date => DateTime.parse(day);
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'd': day,
-        'at': closedAt.toIso8601String(),
-        'spent': spent,
-        'income': income,
-        'refund': refund,
-        'n': count,
-      };
+    'd': day,
+    'at': closedAt.toIso8601String(),
+    'spent': spent,
+    'income': income,
+    'refund': refund,
+    'n': count,
+  };
 
   static DayClose? fromJson(Map<String, Object?> row) {
     final String? day = row['d']?.toString();
@@ -98,10 +98,8 @@ class DayCloseBook {
   bool isClosed(DateTime when) => of(when) != null;
 
   /// بيضيف قفل يوم (أو بيستبدله لو المستخدم رجّع القفل وكمّله تاني).
-  DayCloseBook withClose(DayClose close) => DayCloseBook(<String, DayClose>{
-        ...days,
-        close.day: close,
-      });
+  DayCloseBook withClose(DayClose close) =>
+      DayCloseBook(<String, DayClose>{...days, close.day: close});
 
   /// بيرجّع قفل يوم (زر «رجّع القفل»).
   DayCloseBook withoutDay(DateTime when) {
@@ -111,11 +109,9 @@ class DayCloseBook {
   }
 
   String encode() => jsonEncode(<String, Object?>{
-        'v': 1,
-        'days': <Object?>[
-          for (final DayClose close in days.values) close.toJson(),
-        ],
-      });
+    'v': 1,
+    'days': <Object?>[for (final DayClose close in days.values) close.toJson()],
+  });
 
   /// قراءة آمنة: أي نص مش مفهوم بيرجّع كتاب فاضي بدل ما يوقف الشاشة.
   static DayCloseBook decode(String? raw) {
@@ -128,8 +124,9 @@ class DayCloseBook {
       final Map<String, DayClose> days = <String, DayClose>{};
       for (final Object? item in list) {
         if (item is! Map) continue;
-        final DayClose? close =
-            DayClose.fromJson(Map<String, Object?>.from(item));
+        final DayClose? close = DayClose.fromJson(
+          Map<String, Object?>.from(item),
+        );
         if (close != null) days[close.day] = close;
       }
       return DayCloseBook(days);
@@ -163,7 +160,8 @@ class CallbackDayCloseStore implements DayCloseStore {
 
 /// تخزين في الذاكرة، للاختبار وللعرض قبل ما الحفظ يخلص.
 class MemoryDayCloseStore implements DayCloseStore {
-  MemoryDayCloseStore([DayCloseBook? book]) : _book = book ?? const DayCloseBook.empty();
+  MemoryDayCloseStore([DayCloseBook? book])
+    : _book = book ?? const DayCloseBook.empty();
 
   DayCloseBook _book;
 
@@ -217,7 +215,9 @@ String _daysWordAr(int days) {
 DayStreak streakOf(DayCloseBook book, DateTime now) {
   final DateTime today = insightDayStart(now);
   final bool todayClosed = book.isClosed(today);
-  DateTime cursor = todayClosed ? today : DateTime(today.year, today.month, today.day - 1);
+  DateTime cursor = todayClosed
+      ? today
+      : DateTime(today.year, today.month, today.day - 1);
   int days = 0;
   DateTime? lastClosed;
   while (book.isClosed(cursor)) {
@@ -226,7 +226,11 @@ DayStreak streakOf(DayCloseBook book, DateTime now) {
     cursor = DateTime(cursor.year, cursor.month, cursor.day - 1);
     if (days > 5000) break; // حماية من حلقة مالهاش نهاية
   }
-  return DayStreak(days: days, todayClosed: todayClosed, lastClosed: lastClosed);
+  return DayStreak(
+    days: days,
+    todayClosed: todayClosed,
+    lastClosed: lastClosed,
+  );
 }
 
 /// بيقفل يوم [day] من اللقطة: بياخد أرقام اليوم نفسه من صفوفه.
@@ -236,8 +240,10 @@ DayClose closeDayFrom(
   DateTime? closedAt,
 }) {
   final DateTime target = insightDayStart(day ?? snapshot.now);
-  final DateRange range =
-      DateRange(target, DateTime(target.year, target.month, target.day + 1));
+  final DateRange range = DateRange(
+    target,
+    DateTime(target.year, target.month, target.day + 1),
+  );
   final PeriodTotals totals = periodTotals(snapshot.transactions, range);
   return DayClose(
     day: insightDayKey(target),
@@ -282,11 +288,7 @@ class HealthAxis {
 /// درجة صحة الفلوس: الرقم، وسبب كل جزء فيه.
 @immutable
 class HealthScore {
-  const HealthScore({
-    required this.score,
-    required this.axes,
-    this.reasonAr,
-  });
+  const HealthScore({required this.score, required this.axes, this.reasonAr});
 
   /// من ١٠٠، أو null لما البيانات ما تكفيش (وساعتها [reasonAr] مكتوب).
   final int? score;
@@ -328,15 +330,25 @@ HealthScore moneyHealth(
 }) {
   final DateTime today = insightDayStart(snapshot.now);
   final DateTime tomorrow = DateTime(today.year, today.month, today.day + 1);
-  final DateRange savingRange =
-      DateRange(DateTime(today.year, today.month, today.day - (savingDays - 1)), tomorrow);
-  final DateRange historyRange =
-      DateRange(DateTime(today.year, today.month, today.day - (historyDays - 1)), tomorrow);
+  final DateRange savingRange = DateRange(
+    DateTime(today.year, today.month, today.day - (savingDays - 1)),
+    tomorrow,
+  );
+  final DateRange historyRange = DateRange(
+    DateTime(today.year, today.month, today.day - (historyDays - 1)),
+    tomorrow,
+  );
 
   final PeriodTotals saving = periodTotals(snapshot.transactions, savingRange);
-  final PeriodTotals history = periodTotals(snapshot.transactions, historyRange);
+  final PeriodTotals history = periodTotals(
+    snapshot.transactions,
+    historyRange,
+  );
   final int historyDaysWithSpending = <String>{
-    for (final Map<String, dynamic> row in insightSpendingRows(snapshot, historyRange))
+    for (final Map<String, dynamic> row in insightSpendingRows(
+      snapshot,
+      historyRange,
+    ))
       if (insightWhen(row) != null) insightDayKey(insightWhen(row)!),
   }.length;
 
@@ -359,7 +371,8 @@ HealthScore moneyHealth(
       labelAr: 'الادخار',
       weight: 0.35,
       value: value,
-      detailAr: 'فضل معاك ${formatMoney(saving.net)} من دخل '
+      detailAr:
+          'فضل معاك ${formatMoney(saving.net)} من دخل '
           '${formatMoney(saving.income)} في آخر 30 يوم، يعني '
           '${(rate * 100).round()}%. الدرجة الكاملة عند '
           '${(fullSavingRate * 100).round()}%.',
@@ -376,19 +389,22 @@ HealthScore moneyHealth(
       weight: 0.25,
       value: null,
       detailAr: '',
-      missingAr: 'المصروف المعتاد محتاج $historyDays يوم فيهم حركة على الأقل، '
+      missingAr:
+          'المصروف المعتاد محتاج $historyDays يوم فيهم حركة على الأقل، '
           'والموجود $historyDaysWithSpending يوم.',
     );
   } else {
-    final double months =
-        averageMonthlySpend <= 0 ? 0 : snapshot.availableBalance / averageMonthlySpend;
+    final double months = averageMonthlySpend <= 0
+        ? 0
+        : snapshot.availableBalance / averageMonthlySpend;
     final double value = (months / fullEmergencyMonths).clamp(0.0, 1.0);
     emergencyAxis = HealthAxis(
       id: 'emergency',
       labelAr: 'الطوارئ',
       weight: 0.25,
       value: value,
-      detailAr: 'رصيدك المتاح ${formatMoney(snapshot.availableBalance)} بيغطي '
+      detailAr:
+          'رصيدك المتاح ${formatMoney(snapshot.availableBalance)} بيغطي '
           '${months.toStringAsFixed(1)} شهر من مصروفك المعتاد '
           '(${formatMoney(averageMonthlySpend)} في الشهر). الدرجة الكاملة عند '
           '$fullEmergencyMonths شهور.',
@@ -446,15 +462,17 @@ HealthScore moneyHealth(
     );
   } else {
     final double share = snapshot.monthlyCommitments / saving.income;
-    final double value = ((heavyCommitmentShare - share) /
-            (heavyCommitmentShare - comfortableCommitmentShare))
-        .clamp(0.0, 1.0);
+    final double value =
+        ((heavyCommitmentShare - share) /
+                (heavyCommitmentShare - comfortableCommitmentShare))
+            .clamp(0.0, 1.0);
     commitmentAxis = HealthAxis(
       id: 'commitments',
       labelAr: 'الالتزامات',
       weight: 0.2,
       value: value,
-      detailAr: 'التزاماتك الشهرية ${formatMoney(snapshot.monthlyCommitments)}، '
+      detailAr:
+          'التزاماتك الشهرية ${formatMoney(snapshot.monthlyCommitments)}، '
           'يعني ${(share * 100).round()}% من دخل آخر 30 يوم. الدرجة الكاملة عند '
           '${(comfortableCommitmentShare * 100).round()}% أو أقل.',
     );
@@ -480,7 +498,8 @@ HealthScore moneyHealth(
     return HealthScore(
       score: null,
       axes: axes,
-      reasonAr: 'المحاور اللي عندنا بياناتها بتغطي '
+      reasonAr:
+          'المحاور اللي عندنا بياناتها بتغطي '
           '${(availableWeight * 100).round()}% من الدرجة، والدرجة محتاجة 50% '
           'على الأقل عشان تبقى معبّرة.',
     );

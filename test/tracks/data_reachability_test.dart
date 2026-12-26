@@ -39,30 +39,38 @@ class _MemoryMetaStore implements OraMetaStore {
 }
 
 OraData _data() => OraData(
-      transactions: oraFixtureTransactions(),
-      accounts: oraFixtureAccounts(),
-    );
+  transactions: oraFixtureTransactions(),
+  accounts: oraFixtureAccounts(),
+);
 
-Future<void> _pump(WidgetTester tester, Widget page, {bool dark = false}) async {
+Future<void> _pump(
+  WidgetTester tester,
+  Widget page, {
+  bool dark = false,
+}) async {
   tester.view.physicalSize = const Size(880, 1800);
   tester.view.devicePixelRatio = 2.0;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    locale: const Locale('ar'),
-    supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
-    localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-      GlobalMaterialLocalizations.delegate,
-      GlobalWidgetsLocalizations.delegate,
-      GlobalCupertinoLocalizations.delegate,
-    ],
-    theme: harnessTheme(dark ? Brightness.dark : Brightness.light),
-    home: page,
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      locale: const Locale('ar'),
+      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      theme: harnessTheme(dark ? Brightness.dark : Brightness.light),
+      home: page,
+    ),
+  );
   await tester.pump(const Duration(milliseconds: 50));
   // لوجوهات البنوك صور أصول: بتحتاج وقت حقيقي عشان تتفك وتترسم، وpump لوحده
   // بيرسم البلاطة فاضية.
-  await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 400)),
+  );
   await tester.pump(const Duration(milliseconds: 50));
   await tester.pump(const Duration(milliseconds: 50));
 }
@@ -147,27 +155,28 @@ void main() {
     tester.view.physicalSize = const Size(880, 400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
-      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: harnessTheme(Brightness.light),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          body: Builder(
-            builder: (BuildContext context) => ListView(
-              children: <Widget>[oraDataSettingsRow(context)],
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        locale: const Locale('ar'),
+        supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
+        localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: harnessTheme(Brightness.light),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            body: Builder(
+              builder: (BuildContext context) =>
+                  ListView(children: <Widget>[oraDataSettingsRow(context)]),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pump();
     expect(find.byKey(const Key('settings-ora-data')), findsOneWidget);
   });

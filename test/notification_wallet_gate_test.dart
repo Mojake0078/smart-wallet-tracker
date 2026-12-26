@@ -22,78 +22,125 @@ void main() {
   group('المبلغ: إيه اللي بيتحسب مبلغ', () {
     test('رقم بعملة قبله أو بعده', () {
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'تم تحويل 500 جم من محفظتك'),
-          isTrue);
+        NotificationTrackerService.notificationCarriesAmount(
+          'تم تحويل 500 جم من محفظتك',
+        ),
+        isTrue,
+      );
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'تم خصم 1,250.75 EGP من محفظتك'),
-          isTrue);
+        NotificationTrackerService.notificationCarriesAmount(
+          'تم خصم 1,250.75 EGP من محفظتك',
+        ),
+        isTrue,
+      );
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'EGP 300 تم خصمها'),
-          isTrue);
+        NotificationTrackerService.notificationCarriesAmount(
+          'EGP 300 تم خصمها',
+        ),
+        isTrue,
+      );
     });
 
     test('رقم بخانتين عشريتين من غير عملة', () {
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'رصيدك الحالي 9,000.00'),
-          isTrue);
+        NotificationTrackerService.notificationCarriesAmount(
+          'رصيدك الحالي 9,000.00',
+        ),
+        isTrue,
+      );
       expect(
-          NotificationTrackerService.notificationCarriesAmount('مبلغ 250.50'),
-          isTrue);
+        NotificationTrackerService.notificationCarriesAmount('مبلغ 250.50'),
+        isTrue,
+      );
     });
 
     test('النسبة المئوية والرقم اللي في عرض من غير عملة مش مبلغ', () {
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'خصم 20% على أول عملية'),
-          isFalse);
+        NotificationTrackerService.notificationCarriesAmount(
+          'خصم 20% على أول عملية',
+        ),
+        isFalse,
+      );
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'وفر 15% في كل مرة'),
-          isFalse);
+        NotificationTrackerService.notificationCarriesAmount(
+          'وفر 15% في كل مرة',
+        ),
+        isFalse,
+      );
       expect(
-          NotificationTrackerService.notificationCarriesAmount(
-              'اعرف أكتر عن خدماتنا الجديدة'),
-          isFalse);
-      expect(NotificationTrackerService.notificationCarriesAmount(null),
-          isFalse);
-      expect(NotificationTrackerService.notificationCarriesAmount('   '),
-          isFalse);
+        NotificationTrackerService.notificationCarriesAmount(
+          'اعرف أكتر عن خدماتنا الجديدة',
+        ),
+        isFalse,
+      );
+      expect(
+        NotificationTrackerService.notificationCarriesAmount(null),
+        isFalse,
+      );
+      expect(
+        NotificationTrackerService.notificationCarriesAmount('   '),
+        isFalse,
+      );
     });
   });
 
   group('بوابة الحزم التلاتة', () {
     test('إشعار فيه مبلغ بيتقرا', () {
       for (final String package in <String>[vodafone, etisalat, orange]) {
-        expect(read(package, 'تم خصم 100.00 جم من محفظتك'), isTrue,
-            reason: package);
-        expect(read(package, 'تم تحويل 250 جم لرقم 01012345678'), isTrue,
-            reason: package);
+        expect(
+          read(package, 'تم خصم 100.00 جم من محفظتك'),
+          isTrue,
+          reason: package,
+        );
+        expect(
+          read(package, 'تم تحويل 250 جم لرقم 01012345678'),
+          isTrue,
+          reason: package,
+        );
       }
     });
 
     test('إشعار مالوش مبلغ مايتقراش خالص', () {
       for (final String package in <String>[vodafone, etisalat, orange]) {
-        expect(read(package, 'خصم 20% على أول عملية'), isFalse,
-            reason: package);
+        expect(
+          read(package, 'خصم 20% على أول عملية'),
+          isFalse,
+          reason: package,
+        );
         expect(read(package, 'عرض جديد: وفر 15%'), isFalse, reason: package);
-        expect(read(package, 'فاتورتك الشهرية جاهزة'), isFalse, reason: package);
+        expect(
+          read(package, 'فاتورتك الشهرية جاهزة'),
+          isFalse,
+          reason: package,
+        );
         expect(read(package, null), isFalse, reason: package);
       }
     });
 
     test('الباقي زي ما كان: إنستاباي وتطبيقات الرسايل', () {
       expect(read('com.egyptianbanks.instapay', 'أي نص'), isTrue);
-      expect(read('com.egyptianbanks.instapay', null), isTrue,
-          reason: 'إنستاباي مالوش شرط مبلغ');
-      expect(read('com.google.android.apps.messaging', 'تم خصم 100 جم',
-          smsPermissionGranted: false), isTrue);
-      expect(read('com.google.android.apps.messaging', 'تم خصم 100 جم',
-          smsPermissionGranted: true), isFalse,
-          reason: 'تطبيق رسايل بيتساب للصندوق لما الصلاحية موجودة');
+      expect(
+        read('com.egyptianbanks.instapay', null),
+        isTrue,
+        reason: 'إنستاباي مالوش شرط مبلغ',
+      );
+      expect(
+        read(
+          'com.google.android.apps.messaging',
+          'تم خصم 100 جم',
+          smsPermissionGranted: false,
+        ),
+        isTrue,
+      );
+      expect(
+        read(
+          'com.google.android.apps.messaging',
+          'تم خصم 100 جم',
+          smsPermissionGranted: true,
+        ),
+        isFalse,
+        reason: 'تطبيق رسايل بيتساب للصندوق لما الصلاحية موجودة',
+      );
     });
 
     test('حزمة بره القايمة مايتقراش حتى لو فيها مبلغ', () {

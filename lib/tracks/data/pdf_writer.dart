@@ -34,9 +34,15 @@ Uint8List buildOraPdfFromRgbPages(
 
   // ترتيب الكائنات: 1 كتالوج، 2 صفحات، 3 معلومات، وبعدهم لكل صفحة
   // (صورة، محتوى، صفحة) — يعني 3 كائنات للصفحة.
-  final List<int> imageIds = <int>[for (int i = 0; i < pageCount; i++) 4 + 3 * i];
-  final List<int> contentIds = <int>[for (int i = 0; i < pageCount; i++) 5 + 3 * i];
-  final List<int> pageIds = <int>[for (int i = 0; i < pageCount; i++) 6 + 3 * i];
+  final List<int> imageIds = <int>[
+    for (int i = 0; i < pageCount; i++) 4 + 3 * i,
+  ];
+  final List<int> contentIds = <int>[
+    for (int i = 0; i < pageCount; i++) 5 + 3 * i,
+  ];
+  final List<int> pageIds = <int>[
+    for (int i = 0; i < pageCount; i++) 6 + 3 * i,
+  ];
 
   final BytesBuilder out = BytesBuilder();
   final List<int> offsets = <int>[];
@@ -61,18 +67,23 @@ Uint8List buildOraPdfFromRgbPages(
   writeText('<< /Type /Pages /Count $pageCount /Kids [ $kids] >>\nendobj\n');
 
   startObject();
-  writeText('<< /Producer (Smart Wallet) /Title ${_pdfText(title)} >>\nendobj\n');
+  writeText(
+    '<< /Producer (Smart Wallet) /Title ${_pdfText(title)} >>\nendobj\n',
+  );
 
   for (int i = 0; i < pageCount; i++) {
     final Uint8List data = rgbFlatePages[i];
     startObject();
-    writeText('<< /Type /XObject /Subtype /Image /Width $width /Height $height '
-        '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode '
-        '/Length ${data.length} >>\nstream\n');
+    writeText(
+      '<< /Type /XObject /Subtype /Image /Width $width /Height $height '
+      '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode '
+      '/Length ${data.length} >>\nstream\n',
+    );
     out.add(data);
     writeText('\nendstream\nendobj\n');
 
-    final String content = 'q\n'
+    final String content =
+        'q\n'
         '${_num(pageWidthPt)} 0 0 ${_num(pageHeightPt)} 0 0 cm\n'
         '/Im0 Do\nQ\n';
     final List<int> contentBytes = latin1.encode(content);
@@ -82,10 +93,12 @@ Uint8List buildOraPdfFromRgbPages(
     writeText('endstream\nendobj\n');
 
     startObject();
-    writeText('<< /Type /Page /Parent 2 0 R '
-        '/MediaBox [0 0 ${_num(pageWidthPt)} ${_num(pageHeightPt)}] '
-        '/Resources << /XObject << /Im0 ${imageIds[i]} 0 R >> >> '
-        '/Contents ${contentIds[i]} 0 R >>\nendobj\n');
+    writeText(
+      '<< /Type /Page /Parent 2 0 R '
+      '/MediaBox [0 0 ${_num(pageWidthPt)} ${_num(pageHeightPt)}] '
+      '/Resources << /XObject << /Im0 ${imageIds[i]} 0 R >> >> '
+      '/Contents ${contentIds[i]} 0 R >>\nendobj\n',
+    );
   }
 
   final int xrefOffset = out.length;
@@ -94,8 +107,10 @@ Uint8List buildOraPdfFromRgbPages(
   for (final int offset in offsets) {
     writeText('${offset.toString().padLeft(10, '0')} 00000 n \n');
   }
-  writeText('trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R /Info 3 0 R >>\n'
-      'startxref\n$xrefOffset\n%%EOF\n');
+  writeText(
+    'trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R /Info 3 0 R >>\n'
+    'startxref\n$xrefOffset\n%%EOF\n',
+  );
 
   return out.takeBytes();
 }

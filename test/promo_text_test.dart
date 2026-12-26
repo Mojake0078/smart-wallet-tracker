@@ -45,38 +45,70 @@ void main() {
     test('الإعلانات بتتقفل', () {
       expect(classifyPromotional(carrefourPromo), PromoVerdict.promotional);
       expect(classifyPromotional(percentOnlyPromo), PromoVerdict.promotional);
-      expect(classifyPromotional('عرض جديد من البنك'), PromoVerdict.promotional);
-      expect(classifyPromotional('استفد من مزايا الباقة'),
-          PromoVerdict.promotional);
-      expect(classifyPromotional(couponWithAmount), PromoVerdict.promotional,
-          reason: 'كوبون + مبلغ صريح: بيتقفل');
-      expect(classifyPromotional('قسيمة 200 جم هدية'), PromoVerdict.promotional,
-          reason: 'قسيمة = كوبون');
+      expect(
+        classifyPromotional('عرض جديد من البنك'),
+        PromoVerdict.promotional,
+      );
+      expect(
+        classifyPromotional('استفد من مزايا الباقة'),
+        PromoVerdict.promotional,
+      );
+      expect(
+        classifyPromotional(couponWithAmount),
+        PromoVerdict.promotional,
+        reason: 'كوبون + مبلغ صريح: بيتقفل',
+      );
+      expect(
+        classifyPromotional('قسيمة 200 جم هدية'),
+        PromoVerdict.promotional,
+        reason: 'قسيمة = كوبون',
+      );
     });
 
     test('الخصم الحقيقي مش إعلان', () {
       expect(classifyPromotional(realDebit), PromoVerdict.money);
       expect(classifyPromotional(realCredit), PromoVerdict.money);
-      expect(classifyPromotional(debitWithCoupon), PromoVerdict.money,
-          reason: '«تم خصم» فعل حركة، فبيغلب علامة الكوبون');
-      expect(classifyPromotional(couponWithAmount), PromoVerdict.promotional,
-          reason: 'كوبون فيه مبلغ ومن غير فعل حركة = إعلان، بيتقفل');
-      expect(classifyPromotional(otpWithAmount), PromoVerdict.money,
-          reason: 'التصنيف بيقول مبلغ؛ اللي بيقفله قايمة الكلمات');
+      expect(
+        classifyPromotional(debitWithCoupon),
+        PromoVerdict.money,
+        reason: '«تم خصم» فعل حركة، فبيغلب علامة الكوبون',
+      );
+      expect(
+        classifyPromotional(couponWithAmount),
+        PromoVerdict.promotional,
+        reason: 'كوبون فيه مبلغ ومن غير فعل حركة = إعلان، بيتقفل',
+      );
+      expect(
+        classifyPromotional(otpWithAmount),
+        PromoVerdict.money,
+        reason: 'التصنيف بيقول مبلغ؛ اللي بيقفله قايمة الكلمات',
+      );
     });
 
     test('نص مالوش علامة = السلوك القديم', () {
       expect(classifyPromotional('رسالة من البنك'), PromoVerdict.unclear);
-      expect(classifyPromotional('تم تحديث بيانات حسابك'), PromoVerdict.unclear);
+      expect(
+        classifyPromotional('تم تحديث بيانات حسابك'),
+        PromoVerdict.unclear,
+      );
     });
 
     test('«خصم» لوحدها مش كلمة عرض', () {
-      expect(classifyPromotional('خصم 250 جم من حسابك'), PromoVerdict.unclear,
-          reason: 'مفيش علامة عرض ومفيش فعل حركة: القاعدة ٣، والمسار لسه بيسجلها');
-      expect(classifyPromotional('تم خصم 250 جم من حسابك'), PromoVerdict.money,
-          reason: 'لو «خصم» كانت علامة عرض كنا هنرمي خصومات حقيقية');
-      expect(classifyPromotional('تم خصم رسوم الخدمة'), PromoVerdict.unclear,
-          reason: 'مفيش مبلغ صريح ومفيش علامة عرض: القاعدة ٣');
+      expect(
+        classifyPromotional('خصم 250 جم من حسابك'),
+        PromoVerdict.unclear,
+        reason: 'مفيش علامة عرض ومفيش فعل حركة: القاعدة ٣، والمسار لسه بيسجلها',
+      );
+      expect(
+        classifyPromotional('تم خصم 250 جم من حسابك'),
+        PromoVerdict.money,
+        reason: 'لو «خصم» كانت علامة عرض كنا هنرمي خصومات حقيقية',
+      );
+      expect(
+        classifyPromotional('تم خصم رسوم الخدمة'),
+        PromoVerdict.unclear,
+        reason: 'مفيش مبلغ صريح ومفيش علامة عرض: القاعدة ٣',
+      );
     });
   });
 
@@ -97,33 +129,43 @@ void main() {
     Future<List<Map<String, Object?>>> queue() async =>
         (await (await db.database).query('sms_review_queue'));
 
-    test('سطر كارفور: مابيتسجلش، وبيتحفظ «ignored» ومش في قايمة المراجعة',
-        () async {
-      final InboxImportOutcome outcome = await deliver(carrefourPromo);
-      expect(outcome, InboxImportOutcome.rejected);
-      expect(await db.getTransactions(), isEmpty,
-          reason: 'مافيش مصروف 20 جنيه من نسبة خصم');
+    test(
+      'سطر كارفور: مابيتسجلش، وبيتحفظ «ignored» ومش في قايمة المراجعة',
+      () async {
+        final InboxImportOutcome outcome = await deliver(carrefourPromo);
+        expect(outcome, InboxImportOutcome.rejected);
+        expect(
+          await db.getTransactions(),
+          isEmpty,
+          reason: 'مافيش مصروف 20 جنيه من نسبة خصم',
+        );
 
-      await db.quarantineRejectedMessages(<InboxSms>[
-        InboxSms(
-          sender: 'CIB',
-          body: carrefourPromo,
-          receivedAt: '2026-12-18T10:00:00.000',
-          parts: 1,
-          source: 'notification:com.cibeg.ddc1.digitalbanking.live',
-        ),
-      ]);
-      final List<Map<String, Object?>> rows = await queue();
-      expect(rows, hasLength(1), reason: 'نسخة موجودة');
-      expect(rows.single['status'], 'ignored');
-      expect(await db.pendingReviewCount(), 0,
-          reason: 'الإعلان مابيزحمش قايمة المراجعة');
-    });
+        await db.quarantineRejectedMessages(<InboxSms>[
+          InboxSms(
+            sender: 'CIB',
+            body: carrefourPromo,
+            receivedAt: '2026-12-18T10:00:00.000',
+            parts: 1,
+            source: 'notification:com.cibeg.ddc1.digitalbanking.live',
+          ),
+        ]);
+        final List<Map<String, Object?>> rows = await queue();
+        expect(rows, hasLength(1), reason: 'نسخة موجودة');
+        expect(rows.single['status'], 'ignored');
+        expect(
+          await db.pendingReviewCount(),
+          0,
+          reason: 'الإعلان مابيزحمش قايمة المراجعة',
+        );
+      },
+    );
 
     test('«خصم 250 جم» من غير فعل حركة لسه بيتسجل', () async {
-      expect(await deliver('خصم 250 جم من حسابك'),
-          InboxImportOutcome.saved,
-          reason: 'القاعدة ٣: سلوك النهاردة بالحرف');
+      expect(
+        await deliver('خصم 250 جم من حسابك'),
+        InboxImportOutcome.saved,
+        reason: 'القاعدة ٣: سلوك النهاردة بالحرف',
+      );
       expect((await db.getTransactions()).single['amount'], 250.0);
     });
 

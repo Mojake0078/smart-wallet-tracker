@@ -10,20 +10,29 @@ import 'package:smart_bank_tracker_egypt/message_text.dart';
 void main() {
   test('an English body is LTR', () {
     expect(
-        directionOfText(
-            'Your card ending 7812 was declined for a transaction of EGP 1,500.00. No amount was charged.'),
-        TextDirection.ltr);
+      directionOfText(
+        'Your card ending 7812 was declined for a transaction of EGP 1,500.00. No amount was charged.',
+      ),
+      TextDirection.ltr,
+    );
   });
 
   test('an Arabic body is RTL', () {
-    expect(directionOfText('تم خصم مبلغ 250.00 جنيه من بطاقتك.'),
-        TextDirection.rtl);
+    expect(
+      directionOfText('تم خصم مبلغ 250.00 جنيه من بطاقتك.'),
+      TextDirection.rtl,
+    );
   });
 
   test('a body that starts with Arabic stays RTL even with Latin amounts', () {
-    expect(directionOfText('EGP 1,000.00 تم سحبها من ماكينة ATM'), TextDirection.ltr);
-    expect(directionOfText('تم سحب EGP 1,000.00 من ماكينة ATM'),
-        TextDirection.rtl);
+    expect(
+      directionOfText('EGP 1,000.00 تم سحبها من ماكينة ATM'),
+      TextDirection.ltr,
+    );
+    expect(
+      directionOfText('تم سحب EGP 1,000.00 من ماكينة ATM'),
+      TextDirection.rtl,
+    );
   });
 
   test('digits and symbols only fall back to the app direction', () {
@@ -31,23 +40,30 @@ void main() {
     expect(directionOfText(''), TextDirection.rtl);
   });
 
-  testWidgets('an English body renders LTR inside an RTL screen',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const Directionality(
-      textDirection: TextDirection.rtl,
-      child: MessageBodyText('No amount was charged.', selectable: true),
-    ));
+  testWidgets('an English body renders LTR inside an RTL screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.rtl,
+        child: MessageBodyText('No amount was charged.', selectable: true),
+      ),
+    );
     final SelectableText text = tester.widget<SelectableText>(
-        find.byType(SelectableText));
+      find.byType(SelectableText),
+    );
     expect(text.textDirection, TextDirection.ltr);
   });
 
-  testWidgets('an Arabic body renders RTL inside an RTL screen',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(const Directionality(
-      textDirection: TextDirection.rtl,
-      child: MessageBodyText('تم خصم المبلغ'),
-    ));
+  testWidgets('an Arabic body renders RTL inside an RTL screen', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.rtl,
+        child: MessageBodyText('تم خصم المبلغ'),
+      ),
+    );
     final Text text = tester.widget<Text>(find.byType(Text));
     expect(text.textDirection, TextDirection.rtl);
   });

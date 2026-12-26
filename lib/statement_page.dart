@@ -32,10 +32,17 @@ class StatementSlice {
 /// معناه من أول الشهر لأول الشهر اللي بعده، وفترة المرتب معناها من يوم المرتب
 /// ليوم المرتب اللي بعده.
 typedef StatementLoader = Future<StatementSlice> Function(
-    int accountId, DateTime from, DateTime to);
+  int accountId,
+  DateTime from,
+  DateTime to,
+);
 
 Future<StatementSlice> loadStatementFromDatabase(
-    int accountId, DateTime from, DateTime to, {DatabaseService? db}) async {
+  int accountId,
+  DateTime from,
+  DateTime to, {
+  DatabaseService? db,
+}) async {
   final DatabaseService service = db ?? DatabaseService.instance;
   // جوّه طابور الكتابة: الصفوف والعدد قراءتين، ووسط استيراد دفعة العدد بيطلع
   // أكبر من الصفوف اللي في الإيد — «٥ من ٢٠٥» اللي مابيطابقش بعضه.
@@ -48,8 +55,11 @@ Future<StatementSlice> loadStatementFromDatabase(
       limit: 200,
       offset: 0,
     );
-    final int total =
-        await service.transactionsCount(accountId: accountId, from: from, to: to);
+    final int total = await service.transactionsCount(
+      accountId: accountId,
+      from: from,
+      to: to,
+    );
     return StatementSlice(rows: rows, total: total);
   });
 }
@@ -59,7 +69,10 @@ Future<StatementSlice> loadStatementFromDatabase(
 /// [monthStart] هو أول الشهر الميلادي اللي بنتحرك حواليه. مع [paydayDay] أكبر
 /// من ١، الفترة بتبقى من يوم المرتب في الشهر ده ليوم المرتب في الشهر اللي بعده
 /// (مثال: ٢٥ ديسمبر ← ٢٥ يناير، فاللي بيتعرض ٢٥ ديسمبر لحد ٢٤ يناير).
-({DateTime from, DateTime to}) statementRange(DateTime monthStart, int? paydayDay) {
+({DateTime from, DateTime to}) statementRange(
+  DateTime monthStart,
+  int? paydayDay,
+) {
   final DateTime month = DateTime(monthStart.year, monthStart.month);
   final int? day = paydayDay;
   if (day == null || day <= 1) {
@@ -162,14 +175,14 @@ class _StatementPageState extends State<StatementPage> {
     });
   }
 
-  void _retry() => setState(() { _future = _load(); });
+  void _retry() => setState(() {
+    _future = _load();
+  });
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('كشف الحساب · ${widget.accountName}'),
-      ),
+      appBar: AppBar(title: Text('كشف الحساب · ${widget.accountName}')),
       body: SafeArea(
         child: Column(
           children: <Widget>[
@@ -193,39 +206,42 @@ class _StatementPageState extends State<StatementPage> {
             Expanded(
               child: FutureBuilder<StatementSlice>(
                 future: _future,
-                builder: (BuildContext context,
-                    AsyncSnapshot<StatementSlice> snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(
-                      key: Key('statement-loading'),
-                      child: CircularProgressIndicator(),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return _StatementMessage(
-                      key: const Key('statement-error'),
-                      icon: Icons.error_outline,
-                      title: 'مقدرناش نقرا الكشف',
-                      body: 'البيانات محفوظة على الجهاز، والمحاولة تاني مش هتضيّع حاجة.',
-                      actionLabel: 'حاول تاني',
-                      onAction: _retry,
-                    );
-                  }
-                  final StatementSlice? slice = snapshot.data;
-                  if (slice == null || slice.rows.isEmpty) {
-                    return _StatementMessage(
-                      key: const Key('statement-empty'),
-                      icon: Icons.receipt_long_outlined,
-                      title: 'مفيش حركات في الشهر ده',
-                      body: 'جرّب شهر تاني، أو استقبل رسالة من البنك وهتلاقيها هنا.',
-                    );
-                  }
-                  return _StatementBody(
-                    rows: slice.rows,
-                    total: slice.total,
-                    bankName: widget.bankName,
-                  );
-                },
+                builder:
+                    (
+                      BuildContext context,
+                      AsyncSnapshot<StatementSlice> snapshot,
+                    ) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(
+                          key: Key('statement-loading'),
+                          child: CircularProgressIndicator(),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        return _StatementMessage(
+                          key: const Key('statement-error'),
+                          icon: Icons.error_outline,
+                          title: 'مقدرناش نقرا الكشف',
+                          body: 'البيانات محفوظة على الجهاز، والمحاولة تاني مش هتضيّع حاجة.',
+                          actionLabel: 'حاول تاني',
+                          onAction: _retry,
+                        );
+                      }
+                      final StatementSlice? slice = snapshot.data;
+                      if (slice == null || slice.rows.isEmpty) {
+                        return _StatementMessage(
+                          key: const Key('statement-empty'),
+                          icon: Icons.receipt_long_outlined,
+                          title: 'مفيش حركات في الشهر ده',
+                          body: 'جرّب شهر تاني، أو استقبل رسالة من البنك وهتلاقيها هنا.',
+                        );
+                      }
+                      return _StatementBody(
+                        rows: slice.rows,
+                        total: slice.total,
+                        bankName: widget.bankName,
+                      );
+                    },
               ),
             ),
           ],
@@ -271,7 +287,9 @@ class _MonthBar extends StatelessWidget {
                   '${kStatementMonths[month.month - 1]} ${month.year}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
-                      fontWeight: FontWeight.w700, fontSize: 15),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
                 ),
                 if (rangeLabel != null)
                   Padding(
@@ -317,7 +335,11 @@ class _PeriodChoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final Color brand = AppColors.brand(context);
     final Color muted = AppColors.secondaryText(context);
-    Widget chip({required Key key, required String label, required bool value}) {
+    Widget chip({
+      required Key key,
+      required String label,
+      required bool value,
+    }) {
       final bool on = value == fromPayday;
       return ChoiceChip(
         key: key,
@@ -386,8 +408,7 @@ class _StatementBody extends StatelessWidget {
       }
     }
     final double net = moneyIn - moneyOut;
-    final BankCardTheme theme =
-        cardThemeFor(bankThemeIdFor(bankName));
+    final BankCardTheme theme = cardThemeFor(bankThemeIdFor(bankName));
     final double cardWidth = MediaQuery.sizeOf(context).width - 32;
     String two(int v) => v.toString().padLeft(2, '0');
 
@@ -430,14 +451,13 @@ class _StatementBody extends StatelessWidget {
             child: Text(
               'بيتعرض $rows.length من $total حركة في الشهر ده',
               style: TextStyle(
-                  fontSize: 11, color: AppColors.secondaryText(context)),
+                fontSize: 11,
+                color: AppColors.secondaryText(context),
+              ),
             ),
           ),
         for (final Map<String, dynamic> row in rows) ...<Widget>[
-          TransactionCard(
-            data: _cardData(row, theme, two),
-            width: cardWidth,
-          ),
+          TransactionCard(data: _cardData(row, theme, two), width: cardWidth),
           const SizedBox(height: 14),
         ],
       ],
@@ -445,9 +465,13 @@ class _StatementBody extends StatelessWidget {
   }
 
   TransactionCardData _cardData(
-      Map<String, dynamic> row, BankCardTheme theme, String Function(int) two) {
+    Map<String, dynamic> row,
+    BankCardTheme theme,
+    String Function(int) two,
+  ) {
     final DateTime? when = DateTime.tryParse(
-        (row['received_at'] ?? row['created_at'] ?? '').toString());
+      (row['received_at'] ?? row['created_at'] ?? '').toString(),
+    );
     final String type = _typeOf(row);
     return TransactionCardData(
       bankTheme: theme,
@@ -456,8 +480,9 @@ class _StatementBody extends StatelessWidget {
           ? TxDirection.income
           : (type == 'transfer' ? TxDirection.transfer : TxDirection.expense),
       merchant: row['title']?.toString(),
-      dateText:
-          when == null ? null : '${two(when.day)}/${two(when.month)}/${when.year}',
+      dateText: when == null
+          ? null
+          : '${two(when.day)}/${two(when.month)}/${when.year}',
       timeText: when == null ? null : '${two(when.hour)}:${two(when.minute)}',
       rawText: (row['raw_sms'] ?? '').toString(),
     );
@@ -484,14 +509,19 @@ class _Total extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-              fontSize: 11, color: AppColors.secondaryText(context)),
+            fontSize: 11,
+            color: AppColors.secondaryText(context),
+          ),
         ),
         const SizedBox(height: 2),
         Text(
           value,
           textDirection: TextDirection.ltr,
           style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w700, color: color),
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: color,
+          ),
         ),
       ],
     );
@@ -525,14 +555,17 @@ class _StatementMessage extends StatelessWidget {
           children: <Widget>[
             Icon(icon, size: 36, color: muted),
             const SizedBox(height: 10),
-            Text(title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 6),
-            Text(body,
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, height: 1.5, color: muted)),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, height: 1.5, color: muted),
+            ),
             if (actionLabel != null) ...<Widget>[
               const SizedBox(height: 12),
               OutlinedButton(

@@ -32,28 +32,41 @@ void main() {
   };
 
   for (final MapEntry<String, ThemeData> entry in themes.entries) {
-    test('card edge reaches 1.2:1 against the page in the ${entry.key} theme',
-        () {
-      final ThemeData theme = entry.value;
-      final Color page = theme.scaffoldBackgroundColor;
-      final Color edge = theme.colorScheme.outlineVariant;
-      final double ratio = contrastRatio(page, edge);
-      expect(ratio, greaterThanOrEqualTo(1.2),
-          reason: '${entry.key}: outlineVariant ${edge.toString()} على '
-              'الصفحة ${page.toString()} = ${ratio.toStringAsFixed(3)}:1');
-    });
+    test(
+      'card edge reaches 1.2:1 against the page in the ${entry.key} theme',
+      () {
+        final ThemeData theme = entry.value;
+        final Color page = theme.scaffoldBackgroundColor;
+        final Color edge = theme.colorScheme.outlineVariant;
+        final double ratio = contrastRatio(page, edge);
+        expect(
+          ratio,
+          greaterThanOrEqualTo(1.2),
+          reason:
+              '${entry.key}: outlineVariant ${edge.toString()} على '
+              'الصفحة ${page.toString()} = ${ratio.toStringAsFixed(3)}:1',
+        );
+      },
+    );
   }
 
-  test('the card fill alone stays under 1.2:1 — that is why the edge exists',
-      () {
-    // لو الفيل نفسه بقى كفاية يوم من الأيام، الحد يبقى مش لازم؛ الاختبار ده
-    // بيسجّل الحالة الحالية بدل ما يسيبها حاجة مخفية.
-    for (final MapEntry<String, ThemeData> entry in themes.entries) {
-      final ThemeData theme = entry.value;
-      final double ratio = contrastRatio(
-          theme.scaffoldBackgroundColor, theme.colorScheme.surfaceContainerLow);
-      expect(ratio, lessThan(1.2),
-          reason: '${entry.key}: الفيل وصل ${ratio.toStringAsFixed(3)}:1');
-    }
-  });
+  test(
+    'the card fill alone stays under 1.2:1 — that is why the edge exists',
+    () {
+      // لو الفيل نفسه بقى كفاية يوم من الأيام، الحد يبقى مش لازم؛ الاختبار ده
+      // بيسجّل الحالة الحالية بدل ما يسيبها حاجة مخفية.
+      for (final MapEntry<String, ThemeData> entry in themes.entries) {
+        final ThemeData theme = entry.value;
+        final double ratio = contrastRatio(
+          theme.scaffoldBackgroundColor,
+          theme.colorScheme.surfaceContainerLow,
+        );
+        expect(
+          ratio,
+          lessThan(1.2),
+          reason: '${entry.key}: الفيل وصل ${ratio.toStringAsFixed(3)}:1',
+        );
+      }
+    },
+  );
 }

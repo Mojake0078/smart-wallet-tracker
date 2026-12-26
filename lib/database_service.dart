@@ -3,7 +3,9 @@
 
 import 'dart:async';
 import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+
 import 'account_variants.dart';
 import 'account_sync.dart';
 import 'app_lock.dart';
@@ -25,8 +27,10 @@ import 'operation_label.dart';
 import 'tracks/budgets/budget_rules.dart' as budget_rules;
 import 'raw_messages_export.dart';
 import 'instalments.dart';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart' as p;
+
 import 'subscription_link.dart';
 import 'subscriptions.dart';
 import 'keywords.dart';
@@ -82,7 +86,8 @@ class DatabaseService
           final bool busy = text.contains('locked') || text.contains('busy');
           if (!busy || attempt == _writeRetryDelaysMs.length) break;
           await Future<void>.delayed(
-              Duration(milliseconds: _writeRetryDelaysMs[attempt]));
+            Duration(milliseconds: _writeRetryDelaysMs[attempt]),
+          );
         }
       }
       done.completeError(lastError!);
@@ -92,36 +97,39 @@ class DatabaseService
     return done.future;
   }
 
-  static Future<Database> _openAt(String path, {bool singleInstance = true}) => openDatabase(
-      path,
-      version: 20,
-      // Tests open the same in-memory path more than once and must get a
-      // separate database each time; the app keeps one cached handle.
-      singleInstance: singleInstance,
-      // Two test files can reach the same database file at once, and the app
-      // itself can import SMS while a backup is running. Without a busy
-      // timeout SQLite fails the second writer immediately with "database is
-      // locked" instead of waiting for the first one to finish.
-      onConfigure: (db) async {
-        // PRAGMA لازم rawQuery: على Android، execute بيرمي
-        // «Queries can be performed using SQLiteDatabase query or rawQuery
-        // methods only» وده بيمنع فتح قاعدة البيانات على الجهاز خالص.
-        //
-        // WAL: القارئ مايتقفلش وقت الكتابة، والكتابة بتبقى أسرع لأن الـfsync
-        // بيتعمل مرة على الـ-wal مش على القاعدة كلها. القرار ده من صاحب المشروع
-        // (2026-12-19) بعد ما قياس الضغط طلّع إن الكاتب التاني بياخد
-        // «database is locked» فوراً في وضع journal.
-        // قاعدة in-memory (وبعض اختبارات الفتح المتكرر) مابتدعمش WAL؛
-        // الفشل هنا مش فشل فتح، فبنكمّل بالوضع الافتراضي.
-        try {
-          await db.rawQuery('PRAGMA journal_mode = WAL');
-        } catch (error) {
-          debugPrint('WAL unavailable, keeping the default journal: $error');
-        }
-        await db.rawQuery('PRAGMA busy_timeout = 5000');
-      },
-      onCreate: (db, version) async {
-        await db.execute('''
+  static Future<Database> _openAt(
+    String path, {
+    bool singleInstance = true,
+  }) => openDatabase(
+    path,
+    version: 20,
+    // Tests open the same in-memory path more than once and must get a
+    // separate database each time; the app keeps one cached handle.
+    singleInstance: singleInstance,
+    // Two test files can reach the same database file at once, and the app
+    // itself can import SMS while a backup is running. Without a busy
+    // timeout SQLite fails the second writer immediately with "database is
+    // locked" instead of waiting for the first one to finish.
+    onConfigure: (db) async {
+      // PRAGMA لازم rawQuery: على Android، execute بيرمي
+      // «Queries can be performed using SQLiteDatabase query or rawQuery
+      // methods only» وده بيمنع فتح قاعدة البيانات على الجهاز خالص.
+      //
+      // WAL: القارئ مايتقفلش وقت الكتابة، والكتابة بتبقى أسرع لأن الـfsync
+      // بيتعمل مرة على الـ-wal مش على القاعدة كلها. القرار ده من صاحب المشروع
+      // (2026-12-19) بعد ما قياس الضغط طلّع إن الكاتب التاني بياخد
+      // «database is locked» فوراً في وضع journal.
+      // قاعدة in-memory (وبعض اختبارات الفتح المتكرر) مابتدعمش WAL؛
+      // الفشل هنا مش فشل فتح، فبنكمّل بالوضع الافتراضي.
+      try {
+        await db.rawQuery('PRAGMA journal_mode = WAL');
+      } catch (error) {
+        debugPrint('WAL unavailable, keeping the default journal: $error');
+      }
+      await db.rawQuery('PRAGMA busy_timeout = 5000');
+    },
+    onCreate: (db, version) async {
+      await db.execute('''
           CREATE TABLE accounts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             bank_name TEXT NOT NULL,
@@ -137,31 +145,31 @@ class DatabaseService
           )
         ''');
 
-        await createAccountTails(db);
+      await createAccountTails(db);
 
-        await _createCustomCategories(db);
+      await _createCustomCategories(db);
 
-        // مفتاح/قيمة لبيانات التطبيق اللي مش حساب ولا معاملة: دلوقتي علامة
-        // آخر استيراد من صندوق الرسائل.
-        await createAppMeta(db);
+      // مفتاح/قيمة لبيانات التطبيق اللي مش حساب ولا معاملة: دلوقتي علامة
+      // آخر استيراد من صندوق الرسائل.
+      await createAppMeta(db);
 
-        // رسايل المحلّل رفضها: جدول إضافة بس، فمفيش صف قديم بيتلمس.
-        await createReviewQueue(db);
+      // رسايل المحلّل رفضها: جدول إضافة بس، فمفيش صف قديم بيتلمس.
+      await createReviewQueue(db);
 
-        // قواعد التصنيف اللي التطبيق بيتعلمها من تعديلات المستخدم.
-        await createMerchantRules(db);
+      // قواعد التصنيف اللي التطبيق بيتعلمها من تعديلات المستخدم.
+      await createMerchantRules(db);
 
-        // كلمات المستخدم: الكلمة اللي بتقرر الرسالة دي حركة مالية ولا لأ،
-        // ومصروف ولا دخل، وتروح على أي حساب.
-        await createKeywordsTable(db);
+      // كلمات المستخدم: الكلمة اللي بتقرر الرسالة دي حركة مالية ولا لأ،
+      // ومصروف ولا دخل، وتروح على أي حساب.
+      await createKeywordsTable(db);
 
-        // ميزانيات التصنيفات والاشتراكات المثبتة.
-        await createBudgetsAndSubscriptions(db);
-        await createInstalmentTables(db);
-        await createSubscriptionCharges(db);
-        await addSubscriptionReminderColumns(db);
+      // ميزانيات التصنيفات والاشتراكات المثبتة.
+      await createBudgetsAndSubscriptions(db);
+      await createInstalmentTables(db);
+      await createSubscriptionCharges(db);
+      await addSubscriptionReminderColumns(db);
 
-        await db.execute('''
+      await db.execute('''
           CREATE TABLE transactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             account_id INTEGER,
@@ -183,121 +191,126 @@ class DatabaseService
             keyword_word TEXT
           )
         ''');
-        await _createSimulationProvenance(db);
-        await migrateLedgerToPiastres(db);
-      },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          await migrateV1ToV2(db);
-        }
-        if (oldVersion < 3) {
-          // الحساب المقفول بيفضل موجود بمعاملاته، وclosed_at هي اللي بتعلّمه.
-          await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
-        }
-        if (oldVersion < 4) {
-          // تصنيفات المستخدم في جدول لوحدها. إضافة بس: مفيش عمود بيتغيّر
-          // ومفيش صف بيتلمس، فأي حساب قديم بيفتح زي ما هو.
-          await _createCustomCategories(db);
-        }
-        if (oldVersion < 5) {
-          // إضافة جدول بس: مفيش صف قديم بيتلمس. علامة آخر استيراد بتتولد
-          // عند أول فتح بعد الترقية، فالصندوق القديم بيفضل أرشيف.
-          await createAppMeta(db);
-        }
-        if (oldVersion < 6) {
-          // ترحيل عناوين الصفوف القديمة على القاعدة الجديدة. بيشتغل مرة واحدة
-          // هنا، فمستحيل يتكرر مع كل فتحة.
-          await backfillOperationLabels(db);
-        }
-        if (oldVersion < 7) {
-          await db.execute('ALTER TABLE transactions ADD COLUMN '
-              'manual_account_choice INTEGER NOT NULL DEFAULT 0');
-          await db.execute('ALTER TABLE transactions ADD COLUMN '
-              'sync_balance_excluded INTEGER NOT NULL DEFAULT 0');
-        }
-        if (oldVersion < 8) {
-          // جدول جديد بس. الرسايل اللي اتقريت قبل الترقية مش موجودة فيه،
-          // فالقايمة بتبدأ من أول رسالة تترفض بعد التحديث.
-          await createReviewQueue(db);
-        }
-        if (oldVersion < 9) await _createSimulationProvenance(db);
-        if (oldVersion < 10) {
-          // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
-          // أنهي متجر. الاتنين إضافة: مفيش صف قديم بيتغيّر، وكل الصفوف
-          // القديمة category_rule فيها NULL (يعني تصنيف تلقائي).
-          await createMerchantRules(db);
-          await db.execute(
-              'ALTER TABLE transactions ADD COLUMN category_rule TEXT');
-        }
-        if (oldVersion < 11) {
-          // آخر أربع خانات زي ما الرسالة كتبتهم، وفيهم المقنّع (X675).
-          // إضافة: الصفوف القديمة NULL وبتكمل بعرض رقم الحساب المرتبط.
-          await db.execute(
-              'ALTER TABLE transactions ADD COLUMN account_tail TEXT');
-        }
-        if (oldVersion < 13) {
-          // جداول جديدة بس: مفيش عمود بيتغيّر ومفيش صف قديم بيتلمس.
-          await createBudgetsAndSubscriptions(db);
-        }
-        if (oldVersion < 14) {
-          // جداول الأقساط، وأربع أعمدة على الاشتراكات المثبتة. كله إضافة:
-          // مفيش صف قديم بيتغيّر، والاشتراكات الموجودة بتكمل شغالة بمفتاح
-          // المتجر بتاعها. بيتنفّذ بعد بلوك ١٣ عشان جدول الاشتراكات يكون
-          // موجود قبل الأعمدة الجديدة عليه.
-          await createInstalmentTables(db);
-        }
-        if (oldVersion < 12) {
-          // رقم الطرف التاني في تحويل المحفظة، ورقم محفظته هو على الحساب.
-          // الاتنين إضافة: الصفوف والحسابات القديمة NULL وبتكمل زي ما هي.
-          await db.execute(
-              'ALTER TABLE transactions ADD COLUMN counterparty TEXT');
-          await db.execute(
-              'ALTER TABLE accounts ADD COLUMN wallet_number TEXT');
-          await db.execute(
-              'ALTER TABLE transactions ADD COLUMN reference TEXT');
-        }
-        if (oldVersion < 16) {
-          // كتابات الحساب في جدول لوحده. إضافة بس: مفيش عمود بيتغيّر،
-          // و`accounts.last4` بيفضل الكتابة الأولى، والتعبئة بتعمل صف واحد
-          // لكل حساب موجود من نفس العمود.
-          await createAccountTails(db);
-          await backfillAccountTails(db);
-        }
-        if (oldVersion < 17) {
-          // إصلاح الذيل اللي اتخزن من قدام الرقم. بيشتغل مرة واحدة هنا،
-          // وبيصلّح بس اللي الدليل عليه موجود في القاعدة نفسها.
-          await repairWalletTailPrefixes(db);
-        }
-        if (oldVersion < 15) {
-          // إضافة بس: تلات أعمدة على الحسابات (حد الكارت، ويوم الكشف، ويوم
-          // السداد) واتنين على الخطط (المبلغ الممول والنسبة). كلها NULL في
-          // الصفوف القديمة، وNULL معناها «لسه مش متسجل» مش صفر.
-          await addCardAndRateColumns(db);
-        }
-        if (oldVersion < 16) {
-          // إضافة بس: جدول خصومات الاشتراكات، وعمودين للتذكير على
-          // الاشتراكات. الاشتراكات القديمة بتفتح بتذكير مقفول، فمحدش بيفاجأ
-          // بتنبهات هو ماطلبهاش.
-          await createSubscriptionCharges(db);
-          await addSubscriptionReminderColumns(db);
-        }
-        if (oldVersion < 18) {
-          // رصيد الكارت كان «الحد المتاح» قبل 1.8.0 وبقى «اللي عليه». الرقم
-          // نفسه بمعنى مقلوب، فبيتحوّل مرة واحدة هنا (شوف
-          // convertCardBalancesToDebt). بيشتغل بعد بلوك ١٥ عشان عمود الحد
-          // يكون موجود قبل ما نقراه.
-          await addLegacyAvailableColumn(db);
-          await convertCardBalancesToDebt(db);
-        }
-        if (oldVersion < 19) {
-          // إضافة بس: جدول كلمات المستخدم، وعمود على المعاملات بيقول الكلمة
-          // اللي قررت الصف. الصفوف القديمة `keyword_word` فيها NULL، وده
-          // معناه «اتقرر من غير كلمة» — مفيش صف بيتغيّر ومفيش رصيد بيتحرك.
-          await createKeywordsTable(db);
-          await addKeywordWordColumn(db);
-        }
-        if (oldVersion < 20) await migrateLedgerToPiastres(db);
-      },
+      await _createSimulationProvenance(db);
+      await migrateLedgerToPiastres(db);
+    },
+    onUpgrade: (db, oldVersion, newVersion) async {
+      if (oldVersion < 2) {
+        await migrateV1ToV2(db);
+      }
+      if (oldVersion < 3) {
+        // الحساب المقفول بيفضل موجود بمعاملاته، وclosed_at هي اللي بتعلّمه.
+        await db.execute('ALTER TABLE accounts ADD COLUMN closed_at TEXT');
+      }
+      if (oldVersion < 4) {
+        // تصنيفات المستخدم في جدول لوحدها. إضافة بس: مفيش عمود بيتغيّر
+        // ومفيش صف بيتلمس، فأي حساب قديم بيفتح زي ما هو.
+        await _createCustomCategories(db);
+      }
+      if (oldVersion < 5) {
+        // إضافة جدول بس: مفيش صف قديم بيتلمس. علامة آخر استيراد بتتولد
+        // عند أول فتح بعد الترقية، فالصندوق القديم بيفضل أرشيف.
+        await createAppMeta(db);
+      }
+      if (oldVersion < 6) {
+        // ترحيل عناوين الصفوف القديمة على القاعدة الجديدة. بيشتغل مرة واحدة
+        // هنا، فمستحيل يتكرر مع كل فتحة.
+        await backfillOperationLabels(db);
+      }
+      if (oldVersion < 7) {
+        await db.execute(
+          'ALTER TABLE transactions ADD COLUMN '
+          'manual_account_choice INTEGER NOT NULL DEFAULT 0',
+        );
+        await db.execute(
+          'ALTER TABLE transactions ADD COLUMN '
+          'sync_balance_excluded INTEGER NOT NULL DEFAULT 0',
+        );
+      }
+      if (oldVersion < 8) {
+        // جدول جديد بس. الرسايل اللي اتقريت قبل الترقية مش موجودة فيه،
+        // فالقايمة بتبدأ من أول رسالة تترفض بعد التحديث.
+        await createReviewQueue(db);
+      }
+      if (oldVersion < 9) await _createSimulationProvenance(db);
+      if (oldVersion < 10) {
+        // جدول القواعد + عمود على المعاملات بيقول الصف ده اتسجل بقاعدة
+        // أنهي متجر. الاتنين إضافة: مفيش صف قديم بيتغيّر، وكل الصفوف
+        // القديمة category_rule فيها NULL (يعني تصنيف تلقائي).
+        await createMerchantRules(db);
+        await db.execute(
+          'ALTER TABLE transactions ADD COLUMN category_rule TEXT',
+        );
+      }
+      if (oldVersion < 11) {
+        // آخر أربع خانات زي ما الرسالة كتبتهم، وفيهم المقنّع (X675).
+        // إضافة: الصفوف القديمة NULL وبتكمل بعرض رقم الحساب المرتبط.
+        await db.execute(
+          'ALTER TABLE transactions ADD COLUMN account_tail TEXT',
+        );
+      }
+      if (oldVersion < 13) {
+        // جداول جديدة بس: مفيش عمود بيتغيّر ومفيش صف قديم بيتلمس.
+        await createBudgetsAndSubscriptions(db);
+      }
+      if (oldVersion < 14) {
+        // جداول الأقساط، وأربع أعمدة على الاشتراكات المثبتة. كله إضافة:
+        // مفيش صف قديم بيتغيّر، والاشتراكات الموجودة بتكمل شغالة بمفتاح
+        // المتجر بتاعها. بيتنفّذ بعد بلوك ١٣ عشان جدول الاشتراكات يكون
+        // موجود قبل الأعمدة الجديدة عليه.
+        await createInstalmentTables(db);
+      }
+      if (oldVersion < 12) {
+        // رقم الطرف التاني في تحويل المحفظة، ورقم محفظته هو على الحساب.
+        // الاتنين إضافة: الصفوف والحسابات القديمة NULL وبتكمل زي ما هي.
+        await db.execute(
+          'ALTER TABLE transactions ADD COLUMN counterparty TEXT',
+        );
+        await db.execute('ALTER TABLE accounts ADD COLUMN wallet_number TEXT');
+        await db.execute('ALTER TABLE transactions ADD COLUMN reference TEXT');
+      }
+      if (oldVersion < 16) {
+        // كتابات الحساب في جدول لوحده. إضافة بس: مفيش عمود بيتغيّر،
+        // و`accounts.last4` بيفضل الكتابة الأولى، والتعبئة بتعمل صف واحد
+        // لكل حساب موجود من نفس العمود.
+        await createAccountTails(db);
+        await backfillAccountTails(db);
+      }
+      if (oldVersion < 17) {
+        // إصلاح الذيل اللي اتخزن من قدام الرقم. بيشتغل مرة واحدة هنا،
+        // وبيصلّح بس اللي الدليل عليه موجود في القاعدة نفسها.
+        await repairWalletTailPrefixes(db);
+      }
+      if (oldVersion < 15) {
+        // إضافة بس: تلات أعمدة على الحسابات (حد الكارت، ويوم الكشف، ويوم
+        // السداد) واتنين على الخطط (المبلغ الممول والنسبة). كلها NULL في
+        // الصفوف القديمة، وNULL معناها «لسه مش متسجل» مش صفر.
+        await addCardAndRateColumns(db);
+      }
+      if (oldVersion < 16) {
+        // إضافة بس: جدول خصومات الاشتراكات، وعمودين للتذكير على
+        // الاشتراكات. الاشتراكات القديمة بتفتح بتذكير مقفول، فمحدش بيفاجأ
+        // بتنبهات هو ماطلبهاش.
+        await createSubscriptionCharges(db);
+        await addSubscriptionReminderColumns(db);
+      }
+      if (oldVersion < 18) {
+        // رصيد الكارت كان «الحد المتاح» قبل 1.8.0 وبقى «اللي عليه». الرقم
+        // نفسه بمعنى مقلوب، فبيتحوّل مرة واحدة هنا (شوف
+        // convertCardBalancesToDebt). بيشتغل بعد بلوك ١٥ عشان عمود الحد
+        // يكون موجود قبل ما نقراه.
+        await addLegacyAvailableColumn(db);
+        await convertCardBalancesToDebt(db);
+      }
+      if (oldVersion < 19) {
+        // إضافة بس: جدول كلمات المستخدم، وعمود على المعاملات بيقول الكلمة
+        // اللي قررت الصف. الصفوف القديمة `keyword_word` فيها NULL، وده
+        // معناه «اتقرر من غير كلمة» — مفيش صف بيتغيّر ومفيش رصيد بيتحرك.
+        await createKeywordsTable(db);
+        await addKeywordWordColumn(db);
+      }
+      if (oldVersion < 20) await migrateLedgerToPiastres(db);
+    },
   );
 
   /// أعمدة الكارت (الحد، يوم الكشف، يوم السداد) وأعمدة طريقة الفايدة على
@@ -313,8 +326,10 @@ class DatabaseService
   /// ترحيل بيخمّن أسوأ من حساب بيتصلح مرة بإيد صاحبه.
   @visibleForTesting
   static Future<void> repairWalletTailPrefixes(DatabaseExecutor db) async {
-    final List<Map<String, Object?>> rows = await db.query('accounts',
-        columns: <String>['id', 'last4', 'wallet_number']);
+    final List<Map<String, Object?>> rows = await db.query(
+      'accounts',
+      columns: <String>['id', 'last4', 'wallet_number'],
+    );
     for (final Map<String, Object?> row in rows) {
       final String number = digitsOnly('${row['wallet_number'] ?? ''}');
       if (number.length < 5) continue;
@@ -322,8 +337,12 @@ class DatabaseService
       final String tail = number.substring(number.length - 4);
       if (stored.isEmpty || stored == tail) continue;
       if (!number.startsWith(stored)) continue;
-      await db.update('accounts', <String, Object?>{'last4': tail},
-          where: 'id = ?', whereArgs: <Object?>[row['id']]);
+      await db.update(
+        'accounts',
+        <String, Object?>{'last4': tail},
+        where: 'id = ?',
+        whereArgs: <Object?>[row['id']],
+      );
     }
   }
 
@@ -334,14 +353,17 @@ class DatabaseService
   /// الجديدة بتاخده صفر من نفسه.
   @visibleForTesting
   static Future<void> addLegacyAvailableColumn(DatabaseExecutor db) async {
-    final List<Map<String, Object?>> info =
-        await db.rawQuery('PRAGMA table_info(accounts)');
+    final List<Map<String, Object?>> info = await db.rawQuery(
+      'PRAGMA table_info(accounts)',
+    );
     final Set<String> present = <String>{
       for (final Map<String, Object?> row in info) '${row['name']}',
     };
     if (present.contains('legacy_available')) return;
-    await db.execute('ALTER TABLE accounts ADD COLUMN '
-        'legacy_available INTEGER NOT NULL DEFAULT 0');
+    await db.execute(
+      'ALTER TABLE accounts ADD COLUMN '
+      'legacy_available INTEGER NOT NULL DEFAULT 0',
+    );
   }
 
   /// من 1.8.0 رصيد الكارت بقى اللي عليه (مديونية)، وقبل كده كان «الحد
@@ -399,15 +421,20 @@ class DatabaseService
   /// العمود من `PRAGMA table_info` — نفس الطريقة اللي `migrateLedgerToPiastres`
   /// بتعرف بيها إنها اشتغلت قبل كده.
   static Future<void> _refuseOnPiastreLedger(
-      DatabaseExecutor db, String table, String column) async {
-    final List<Map<String, Object?>> info =
-        await db.rawQuery('PRAGMA table_info("$table")');
+    DatabaseExecutor db,
+    String table,
+    String column,
+  ) async {
+    final List<Map<String, Object?>> info = await db.rawQuery(
+      'PRAGMA table_info("$table")',
+    );
     for (final Map<String, Object?> field in info) {
       if (field['name'] != column) continue;
       if ('${field['type']}'.toUpperCase() == 'INTEGER') {
         throw StateError(
-            'Refusing to convert $table.$column: the ledger is already stored '
-            'in piastres');
+          'Refusing to convert $table.$column: the ledger is already stored '
+          'in piastres',
+        );
       }
       return;
     }
@@ -416,11 +443,13 @@ class DatabaseService
   static Future<void> addCardAndRateColumns(DatabaseExecutor db) async {
     Future<void> add(String table, List<String> columns) async {
       final List<Map<String, Object?>> found = await db.rawQuery(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-          <Object?>[table]);
+        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+        <Object?>[table],
+      );
       if (found.isEmpty) return;
-      final List<Map<String, Object?>> info =
-          await db.rawQuery('PRAGMA table_info($table)');
+      final List<Map<String, Object?>> info = await db.rawQuery(
+        'PRAGMA table_info($table)',
+      );
       final Set<String> present = <String>{
         for (final Map<String, Object?> row in info) '${row['name']}',
       };
@@ -469,12 +498,16 @@ class DatabaseService
 
   /// عمودين التذكير على الاشتراكات، بحراسة نفس جدول الاشتراكات (قاعدة قديمة
   /// جداً مش فيها الجدول ده أصلاً، والـALTER عليها كان بيفشل الفتح كله).
-  static Future<void> addSubscriptionReminderColumns(DatabaseExecutor db) async {
+  static Future<void> addSubscriptionReminderColumns(
+    DatabaseExecutor db,
+  ) async {
     final List<Map<String, Object?>> tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscriptions'");
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscriptions'",
+    );
     if (tables.isEmpty) return;
-    final List<Map<String, Object?>> columns =
-        await db.rawQuery('PRAGMA table_info(subscriptions)');
+    final List<Map<String, Object?>> columns = await db.rawQuery(
+      'PRAGMA table_info(subscriptions)',
+    );
     final Set<String> present = <String>{
       for (final Map<String, Object?> row in columns) '${row['name']}',
     };
@@ -562,10 +595,12 @@ class DatabaseService
     // ١٣) مابيكونش فيها جدول `subscriptions` أصلاً، والـALTER عليها كان
     // بيفشل الفتح كله: «no such table: subscriptions».
     final List<Map<String, Object?>> tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscriptions'");
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscriptions'",
+    );
     if (tables.isEmpty) return;
-    final List<Map<String, Object?>> columns =
-        await db.rawQuery('PRAGMA table_info(subscriptions)');
+    final List<Map<String, Object?>> columns = await db.rawQuery(
+      'PRAGMA table_info(subscriptions)',
+    );
     final Set<String> present = <String>{
       for (final Map<String, Object?> row in columns) '${row['name']}',
     };
@@ -622,7 +657,9 @@ class DatabaseService
   /// التكلفة: قراءة الصفوف مرة، وحساب بسيط لكل صف، وكتابة للصفوف اللي اتغيّرت
   /// بس — جوّه نفس الترحيل. ألف صف بتاخد أجزاء من الثانية.
   @visibleForTesting
-  static Future<Map<String, int>> backfillOperationLabels(DatabaseExecutor db) async {
+  static Future<Map<String, int>> backfillOperationLabels(
+    DatabaseExecutor db,
+  ) async {
     final List<Map<String, Object?>> marker = await db.query(
       'app_meta',
       columns: <String>['value'],
@@ -645,8 +682,10 @@ class DatabaseService
       final String title = (row['title'] ?? '').toString().trim();
       final String body = (row['raw_sms'] ?? '').toString();
       final String type = (row['type'] ?? 'debit').toString();
-      final LegacyTitle? legacy =
-          legacyTitleFor(body, row['source_sender']?.toString());
+      final LegacyTitle? legacy = legacyTitleFor(
+        body,
+        row['source_sender']?.toString(),
+      );
       if (legacy == null) {
         noSender++;
         continue;
@@ -672,23 +711,30 @@ class DatabaseService
         'transactions',
         <String, Object?>{
           'title': label.title,
-          'category': EgyptSmsParser.categoryForLabel(label, label.title, body, type, own),
+          'category': EgyptSmsParser.categoryForLabel(
+            label,
+            label.title,
+            body,
+            type,
+            own,
+          ),
         },
         where: 'id = ?',
         whereArgs: <Object?>[row['id']],
       );
       changed++;
     }
-    await db.insert(
-      'app_meta',
-      <String, Object?>{
-        'key': labelsBackfillKey,
-        'value': 'changed=$changed; kept=$kept; no_sender=$noSender; '
-            'at=${DateTime.now().toIso8601String()}',
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-    return <String, int>{'changed': changed, 'kept': kept, 'no_sender': noSender};
+    await db.insert('app_meta', <String, Object?>{
+      'key': labelsBackfillKey,
+      'value':
+          'changed=$changed; kept=$kept; no_sender=$noSender; '
+          'at=${DateTime.now().toIso8601String()}',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    return <String, int>{
+      'changed': changed,
+      'kept': kept,
+      'no_sender': noSender,
+    };
   }
 
   /// جدول مفتاح/قيمة لبيانات التطبيق الصغيرة اللي مالهاش مكان في جدول
@@ -708,8 +754,10 @@ class DatabaseService
         UNIQUE(account_id, tail)
       )
     ''');
-    await db.execute('CREATE INDEX IF NOT EXISTS account_tails_account '
-        'ON account_tails(account_id)');
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS account_tails_account '
+      'ON account_tails(account_id)',
+    );
   }
 
   /// تعبئة الكتابات من العمود القديم: صف واحد لكل حساب موجود، مرة واحدة في
@@ -750,14 +798,10 @@ class DatabaseService
   @override
   Future<void> setLastInboxImportAt(DateTime value) async {
     final db = await database;
-    await db.insert(
-      'app_meta',
-      <String, Object?>{
-        'key': lastInboxImportKey,
-        'value': value.toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('app_meta', <String, Object?>{
+      'key': lastInboxImportKey,
+      'value': value.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ---------------------------------------------------------------------
@@ -779,18 +823,21 @@ class DatabaseService
   /// كل القواعد، آخر واحدة اتعدّلت الأول.
   Future<List<MerchantRule>> merchantRules() async {
     final db = await database;
-    final List<Map<String, Object?>> rows =
-        await db.query('merchant_rules', orderBy: 'updated_at DESC, id DESC');
+    final List<Map<String, Object?>> rows = await db.query(
+      'merchant_rules',
+      orderBy: 'updated_at DESC, id DESC',
+    );
     return <MerchantRule>[
-      for (final Map<String, Object?> row in rows) MerchantRule.fromRow(row)
+      for (final Map<String, Object?> row in rows) MerchantRule.fromRow(row),
     ];
   }
 
   /// عدد القواعد — اللي بيظهر على صفها في الإعدادات.
   Future<int> merchantRuleCount() async {
     final db = await database;
-    final List<Map<String, Object?>> rows =
-        await db.rawQuery('SELECT COUNT(*) AS c FROM merchant_rules');
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM merchant_rules',
+    );
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -851,8 +898,11 @@ class DatabaseService
   Future<void> restoreMerchantRule(String key, String? previousCategory) async {
     final db = await database;
     if (previousCategory == null) {
-      await db.delete('merchant_rules',
-          where: 'merchant_key = ?', whereArgs: <Object?>[key]);
+      await db.delete(
+        'merchant_rules',
+        where: 'merchant_key = ?',
+        whereArgs: <Object?>[key],
+      );
       return;
     }
     await db.update(
@@ -870,8 +920,11 @@ class DatabaseService
   /// بتفضل بتصنيفها زي ما هي.
   Future<void> deleteMerchantRule(String key) async {
     final db = await database;
-    await db.delete('merchant_rules',
-        where: 'merchant_key = ?', whereArgs: <Object?>[key]);
+    await db.delete(
+      'merchant_rules',
+      where: 'merchant_key = ?',
+      whereArgs: <Object?>[key],
+    );
   }
 
   // ---------------------------------------------------------------------
@@ -900,7 +953,6 @@ class DatabaseService
       )
     ''');
   }
-
 
   /// بتحفظ الرسايل اللي المحلّل رفضها، وبترجّع عدد الرسايل اللي بقى ليها صف
   /// في القاعدة (اللي اتكتب دلوقتي + اللي كان ليها صف من فتحة سابقة).
@@ -935,11 +987,15 @@ class DatabaseService
           stored++;
           continue;
         }
-        final KeywordVerdict verdict =
-            decideByKeywords(message.body, keywords, hasAmount: true);
+        final KeywordVerdict verdict = decideByKeywords(
+          message.body,
+          keywords,
+          hasAmount: true,
+        );
         // الإعلان بيتحفظ «ignored» زي الكلمة المانعة: نسخة موجودة، ومابتزحمش
         // قايمة المراجعة اللي بيشتغل عليها.
-        final bool ignored = (verdict.entry != null && !verdict.isMovement) ||
+        final bool ignored =
+            (verdict.entry != null && !verdict.isMovement) ||
             classifyPromotional(message.body) == PromoVerdict.promotional;
         await txn.insert('sms_review_queue', <String, Object?>{
           'message_key': message.id,
@@ -963,14 +1019,17 @@ class DatabaseService
       where: "status = 'pending'",
       orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
     );
-    return <ReviewMessage>[for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)];
+    return <ReviewMessage>[
+      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row),
+    ];
   }
 
   /// عدد كلمات المستخدم في القايمة (الجاهزة مش محسوبة).
   Future<int> keywordCount() async {
     final db = await database;
-    final List<Map<String, Object?>> rows =
-        await db.rawQuery('SELECT COUNT(*) AS c FROM keywords');
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM keywords',
+    );
     return (rows.first['c'] as num?)?.toInt() ?? 0;
   }
 
@@ -989,18 +1048,14 @@ class DatabaseService
     required DateTime eventTime,
     required String dedupeKey,
   }) async {
-    await txn.insert(
-      'sms_review_queue',
-      <String, Object?>{
-        'message_key': 'possible_duplicate|$dedupeKey',
-        'sender': senderKey,
-        'body': rawSms,
-        'received_at': eventTime.toIso8601String(),
-        'created_at': DateTime.now().toIso8601String(),
-        'status': 'possible_duplicate',
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await txn.insert('sms_review_queue', <String, Object?>{
+      'message_key': 'possible_duplicate|$dedupeKey',
+      'sender': senderKey,
+      'body': rawSms,
+      'received_at': eventTime.toIso8601String(),
+      'created_at': DateTime.now().toIso8601String(),
+      'status': 'possible_duplicate',
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   /// الرسايل اللي شبه مكررة ومستنية قراره، الأحدث الأول.
@@ -1012,7 +1067,7 @@ class DatabaseService
       orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
     );
     return <ReviewMessage>[
-      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)
+      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row),
     ];
   }
 
@@ -1028,17 +1083,16 @@ class DatabaseService
     );
     final Map<int, String> out = <int, String>{};
     for (final Map<String, Object?> row in rows) {
-      final DateTime? at =
-          DateTime.tryParse((row['received_at'] ?? '').toString());
+      final DateTime? at = DateTime.tryParse(
+        (row['received_at'] ?? '').toString(),
+      );
       // القاعدة بتحمل المبلغ بالقرش، واللي بيتعرض هنا جنيه — فالقراءة
       // بتعدّي على حدود الجنيه زي باقي الشاشات (`queryPounds`). قراءة خام
       // هنا كانت هتطبع المبلغ ١٠٠ ضعف في «ممكن تكون مكررة».
       final List<Map<String, Object?>> match = await db.queryPounds(
         'transactions',
         columns: <String>['title', 'amount', 'received_at'],
-        where: at == null
-            ? 'source_sender = ? AND raw_sms = ?'
-            : 'source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?',
+        where: at == null ? 'source_sender = ? AND raw_sms = ?' : 'source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ?',
         whereArgs: <Object?>[
           (row['sender'] ?? '').toString(),
           (row['body'] ?? '').toString(),
@@ -1053,9 +1107,11 @@ class DatabaseService
       final Map<String, Object?> tx = match.first;
       final String title = (tx['title'] ?? '').toString();
       final double amount = ((tx['amount'] as num?) ?? 0).toDouble();
-      final DateTime? when =
-          DateTime.tryParse((tx['received_at'] ?? '').toString());
-      out[row['id'] as int] = '$title · ${formatMoney(amount)}'
+      final DateTime? when = DateTime.tryParse(
+        (tx['received_at'] ?? '').toString(),
+      );
+      out[row['id'] as int] =
+          '$title · ${formatMoney(amount)}'
           '${when == null ? '' : ' · ${when.day}/${when.month}'}';
     }
     return out;
@@ -1074,7 +1130,7 @@ class DatabaseService
       orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
     );
     return <ReviewMessage>[
-      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row)
+      for (final Map<String, Object?> row in rows) ReviewMessage.fromRow(row),
     ];
   }
 
@@ -1088,8 +1144,9 @@ class DatabaseService
   Future<int> pendingReviewCount() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        "SELECT COUNT(*) AS c FROM sms_review_queue "
-        "WHERE status IN ('pending', 'possible_duplicate')");
+      "SELECT COUNT(*) AS c FROM sms_review_queue "
+      "WHERE status IN ('pending', 'possible_duplicate')",
+    );
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -1156,10 +1213,16 @@ class DatabaseService
 
       // وقت العملية: تاريخ المستخدم + وقت وصول الرسالة لو معروف، وإلا
       // الظهر. تاريخ لوحده كان بيخلي الصف الساعة 00:00 لكل رسالة.
-      final DateTime? received =
-          DateTime.tryParse((row['received_at'] ?? '').toString());
-      final DateTime eventTime = DateTime(date.year, date.month, date.day,
-          received?.hour ?? 12, received?.minute ?? 0);
+      final DateTime? received = DateTime.tryParse(
+        (row['received_at'] ?? '').toString(),
+      );
+      final DateTime eventTime = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        received?.hour ?? 12,
+        received?.minute ?? 0,
+      );
 
       final int txId = await txn.insertPounds('transactions', <String, Object?>{
         'account_id': accountId,
@@ -1222,10 +1285,16 @@ class DatabaseService
         throw StateError('الرسالة اتعالجت بالفعل');
       }
       final String messageKey = (row['message_key'] ?? '').toString();
-      final DateTime? received =
-          DateTime.tryParse((row['received_at'] ?? '').toString());
-      final DateTime eventTime = DateTime(date.year, date.month, date.day,
-          received?.hour ?? 12, received?.minute ?? 0);
+      final DateTime? received = DateTime.tryParse(
+        (row['received_at'] ?? '').toString(),
+      );
+      final DateTime eventTime = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        received?.hour ?? 12,
+        received?.minute ?? 0,
+      );
       final List<int> created = <int>[];
       for (final int accountId in accountIds) {
         final String dedupeKey = 'review|$messageKey|$accountId';
@@ -1237,20 +1306,26 @@ class DatabaseService
           limit: 1,
         );
         if (duplicate.isNotEmpty) continue;
-        final int txId = await txn.insertPounds('transactions', <String, Object?>{
-          'account_id': accountId,
-          'title': title.trim(),
-          'type': type,
-          'amount': amount,
-          'category': category,
-          'raw_sms': (row['body'] ?? '').toString(),
-          'source_sender':
-              (row['sender'] ?? '').toString().trim().toLowerCase(),
-          'received_at': eventTime.toIso8601String(),
-          'dedupe_key': dedupeKey,
-          'created_at': DateTime.now().toIso8601String(),
-          'manual_account_choice': 1,
-        }, conflictAlgorithm: ConflictAlgorithm.abort);
+        final int txId = await txn.insertPounds(
+          'transactions',
+          <String, Object?>{
+            'account_id': accountId,
+            'title': title.trim(),
+            'type': type,
+            'amount': amount,
+            'category': category,
+            'raw_sms': (row['body'] ?? '').toString(),
+            'source_sender': (row['sender'] ?? '')
+                .toString()
+                .trim()
+                .toLowerCase(),
+            'received_at': eventTime.toIso8601String(),
+            'dedupe_key': dedupeKey,
+            'created_at': DateTime.now().toIso8601String(),
+            'manual_account_choice': 1,
+          },
+          conflictAlgorithm: ConflictAlgorithm.abort,
+        );
         await _shiftBalance(txn, accountId, balanceEffectOf(type, amount));
         created.add(txId);
       }
@@ -1288,11 +1363,10 @@ class DatabaseService
   @override
   Future<void> writeMeta(String key, String value) async {
     final db = await database;
-    await db.insert(
-      'app_meta',
-      <String, Object?>{'key': key, 'value': value},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('app_meta', <String, Object?>{
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// هل التطبيق ده اشتغل قبل كده؟ (فيه حساب أو معاملة واحدة على الأقل)
@@ -1304,8 +1378,9 @@ class DatabaseService
   Future<bool> hasExistingUserData() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        'SELECT (SELECT COUNT(*) FROM accounts) + '
-        '(SELECT COUNT(*) FROM transactions) AS n');
+      'SELECT (SELECT COUNT(*) FROM accounts) + '
+      '(SELECT COUNT(*) FROM transactions) AS n',
+    );
     if (rows.isEmpty) return false;
     final Object? value = rows.first['n'];
     final int count = value is int ? value : int.tryParse('$value') ?? 0;
@@ -1361,8 +1436,10 @@ class DatabaseService
   @visibleForTesting
   static Future<DatabaseService> openForTesting({String? path}) async {
     final service = DatabaseService._init();
-    service._database =
-        await _openAt(path ?? inMemoryDatabasePath, singleInstance: path != null);
+    service._database = await _openAt(
+      path ?? inMemoryDatabasePath,
+      singleInstance: path != null,
+    );
     return service;
   }
 
@@ -1374,8 +1451,10 @@ class DatabaseService
   /// لوحده ومفيش ملف مشترك خالص.
   @visibleForTesting
   static Future<void> useInMemoryDatabaseForTesting() async {
-    instance._database =
-        await _openAt(inMemoryDatabasePath, singleInstance: false);
+    instance._database = await _openAt(
+      inMemoryDatabasePath,
+      singleInstance: false,
+    );
     // قاعدة في الذاكرة بتبدأ نضيفة، يعني من غير علامة سؤال الاسم — والحوار
     // كان بيقعد فوق الشاشة في كل اختبار بيصوّر التطبيق. الاختبار اللي معناه
     // بالسؤال (user_name_test) بيمسح العلامة بنفسه.
@@ -1388,13 +1467,12 @@ class DatabaseService
     required String accountType,
     required String last4,
     required double initialBalance,
-  }) =>
-      addAccount(
-        bankName: bankName,
-        accountType: accountType,
-        last4: last4,
-        initialBalance: initialBalance,
-      );
+  }) => addAccount(
+    bankName: bankName,
+    accountType: accountType,
+    last4: last4,
+    initialBalance: initialBalance,
+  );
 
   @visibleForTesting
   Future<void> closeForTesting() async {
@@ -1480,21 +1558,24 @@ class DatabaseService
     if (existing.isNotEmpty) {
       final int id = existing.first['id'] as int;
       await db.updatePounds(
-          'accounts',
-          <String, Object?>{
-            'balance': initialBalance,
-            // الحد الائتماني بيتكتب بس لما يتبعت: تعديل رصيد كارت من غير
-            // حد ما بيمسحش الحد اللي اتسجل قبل كده.
-            if (creditLimit != null) 'credit_limit': creditLimit,
-          },
-          where: 'id = ?',
-          whereArgs: [id]);
+        'accounts',
+        <String, Object?>{
+          'balance': initialBalance,
+          // الحد الائتماني بيتكتب بس لما يتبعت: تعديل رصيد كارت من غير
+          // حد ما بيمسحش الحد اللي اتسجل قبل كده.
+          if (creditLimit != null) 'credit_limit': creditLimit,
+        },
+        where: 'id = ?',
+        whereArgs: [id],
+      );
       // الكتابات بتتضاف على اللي موجود، مش بتستبدله: الحساب اللي ليه كتابة
       // قديمة مابيخسرهاش لما يتكتب من الشاشة تاني.
-      final List<Map<String, Object?>> current = await db.query('account_tails',
-          columns: <String>['tail'],
-          where: 'account_id = ?',
-          whereArgs: <Object?>[id]);
+      final List<Map<String, Object?>> current = await db.query(
+        'account_tails',
+        columns: <String>['tail'],
+        where: 'account_id = ?',
+        whereArgs: <Object?>[id],
+      );
       await saveAccountTails(db, id, <String>[
         for (final Map<String, Object?> row in current) '${row['tail']}',
         ...writings,
@@ -1515,18 +1596,23 @@ class DatabaseService
   /// كتابات الحساب المحفوظة، والأساسية (اللي في `accounts.last4`) أول واحدة.
   Future<List<String>> accountWritings(int accountId) async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.query('account_tails',
-        columns: <String>['tail'],
-        where: 'account_id = ?',
-        whereArgs: <Object?>[accountId],
-        orderBy: 'id');
-    final List<Map<String, Object?>> account = await db.queryPounds('accounts',
-        columns: <String>['last4'],
-        where: 'id = ?',
-        whereArgs: <Object?>[accountId],
-        limit: 1);
-    final String primary =
-        account.isEmpty ? '' : normalizeAccountTail('${account.first['last4']}');
+    final List<Map<String, Object?>> rows = await db.query(
+      'account_tails',
+      columns: <String>['tail'],
+      where: 'account_id = ?',
+      whereArgs: <Object?>[accountId],
+      orderBy: 'id',
+    );
+    final List<Map<String, Object?>> account = await db.queryPounds(
+      'accounts',
+      columns: <String>['last4'],
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+      limit: 1,
+    );
+    final String primary = account.isEmpty
+        ? ''
+        : normalizeAccountTail('${account.first['last4']}');
     final List<String> out = <String>[
       if (primary.isNotEmpty) primary,
       for (final Map<String, Object?> row in rows)
@@ -1570,11 +1656,13 @@ class DatabaseService
   /// مربوطة بالحساب زي ما هي.
   Future<void> saveAccountWritings(int accountId, List<String> writings) async {
     final db = await database;
-    final List<Map<String, Object?>> account = await db.queryPounds('accounts',
-        columns: <String>['last4'],
-        where: 'id = ?',
-        whereArgs: <Object?>[accountId],
-        limit: 1);
+    final List<Map<String, Object?>> account = await db.queryPounds(
+      'accounts',
+      columns: <String>['last4'],
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+      limit: 1,
+    );
     if (account.isEmpty) return;
     final String primary = normalizeAccountTail('${account.first['last4']}');
     final List<String> ordered = <String>[
@@ -1600,12 +1688,15 @@ class DatabaseService
       limit: 1,
     );
     final Map<String, Object?>? row = rows.isEmpty ? null : rows.first;
-    final bool legacy =
-        ((row?['legacy_available'] as num?)?.toInt() ?? 0) == 1;
-    final Map<String, Object?> values = <String, Object?>{'credit_limit': limit};
+    final bool legacy = ((row?['legacy_available'] as num?)?.toInt() ?? 0) == 1;
+    final Map<String, Object?> values = <String, Object?>{
+      'credit_limit': limit,
+    };
     if (limit != null && limit > 0 && legacy) {
       final double stored = (row?['balance'] as num?)?.toDouble() ?? 0;
-      values['balance'] = poundsFromPiastres(piastresFromPounds(limit) - piastresFromPounds(stored));
+      values['balance'] = poundsFromPiastres(
+        piastresFromPounds(limit) - piastresFromPounds(stored),
+      );
       values['legacy_available'] = 0;
     }
     await db.updatePounds(
@@ -1619,7 +1710,10 @@ class DatabaseService
   /// تعديل رصيد/اسم حساب من غير ما نلمس أرقامه.
   /// رقم المحفظة الكامل. فاضي معناه «مفيش رقم» (NULL)، مش صفر ولا نص فاضي
   /// بيتخزن: المطابقة بتقرا العمود ده مباشرة.
-  Future<void> saveAccountWalletNumber(int accountId, String? walletNumber) async {
+  Future<void> saveAccountWalletNumber(
+    int accountId,
+    String? walletNumber,
+  ) async {
     final db = await database;
     final String trimmed = (walletNumber ?? '').trim();
     await db.updatePounds(
@@ -1659,16 +1753,18 @@ class DatabaseService
     return db.transaction<int>((txn) async {
       final String newTail = trailingLast4(last4);
       final List<Map<String, Object?>> previous = await txn.query(
-          'account_tails',
-          columns: <String>['tail'],
-          where: 'account_id = ?',
-          whereArgs: <Object?>[accountId]);
-      final Map<String, Object?> oldRow = (await txn.queryPounds('accounts',
-          columns: <String>['last4', 'legacy_available'],
-          where: 'id = ?',
-          whereArgs: <Object?>[accountId],
-          limit: 1))
-          .first;
+        'account_tails',
+        columns: <String>['tail'],
+        where: 'account_id = ?',
+        whereArgs: <Object?>[accountId],
+      );
+      final Map<String, Object?> oldRow = (await txn.queryPounds(
+        'accounts',
+        columns: <String>['last4', 'legacy_available'],
+        where: 'id = ?',
+        whereArgs: <Object?>[accountId],
+        limit: 1,
+      )).first;
       final String oldTail = normalizeLast4('${oldRow['last4']}');
       // كارت جاي من 1.7.1 لسه رصيده «حد متاح»: الهوية الجديدة بتاخد نفس
       // المعنى. لو الحد بقى معروف في نفس الشاشة، بيتحول لمديونية هنا زي
@@ -1677,7 +1773,9 @@ class DatabaseService
           ((oldRow['legacy_available'] as num?)?.toInt() ?? 0) == 1;
       final bool converts = legacy && creditLimit != null && creditLimit > 0;
       final double newBalance = converts
-          ? poundsFromPiastres(piastresFromPounds(creditLimit) - piastresFromPounds(balance))
+          ? poundsFromPiastres(
+              piastresFromPounds(creditLimit) - piastresFromPounds(balance),
+            )
           : balance;
       await txn.updatePounds(
         'accounts',
@@ -1780,8 +1878,11 @@ class DatabaseService
     ParsedSmsResult parsed,
     Iterable<Map<String, Object?>> accounts,
   ) {
-    final List<Map<String, Object?>> matches =
-        _matchingAccounts(sender, parsed, accounts);
+    final List<Map<String, Object?>> matches = _matchingAccounts(
+      sender,
+      parsed,
+      accounts,
+    );
     return matches.length == 1 ? matches.single : null;
   }
 
@@ -1804,13 +1905,17 @@ class DatabaseService
     // الصف يعرض «NBE» والقاعدة ترفض الربط لأنه مش عارف إن المرسل هو نفسه.
     final BankEntry? senderBank = bankEntryFor(sender);
     bool sameBank(Map<String, Object?> account) {
-      final BankEntry? accountBank =
-          bankEntryFor('${account['bank_name'] ?? ''}');
+      final BankEntry? accountBank = bankEntryFor(
+        '${account['bank_name'] ?? ''}',
+      );
       if (senderBank != null && accountBank != null) {
         return senderBank.number == accountBank.number;
       }
       // واحد من الاتنين مش على السجل: المقارنة الحرفية بس، مفيش تخمين.
-      final String bank = (account['bank_name'] ?? '').toString().trim().toLowerCase();
+      final String bank = (account['bank_name'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
       final String senderKey = sender.trim().toLowerCase();
       return bank.isNotEmpty && bank == senderKey;
     }
@@ -1818,15 +1923,17 @@ class DatabaseService
     // محفظة ليها رقم مسجّل: الرقم الكامل هو الهوية، ومابيتطابقش بآخر أربع.
     // آخر أربع أرقام مش هوية — محفظتين مختلفتين ممكن يتقفلوا على نفس الأربع.
     final Set<String> messageNumbers = walletNumberKeysIn(
-            '${parsed.normalizedRawSms}')
-        .where(isEgyptianMobileKey)
-        .toSet();
+      '${parsed.normalizedRawSms}',
+    ).where(isEgyptianMobileKey).toSet();
     if (messageNumbers.isNotEmpty) {
-      final List<Map<String, Object?>> byNumber = open.where((a) {
-        if (a['account_type'] != 'wallet') return false;
-        final String key = walletNumberKey('${a['wallet_number'] ?? ''}');
-        return key.length >= 8 && messageNumbers.contains(key);
-      }).where(sameBank).toList();
+      final List<Map<String, Object?>> byNumber = open
+          .where((a) {
+            if (a['account_type'] != 'wallet') return false;
+            final String key = walletNumberKey('${a['wallet_number'] ?? ''}');
+            return key.length >= 8 && messageNumbers.contains(key);
+          })
+          .where(sameBank)
+          .toList();
       // الرقم الكامل بيغلب أي ذيل، حتى لو حسابين بنفس آخر أربع.
       if (byNumber.isNotEmpty) return byNumber;
       // الرقم اللي في الرسالة مش بتاع أي حساب: مابنقفلش الرسالة عليه،
@@ -1839,14 +1946,11 @@ class DatabaseService
     }
     // محفظة: المرسل محفظة على السجل، والحساب اللي عليها محفظة من نفس المحفظة.
     if (senderBank != null && senderBank.number >= 101) {
-      final wallets = open
-          .where((a) {
-            if (a['account_type'] != 'wallet') return false;
-            final BankEntry? accountBank =
-                bankEntryFor('${a['bank_name'] ?? ''}');
-            return accountBank != null && accountBank.number == senderBank.number;
-          })
-          .toList();
+      final wallets = open.where((a) {
+        if (a['account_type'] != 'wallet') return false;
+        final BankEntry? accountBank = bankEntryFor('${a['bank_name'] ?? ''}');
+        return accountBank != null && accountBank.number == senderBank.number;
+      }).toList();
       if (wallets.isEmpty) return const <Map<String, Object?>>[];
       // رقم المحفظة المسجل على الحساب هو رقمه هو. لو الرسالة ذكرته، دي أقوى
       // إشارة وبترجّح حساب واحد حتى لو فيه أكتر من محفظة لنفس المحفظة.
@@ -1854,10 +1958,12 @@ class DatabaseService
       // فمقارنته برقم الحساب كانت هتخلّي التحويل الصحيح ما يتربطش. عشان كده
       // بنقارن الرقم بنص الرسالة كلها.
       final String digits = digitsOnly(
-          '${parsed.counterparty ?? ''} ${parsed.normalizedRawSms}');
+        '${parsed.counterparty ?? ''} ${parsed.normalizedRawSms}',
+      );
       final matches = wallets.where((a) {
-        final String stored =
-            normalizeWalletNumber('${a['wallet_number'] ?? ''}');
+        final String stored = normalizeWalletNumber(
+          '${a['wallet_number'] ?? ''}',
+        );
         return stored.length >= 9 && digits.contains(stored);
       }).toList();
       if (matches.length == 1) return matches;
@@ -1896,7 +2002,9 @@ class DatabaseService
 
   /// كل الحسابات اللي الرسالة بتطابقها، للاختبارات ولقايمة المراجعة.
   static Future<List<Map<String, Object?>>> matchingAccountsForSms(
-      String sender, String rawSms) async {
+    String sender,
+    String rawSms,
+  ) async {
     final ParsedSmsResult? parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return const <Map<String, Object?>>[];
     final DatabaseExecutor db = await instance.database;
@@ -1906,7 +2014,9 @@ class DatabaseService
   /// المطابقة زي ما الاستيراد بيعملها بالظبط، من غير كتابة: للاختبارات.
   @visibleForTesting
   static Future<Map<String, Object?>?> matchAccountForSms(
-      String sender, String rawSms) async {
+    String sender,
+    String rawSms,
+  ) async {
     final ParsedSmsResult? parsed = EgyptSmsParser.parse(sender, rawSms);
     if (parsed == null) return null;
     final DatabaseExecutor db = await instance.database;
@@ -1926,13 +2036,20 @@ class DatabaseService
   }) {
     // كل رسالة بتتحفظ من خلال طابور الكتابة: استيرادان في نفس اللحظة
     // بيتنفذوا واحد ورا التاني بدل ما يتخانقوا على القاعدة.
-    return serializedWrite(() => _storeSms(sender, rawSms,
-        receivedAt: receivedAt, isHistoricalImport: isHistoricalImport));
+    return serializedWrite(
+      () => _storeSms(
+        sender,
+        rawSms,
+        receivedAt: receivedAt,
+        isHistoricalImport: isHistoricalImport,
+      ),
+    );
   }
 
   Future<bool> simulateSms(String sender, String body) async {
     if (!kShowTestMenu) throw StateError('SMS simulation is disabled');
-    return await _storeSms(sender, body, simulator: true) == InboxImportOutcome.saved;
+    return await _storeSms(sender, body, simulator: true) ==
+        InboxImportOutcome.saved;
   }
 
   /// بيسجّل شحن المحفظة كحركة واحدة بين حسابين، أو بيرجّع null لو الحسابين
@@ -1951,12 +2068,15 @@ class DatabaseService
     required bool historical,
   }) async {
     final List<Map<String, Object?>> accounts = await accountsWithTails(txn);
-    final List<Map<String, Object?>> open =
-        accounts.where((Map<String, Object?> a) => a['closed_at'] == null).toList();
+    final List<Map<String, Object?>> open = accounts
+        .where((Map<String, Object?> a) => a['closed_at'] == null)
+        .toList();
 
     // المحفظة: حساب محفظة من نفس المحفظة اللي بعتت الرسالة.
     final BankEntry? senderBank = bankEntryFor(sender);
-    final List<Map<String, Object?>> wallets = open.where((Map<String, Object?> a) {
+    final List<Map<String, Object?>> wallets = open.where((
+      Map<String, Object?> a,
+    ) {
       if (a['account_type'] != 'wallet') return false;
       final BankEntry? accountBank = bankEntryFor('${a['bank_name'] ?? ''}');
       return senderBank != null &&
@@ -1966,7 +2086,9 @@ class DatabaseService
 
     // المصدر: الحساب اللي آخر أرقامه زي ما الرسالة كتبت.
     final String tail = normalizeAccountTail(topUp.sourceTail);
-    final List<Map<String, Object?>> sources = open.where((Map<String, Object?> a) {
+    final List<Map<String, Object?>> sources = open.where((
+      Map<String, Object?> a,
+    ) {
       final List<String> tails = a['tails'] is List
           ? (a['tails']! as List).map((Object? t) => '$t').toList()
           : <String>[normalizeLast4('${a['last4'] ?? ''}')];
@@ -2018,7 +2140,9 @@ class DatabaseService
   /// الكلمة ما بتنشئش حساب: الحساب اللي اتشال أو ما كانش موجود بيرجع null،
   /// والحركة بتفضل من غير حساب وبتظهر في «معاملات من غير حساب».
   static Future<Map<String, Object?>?> _openAccountById(
-      DatabaseExecutor db, int id) async {
+    DatabaseExecutor db,
+    int id,
+  ) async {
     final List<Map<String, Object?>> rows = await db.queryPounds(
       'accounts',
       where: 'id = ? AND closed_at IS NULL',
@@ -2047,8 +2171,11 @@ class DatabaseService
       // بتوصلش للمحلّل أصلاً: مفيش معاملة، ومفيش صف في المراجعة، ومفيش رصيد
       // بيتحرك. ده اللي بيمنع إشعار رصيد إنه ينزل الرصيد بـ٥٤ ألف.
       final List<KeywordEntry> keywords = await KeywordsStore(txn).entries();
-      final KeywordVerdict keyword =
-          decideByKeywords(rawSms, keywords, hasAmount: true);
+      final KeywordVerdict keyword = decideByKeywords(
+        rawSms,
+        keywords,
+        hasAmount: true,
+      );
       if (keyword.entry != null && !keyword.isMovement) {
         return InboxImportOutcome.rejected;
       }
@@ -2080,8 +2207,9 @@ class DatabaseService
           whereArgs: <Object?>[ruleKey],
           limit: 1,
         );
-        final String ruleCategory =
-            rule.isEmpty ? '' : (rule.first['category'] ?? '').toString();
+        final String ruleCategory = rule.isEmpty
+            ? ''
+            : (rule.first['category'] ?? '').toString();
         if (ruleCategory.isNotEmpty) {
           category = ruleCategory;
           appliedRule = ruleKey;
@@ -2096,10 +2224,15 @@ class DatabaseService
       final eventTime = receivedAt ?? parsed.eventAt ?? arrivalTime;
       final senderKey = sender.trim().toLowerCase();
       final namespace = simulator ? 'simulator|' : '';
-      final dedupeKey = '$namespace$senderKey|${parsed.normalizedRawSms}|'
+      final dedupeKey =
+          '$namespace$senderKey|${parsed.normalizedRawSms}|'
           '${eventTime.millisecondsSinceEpoch ~/ 60000}';
-      final windowStart = eventTime.subtract(const Duration(seconds: 90)).toIso8601String();
-      final windowEnd = eventTime.add(const Duration(seconds: 90)).toIso8601String();
+      final windowStart = eventTime
+          .subtract(const Duration(seconds: 90))
+          .toIso8601String();
+      final windowEnd = eventTime
+          .add(const Duration(seconds: 90))
+          .toIso8601String();
       final sourceFilter = simulator ? 'IN' : 'NOT IN';
       // نفس السجل بالظبط (نفس المفتاح): إعادة قراءة، مش حركة تانية. مفيش
       // صف مراجعة هنا، وإلا كل إعادة محاولة لدفعة كانت هتزوّد القايمة.
@@ -2117,7 +2250,8 @@ class DatabaseService
       final existing = await txn.queryPounds(
         'transactions',
         columns: ['id'],
-        where: '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
+        where:
+            '(source_sender = ? AND raw_sms = ? AND received_at BETWEEN ? AND ? '
             'AND id $sourceFilter (SELECT transaction_id FROM simulator_transactions))',
         whereArgs: [senderKey, parsed.normalizedRawSms, windowStart, windowEnd],
         limit: 1,
@@ -2184,8 +2318,11 @@ class DatabaseService
       // حاجة، ووقتها بتشاور على حساب موجود ومفتوح — الكلمة ما بتنشئش حساب،
       // والحساب المش موجود بيخلي الحركة من غير حساب، فبتظهر في «معاملات من
       // غير حساب».
-      Map<String, Object?>? matchedAccount =
-          _resolveSmsAccount(sender, parsed, await accountsWithTails(txn));
+      Map<String, Object?>? matchedAccount = _resolveSmsAccount(
+        sender,
+        parsed,
+        await accountsWithTails(txn),
+      );
       // ذيل مطبوع من شبكة معروفة: مفيش ربط بالكلمة لو الذيل ما طابقش
       // حساب واحد بس. الحركة تفضل من غير حساب لحد اختيار المستخدم.
       if (matchedAccount == null &&
@@ -2196,7 +2333,9 @@ class DatabaseService
 
       final txId = await txn.insertPounds('transactions', {
         'account_id': matchedAccount?['id'],
-        'keyword_word': deciding != null && !deciding.builtIn ? deciding.word : null,
+        'keyword_word': deciding != null && !deciding.builtIn
+            ? deciding.word
+            : null,
         'title': parsed.merchant,
         'type': type,
         'amount': parsed.amount,
@@ -2244,8 +2383,12 @@ class DatabaseService
         if (isCreditCard) {
           // رصيد الكارت هو اللي عليه (مديونية)، مش المتاح. الرسالة اللي
           // بتقول «المتاح» مابقتش تتكتب في الرصيد زي ما هي.
-          final int? available = nullablePiastresFromPounds(parsed.newAvailableCredit);
-          final int? limit = nullablePiastresFromPounds(matchedAccount['credit_limit'] as num?);
+          final int? available = nullablePiastresFromPounds(
+            parsed.newAvailableCredit,
+          );
+          final int? limit = nullablePiastresFromPounds(
+            matchedAccount['credit_limit'] as num?,
+          );
           // كارت لسه بمعنى 1.7.1: رصيده «حد متاح» ومافيش حد مسجّل، فالرسالة
           // بنفس المعنى القديم — المتاح بيتكتب زي ما هو، والشراء بيقلله
           // والسداد بيزيده. أول ما الحد يتسجل بيتحول لمديونية.
@@ -2254,9 +2397,11 @@ class DatabaseService
           if (legacy) {
             updated = available != null && available >= 0
                 ? available
-                : current +
-                    (type == 'debit' ? -amount : amount);
-          } else if (available != null && available >= 0 && limit != null && limit > 0) {
+                : current + (type == 'debit' ? -amount : amount);
+          } else if (available != null &&
+              available >= 0 &&
+              limit != null &&
+              limit > 0) {
             // الحد والمتاح معلومين: المديونية = الحد − المتاح.
             updated = limit - available;
           } else if (available != null && available >= 0) {
@@ -2266,11 +2411,11 @@ class DatabaseService
             updated = null;
           } else {
             // من غير رقم متاح: الشراء بيزوّد المديونية، والسداد بيقلّلها.
-            updated =
-                current + (type == 'debit' ? amount : -amount);
+            updated = current + (type == 'debit' ? amount : -amount);
           }
         } else if (matchedAccount['account_type'] == 'wallet' &&
-            smsBalance != null && smsBalance >= 0) {
+            smsBalance != null &&
+            smsBalance >= 0) {
           // المحفظة بتقول رصيدها هي في نفس الرسالة («رصيدك الحالي في فودافون
           // كاش هو 1,499»)، وده مرجع مباشر مش استنتاج: بياخده زي ما هو، زي
           // لقطة رصيد البطاقة. شرط الاتفاق (±5) للبنوك بس، لأن رصيد البنك في
@@ -2284,13 +2429,15 @@ class DatabaseService
           if (diff <= 500) updated = smsBalance;
         }
         if (updated != null) {
-          await txn.update('accounts', {'balance': updated},
-              where: 'id = ?', whereArgs: [accountId]);
+          await txn.update(
+            'accounts',
+            {'balance': updated},
+            where: 'id = ?',
+            whereArgs: [accountId],
+          );
         }
       }
-      return txId > 0
-          ? InboxImportOutcome.saved
-          : InboxImportOutcome.rejected;
+      return txId > 0 ? InboxImportOutcome.saved : InboxImportOutcome.rejected;
     });
   }
 
@@ -2306,18 +2453,20 @@ class DatabaseService
   /// في «معاملات من غير حساب».
   Future<AccountSyncPreview> _planAccountSync(Transaction db) async {
     final accounts = await accountsWithTails(db, orderBy: 'id');
-    final rows = await db.query('transactions',
-        columns: [
-          'id',
-          'account_id',
-          'source_sender',
-          'raw_sms',
-          'type',
-          'amount',
-          'manual_account_choice',
-          'sync_balance_excluded'
-        ],
-        orderBy: 'id');
+    final rows = await db.query(
+      'transactions',
+      columns: [
+        'id',
+        'account_id',
+        'source_sender',
+        'raw_sms',
+        'type',
+        'amount',
+        'manual_account_choice',
+        'sync_balance_excluded',
+      ],
+      orderBy: 'id',
+    );
     final links = <int, int>{};
     final totals = <int, int>{};
     final deltas = <int, int>{};
@@ -2329,38 +2478,56 @@ class DatabaseService
     final unmatchedLabel = <String, List<String>>{};
     var linkedMessages = 0;
     for (final row in rows) {
-      final effect = balanceEffectPiastres(row['type'] as String, row['amount'] as int);
+      final effect = balanceEffectPiastres(
+        row['type'] as String,
+        row['amount'] as int,
+      );
       final existingId = row['account_id'] as int?;
       if (existingId != null) {
         linkedMessages++;
-        totals.update(existingId, (value) => value + effect,
-            ifAbsent: () => effect);
+        totals.update(
+          existingId,
+          (value) => value + effect,
+          ifAbsent: () => effect,
+        );
         continue;
       }
       if (row['manual_account_choice'] == 1 ||
           row['sync_balance_excluded'] == 1) {
-        skipped.update(AccountSyncSkip.byHand, (value) => value + 1,
-            ifAbsent: () => 1);
+        skipped.update(
+          AccountSyncSkip.byHand,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
         continue;
       }
       final sender = (row['source_sender'] as String?)?.trim() ?? '';
       if (sender.isEmpty) {
-        skipped.update(AccountSyncSkip.unreadable, (value) => value + 1,
-            ifAbsent: () => 1);
+        skipped.update(
+          AccountSyncSkip.unreadable,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
         continue;
       }
       final parsed = EgyptSmsParser.parse(sender, row['raw_sms'] as String);
       if (parsed == null) {
-        skipped.update(AccountSyncSkip.unreadable, (value) => value + 1,
-            ifAbsent: () => 1);
+        skipped.update(
+          AccountSyncSkip.unreadable,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
         continue;
       }
       // قايمة المطابقات كلها، مش `_resolveSmsAccount`: الفرق بين «مفيش حساب»
       // و«أكتر من حساب» هو اللي بيتقال للمستخدم.
       final matches = _matchingAccounts(sender, parsed, accounts);
       if (matches.isEmpty) {
-        skipped.update(AccountSyncSkip.noAccount, (value) => value + 1,
-            ifAbsent: () => 1);
+        skipped.update(
+          AccountSyncSkip.noAccount,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
         final String bank = _syncBankLabel(sender);
         final String tail = parsed.last4Digits == null
             ? ''
@@ -2371,8 +2538,11 @@ class DatabaseService
         continue;
       }
       if (matches.length > 1) {
-        skipped.update(AccountSyncSkip.ambiguous, (value) => value + 1,
-            ifAbsent: () => 1);
+        skipped.update(
+          AccountSyncSkip.ambiguous,
+          (value) => value + 1,
+          ifAbsent: () => 1,
+        );
         continue;
       }
       final id = matches.single['id'] as int;
@@ -2381,17 +2551,18 @@ class DatabaseService
       counts.update(id, (value) => value + 1, ifAbsent: () => 1);
       deltas.update(id, (value) => value + effect, ifAbsent: () => effect);
     }
-    final unmatched = <AccountSyncUnmatched>[
-      for (final entry in unmatchedByBank.entries)
-        AccountSyncUnmatched(
-          bank: unmatchedLabel[entry.key]!.first,
-          tail: unmatchedLabel[entry.key]!.last,
-          count: entry.value,
-        ),
-    ]..sort((a, b) {
-        final byCount = b.count.compareTo(a.count);
-        return byCount != 0 ? byCount : a.bank.compareTo(b.bank);
-      });
+    final unmatched =
+        <AccountSyncUnmatched>[
+          for (final entry in unmatchedByBank.entries)
+            AccountSyncUnmatched(
+              bank: unmatchedLabel[entry.key]!.first,
+              tail: unmatchedLabel[entry.key]!.last,
+              count: entry.value,
+            ),
+        ]..sort((a, b) {
+          final byCount = b.count.compareTo(a.count);
+          return byCount != 0 ? byCount : a.bank.compareTo(b.bank);
+        });
     return AccountSyncPreview(
       links: links,
       storedMessages: rows.length,
@@ -2407,8 +2578,8 @@ class DatabaseService
               last4: account['last4'] as String,
               tails: account['tails'] is List
                   ? (account['tails']! as List)
-                      .map((Object? t) => '$t')
-                      .toList()
+                        .map((Object? t) => '$t')
+                        .toList()
                   : <String>['${account['last4']}'],
               isCreditCard: account['account_type'] == 'credit_card',
               balance: (account['balance'] as num).toDouble(),
@@ -2423,7 +2594,9 @@ class DatabaseService
   /// Returns null if the confirmation is stale. Checking and writing use the
   /// same SQLite transaction so an import or a manual link can't race this.
   Future<AccountSyncReceipt?> applyAccountSync(
-      AccountSyncPreview preview, AccountSyncMode mode) async {
+    AccountSyncPreview preview,
+    AccountSyncMode mode,
+  ) async {
     final db = await database;
     return db.transaction((txn) async {
       final current = await _planAccountSync(txn);
@@ -2436,13 +2609,14 @@ class DatabaseService
       final oldBalances = <int, double>{};
       for (final link in current.links.entries) {
         await txn.updatePounds(
-            'transactions',
-            {
-              'account_id': link.value,
-              if (mode == AccountSyncMode.linkOnly) 'sync_balance_excluded': 1,
-            },
-            where: 'id = ? AND account_id IS NULL',
-            whereArgs: [link.key]);
+          'transactions',
+          {
+            'account_id': link.value,
+            if (mode == AccountSyncMode.linkOnly) 'sync_balance_excluded': 1,
+          },
+          where: 'id = ? AND account_id IS NULL',
+          whereArgs: [link.key],
+        );
       }
       if (mode == AccountSyncMode.linkAndAdjust) {
         for (final a in current.accounts.where((a) => a.delta != 0)) {
@@ -2452,8 +2626,10 @@ class DatabaseService
       }
       return AccountSyncReceipt(
         preview: current,
-        accountStateAfter:
-            await _accountSyncState(txn, current.links.values.toSet()),
+        accountStateAfter: await _accountSyncState(
+          txn,
+          current.links.values.toSet(),
+        ),
         oldBalances: oldBalances,
       );
     });
@@ -2461,12 +2637,14 @@ class DatabaseService
 
   Future<String> _accountSyncState(Transaction db, Set<int> ids) async {
     // Filter in memory rather than hitting SQLite's parameter limit.
-    final accounts = (await db.queryPounds('accounts', orderBy: 'id'))
-        .where((a) => ids.contains(a['id']))
-        .toList();
-    final rows = (await db.queryPounds('transactions', orderBy: 'id'))
-        .where((row) => ids.contains(row['account_id']))
-        .toList();
+    final accounts = (await db.queryPounds(
+      'accounts',
+      orderBy: 'id',
+    )).where((a) => ids.contains(a['id'])).toList();
+    final rows = (await db.queryPounds(
+      'transactions',
+      orderBy: 'id',
+    )).where((row) => ids.contains(row['account_id'])).toList();
     return jsonEncode([accounts, rows]);
   }
 
@@ -2476,22 +2654,26 @@ class DatabaseService
       if (receipt.preview.links.isEmpty ||
           receipt.accountStateAfter !=
               await _accountSyncState(
-                  txn, receipt.preview.links.values.toSet())) {
+                txn,
+                receipt.preview.links.values.toSet(),
+              )) {
         return false;
       }
       for (final id in receipt.preview.links.keys) {
         await txn.updatePounds(
-            'transactions',
-            {
-              'account_id': null,
-              'sync_balance_excluded': 0,
-            },
-            where: 'id = ?',
-            whereArgs: [id]);
+          'transactions',
+          {'account_id': null, 'sync_balance_excluded': 0},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
       }
       for (final balance in receipt.oldBalances.entries) {
-        await txn.updatePounds('accounts', {'balance': balance.value},
-            where: 'id = ?', whereArgs: [balance.key]);
+        await txn.updatePounds(
+          'accounts',
+          {'balance': balance.value},
+          where: 'id = ?',
+          whereArgs: [balance.key],
+        );
       }
       return true;
     });
@@ -2499,31 +2681,46 @@ class DatabaseService
 
   Future<UnlinkedSnapshot> loadUnlinkedTransactions() async {
     final db = await database;
-    return db.transaction((txn) async => UnlinkedSnapshot(
-        await txn.queryPounds('transactions',
-            where: 'account_id IS NULL',
-            orderBy: 'COALESCE(received_at, created_at) DESC, id DESC'),
-        await txn.queryPounds('accounts',
-            where: 'closed_at IS NULL', orderBy: 'id')));
+    return db.transaction(
+      (txn) async => UnlinkedSnapshot(
+        await txn.queryPounds(
+          'transactions',
+          where: 'account_id IS NULL',
+          orderBy: 'COALESCE(received_at, created_at) DESC, id DESC',
+        ),
+        await txn.queryPounds(
+          'accounts',
+          where: 'closed_at IS NULL',
+          orderBy: 'id',
+        ),
+      ),
+    );
   }
 
   Future<TransactionRow?> _manualAssignmentRow(
-      Transaction txn, String table, int id) async {
+    Transaction txn,
+    String table,
+    int id,
+  ) async {
     final rows = await txn.queryPounds(table, where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : rows.single;
   }
 
   Future<String> _manualAssignmentState(
-          Transaction txn, List<TransactionRow> rows, int? accountId) async =>
-      jsonEncode([
-        if (accountId != null) await _accountSyncState(txn, {accountId}),
-        for (final row in rows)
-          await _manualAssignmentRow(txn, 'transactions', row['id'] as int),
-      ]);
+    Transaction txn,
+    List<TransactionRow> rows,
+    int? accountId,
+  ) async => jsonEncode([
+    if (accountId != null) await _accountSyncState(txn, {accountId}),
+    for (final row in rows)
+      await _manualAssignmentRow(txn, 'transactions', row['id'] as int),
+  ]);
 
   /// All selected rows must still be exactly as shown, or nothing changes.
   Future<ManualAccountReceipt?> assignUnlinkedTransactions(
-      List<TransactionRow> selected, TransactionRow? account) async {
+    List<TransactionRow> selected,
+    TransactionRow? account,
+  ) async {
     final rows = selected
         .where((row) => account != null || row['manual_account_choice'] != 1)
         .toList();
@@ -2541,8 +2738,11 @@ class DatabaseService
         }
       }
       for (final row in rows) {
-        final current =
-            await _manualAssignmentRow(txn, 'transactions', row['id'] as int);
+        final current = await _manualAssignmentRow(
+          txn,
+          'transactions',
+          row['id'] as int,
+        );
         if (current == null ||
             current['account_id'] != null ||
             !mapEquals(current, row)) {
@@ -2557,8 +2757,11 @@ class DatabaseService
           if (accountId != null) 'sync_balance_excluded': 0,
         });
       }
-      return ManualAccountReceipt(List.unmodifiable(rows), account,
-          await _manualAssignmentState(txn, rows, accountId));
+      return ManualAccountReceipt(
+        List.unmodifiable(rows),
+        account,
+        await _manualAssignmentState(txn, rows, accountId),
+      );
     });
   }
 
@@ -2572,19 +2775,23 @@ class DatabaseService
       }
       for (final row in receipt.rowsBefore) {
         await txn.updatePounds(
-            'transactions',
-            {
-              'account_id': null,
-              'manual_account_choice': row['manual_account_choice'],
-              'sync_balance_excluded': row['sync_balance_excluded'],
-            },
-            where: 'id = ?',
-            whereArgs: [row['id']]);
+          'transactions',
+          {
+            'account_id': null,
+            'manual_account_choice': row['manual_account_choice'],
+            'sync_balance_excluded': row['sync_balance_excluded'],
+          },
+          where: 'id = ?',
+          whereArgs: [row['id']],
+        );
       }
       if (accountId != null) {
         await txn.updatePounds(
-            'accounts', {'balance': receipt.accountBefore!['balance']},
-            where: 'id = ?', whereArgs: [accountId]);
+          'accounts',
+          {'balance': receipt.accountBefore!['balance']},
+          where: 'id = ?',
+          whereArgs: [accountId],
+        );
       }
       return true;
     });
@@ -2601,8 +2808,10 @@ class DatabaseService
     DatabaseExecutor db, {
     String? orderBy,
   }) async {
-    final List<Map<String, Object?>> accounts =
-        await db.queryPounds('accounts', orderBy: orderBy);
+    final List<Map<String, Object?>> accounts = await db.queryPounds(
+      'accounts',
+      orderBy: orderBy,
+    );
     final List<Map<String, Object?>> tails = await db.query('account_tails');
     final Map<int, List<String>> byAccount = <int, List<String>>{};
     for (final Map<String, Object?> row in tails) {
@@ -2614,7 +2823,8 @@ class DatabaseService
       for (final Map<String, Object?> account in accounts)
         <String, Object?>{
           ...account,
-          'tails': byAccount[account['id']] ??
+          'tails':
+              byAccount[account['id']] ??
               <String>[normalizeLast4('${account['last4'] ?? ''}')],
         },
     ];
@@ -2634,19 +2844,18 @@ class DatabaseService
       normalized.add(value);
     }
     if (normalized.isEmpty) return;
-    await db.delete('account_tails',
-        where: 'account_id = ?', whereArgs: <Object?>[accountId]);
+    await db.delete(
+      'account_tails',
+      where: 'account_id = ?',
+      whereArgs: <Object?>[accountId],
+    );
     final String now = DateTime.now().toIso8601String();
     for (final String tail in normalized) {
-      await db.insert(
-        'account_tails',
-        <String, Object?>{
-          'account_id': accountId,
-          'tail': tail,
-          'created_at': now,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.insert('account_tails', <String, Object?>{
+        'account_id': accountId,
+        'tail': tail,
+        'created_at': now,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }
 
@@ -2657,7 +2866,8 @@ class DatabaseService
   /// رسايل مختلفة، والتاريخ لوحده هو اللي بيتقارن.
   Future<List<Map<String, dynamic>>> transactionsSince(DateTime from) async {
     final db = await database;
-    final String day = '${from.year.toString().padLeft(4, '0')}-'
+    final String day =
+        '${from.year.toString().padLeft(4, '0')}-'
         '${from.month.toString().padLeft(2, '0')}-'
         '${from.day.toString().padLeft(2, '0')}';
     return db.queryPounds(
@@ -2714,11 +2924,10 @@ class DatabaseService
   }
 
   static String _txOrder(String sort) => switch (sort) {
-        'oldest' => 'COALESCE(received_at, created_at) ASC, id ASC',
-        'amount' =>
-          'amount DESC, COALESCE(received_at, created_at) DESC, id DESC',
-        _ => 'COALESCE(received_at, created_at) DESC, id DESC',
-      };
+    'oldest' => 'COALESCE(received_at, created_at) ASC, id ASC',
+    'amount' => 'amount DESC, COALESCE(received_at, created_at) DESC, id DESC',
+    _ => 'COALESCE(received_at, created_at) DESC, id DESC',
+  };
 
   /// صفحة واحدة من المعاملات: التصفية والترتيب والحد في القاعدة نفسها.
   ///
@@ -2737,12 +2946,13 @@ class DatabaseService
   }) async {
     final db = await database;
     final (String where, List<Object?> args) = _txWhere(
-        type: type,
-        month: month,
-        accountId: accountId,
-        unlinkedOnly: unlinkedOnly,
-        from: from,
-        to: to);
+      type: type,
+      month: month,
+      accountId: accountId,
+      unlinkedOnly: unlinkedOnly,
+      from: from,
+      to: to,
+    );
     return db.rawQueryPounds(
       'SELECT * FROM transactions $where ORDER BY ${_txOrder(sort)} '
       'LIMIT ? OFFSET ?',
@@ -2762,14 +2972,17 @@ class DatabaseService
   }) async {
     final db = await database;
     final (String where, List<Object?> args) = _txWhere(
-        type: type,
-        month: month,
-        accountId: accountId,
-        unlinkedOnly: unlinkedOnly,
-        from: from,
-        to: to);
-    final List<Map<String, Object?>> rows =
-        await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
+      type: type,
+      month: month,
+      accountId: accountId,
+      unlinkedOnly: unlinkedOnly,
+      from: from,
+      to: to,
+    );
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM transactions $where',
+      args,
+    );
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -2791,7 +3004,10 @@ class DatabaseService
     final String q = normalizeDigits(query).trim();
     if (q.isNotEmpty) {
       // المتجر: العنوان المحفوظ، والطرف التاني لما يكون اتقرا من الرسالة.
-      final List<String> parts = <String>['title LIKE ?', 'counterparty LIKE ?'];
+      final List<String> parts = <String>[
+        'title LIKE ?',
+        'counterparty LIKE ?',
+      ];
       args.add('%$q%');
       args.add('%$q%');
       // الفئة مخزّنة بمعرّفها الإنجليزي، والبحث بيبقى بالاسم العربي أو
@@ -2807,7 +3023,8 @@ class DatabaseService
       ];
       if (catIds.isNotEmpty) {
         parts.add(
-            'category IN (${List<String>.filled(catIds.length, '?').join(', ')})');
+          'category IN (${List<String>.filled(catIds.length, '?').join(', ')})',
+        );
         args.addAll(catIds);
       }
       // المبلغ: الرقم اللي المستخدم كتبه بيتقارن بالمبلغ منسّق بخانتين، فـ
@@ -2825,8 +3042,10 @@ class DatabaseService
     }
     if (billsOnly) {
       // «فواتير» = الفواتير وملحقاتها زي ما هي في شاشة التصنيفات.
-      clauses.add("category IN ('bills', 'utilities', 'rent', "
-          "'internet_mobile', 'subscriptions')");
+      clauses.add(
+        "category IN ('bills', 'utilities', 'rent', "
+        "'internet_mobile', 'subscriptions')",
+      );
     }
     if (unlinkedOnly) {
       clauses.add('account_id IS NULL');
@@ -2888,8 +3107,10 @@ class DatabaseService
       unlinkedOnly: unlinkedOnly,
       accountId: accountId,
     );
-    final List<Map<String, Object?>> rows =
-        await db.rawQuery('SELECT COUNT(*) AS c FROM transactions $where', args);
+    final List<Map<String, Object?>> rows = await db.rawQuery(
+      'SELECT COUNT(*) AS c FROM transactions $where',
+      args,
+    );
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -2914,13 +3135,14 @@ class DatabaseService
       accountId: accountId,
     );
     final List<Map<String, Object?>> rows = await db.rawQueryPounds(
-        "SELECT "
-        "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS debit, "
-        "COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS credit, "
-        "COALESCE(SUM(CASE WHEN type = 'transfer' THEN amount ELSE 0 END), 0) AS transfer "
-        "FROM transactions $where",
-        const {'debit', 'credit', 'transfer'},
-        args);
+      "SELECT "
+      "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS debit, "
+      "COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS credit, "
+      "COALESCE(SUM(CASE WHEN type = 'transfer' THEN amount ELSE 0 END), 0) AS transfer "
+      "FROM transactions $where",
+      const {'debit', 'credit', 'transfer'},
+      args,
+    );
     final Map<String, Object?> row = rows.first;
     return <String, double>{
       'debit': (row['debit'] as num?)?.toDouble() ?? 0,
@@ -2936,10 +3158,11 @@ class DatabaseService
   Future<Map<String, double>> linkedTotals() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQueryPounds(
-        "SELECT COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS income, "
-        "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS expense "
-        "FROM transactions WHERE account_id IS NOT NULL",
-        const {'income', 'expense'});
+      "SELECT COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) AS income, "
+      "COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) AS expense "
+      "FROM transactions WHERE account_id IS NOT NULL",
+      const {'income', 'expense'},
+    );
     final Map<String, Object?> row = rows.first;
     return <String, double>{
       'income': (row['income'] as num?)?.toDouble() ?? 0,
@@ -2951,8 +3174,9 @@ class DatabaseService
   Future<List<DateTime>> transactionMonths() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        "SELECT DISTINCT strftime('%Y-%m', COALESCE(received_at, created_at)) AS m "
-        "FROM transactions WHERE m IS NOT NULL AND m >= '2000-01' ORDER BY m DESC");
+      "SELECT DISTINCT strftime('%Y-%m', COALESCE(received_at, created_at)) AS m "
+      "FROM transactions WHERE m IS NOT NULL AND m >= '2000-01' ORDER BY m DESC",
+    );
     final List<DateTime> out = <DateTime>[];
     for (final Map<String, Object?> row in rows) {
       final List<String> parts = (row['m'] ?? '').toString().split('-');
@@ -2969,7 +3193,8 @@ class DatabaseService
   Future<int> unlinkedTransactionsCount() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        'SELECT COUNT(*) AS c FROM transactions WHERE account_id IS NULL');
+      'SELECT COUNT(*) AS c FROM transactions WHERE account_id IS NULL',
+    );
     return (rows.first['c'] as int?) ?? 0;
   }
 
@@ -3010,11 +3235,15 @@ class DatabaseService
   /// ما يتنفّذ، فالمستخدم بيشوف العدد الأول، والتشغيل التاني بيلاقي صفر تغيير.
   Future<ReparsePlan> planReparseAll() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.queryPounds('transactions',
-        orderBy: 'id');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'transactions',
+      orderBy: 'id',
+    );
     final Map<String, String> rules = <String, String>{};
-    for (final Map<String, Object?> rule in await db.query('merchant_rules',
-        columns: <String>['merchant_key', 'category'])) {
+    for (final Map<String, Object?> rule in await db.query(
+      'merchant_rules',
+      columns: <String>['merchant_key', 'category'],
+    )) {
       rules['${rule['merchant_key']}'] = '${rule['category']}';
     }
     final List<ReparseChange> changes = <ReparseChange>[];
@@ -3047,9 +3276,15 @@ class DatabaseService
     put('type', row['type'], parsed.type);
     // القاعدة اللي المستخدم علّمها بتغلب تصنيف البارسر، زي الاستيراد بالظبط.
     final String? ruleCategory =
-        rules[ruleKeyFor(parsed.merchant) ?? ''] ?? rules['${row['category_rule']}'];
-    put('category', row['category'],
-        ruleCategory != null && ruleCategory.isNotEmpty ? ruleCategory : parsed.category);
+        rules[ruleKeyFor(parsed.merchant) ?? ''] ??
+        rules['${row['category_rule']}'];
+    put(
+      'category',
+      row['category'],
+      ruleCategory != null && ruleCategory.isNotEmpty
+          ? ruleCategory
+          : parsed.category,
+    );
     // العنوان بيتغيّر بس لما يكون عنوان عملية ولّدناه إحنا. اسم تاجر كتبته
     // الرسالة بيفضل زي ما هو.
     if (isOperationTitle('${row['title'] ?? ''}')) {
@@ -3068,8 +3303,12 @@ class DatabaseService
     final db = await database;
     await db.transaction((Transaction txn) async {
       for (final ReparseChange change in plan.changes) {
-        await txn.updatePounds('transactions', change.fields,
-            where: 'id = ?', whereArgs: <Object?>[change.id]);
+        await txn.updatePounds(
+          'transactions',
+          change.fields,
+          where: 'id = ?',
+          whereArgs: <Object?>[change.id],
+        );
       }
     });
     return plan.changes.length;
@@ -3092,40 +3331,46 @@ class DatabaseService
       'ORDER BY t.id',
       const {'amount'},
     );
-    final List<Map<String, Object?>> reviewRows =
-        await db.query('sms_review_queue', orderBy: 'id');
+    final List<Map<String, Object?>> reviewRows = await db.query(
+      'sms_review_queue',
+      orderBy: 'id',
+    );
     final List<RawMessage> out = <RawMessage>[];
     for (final Map<String, Object?> row in txRows) {
-      out.add(RawMessage(
-        kind: 'transaction',
-        id: row['id'] as int,
-        simulated: (row['simulated'] as int? ?? 0) == 1,
-        sender: (row['source_sender'] ?? '').toString(),
-        receivedAt: row['received_at']?.toString(),
-        recordedAt: row['created_at']?.toString(),
-        raw: (row['raw_sms'] ?? '').toString(),
-        parsed: <String, Object?>{
-          'title': row['title'],
-          'type': row['type'],
-          'amount': row['amount'],
-          'category': row['category'],
-          'account_last4': row['account_tail'],
-          'counterparty': row['counterparty'],
-          'reference': row['reference'],
-          'category_rule': row['category_rule'],
-        },
-      ));
+      out.add(
+        RawMessage(
+          kind: 'transaction',
+          id: row['id'] as int,
+          simulated: (row['simulated'] as int? ?? 0) == 1,
+          sender: (row['source_sender'] ?? '').toString(),
+          receivedAt: row['received_at']?.toString(),
+          recordedAt: row['created_at']?.toString(),
+          raw: (row['raw_sms'] ?? '').toString(),
+          parsed: <String, Object?>{
+            'title': row['title'],
+            'type': row['type'],
+            'amount': row['amount'],
+            'category': row['category'],
+            'account_last4': row['account_tail'],
+            'counterparty': row['counterparty'],
+            'reference': row['reference'],
+            'category_rule': row['category_rule'],
+          },
+        ),
+      );
     }
     for (final Map<String, Object?> row in reviewRows) {
-      out.add(RawMessage(
-        kind: 'review_queue',
-        id: row['id'] as int,
-        simulated: false,
-        sender: (row['sender'] ?? '').toString(),
-        receivedAt: row['received_at']?.toString(),
-        raw: (row['body'] ?? '').toString(),
-        status: (row['status'] ?? 'pending').toString(),
-      ));
+      out.add(
+        RawMessage(
+          kind: 'review_queue',
+          id: row['id'] as int,
+          simulated: false,
+          sender: (row['sender'] ?? '').toString(),
+          receivedAt: row['received_at']?.toString(),
+          raw: (row['body'] ?? '').toString(),
+          status: (row['status'] ?? 'pending').toString(),
+        ),
+      );
     }
     return out;
   }
@@ -3133,8 +3378,10 @@ class DatabaseService
   /// ميزانيات الشهر المحفوظة.
   Future<List<budget_rules.BudgetLimit>> getCategoryBudgets() async {
     final db = await database;
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('category_budgets', orderBy: 'category_id');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'category_budgets',
+      orderBy: 'category_id',
+    );
     return <budget_rules.BudgetLimit>[
       for (final Map<String, Object?> row in rows)
         budget_rules.BudgetLimit(
@@ -3148,19 +3395,18 @@ class DatabaseService
   Future<void> setCategoryBudget(String categoryId, double monthlyLimit) async {
     final db = await database;
     if (monthlyLimit <= 0) {
-      await db.delete('category_budgets',
-          where: 'category_id = ?', whereArgs: <Object?>[categoryId]);
+      await db.delete(
+        'category_budgets',
+        where: 'category_id = ?',
+        whereArgs: <Object?>[categoryId],
+      );
       return;
     }
-    await db.insertPounds(
-      'category_budgets',
-      <String, Object?>{
-        'category_id': categoryId,
-        'monthly_limit': monthlyLimit,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insertPounds('category_budgets', <String, Object?>{
+      'category_id': categoryId,
+      'monthly_limit': monthlyLimit,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// كل خطط الأقساط، النشطة والخلّصان. الشاشة اللي بتعرض النشطة بس هي اللي
@@ -3168,7 +3414,8 @@ class DatabaseService
   /// حد البطاقة ويوم الكشف ويوم السداد زي ما المستخدم كتبهم بنفسه.
   /// null معناها «لسه مش متسجل»، مش صفر.
   Future<({double? creditLimit, int? statementDay, int? dueDay})> cardSettings(
-      int accountId) async {
+    int accountId,
+  ) async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.query(
       'accounts',
@@ -3210,8 +3457,10 @@ class DatabaseService
 
   Future<List<InstalmentPlan>> getInstalmentPlans() async {
     final db = await database;
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('instalment_plans', orderBy: 'id');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'instalment_plans',
+      orderBy: 'id',
+    );
     return <InstalmentPlan>[
       for (final Map<String, Object?> row in rows)
         InstalmentPlan(
@@ -3221,8 +3470,8 @@ class DatabaseService
           monthlyAmount: (row['monthly_amount'] as num?)?.toDouble() ?? 0,
           instalmentCount: (row['instalment_count'] as num?)?.toInt() ?? 0,
           paidCount: (row['paid_count'] as num?)?.toInt() ?? 0,
-          startDate: DateTime.tryParse('${row['start_date']}') ??
-              DateTime.now(),
+          startDate:
+              DateTime.tryParse('${row['start_date']}') ?? DateTime.now(),
           status: '${row['status']}' == 'finished'
               ? PlanStatus.finished
               : PlanStatus.active,
@@ -3278,10 +3527,12 @@ class DatabaseService
   /// دفعات خطة واحدة، الأحدث الأول.
   Future<List<Map<String, Object?>>> instalmentPayments(int planId) async {
     final db = await database;
-    return db.queryPounds('instalment_payments',
-        where: 'plan_id = ?',
-        whereArgs: <Object?>[planId],
-        orderBy: 'instalment_index DESC');
+    return db.queryPounds(
+      'instalment_payments',
+      where: 'plan_id = ?',
+      whereArgs: <Object?>[planId],
+      orderBy: 'instalment_index DESC',
+    );
   }
 
   /// بتسجل الدفعة الجاية للخطة: صف في سجل الدفعات وزيادة العدّاد، في نفس
@@ -3289,28 +3540,38 @@ class DatabaseService
   ///
   /// آخر قسط بيسيب الخطة زي ما هي: اللي بيحصل بعد آخر قسط مفتوح في المواصفة
   /// (٨.٣)، فالكود مش بيغيّر الحالة من نفسه.
-  Future<bool> recordInstalmentPayment(int planId,
-      {DateTime? paidAt, double? amount}) async {
+  Future<bool> recordInstalmentPayment(
+    int planId, {
+    DateTime? paidAt,
+    double? amount,
+  }) async {
     final db = await database;
     bool recorded = false;
     await db.transaction((Transaction txn) async {
-      final List<Map<String, Object?>> rows = await txn.queryPounds('instalment_plans',
-          where: 'id = ?', whereArgs: <Object?>[planId], limit: 1);
+      final List<Map<String, Object?>> rows = await txn.queryPounds(
+        'instalment_plans',
+        where: 'id = ?',
+        whereArgs: <Object?>[planId],
+        limit: 1,
+      );
       if (rows.isEmpty) return;
       final Map<String, Object?> row = rows.first;
       final int count = (row['instalment_count'] as num?)?.toInt() ?? 0;
       final int paid = (row['paid_count'] as num?)?.toInt() ?? 0;
       if (count <= 0 || paid >= count) return;
-      final double monthly =
-          (row['monthly_amount'] as num?)?.toDouble() ?? 0;
+      final double monthly = (row['monthly_amount'] as num?)?.toDouble() ?? 0;
       await txn.insertPounds('instalment_payments', <String, Object?>{
         'plan_id': planId,
         'instalment_index': paid + 1,
         'paid_at': (paidAt ?? DateTime.now()).toIso8601String(),
         'amount': amount ?? monthly,
       });
-      await txn.updatePounds('instalment_plans', <String, Object?>{'paid_count': paid + 1},
-          where: 'id = ?', whereArgs: <Object?>[planId]);
+      await txn.updatePounds(
+        'instalment_plans',
+        <String, Object?>{'paid_count': paid + 1},
+        where: 'id = ?',
+        whereArgs: <Object?>[planId],
+      );
       recorded = true;
     });
     return recorded;
@@ -3319,24 +3580,36 @@ class DatabaseService
   /// تذكير الخطة: تشغيل/إيقاف. الوقت نفسه لسه مفتوح (٨.١٣)، فبيتخزن الطلب بس.
   Future<void> setPlanReminder(int planId, bool enabled) async {
     final db = await database;
-    await db.updatePounds('instalment_plans', <String, Object?>{'reminder_enabled': enabled ? 1 : 0},
-        where: 'id = ?', whereArgs: <Object?>[planId]);
+    await db.updatePounds(
+      'instalment_plans',
+      <String, Object?>{'reminder_enabled': enabled ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: <Object?>[planId],
+    );
   }
 
   /// تشغيل/إيقاف اشتراك مثبت. الاشتراك الموقوف بيفضل في القايمة ومابيتحسبش
   /// في الإجمالي، زي ما الشاشة ٢ بتعرض.
   Future<void> setSubscriptionEnabled(int id, bool enabled) async {
     final db = await database;
-    await db.updatePounds('subscriptions', <String, Object?>{'enabled': enabled ? 1 : 0},
-        where: 'id = ?', whereArgs: <Object?>[id]);
+    await db.updatePounds(
+      'subscriptions',
+      <String, Object?>{'enabled': enabled ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
   }
 
   /// مفاتيح المتاجر اللي المستخدم قال عليها «مش اشتراك».
   Future<Set<String>> dismissedSubscriptions() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db
-        .query('subscription_dismissals', columns: <String>['merchant_key']);
-    return <String>{for (final Map<String, Object?> row in rows) '${row['merchant_key']}'};
+    final List<Map<String, Object?>> rows = await db.query(
+      'subscription_dismissals',
+      columns: <String>['merchant_key'],
+    );
+    return <String>{
+      for (final Map<String, Object?> row in rows) '${row['merchant_key']}',
+    };
   }
 
   /// الاشتراكات اللي المستخدم ثبّتها.
@@ -3353,16 +3626,19 @@ class DatabaseService
   Future<void> saveSubscription(SubscriptionSuggestion suggestion) async {
     final db = await database;
     final int subscriptionId = await db.transaction<int>((txn) async {
-      final List<Map<String, Object?>> existing = await txn.queryPounds('subscriptions',
-          columns: <String>['id', 'next_due_at'],
-          where: 'merchant_key = ?',
-          whereArgs: <Object?>[suggestion.merchantKey],
-          limit: 1);
+      final List<Map<String, Object?>> existing = await txn.queryPounds(
+        'subscriptions',
+        columns: <String>['id', 'next_due_at'],
+        where: 'merchant_key = ?',
+        whereArgs: <Object?>[suggestion.merchantKey],
+        limit: 1,
+      );
       final Map<String, Object?> values = <String, Object?>{
         'label': suggestion.label,
         'amount': suggestion.amount,
-        'cadence_days':
-            suggestion.nextExpectedAt.difference(suggestion.lastChargedAt).inDays,
+        'cadence_days': suggestion.nextExpectedAt
+            .difference(suggestion.lastChargedAt)
+            .inDays,
       };
       // التاريخ بيتقدّم للأمام بس: إعادة تثبيت اشتراك قد اقتراحه ما بترجّعش
       // تاريخه لورا.
@@ -3374,8 +3650,12 @@ class DatabaseService
       }
       if (existing.isNotEmpty) {
         final int id = (existing.first['id'] as num).toInt();
-        await txn.updatePounds('subscriptions', values,
-            where: 'id = ?', whereArgs: <Object?>[id]);
+        await txn.updatePounds(
+          'subscriptions',
+          values,
+          where: 'id = ?',
+          whereArgs: <Object?>[id],
+        );
         return id;
       }
       return txn.insertPounds('subscriptions', <String, Object?>{
@@ -3395,11 +3675,14 @@ class DatabaseService
     int transactionId,
     Map<String, dynamic> transaction,
   ) async {
-    final List<Map<String, Object?>> rows = await txn.queryPounds('subscriptions');
+    final List<Map<String, Object?>> rows = await txn.queryPounds(
+      'subscriptions',
+    );
     final SubscriptionChargeMatch? match = matchChargeToSubscription(
       transaction,
       <Map<String, dynamic>>[
-        for (final Map<String, Object?> row in rows) Map<String, dynamic>.from(row),
+        for (final Map<String, Object?> row in rows)
+          Map<String, dynamic>.from(row),
       ],
     );
     if (match == null) return null;
@@ -3414,8 +3697,9 @@ class DatabaseService
     Map<String, dynamic> transaction,
     SubscriptionChargeMatch match,
   ) async {
-    final DateTime? chargedAt =
-        DateTime.tryParse('${transaction['received_at'] ?? ''}');
+    final DateTime? chargedAt = DateTime.tryParse(
+      '${transaction['received_at'] ?? ''}',
+    );
     if (chargedAt == null) return null;
     final int id = await txn.insertPounds(
       'subscription_charges',
@@ -3437,8 +3721,12 @@ class DatabaseService
       cadenceDays: match.cadenceDays,
     );
     if (advanced != null) {
-      await txn.updatePounds('subscriptions', <String, Object?>{'next_due_at': advanced.toIso8601String()},
-          where: 'id = ?', whereArgs: <Object?>[match.subscriptionId]);
+      await txn.updatePounds(
+        'subscriptions',
+        <String, Object?>{'next_due_at': advanced.toIso8601String()},
+        where: 'id = ?',
+        whereArgs: <Object?>[match.subscriptionId],
+      );
     }
     return id;
   }
@@ -3450,27 +3738,49 @@ class DatabaseService
   Future<int> _linkExistingCharges(int subscriptionId) async {
     final db = await database;
     return db.transaction<int>((txn) async {
-      final List<Map<String, Object?>> rows = await txn.queryPounds('subscriptions',
-          where: 'id = ?', whereArgs: <Object?>[subscriptionId], limit: 1);
+      final List<Map<String, Object?>> rows = await txn.queryPounds(
+        'subscriptions',
+        where: 'id = ?',
+        whereArgs: <Object?>[subscriptionId],
+        limit: 1,
+      );
       if (rows.isEmpty) return 0;
-      final Map<String, dynamic> current = Map<String, dynamic>.from(rows.first);
-      final List<Map<String, Object?>> charges = await txn.queryPounds('transactions',
-          columns: <String>['id', 'title', 'type', 'amount', 'received_at', 'raw_sms'],
-          where: 'type = ?',
-          whereArgs: <Object?>['debit'],
-          orderBy: 'COALESCE(received_at, created_at) ASC, id ASC');
+      final Map<String, dynamic> current = Map<String, dynamic>.from(
+        rows.first,
+      );
+      final List<Map<String, Object?>> charges = await txn.queryPounds(
+        'transactions',
+        columns: <String>[
+          'id',
+          'title',
+          'type',
+          'amount',
+          'received_at',
+          'raw_sms',
+        ],
+        where: 'type = ?',
+        whereArgs: <Object?>['debit'],
+        orderBy: 'COALESCE(received_at, created_at) ASC, id ASC',
+      );
       var linked = 0;
       for (final Map<String, Object?> row in charges) {
         final Map<String, dynamic> transaction = Map<String, dynamic>.from(row);
-        final SubscriptionChargeMatch? match =
-            matchChargeToSubscription(transaction, <Map<String, dynamic>>[current]);
+        final SubscriptionChargeMatch? match = matchChargeToSubscription(
+          transaction,
+          <Map<String, dynamic>>[current],
+        );
         if (match == null) continue;
         final int? id = await _recordSubscriptionCharge(
-            txn, (row['id'] as num).toInt(), transaction, match);
+          txn,
+          (row['id'] as num).toInt(),
+          transaction,
+          match,
+        );
         if (id == null) continue;
         linked++;
-        final DateTime? chargedAt =
-            DateTime.tryParse('${transaction['received_at'] ?? ''}');
+        final DateTime? chargedAt = DateTime.tryParse(
+          '${transaction['received_at'] ?? ''}',
+        );
         if (chargedAt == null) continue;
         final DateTime? advanced = advancedNextDue(
           current: match.currentNextDue,
@@ -3490,13 +3800,16 @@ class DatabaseService
   /// الـJOIN مقصود: صف خصم معاملته اتحذفت مش بيتعرض ولا بيتحسب.
   Future<Map<int, Map<String, dynamic>>> lastSubscriptionCharges() async {
     final db = await database;
-    final List<Map<String, Object?>> rows = await db.rawQueryPounds('''
+    final List<Map<String, Object?>> rows = await db.rawQueryPounds(
+      '''
       SELECT c.id, c.subscription_id, c.transaction_id, c.amount,
              c.expected_amount, c.status, c.charged_at, t.title AS title
       FROM subscription_charges c
       JOIN transactions t ON t.id = c.transaction_id
       ORDER BY c.charged_at DESC, c.id DESC
-    ''', const {'amount', 'expected_amount'});
+    ''',
+      const {'amount', 'expected_amount'},
+    );
     final Map<int, Map<String, dynamic>> out = <int, Map<String, dynamic>>{};
     for (final Map<String, Object?> row in rows) {
       final int id = (row['subscription_id'] as num).toInt();
@@ -3510,79 +3823,106 @@ class DatabaseService
   Future<void> unlinkSubscriptionCharge(int chargeId) async {
     final db = await database;
     await db.transaction((txn) async {
-      final List<Map<String, Object?>> rows = await txn.queryPounds('subscription_charges',
-          where: 'id = ?', whereArgs: <Object?>[chargeId], limit: 1);
+      final List<Map<String, Object?>> rows = await txn.queryPounds(
+        'subscription_charges',
+        where: 'id = ?',
+        whereArgs: <Object?>[chargeId],
+        limit: 1,
+      );
       if (rows.isEmpty) return;
       final int subscriptionId = (rows.first['subscription_id'] as num).toInt();
-      await txn.delete('subscription_charges',
-          where: 'id = ?', whereArgs: <Object?>[chargeId]);
-      final List<Map<String, Object?>> rest = await txn.queryPounds('subscription_charges',
-          columns: <String>['charged_at'],
-          where: 'subscription_id = ?',
-          whereArgs: <Object?>[subscriptionId],
-          orderBy: 'charged_at DESC',
-          limit: 1);
+      await txn.delete(
+        'subscription_charges',
+        where: 'id = ?',
+        whereArgs: <Object?>[chargeId],
+      );
+      final List<Map<String, Object?>> rest = await txn.queryPounds(
+        'subscription_charges',
+        columns: <String>['charged_at'],
+        where: 'subscription_id = ?',
+        whereArgs: <Object?>[subscriptionId],
+        orderBy: 'charged_at DESC',
+        limit: 1,
+      );
       if (rest.isEmpty) return;
-      final DateTime? last = DateTime.tryParse('${rest.first['charged_at'] ?? ''}');
+      final DateTime? last = DateTime.tryParse(
+        '${rest.first['charged_at'] ?? ''}',
+      );
       if (last == null) return;
-      final List<Map<String, Object?>> subs = await txn.queryPounds('subscriptions',
-          columns: <String>['cadence_days'],
-          where: 'id = ?',
-          whereArgs: <Object?>[subscriptionId],
-          limit: 1);
+      final List<Map<String, Object?>> subs = await txn.queryPounds(
+        'subscriptions',
+        columns: <String>['cadence_days'],
+        where: 'id = ?',
+        whereArgs: <Object?>[subscriptionId],
+        limit: 1,
+      );
       final int cadence = subs.isEmpty
           ? 30
           : (subs.first['cadence_days'] as num?)?.toInt() ?? 30;
       await txn.updatePounds(
-          'subscriptions',
-          <String, Object?>{
-            'next_due_at': last.add(Duration(days: cadence > 0 ? cadence : 30)).toIso8601String(),
-          },
-          where: 'id = ?',
-          whereArgs: <Object?>[subscriptionId]);
+        'subscriptions',
+        <String, Object?>{
+          'next_due_at': last
+              .add(Duration(days: cadence > 0 ? cadence : 30))
+              .toIso8601String(),
+        },
+        where: 'id = ?',
+        whereArgs: <Object?>[subscriptionId],
+      );
     });
   }
 
   /// تشغيل/إيقاف تذكير التجديد، وتغيير عدد الأيام اللي قبله.
-  Future<void> setSubscriptionReminder(int id, {bool? enabled, int? daysBefore}) async {
+  Future<void> setSubscriptionReminder(
+    int id, {
+    bool? enabled,
+    int? daysBefore,
+  }) async {
     final db = await database;
     final Map<String, Object?> values = <String, Object?>{
       if (enabled != null) 'reminder_enabled': enabled ? 1 : 0,
       if (daysBefore != null) 'reminder_days_before': daysBefore,
     };
     if (values.isEmpty) return;
-    await db.updatePounds('subscriptions', values,
-        where: 'id = ?', whereArgs: <Object?>[id]);
+    await db.updatePounds(
+      'subscriptions',
+      values,
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
   }
 
   /// «مش اشتراك»: بيتخزن المفتاح فمابيرجعش تاني، ومفيش اشتراك بيتحذف لو
   /// كان مثبّت من قبل.
   Future<void> dismissSubscription(String merchantKey) async {
     final db = await database;
-    await db.insert(
-      'subscription_dismissals',
-      <String, Object?>{
-        'merchant_key': merchantKey,
-        'dismissed_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('subscription_dismissals', <String, Object?>{
+      'merchant_key': merchantKey,
+      'dismissed_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// حذف اشتراك مثبّت، ومعاه خصوماته المربوطة. تنبيهه بيتلغي عند المستدعي.
   Future<void> deleteSavedSubscription(int id) async {
     final db = await database;
     await db.transaction((txn) async {
-      await txn.delete('subscription_charges',
-          where: 'subscription_id = ?', whereArgs: <Object?>[id]);
-      await txn.delete('subscriptions', where: 'id = ?', whereArgs: <Object?>[id]);
+      await txn.delete(
+        'subscription_charges',
+        where: 'subscription_id = ?',
+        whereArgs: <Object?>[id],
+      );
+      await txn.delete(
+        'subscriptions',
+        where: 'id = ?',
+        whereArgs: <Object?>[id],
+      );
     });
   }
 
   Future<String> _backupDirectory(Database database) async =>
       database.path == inMemoryDatabasePath
-          ? await getDatabasesPath()
-          : p.dirname(database.path);
+      ? await getDatabasesPath()
+      : p.dirname(database.path);
 
   /// النسخة الكاملة بتدخل نفس طابور الكتابة: من غيره باك أب بيتطلب وقت
   /// استيراد بياخد قفل القاعدة في نص الاستيراد، والصفوف اللي بعده بتضيع
@@ -3625,8 +3965,12 @@ class DatabaseService
     }
     if (!isWalletArchive(bytes)) return restoreBackupJson(utf8.decode(bytes));
     final db = await database;
-    return restoreWalletArchive(db, await _backupDirectory(db), bytes,
-        createObligations: SqliteObligationsRepository.createBackupSchema);
+    return restoreWalletArchive(
+      db,
+      await _backupDirectory(db),
+      bytes,
+      createObligations: SqliteObligationsRepository.createBackupSchema,
+    );
   }
 
   Future<int> restoreBackupJson(String jsonString) =>
@@ -3639,13 +3983,18 @@ class DatabaseService
     }
     if (decoded.containsKey('backup_format') || decoded.containsKey('tables')) {
       final db = await database;
-      return restoreWalletSnapshot(db, await _backupDirectory(db), decoded,
-          createObligations: SqliteObligationsRepository.createBackupSchema);
+      return restoreWalletSnapshot(
+        db,
+        await _backupDirectory(db),
+        decoded,
+        createObligations: SqliteObligationsRepository.createBackupSchema,
+      );
     }
     // أي ملف JSON تاني مينفعش يتحسب نسخة فاضية ويقول للمستخدم «تم الاسترداد».
     // النسخ القديمة (والاختبارات) مابتكتبش مفتاح app، فعلامة النسخة كافية لو
     // الملف فيه accounts أو transactions.
-    final bool looksLikeBackup = decoded['app'] == 'SmartBankTrackerEgypt' ||
+    final bool looksLikeBackup =
+        decoded['app'] == 'SmartBankTrackerEgypt' ||
         decoded['accounts'] is List ||
         decoded['transactions'] is List;
     if (!looksLikeBackup) {
@@ -3662,89 +4011,118 @@ class DatabaseService
       int restoredCount = 0;
       final restoredAccountIds = <int, int>{};
 
-    if (decoded['accounts'] is List) {
-      for (final Object? acc in decoded['accounts'] as List<Object?>) {
-        if (acc is Map && acc['bank_name'] != null && acc['last4'] != null && acc['balance'] != null) {
-          final bankName = acc['bank_name'].toString();
-          final accountType = (acc['account_type'] ?? 'bank_account').toString();
-          final last4 = EgyptSmsParser.normalizeTo123(acc['last4'].toString());
-          double balance = (acc['balance'] as num).toDouble();
-          final double? limit = (acc['credit_limit'] as num?)?.toDouble();
-          int legacy = (acc['legacy_available'] as num?)?.toInt() ?? 0;
-          if (!debtBalances && accountType == 'credit_card') {
-            if (limit != null && limit > 0) {
-              balance = poundsFromPiastres(piastresFromPounds(limit) - piastresFromPounds(balance));
-              legacy = 0;
+      if (decoded['accounts'] is List) {
+        for (final Object? acc in decoded['accounts'] as List<Object?>) {
+          if (acc is Map &&
+              acc['bank_name'] != null &&
+              acc['last4'] != null &&
+              acc['balance'] != null) {
+            final bankName = acc['bank_name'].toString();
+            final accountType = (acc['account_type'] ?? 'bank_account')
+                .toString();
+            final last4 = EgyptSmsParser.normalizeTo123(
+              acc['last4'].toString(),
+            );
+            double balance = (acc['balance'] as num).toDouble();
+            final double? limit = (acc['credit_limit'] as num?)?.toDouble();
+            int legacy = (acc['legacy_available'] as num?)?.toInt() ?? 0;
+            if (!debtBalances && accountType == 'credit_card') {
+              if (limit != null && limit > 0) {
+                balance = poundsFromPiastres(
+                  piastresFromPounds(limit) - piastresFromPounds(balance),
+                );
+                legacy = 0;
+              } else {
+                legacy = 1;
+              }
+            }
+            final Map<String, Object?> values = <String, Object?>{
+              'balance': balance,
+              'legacy_available': legacy,
+              if (acc.containsKey('credit_limit')) 'credit_limit': limit,
+            };
+            final existing = await txn.queryPounds(
+              'accounts',
+              columns: ['id'],
+              where: 'bank_name = ? AND account_type = ? AND last4 = ?',
+              whereArgs: [bankName, accountType, last4],
+              limit: 1,
+            );
+            if (existing.isNotEmpty) {
+              // الحساب موجود: بنربطه بالمعاملة وبنلمسهش. رصيده هو الحقيقة الحية
+              // (رسايل اتستوردت بعد النسخة)، والاستعادة اللي بترجّع رصيد قديم
+              // بتسيب الحركات الجديدة والرصيد بيتناقض معاها. الاستعادة بتعمل
+              // الناقص وتضيف المعاملات بس.
+              if (acc['id'] is num) {
+                restoredAccountIds[(acc['id'] as num).toInt()] =
+                    existing.first['id'] as int;
+              }
             } else {
-              legacy = 1;
-            }
-          }
-          final Map<String, Object?> values = <String, Object?>{
-            'balance': balance,
-            'legacy_available': legacy,
-            if (acc.containsKey('credit_limit')) 'credit_limit': limit,
-          };
-          final existing = await txn.queryPounds('accounts', columns: ['id'], where: 'bank_name = ? AND account_type = ? AND last4 = ?', whereArgs: [bankName, accountType, last4], limit: 1);
-          if (existing.isNotEmpty) {
-            // الحساب موجود: بنربطه بالمعاملة وبنلمسهش. رصيده هو الحقيقة الحية
-            // (رسايل اتستوردت بعد النسخة)، والاستعادة اللي بترجّع رصيد قديم
-            // بتسيب الحركات الجديدة والرصيد بيتناقض معاها. الاستعادة بتعمل
-            // الناقص وتضيف المعاملات بس.
-            if (acc['id'] is num) {
-              restoredAccountIds[(acc['id'] as num).toInt()] = existing.first['id'] as int;
-            }
-          } else {
-            final newAccountId = await txn.insertPounds('accounts', <String, Object?>{
-              'bank_name': bankName,
-              'account_type': accountType,
-              'last4': last4,
-              ...values,
-            });
-            if (acc['id'] is num) {
-              restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
+              final newAccountId = await txn.insertPounds(
+                'accounts',
+                <String, Object?>{
+                  'bank_name': bankName,
+                  'account_type': accountType,
+                  'last4': last4,
+                  ...values,
+                },
+              );
+              if (acc['id'] is num) {
+                restoredAccountIds[(acc['id'] as num).toInt()] = newAccountId;
+              }
             }
           }
         }
       }
-    }
 
-    if (decoded['transactions'] is List) {
-      for (final Object? tx in decoded['transactions'] as List<Object?>) {
-        if (tx is Map && tx['title'] != null && tx['type'] != null && tx['amount'] != null && tx['raw_sms'] != null) {
-          // المعاملة اللي بتشاور على حساب مش موجود في النسخة **بتتستورد من
-          // غير حساب** بدل ما ترمي الاستعادة كلها (قرار صاحب المشروع، ١٩ ديسمبر:
-          // الخيار ٢). الصف بيتكتب، والحساب بيفضل غير محدد، وبيظهر في
-          // «معاملات من غير حساب»، والرصيد مابيتحركش عليه — الاستعادة
-          // مابتلمسش أي رصيد أصلاً.
-          final normSms = EgyptSmsParser.normalizeTo123(tx['raw_sms'].toString());
-          final senderFromBackup = (tx['source_sender'] ?? '').toString().trim().toLowerCase();
-          final receivedAtText = (tx['received_at'] ?? tx['created_at'] ?? DateTime.now().toIso8601String()).toString();
-          final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
-          final dup = await txn.queryPounds(
-            'transactions',
-            columns: ['id'],
-            where: backupDedupeKey.isNotEmpty
-                ? 'dedupe_key = ?'
-                : senderFromBackup.isNotEmpty
-                    ? 'source_sender = ? AND raw_sms = ? AND received_at = ?'
-                    : 'raw_sms = ? AND source_sender IS NULL',
-            whereArgs: backupDedupeKey.isNotEmpty
-                ? [backupDedupeKey]
-                : senderFromBackup.isNotEmpty
-                    ? [senderFromBackup, normSms, receivedAtText]
-                    : [normSms],
-            limit: 1,
-          );
-          if (dup.isEmpty) {
-            final generatedDedupeKey = backupDedupeKey.isNotEmpty
-                ? backupDedupeKey
-                : senderFromBackup.isEmpty
-                    ? null
-                    : '$senderFromBackup|$normSms|'
-                        '${(DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000}';
-            final id = await txn.insertPounds(
+      if (decoded['transactions'] is List) {
+        for (final Object? tx in decoded['transactions'] as List<Object?>) {
+          if (tx is Map &&
+              tx['title'] != null &&
+              tx['type'] != null &&
+              tx['amount'] != null &&
+              tx['raw_sms'] != null) {
+            // المعاملة اللي بتشاور على حساب مش موجود في النسخة **بتتستورد من
+            // غير حساب** بدل ما ترمي الاستعادة كلها (قرار صاحب المشروع، ١٩ ديسمبر:
+            // الخيار ٢). الصف بيتكتب، والحساب بيفضل غير محدد، وبيظهر في
+            // «معاملات من غير حساب»، والرصيد مابيتحركش عليه — الاستعادة
+            // مابتلمسش أي رصيد أصلاً.
+            final normSms = EgyptSmsParser.normalizeTo123(
+              tx['raw_sms'].toString(),
+            );
+            final senderFromBackup = (tx['source_sender'] ?? '')
+                .toString()
+                .trim()
+                .toLowerCase();
+            final receivedAtText =
+                (tx['received_at'] ??
+                        tx['created_at'] ??
+                        DateTime.now().toIso8601String())
+                    .toString();
+            final backupDedupeKey = (tx['dedupe_key'] ?? '').toString();
+            final dup = await txn.queryPounds(
               'transactions',
-              {
+              columns: ['id'],
+              where: backupDedupeKey.isNotEmpty
+                  ? 'dedupe_key = ?'
+                  : senderFromBackup.isNotEmpty
+                  ? 'source_sender = ? AND raw_sms = ? AND received_at = ?'
+                  : 'raw_sms = ? AND source_sender IS NULL',
+              whereArgs: backupDedupeKey.isNotEmpty
+                  ? [backupDedupeKey]
+                  : senderFromBackup.isNotEmpty
+                  ? [senderFromBackup, normSms, receivedAtText]
+                  : [normSms],
+              limit: 1,
+            );
+            if (dup.isEmpty) {
+              final generatedDedupeKey = backupDedupeKey.isNotEmpty
+                  ? backupDedupeKey
+                  : senderFromBackup.isEmpty
+                  ? null
+                  : '$senderFromBackup|$normSms|'
+                        '${(DateTime.tryParse(receivedAtText)?.millisecondsSinceEpoch ?? 0) ~/ 60000}';
+              final id = await txn.insertPounds('transactions', {
                 'account_id': tx['account_id'] is num
                     ? restoredAccountIds[(tx['account_id'] as num).toInt()]
                     : null,
@@ -3753,14 +4131,18 @@ class DatabaseService
                 'amount': (tx['amount'] as num).toDouble(),
                 'category': (tx['category'] ?? 'مصاريف عامة').toString(),
                 'raw_sms': normSms,
-                'source_sender': senderFromBackup.isEmpty ? null : senderFromBackup,
+                'source_sender': senderFromBackup.isEmpty
+                    ? null
+                    : senderFromBackup,
                 'received_at': receivedAtText,
                 'dedupe_key': generatedDedupeKey,
                 'created_at': (tx['created_at'] ?? receivedAtText).toString(),
-                'manual_account_choice':
-                    tx['manual_account_choice'] == 1 ? 1 : 0,
-                'sync_balance_excluded':
-                    tx['sync_balance_excluded'] == 1 ? 1 : 0,
+                'manual_account_choice': tx['manual_account_choice'] == 1
+                    ? 1
+                    : 0,
+                'sync_balance_excluded': tx['sync_balance_excluded'] == 1
+                    ? 1
+                    : 0,
                 // الحقول اللي كانت بتضيع في الاستعادة قبل 2.0.0. الملفات
                 // القديمة مش فيها المفاتيح دي، وnull هو اللي كانت بترجع بيه
                 // بالظبط، فالتوافق محفوظ.
@@ -3769,49 +4151,52 @@ class DatabaseService
                 'counterparty': tx['counterparty'],
                 'reference': tx['reference'],
                 'keyword_word': tx['keyword_word'],
-              },
-              conflictAlgorithm: ConflictAlgorithm.ignore,
-            );
-            if (id > 0) restoredCount++;
+              }, conflictAlgorithm: ConflictAlgorithm.ignore);
+              if (id > 0) restoredCount++;
+            }
           }
         }
       }
-    }
-    // الجداول التانية (2.0.0): الميزانيات، الاشتراكات، الأقساط، التصنيفات
-    // المخصصة، قواعد التصنيف، الكلمات، الجداول الاختيارية… الملفات القديمة مش فيها
-    // المفتاح ده، فبترجع زي ما كانت.
-    if (decoded['tables'] is Map) {
-      final Map<dynamic, dynamic> schema =
-          decoded['schema'] is Map ? decoded['schema'] as Map : <dynamic, dynamic>{};
-      for (final MapEntry<dynamic, dynamic> entry
-          in (decoded['tables'] as Map).entries) {
-        final String table = '${entry.key}';
-        final Object? rows = entry.value;
-        if (rows is! List || DatabaseService.kBackupExcludedTables.contains(table)) {
-          continue;
-        }
-        final List<Map<String, Object?>> existing = await txn.rawQuery(
-          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
-          <Object?>[table],
-        );
-        if (existing.isEmpty) {
-          final Object? ddl = schema[table];
-          if (ddl is! String) continue; // جدول مالوش DDL محفوظ: منخمّنش
-          await txn.execute(ddl);
-        }
-        for (final Object? row in rows) {
-          if (row is! Map) continue;
-          // الصفوف بتتكتب بأعمدتها زي ما اتخزنت (الفلوس قروش في القاعدة)،
-          // والصف الموجود بيفوز على صف النسخة: بيانات المستخدم الحالية أصدق.
-          final Map<String, Object?> values = <String, Object?>{
-            for (final MapEntry<dynamic, dynamic> field in row.entries)
-              '${field.key}': field.value,
-          };
-          await txn.insert(table, values,
-              conflictAlgorithm: ConflictAlgorithm.ignore);
+      // الجداول التانية (2.0.0): الميزانيات، الاشتراكات، الأقساط، التصنيفات
+      // المخصصة، قواعد التصنيف، الكلمات، الجداول الاختيارية… الملفات القديمة مش فيها
+      // المفتاح ده، فبترجع زي ما كانت.
+      if (decoded['tables'] is Map) {
+        final Map<dynamic, dynamic> schema = decoded['schema'] is Map
+            ? decoded['schema'] as Map
+            : <dynamic, dynamic>{};
+        for (final MapEntry<dynamic, dynamic> entry
+            in (decoded['tables'] as Map).entries) {
+          final String table = '${entry.key}';
+          final Object? rows = entry.value;
+          if (rows is! List ||
+              DatabaseService.kBackupExcludedTables.contains(table)) {
+            continue;
+          }
+          final List<Map<String, Object?>> existing = await txn.rawQuery(
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+            <Object?>[table],
+          );
+          if (existing.isEmpty) {
+            final Object? ddl = schema[table];
+            if (ddl is! String) continue; // جدول مالوش DDL محفوظ: منخمّنش
+            await txn.execute(ddl);
+          }
+          for (final Object? row in rows) {
+            if (row is! Map) continue;
+            // الصفوف بتتكتب بأعمدتها زي ما اتخزنت (الفلوس قروش في القاعدة)،
+            // والصف الموجود بيفوز على صف النسخة: بيانات المستخدم الحالية أصدق.
+            final Map<String, Object?> values = <String, Object?>{
+              for (final MapEntry<dynamic, dynamic> field in row.entries)
+                '${field.key}': field.value,
+            };
+            await txn.insert(
+              table,
+              values,
+              conflictAlgorithm: ConflictAlgorithm.ignore,
+            );
+          }
         }
       }
-    }
 
       return restoredCount;
     });
@@ -3825,24 +4210,22 @@ class DatabaseService
     // المسح ده من جوه التطبيق: الجهاز متثبت من زمان والمستخدم بيمسح دلوقتي.
     // فبدل ما العلامة تتمسح (وتبقى زي تثبيت جديد يرجّع الأرشيف)، بتتحرك
     // لوقت المسح: اللي قبله مايرجعش، واللي بعده يتسجل عادي.
-    await db.insert(
-      'app_meta',
-      <String, Object?>{
-        'key': lastInboxImportKey,
-        'value': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('app_meta', <String, Object?>{
+      'key': lastInboxImportKey,
+      'value': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// عدد الرسايل المحفوظة اللي «مسح كل الرسائل» هيمسحها: المعاملات
   /// والقايمة اللي المحلّل رفضها. بيستخدمه التأكيد عشان يقول الرقم بالظبط.
   Future<int> storedMessageCount() async {
     final db = await database;
-    final List<Map<String, Object?>> tx =
-        await db.rawQuery('SELECT COUNT(*) AS n FROM transactions');
-    final List<Map<String, Object?>> queued =
-        await db.rawQuery('SELECT COUNT(*) AS n FROM sms_review_queue');
+    final List<Map<String, Object?>> tx = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM transactions',
+    );
+    final List<Map<String, Object?>> queued = await db.rawQuery(
+      'SELECT COUNT(*) AS n FROM sms_review_queue',
+    );
     return ((tx.first['n'] as num?)?.toInt() ?? 0) +
         ((queued.first['n'] as num?)?.toInt() ?? 0);
   }
@@ -3861,23 +4244,28 @@ class DatabaseService
   Future<bool> hasCashToZero() async {
     final db = await database;
     final List<Map<String, Object?>> rows = await db.rawQuery(
-        'SELECT COUNT(*) AS n FROM accounts '
-        'WHERE closed_at IS NULL AND balance != 0');
+      'SELECT COUNT(*) AS n FROM accounts '
+      'WHERE closed_at IS NULL AND balance != 0',
+    );
     return ((rows.first['n'] as num?)?.toInt() ?? 0) > 0;
   }
 
   Future<int> clearAllMessages() async {
     final db = await database;
     return db.transaction((Transaction txn) async {
-      final List<Map<String, Object?>> tx =
-          await txn.rawQuery('SELECT COUNT(*) AS n FROM transactions');
-      final List<Map<String, Object?>> queued =
-          await txn.rawQuery('SELECT COUNT(*) AS n FROM sms_review_queue');
-      final int before = ((tx.first['n'] as num?)?.toInt() ?? 0) +
+      final List<Map<String, Object?>> tx = await txn.rawQuery(
+        'SELECT COUNT(*) AS n FROM transactions',
+      );
+      final List<Map<String, Object?>> queued = await txn.rawQuery(
+        'SELECT COUNT(*) AS n FROM sms_review_queue',
+      );
+      final int before =
+          ((tx.first['n'] as num?)?.toInt() ?? 0) +
           ((queued.first['n'] as num?)?.toInt() ?? 0);
-      final List<Map<String, Object?>> cash =
-          await txn.rawQuery('SELECT COUNT(*) AS n FROM accounts '
-              'WHERE closed_at IS NULL AND balance != 0');
+      final List<Map<String, Object?>> cash = await txn.rawQuery(
+        'SELECT COUNT(*) AS n FROM accounts '
+        'WHERE closed_at IS NULL AND balance != 0',
+      );
       final int cashWithMoney = ((cash.first['n'] as num?)?.toInt() ?? 0);
       if (before == 0 && cashWithMoney == 0) return 0;
       if (before > 0) {
@@ -3899,16 +4287,13 @@ class DatabaseService
       // متاح» بقى صفر، وصف صفر معناها «مفيش مديونية» — نفس اللي المستخدم
       // قصده لما يمسح. لو العلامة فضلت، الكارت كان هيعرض «حد متاح ٠».
       await txn.rawUpdate(
-          'UPDATE accounts SET balance = 0, legacy_available = 0 '
-          'WHERE closed_at IS NULL');
-      await txn.insert(
-        'app_meta',
-        <String, Object?>{
-          'key': lastInboxImportKey,
-          'value': DateTime.now().toIso8601String(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
+        'UPDATE accounts SET balance = 0, legacy_available = 0 '
+        'WHERE closed_at IS NULL',
       );
+      await txn.insert('app_meta', <String, Object?>{
+        'key': lastInboxImportKey,
+        'value': DateTime.now().toIso8601String(),
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
       return before;
     });
   }
@@ -3919,14 +4304,16 @@ class DatabaseService
   }
 
   Future<SimulatorCleanupPreview> _planSimulatorCleanup(Transaction txn) async {
-    final rows = await txn.rawQuery('SELECT t.id, t.account_id, p.ever_linked '
-        'FROM simulator_transactions p JOIN transactions t ON p.transaction_id = t.id '
-        'ORDER BY t.id');
-    return SimulatorCleanupPreview(
-      [for (final row in rows)
-        if (row['account_id'] == null && row['ever_linked'] == 0) row['id'] as int],
-      rows.length,
+    final rows = await txn.rawQuery(
+      'SELECT t.id, t.account_id, p.ever_linked '
+      'FROM simulator_transactions p JOIN transactions t ON p.transaction_id = t.id '
+      'ORDER BY t.id',
     );
+    return SimulatorCleanupPreview([
+      for (final row in rows)
+        if (row['account_id'] == null && row['ever_linked'] == 0)
+          row['id'] as int,
+    ], rows.length);
   }
 
   /// No balances are reviewed or written by cleanup. Require exactly the
@@ -3942,8 +4329,11 @@ class DatabaseService
       }
       var removed = 0;
       for (final id in current.ids) {
-        removed += await txn.delete('transactions',
-            where: 'id = ? AND account_id IS NULL', whereArgs: [id]);
+        removed += await txn.delete(
+          'transactions',
+          where: 'id = ? AND account_id IS NULL',
+          whereArgs: [id],
+        );
       }
       return removed;
     });
@@ -3953,11 +4343,11 @@ class DatabaseService
   /// المطابقة بالهوية (رقم البنك) مش بالاسم، زي قاعدة الربط.
   static const List<({String tail, String type, int bank})> _seededAccounts =
       <({String tail, String type, int bank})>[
-    (tail: '6520', type: 'credit_card', bank: 10), // CIB
-    (tail: '4512', type: 'debit_card', bank: 2), // NBE
-    (tail: '3091', type: 'bank_account', bank: 1), // Banque Misr
-    (tail: '5678', type: 'wallet', bank: 101), // Vodafone Cash
-  ];
+        (tail: '6520', type: 'credit_card', bank: 10), // CIB
+        (tail: '4512', type: 'debit_card', bank: 2), // NBE
+        (tail: '3091', type: 'bank_account', bank: 1), // Banque Misr
+        (tail: '5678', type: 'wallet', bank: 101), // Vodafone Cash
+      ];
 
   /// كل الصفوف اللي زرعها مسار المحاكاة، من غير ما نلمس أي صف تاني.
   ///
@@ -3976,27 +4366,32 @@ class DatabaseService
       'LEFT JOIN accounts a ON a.id = t.account_id ORDER BY t.id',
       const {'amount'},
     );
-    final List<Map<String, Object?>> accounts =
-        await db.queryPounds('accounts', orderBy: 'id');
+    final List<Map<String, Object?>> accounts = await db.queryPounds(
+      'accounts',
+      orderBy: 'id',
+    );
     final List<SeededAccountRow> seeded = <SeededAccountRow>[];
     for (final Map<String, Object?> account in accounts) {
       final String tail = normalizeLast4('${account['last4'] ?? ''}');
       final String type = '${account['account_type'] ?? ''}';
       final int? bank = bankEntryFor('${account['bank_name'] ?? ''}')?.number;
-      final bool shapeMatches = _seededAccounts.any((s) =>
-          s.tail == tail && s.type == type && s.bank == bank);
+      final bool shapeMatches = _seededAccounts.any(
+        (s) => s.tail == tail && s.type == type && s.bank == bank,
+      );
       if (!shapeMatches) continue;
       final int realRows = await _realTransactionsOn(db, account['id'] as int);
       final String label =
           '${bankDisplayName('${account['bank_name'] ?? ''}')} • $tail';
-      seeded.add(SeededAccountRow(
-        id: account['id'] as int,
-        label: label,
-        removable: realRows == 0,
-        reason: realRows == 0
-            ? 'زرعه الاختبار وماعليهوش رسالة حقيقية — هيتحذف'
-            : 'عليه $realRows رسالة حقيقية — هيفضل زي ما هو',
-      ));
+      seeded.add(
+        SeededAccountRow(
+          id: account['id'] as int,
+          label: label,
+          removable: realRows == 0,
+          reason: realRows == 0
+              ? 'زرعه الاختبار وماعليهوش رسالة حقيقية — هيتحذف'
+              : 'عليه $realRows رسالة حقيقية — هيفضل زي ما هو',
+        ),
+      );
     }
     return SimulatedCleanupReview(
       rows: <SimulatedRow>[
@@ -4017,7 +4412,10 @@ class DatabaseService
   }
 
   /// عدد الصفوف الحقيقية (اللي مش من المحاكاة) على حساب.
-  static Future<int> _realTransactionsOn(DatabaseExecutor db, int accountId) async {
+  static Future<int> _realTransactionsOn(
+    DatabaseExecutor db,
+    int accountId,
+  ) async {
     final List<Map<String, Object?>> real = await db.rawQuery(
       'SELECT COUNT(*) AS n FROM transactions t WHERE t.account_id = ? '
       'AND t.id NOT IN (SELECT transaction_id FROM simulator_transactions)',
@@ -4038,7 +4436,8 @@ class DatabaseService
   ///
   /// بيرجّع النتيجة، أو null لو القايمة اتغيّرت بين المراجعة والتنفيذ.
   Future<SimulatedCleanupResult?> applySimulatedTransactionsCleanup(
-      SimulatedCleanupReview review) async {
+    SimulatedCleanupReview review,
+  ) async {
     final db = await database;
     return db.transaction((Transaction txn) async {
       final List<Map<String, Object?>> rows = await txn.rawQuery(
@@ -4054,60 +4453,83 @@ class DatabaseService
         final int? accountId = row['account_id'] as int?;
         if (accountId == null) continue;
         final int effect = balanceEffectPiastres(
-            '${row['type'] ?? 'debit'}', row['amount'] as int);
+          '${row['type'] ?? 'debit'}',
+          row['amount'] as int,
+        );
         await shiftBalancePiastres(txn, accountId, -effect);
       }
       var removed = 0;
       for (final int id in reviewed) {
-        removed += await txn
-            .delete('transactions', where: 'id = ?', whereArgs: <Object?>[id]);
+        removed += await txn.delete(
+          'transactions',
+          where: 'id = ?',
+          whereArgs: <Object?>[id],
+        );
       }
 
       final List<SeededAccountRow> outcomes = <SeededAccountRow>[];
       for (final SeededAccountRow account in review.seededAccounts) {
-        final List<Map<String, Object?>> still = await txn.queryPounds('accounts',
-            columns: <String>['id', 'bank_name', 'last4', 'account_type'],
-            where: 'id = ?',
-            whereArgs: <Object?>[account.id]);
+        final List<Map<String, Object?>> still = await txn.queryPounds(
+          'accounts',
+          columns: <String>['id', 'bank_name', 'last4', 'account_type'],
+          where: 'id = ?',
+          whereArgs: <Object?>[account.id],
+        );
         if (still.isEmpty) {
-          outcomes.add(SeededAccountRow(
+          outcomes.add(
+            SeededAccountRow(
               id: account.id,
               label: account.label,
               removable: true,
-              reason: 'اتحذف'));
+              reason: 'اتحذف',
+            ),
+          );
           continue;
         }
         // الشرط الحقيقي: مفيش ولا صف مش من المحاكاة على الحساب.
         final int realRows = await _realTransactionsOn(txn, account.id);
         if (realRows > 0) {
-          outcomes.add(SeededAccountRow(
+          outcomes.add(
+            SeededAccountRow(
               id: account.id,
               label: account.label,
               removable: false,
-              reason: 'عليه $realRows رسالة حقيقية — هيفضل زي ما هو'));
+              reason: 'عليه $realRows رسالة حقيقية — هيفضل زي ما هو',
+            ),
+          );
           continue;
         }
         final String tail = normalizeLast4('${still.first['last4'] ?? ''}');
         final String type = '${still.first['account_type'] ?? ''}';
-        final int? bank =
-            bankEntryFor('${still.first['bank_name'] ?? ''}')?.number;
+        final int? bank = bankEntryFor('${still.first['bank_name'] ?? ''}')
+            ?.number;
         final bool shapeMatches = _seededAccounts.any(
-            (s) => s.tail == tail && s.type == type && s.bank == bank);
+          (s) => s.tail == tail && s.type == type && s.bank == bank,
+        );
         if (!shapeMatches) {
-          outcomes.add(SeededAccountRow(
+          outcomes.add(
+            SeededAccountRow(
               id: account.id,
               label: account.label,
               removable: false,
-              reason: 'مابقاش مطابق للأربعة — هيفضل زي ما هو'));
+              reason: 'مابقاش مطابق للأربعة — هيفضل زي ما هو',
+            ),
+          );
           continue;
         }
-        await txn.delete('accounts',
-            where: 'id = ?', whereArgs: <Object?>[account.id]);
-        outcomes.add(SeededAccountRow(
+        await txn.delete(
+          'accounts',
+          where: 'id = ?',
+          whereArgs: <Object?>[account.id],
+        );
+        outcomes.add(
+          SeededAccountRow(
             id: account.id,
             label: account.label,
             removable: true,
-            reason: 'اتحذف'));
+            reason: 'اتحذف',
+          ),
+        );
       }
       return SimulatedCleanupResult(removedRows: removed, accounts: outcomes);
     });
@@ -4164,18 +4586,27 @@ class DatabaseService
     return -amount;
   }
 
-  static double balanceEffectOf(String type, double amount) => poundsFromPiastres(
-      balanceEffectPiastres(type, piastresFromPounds(amount)));
+  static double balanceEffectOf(String type, double amount) =>
+      poundsFromPiastres(
+        balanceEffectPiastres(type, piastresFromPounds(amount)),
+      );
 
   static Future<void> _shiftBalance(
-      DatabaseExecutor db, int accountId, double delta) =>
-      shiftBalancePiastres(db, accountId, piastresFromPounds(delta));
+    DatabaseExecutor db,
+    int accountId,
+    double delta,
+  ) => shiftBalancePiastres(db, accountId, piastresFromPounds(delta));
 
   static Future<void> shiftBalancePiastres(
-      DatabaseExecutor db, int accountId, int delta) async {
+    DatabaseExecutor db,
+    int accountId,
+    int delta,
+  ) async {
     if (delta == 0) return;
-    await db.rawUpdate('UPDATE accounts SET balance = balance + ? WHERE id = ?',
-        <Object?>[delta, accountId]);
+    await db.rawUpdate(
+      'UPDATE accounts SET balance = balance + ? WHERE id = ?',
+      <Object?>[delta, accountId],
+    );
   }
 
   /// بيكتب الحقول اللي اتغيّرت، وبيحرّك الرصيد معاها.
@@ -4185,22 +4616,28 @@ class DatabaseService
   /// والحساب زي ما هو. فالأثر القديم بيترجع والأثر الجديد بيتحسب، جوّه نفس
   /// الترانزاكشن اللي بيكتب الصف.
   Future<void> _writeTransactionFields(
-      int transactionId, Map<String, Object?> values) async {
+    int transactionId,
+    Map<String, Object?> values,
+  ) async {
     if (values.isEmpty) return;
     final db = await database;
     await db.transaction(
-        (txn) => _writeTransactionFieldsIn(txn, transactionId, values));
+      (txn) => _writeTransactionFieldsIn(txn, transactionId, values),
+    );
   }
 
   Future<void> _writeTransactionFieldsIn(
-      Transaction txn, int transactionId, Map<String, Object?> values) async {
+    Transaction txn,
+    int transactionId,
+    Map<String, Object?> values,
+  ) async {
     final List<Map<String, Object?>> rows = await txn.query(
       'transactions',
       columns: <String>[
         'account_id',
         'type',
         'amount',
-        'sync_balance_excluded'
+        'sync_balance_excluded',
       ],
       where: 'id = ?',
       whereArgs: <Object?>[transactionId],
@@ -4214,11 +4651,16 @@ class DatabaseService
     final int? newAccount = values.containsKey('account_id')
         ? values['account_id'] as int?
         : oldAccount;
-    final String newType =
-        values['type'] == null ? oldType : values['type'].toString();
+    final String newType = values['type'] == null
+        ? oldType
+        : values['type'].toString();
 
-    await txn.updatePounds('transactions', values,
-        where: 'id = ?', whereArgs: <Object?>[transactionId]);
+    await txn.updatePounds(
+      'transactions',
+      values,
+      where: 'id = ?',
+      whereArgs: <Object?>[transactionId],
+    );
 
     final oldExcluded = row['sync_balance_excluded'] == 1;
     final newExcluded =
@@ -4227,10 +4669,18 @@ class DatabaseService
     final bool typeMoved = newType != oldType;
     if (!accountMoved && !typeMoved && oldExcluded == newExcluded) return;
     if (oldAccount != null && !oldExcluded) {
-      await shiftBalancePiastres(txn, oldAccount, -balanceEffectPiastres(oldType, amount));
+      await shiftBalancePiastres(
+        txn,
+        oldAccount,
+        -balanceEffectPiastres(oldType, amount),
+      );
     }
     if (newAccount != null && !newExcluded) {
-      await shiftBalancePiastres(txn, newAccount, balanceEffectPiastres(newType, amount));
+      await shiftBalancePiastres(
+        txn,
+        newAccount,
+        balanceEffectPiastres(newType, amount),
+      );
     }
   }
 
@@ -4284,7 +4734,8 @@ class DatabaseService
       'title': title,
       'category': category,
       'account_id': accountId,
-      if (manualAccountChoice != null) 'manual_account_choice': manualAccountChoice,
+      if (manualAccountChoice != null)
+        'manual_account_choice': manualAccountChoice,
     });
   }
 }

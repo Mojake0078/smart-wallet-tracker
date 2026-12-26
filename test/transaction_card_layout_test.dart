@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_card_theme.dart';
 import 'package:smart_bank_tracker_egypt/transaction_card.dart';
+
 import 'shot_helper.dart';
 
 /// The three cards, each grounded in one real message.
@@ -25,8 +26,7 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     // «الحد الائتماني المتاح».
     bankNumber: 10,
     isCreditCard: true,
-    rawText:
-        'Valued customer, Your credit card XXX-4456 was charged for EGP3399 on 01/12/26 20:34:34 in kargor . Your available limit is now 23002',
+    rawText: 'Valued customer, Your credit card XXX-4456 was charged for EGP3399 on 01/12/26 20:34:34 in kargor . Your available limit is now 23002',
   ),
   TransactionCardData(
     bankTheme: kBankCardThemes['instapay']!,
@@ -35,8 +35,7 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     dateText: '04/12/2026',
     timeText: '16:04',
     last4: null,
-    rawText:
-        '.Transfer of EGP 2552.55 has been instantly debited from your account XXX005 through IPN on 04-12-2026 16:04 with Ref. b64h95vb.',
+    rawText: '.Transfer of EGP 2552.55 has been instantly debited from your account XXX005 through IPN on 04-12-2026 16:04 with Ref. b64h95vb.',
   ),
   TransactionCardData(
     bankTheme: kBankCardThemes['nbe']!,
@@ -45,8 +44,7 @@ final List<TransactionCardData> kTx = <TransactionCardData>[
     dateText: '12/04/2026',
     timeText: '16:04',
     last4: '045',
-    rawText:
-        'تم إضافة تحويل لحظي لحسابكم رقم 045 بمبلغ 2550.00 جم من hghg yhu jjj رقم مرجعي 533575629075 يوم 12-04 الساعة 16:04 للمزيد اتصل بـ 19623',
+    rawText: 'تم إضافة تحويل لحظي لحسابكم رقم 045 بمبلغ 2550.00 جم من hghg yhu jjj رقم مرجعي 533575629075 يوم 12-04 الساعة 16:04 للمزيد اتصل بـ 19623',
   ),
 ];
 
@@ -57,68 +55,102 @@ void main() {
     await loadAlexandria();
   });
 
-  testWidgets('transaction cards: nothing clipped, nothing overlapping', (WidgetTester tester) async {
+  testWidgets('transaction cards: nothing clipped, nothing overlapping', (
+    WidgetTester tester,
+  ) async {
     const double w = 360;
     tester.view.physicalSize = const Size(w, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      // ثيم التطبيق الحقيقي، مش ThemeData مبني بالإيد: الكارت ده هو
-      // TransactionCard الحقيقي المستورد من lib/، فالمقاسات لازم تتقاس
-      // على نفس الثيم اللي الشاشة بتستخدمه.
-      theme: harnessTheme(Brightness.dark),
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                for (int i = 0; i < kTx.length; i++) ...<Widget>[
-                  TransactionCard(key: Key('tx-$i'), data: kTx[i], width: w - 24),
-                  const SizedBox(height: 10),
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        // ثيم التطبيق الحقيقي، مش ThemeData مبني بالإيد: الكارت ده هو
+        // TransactionCard الحقيقي المستورد من lib/، فالمقاسات لازم تتقاس
+        // على نفس الثيم اللي الشاشة بتستخدمه.
+        theme: harnessTheme(Brightness.dark),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  for (int i = 0; i < kTx.length; i++) ...<Widget>[
+                    TransactionCard(
+                      key: Key('tx-$i'),
+                      data: kTx[i],
+                      width: w - 24,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
     for (int i = 0; i < kTx.length; i++) {
       final Rect card = tester.getRect(find.byKey(Key('tx-$i')));
-      final Finder inCard = find.descendant(of: find.byKey(Key('tx-$i')), matching: find.byType(Text));
+      final Finder inCard = find.descendant(
+        of: find.byKey(Key('tx-$i')),
+        matching: find.byType(Text),
+      );
       final Finder amount = find.descendant(
-          of: find.byKey(Key('tx-$i')),
-          matching: find.textContaining(
-              '${kTx[i].direction == TxDirection.income ? '+' : '-'}${kTx[i].amountText}'));
+        of: find.byKey(Key('tx-$i')),
+        matching: find.textContaining(
+          '${kTx[i].direction == TxDirection.income ? '+' : '-'}${kTx[i].amountText}',
+        ),
+      );
       final Rect amt = tester.getRect(amount.first);
       final Rect merchant = tester.getRect(
-          find.descendant(of: find.byKey(Key('tx-$i')), matching: find.byKey(const Key('tx-merchant'))));
+        find.descendant(
+          of: find.byKey(Key('tx-$i')),
+          matching: find.byKey(const Key('tx-merchant')),
+        ),
+      );
       final Rect raw = tester.getRect(
-          find.descendant(of: find.byKey(Key('tx-$i')), matching: find.byKey(const Key('tx-raw'))));
+        find.descendant(
+          of: find.byKey(Key('tx-$i')),
+          matching: find.byKey(const Key('tx-raw')),
+        ),
+      );
       expect(inCard, findsWidgets);
 
-      final bool amountIn = card.contains(amt.topLeft) && card.contains(amt.bottomRight);
+      final bool amountIn =
+          card.contains(amt.topLeft) && card.contains(amt.bottomRight);
       final bool merchantIn =
-          card.contains(merchant.topLeft) && card.contains(merchant.bottomRight);
-      final bool rawIn = card.contains(raw.topLeft) && card.contains(raw.bottomRight);
+          card.contains(merchant.topLeft) &&
+          card.contains(merchant.bottomRight);
+      final bool rawIn =
+          card.contains(raw.topLeft) && card.contains(raw.bottomRight);
       final bool amountAboveMerchant = amt.bottom <= merchant.top + 0.5;
 
       // ignore: avoid_print
       print('TX$i rects card=$card amt=$amt merchant=$merchant');
       // ignore: avoid_print
-      print('TX$i card=${card.width.toStringAsFixed(1)}x${card.height.toStringAsFixed(1)} '
-          'amount_in=$amountIn merchant_in=$merchantIn raw_in=$rawIn '
-          'amount_above_merchant=$amountAboveMerchant');
+      print(
+        'TX$i card=${card.width.toStringAsFixed(1)}x${card.height.toStringAsFixed(1)} '
+        'amount_in=$amountIn merchant_in=$merchantIn raw_in=$rawIn '
+        'amount_above_merchant=$amountAboveMerchant',
+      );
 
       expect(amountIn, isTrue, reason: 'card $i: amount outside the card');
-      expect(merchantIn, isTrue, reason: 'card $i: merchant line outside the card');
+      expect(
+        merchantIn,
+        isTrue,
+        reason: 'card $i: merchant line outside the card',
+      );
       expect(rawIn, isTrue, reason: 'card $i: original message clipped');
-      expect(amountAboveMerchant, isTrue, reason: 'card $i: amount overlaps the facts');
+      expect(
+        amountAboveMerchant,
+        isTrue,
+        reason: 'card $i: amount overlaps the facts',
+      );
     }
   });
 }

@@ -317,9 +317,8 @@ void main() {
         ..createSync();
       final photo = File('${folder.path}/$photoName');
       // Real JPEG bytes, made for this test with no personal information.
-      final image = File(
-        'test/fixtures/backup_invoice_photo.jpg',
-      ).readAsBytesSync();
+      final image = File('test/fixtures/backup_invoice_photo.jpg')
+          .readAsBytesSync();
       await photo.writeAsBytes(image);
       final data = fixture(photo.path);
       expect(data.keys.toSet(), coveredBackupTables.toSet());
@@ -390,9 +389,8 @@ void main() {
       addTearDown(moved.closeForTesting);
       expect(await moved.restoreBackupBytes(bytes), 1);
       final movedPhoto =
-          (await (await moved.database).query(
-                'ora_wealth_purchases',
-              )).single['photo_path']
+          (await (await moved.database).query('ora_wealth_purchases'))
+                  .single['photo_path']
               as String;
       expect(movedPhoto, '${movedRoot.path}/ora_wealth_invoices/$photoName');
       expect(await File(movedPhoto).readAsBytes(), image);
@@ -497,9 +495,8 @@ void main() {
         isFalse,
       );
       expect(
-        (await assertBackupSchemaCovered(
-          targetRaw,
-        )).contains('ora_wealth_purchases'),
+        (await assertBackupSchemaCovered(targetRaw))
+            .contains('ora_wealth_purchases'),
         isFalse,
       );
 
@@ -526,9 +523,8 @@ void main() {
       await createAll(raw);
       final folder = Directory('${sourceRoot.path}/ora_wealth_invoices')
         ..createSync();
-      final image = File(
-        'test/fixtures/backup_invoice_photo.jpg',
-      ).readAsBytesSync();
+      final image = File('test/fixtures/backup_invoice_photo.jpg')
+          .readAsBytesSync();
       final first = File('${folder.path}/$photoName')..writeAsBytesSync(image);
       const secondName = 'invoice-1797508800001.jpg';
       final second = File('${folder.path}/$secondName')
@@ -555,9 +551,8 @@ void main() {
       expect(File('${targetFolder.path}/$photoName').existsSync(), isFalse);
       expect(existing.readAsBytesSync(), [0, 1]);
       expect(
-        (await assertBackupSchemaCovered(
-          await target.database,
-        )).contains('ora_wealth_purchases'),
+        (await assertBackupSchemaCovered(await target.database))
+            .contains('ora_wealth_purchases'),
         isFalse,
       );
     },

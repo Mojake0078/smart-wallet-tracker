@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:smart_bank_tracker_egypt/settings_page.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 import 'shot_helper.dart';
 
@@ -30,8 +31,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 Future<void> _openTab(WidgetTester tester, String label) async {
   await tester.tap(find.text(label).last);
   for (var i = 0; i < 3; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -46,8 +48,9 @@ Future<void> _boot(WidgetTester tester) async {
   // وعدد اللي من غير حساب قبل ما الرئيسية تترسم، فالوقت اللي كان كفاية
   // بقى ناقص.
   for (var i = 0; i < 9; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -63,19 +66,25 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('three destinations, wallet lives inside home',
-      (WidgetTester tester) async {
+  testWidgets('three destinations, wallet lives inside home', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
 
     final BottomNavigationBar bar = tester.widget<BottomNavigationBar>(
-        find.byType(BottomNavigationBar));
+      find.byType(BottomNavigationBar),
+    );
     expect(bar.items.length, 3);
-    expect(bar.items.map((BottomNavigationBarItem i) => i.label).toList(),
-        <String>['الرئيسية', 'التحليلات', 'الإعدادات']);
+    expect(
+      bar.items.map((BottomNavigationBarItem i) => i.label).toList(),
+      <String>['الرئيسية', 'التحليلات', 'الإعدادات'],
+    );
     // المحفظة مابقتش تبويب.
     expect(find.text('المحفظة'), findsNothing);
 
@@ -83,8 +92,9 @@ void main() {
     expect(find.text('إضافة حساب أو بطاقة بنكية'), findsOneWidget);
   });
 
-  testWidgets('analytics carries the numbers, settings carries the help',
-      (WidgetTester tester) async {
+  testWidgets('analytics carries the numbers, settings carries the help', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
 
     await _openTab(tester, 'التحليلات');
@@ -107,7 +117,9 @@ void main() {
       expect(find.byKey(Key(key)), findsOneWidget, reason: 'مفقود: $key');
     }
     final Finder settingsList = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
     for (final String key in <String>[
       'settings-review-queue',
       'settings-app-lock',
@@ -132,10 +144,14 @@ void main() {
     // الصف بينزل تحت الشاشة مع كل صف جديد في «بياناتك» أو قسم جديد، فالاختبار
     // بينزل له بدل ما يفترض إنه ظاهر.
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
-    for (var i = 0;
-        i < 8 && find.byKey(const Key('settings-contact')).evaluate().isEmpty;
-        i++) {
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
+    for (
+      var i = 0;
+      i < 8 && find.byKey(const Key('settings-contact')).evaluate().isEmpty;
+      i++
+    ) {
       await tester.drag(list.first, const Offset(0, -240));
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -150,12 +166,14 @@ void main() {
     }
     expect(find.text('عايز تكلمنا؟'), findsOneWidget);
     expect(
-        find.textContaining('github.com/Mojake0078/smart-wallet-tracker'),
-        findsOneWidget);
+      find.textContaining('github.com/Mojake0078/smart-wallet-tracker'),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('the overflow menu is gone, and its rows live on the page',
-      (WidgetTester tester) async {
+  testWidgets('the overflow menu is gone, and its rows live on the page', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
 
     // القائمة ⋮ اتشالت خلاص: مفيش زرار قائمة في الشريط العلوي.
@@ -164,7 +182,9 @@ void main() {
 
     await _openTab(tester, 'الإعدادات');
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
 
     // «النسخ الاحتياطي والاسترداد» و«اتصل بينا» صفوف عادية في الصفحة.
     for (final String key in <String>[
@@ -172,9 +192,7 @@ void main() {
       'settings-contact',
       'settings-crash-log',
     ]) {
-      for (var i = 0;
-          i < 12 && find.byKey(Key(key)).evaluate().isEmpty;
-          i++) {
+      for (var i = 0; i < 12 && find.byKey(Key(key)).evaluate().isEmpty; i++) {
         await tester.drag(list.first, const Offset(0, -240));
         await tester.pump(const Duration(milliseconds: 200));
       }
@@ -182,15 +200,21 @@ void main() {
     }
   });
 
-  testWidgets('the last row clears the bottom bar', (WidgetTester tester) async {
+  testWidgets('the last row clears the bottom bar', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
     await _openTab(tester, 'الإعدادات');
 
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
-    for (var i = 0;
-        i < 24 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
-        i++) {
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
+    for (
+      var i = 0;
+      i < 24 && find.byKey(const Key('settings-changelog')).evaluate().isEmpty;
+      i++
+    ) {
       await tester.drag(list.first, const Offset(0, -260));
       await tester.pump(const Duration(milliseconds: 200));
     }
@@ -208,30 +232,40 @@ void main() {
     // والاختبار كان بيقول إنه «تحت الشريط» وهو مش تحت الشريط أصلاً.
     final Finder changelog = find.byKey(const Key('settings-changelog'));
     expect(changelog, findsOneWidget);
-    final Finder lastRow =
-        find.descendant(of: list, matching: find.byType(ListTile)).last;
+    final Finder lastRow = find
+        .descendant(of: list, matching: find.byType(ListTile))
+        .last;
     expect(lastRow, findsOneWidget, reason: 'لازم يكون فيه صف أخير');
     // الحالة اللي بنقيسها: إحنا في آخر الصفحة فعلًا. من غير الشرط ده، «آخر صف
     // ظاهر» ممكن يعدّي وإحنا في نص الصفحة.
     final ScrollableState scrollable = tester.state<ScrollableState>(
-        find.descendant(of: list, matching: find.byType(Scrollable)).first);
-    expect(scrollable.position.pixels,
-        moreOrLessEquals(scrollable.position.maxScrollExtent, epsilon: 0.5),
-        reason: 'الاختبار لازم يكون في آخر الصفحة قبل ما يقيس');
+      find.descendant(of: list, matching: find.byType(Scrollable)).first,
+    );
+    expect(
+      scrollable.position.pixels,
+      moreOrLessEquals(scrollable.position.maxScrollExtent, epsilon: 0.5),
+      reason: 'الاختبار لازم يكون في آخر الصفحة قبل ما يقيس',
+    );
     final Rect rect = tester.getRect(lastRow);
     final Size screen = tester.view.physicalSize / tester.view.devicePixelRatio;
     // الشريط بيقعد في آخر ~٨٠ بكسل من الشاشة.
-    expect(rect.bottom, lessThanOrEqualTo(screen.height - 56),
-        reason: 'آخر صف لسه تحت شريط التبويبات');
+    expect(
+      rect.bottom,
+      lessThanOrEqualTo(screen.height - 56),
+      reason: 'آخر صف لسه تحت شريط التبويبات',
+    );
     expect(rect.top, greaterThanOrEqualTo(0));
   });
 
-  testWidgets('test tools are rows on the page, not a hidden menu',
-      (WidgetTester tester) async {
+  testWidgets('test tools are rows on the page, not a hidden menu', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
     await _openTab(tester, 'الإعدادات');
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
     for (final String key in <String>[
       'settings-test-list',
       'settings-simulator',

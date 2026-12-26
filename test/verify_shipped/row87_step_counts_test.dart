@@ -29,8 +29,9 @@ const List<String> _mockedChannels = <String>[
 
 Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 220)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 220)),
+    );
     await tester.pump(const Duration(milliseconds: 110));
     drainPlatformExceptions(tester);
   }
@@ -48,7 +49,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -59,19 +62,25 @@ void main() {
     await tester.runAsync(() => db.clearAllForTesting());
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     await _settle(tester, frames: 9);
   }
 
-  testWidgets('كل العمليات: دوسة واحدة من الرئيسية', (WidgetTester tester) async {
+  testWidgets('كل العمليات: دوسة واحدة من الرئيسية', (
+    WidgetTester tester,
+  ) async {
     await boot(tester);
     // زر «الكل» بيفضل دوسة واحدة، بس مكانه في الصفحة بيتغيّر مع أي كارت جديد
     // فوقه، فبنوصله بالتمرير بدل ما نفترض إنه ظاهر في أول شاشة. التمرير مش
     // خطوة تنقّل: الخطوة لسه دوسة واحدة على الزر.
     final Finder openAll = find.byKey(const Key('tx-open-all'));
     if (openAll.evaluate().isEmpty) {
-      await tester.scrollUntilVisible(openAll, 300,
-          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        openAll,
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       await _settle(tester, frames: 2);
     }
     // «موجود في الشجرة» مش معناها «ظاهر». الزر بيتبني قبل ما يبان (cacheExtent)،
@@ -96,8 +105,11 @@ void main() {
     await tester.tap(find.byKey(const Key('analytics-open-budgets')));
     await _settle(tester, frames: 4);
     // شاشة الميزانيات بقت شاشة مسار الميزانيات (2.0.0) بعنوانها الجديد.
-    expect(find.text('الميزانيات والأهداف'), findsWidgets,
-        reason: 'الميزانيات بدوستين: تبويب التحليلات ثم المدخل');
+    expect(
+      find.text('الميزانيات والأهداف'),
+      findsWidgets,
+      reason: 'الميزانيات بدوستين: تبويب التحليلات ثم المدخل',
+    );
   });
 
   testWidgets('الاشتراكات: دوستين', (WidgetTester tester) async {
@@ -106,8 +118,11 @@ void main() {
     await _settle(tester, frames: 4);
     await tester.tap(find.byKey(const Key('analytics-open-subscriptions')));
     await _settle(tester, frames: 4);
-    expect(find.textContaining('اشتراك'), findsWidgets,
-        reason: 'شاشة الاشتراكات بدوستين');
+    expect(
+      find.textContaining('اشتراك'),
+      findsWidgets,
+      reason: 'شاشة الاشتراكات بدوستين',
+    );
   });
 
   testWidgets('التقرير الشهري: دوستين', (WidgetTester tester) async {
@@ -115,12 +130,18 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await _settle(tester, frames: 4);
     final Finder reportRow = find.byKey(const Key('settings-monthly-report'));
-    await tester.scrollUntilVisible(reportRow, 200,
-        scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      reportRow,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump(const Duration(milliseconds: 100));
     await tester.tap(reportRow);
     await _settle(tester, frames: 5);
-    expect(find.byKey(const Key('report-month-label')), findsOneWidget,
-        reason: 'التقرير الشهري بدوستين: تبويب الإعدادات ثم صف التقرير');
+    expect(
+      find.byKey(const Key('report-month-label')),
+      findsOneWidget,
+      reason: 'التقرير الشهري بدوستين: تبويب الإعدادات ثم صف التقرير',
+    );
   });
 }

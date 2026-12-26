@@ -35,10 +35,11 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك الأهلي المصري - NBE',
-        accountType: 'debit_card',
-        last4: '4512',
-        initialBalance: 1000);
+      bankName: 'البنك الأهلي المصري - NBE',
+      accountType: 'debit_card',
+      last4: '4512',
+      initialBalance: 1000,
+    );
     await db.importSms('NBE', _sms, receivedAt: DateTime(2026, 12, 10, 22, 0));
     // صف في قايمة الرسايل اللي المحلّل رفضها (الاستيراد المباشر مابيسجلهاش،
     // الصندوق الحقيقي هو اللي بيسجل).
@@ -68,85 +69,113 @@ void main() {
     expect(await db.clearAllMessages(), 0);
   });
 
-  test('بيصفّر الرصيد حتى من غير رسايل، ومابيلمسش الكارت ولا المقفول', () async {
-    final app.DatabaseService db = app.DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
+  test(
+    'بيصفّر الرصيد حتى من غير رسايل، ومابيلمسش الكارت ولا المقفول',
+    () async {
+      final app.DatabaseService db = app.DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
         bankName: 'البنك الأهلي المصري - NBE',
         accountType: 'debit_card',
         last4: '4512',
-        initialBalance: 1000);
-    final int open = (await db.getAccounts()).single['id'] as int;
-    await db.addAccount(
+        initialBalance: 1000,
+      );
+      final int open = (await db.getAccounts()).single['id'] as int;
+      await db.addAccount(
         bankName: 'البنك التجاري الدولي - CIB',
         accountType: 'debit_card',
         last4: '6520',
-        initialBalance: 500);
-    final int closing = (await db.getAccounts())
-        .singleWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
-    await (await db.database).update(
+        initialBalance: 500,
+      );
+      final int closing =
+          (await db.getAccounts()).singleWhere(
+                (Map<String, dynamic> a) => a['last4'] == '6520',
+              )['id']
+              as int;
+      await (await db.database).update(
         'accounts',
         <String, Object?>{'closed_at': DateTime(2026, 12, 1).toIso8601String()},
         where: 'id = ?',
-        whereArgs: <Object?>[closing]);
-    await db.addAccount(
+        whereArgs: <Object?>[closing],
+      );
+      await db.addAccount(
         bankName: 'البنك التجاري الدولي - CIB',
         accountType: 'credit_card',
         last4: '9999',
-        initialBalance: 40000);
-    final int card = (await db.getAccounts())
-        .singleWhere((Map<String, dynamic> a) => a['last4'] == '9999')['id'] as int;
+        initialBalance: 40000,
+      );
+      final int card =
+          (await db.getAccounts()).singleWhere(
+                (Map<String, dynamic> a) => a['last4'] == '9999',
+              )['id']
+              as int;
 
-    // الصف بيعرض نفسه لو فيه رصيد نقدي مش صفر، حتى من غير رسايل.
-    expect(await db.hasCashToZero(), isTrue);
-    expect(await db.clearAllMessages(), 0, reason: 'مفيش رسايل');
+      // الصف بيعرض نفسه لو فيه رصيد نقدي مش صفر، حتى من غير رسايل.
+      expect(await db.hasCashToZero(), isTrue);
+      expect(await db.clearAllMessages(), 0, reason: 'مفيش رسايل');
 
-    final Map<int, double> after = <int, double>{
-      for (final Map<String, dynamic> a in await db.getAccounts())
-        a['id'] as int: (a['balance'] as num).toDouble(),
-    };
-    expect(after[open], 0);
-    expect(after[closing], 500, reason: 'المقفول تاريخ، مابيتلمسش');
-    expect(after[card], 0,
-        reason: 'رصيد الكارت هو اللي عليه (مديونية)، فصفر معناها مفيش مديونية');
-    expect(await db.hasCashToZero(), isFalse);
-  });
+      final Map<int, double> after = <int, double>{
+        for (final Map<String, dynamic> a in await db.getAccounts())
+          a['id'] as int: (a['balance'] as num).toDouble(),
+      };
+      expect(after[open], 0);
+      expect(after[closing], 500, reason: 'المقفول تاريخ، مابيتلمسش');
+      expect(
+        after[card],
+        0,
+        reason: 'رصيد الكارت هو اللي عليه (مديونية)، فصفر معناها مفيش مديونية',
+      );
+      expect(await db.hasCashToZero(), isFalse);
+    },
+  );
 
   test('علامة آخر استيراد بتتحرك لوقت المسح', () async {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك الأهلي المصري - NBE',
-        accountType: 'debit_card',
-        last4: '4512',
-        initialBalance: 1000);
+      bankName: 'البنك الأهلي المصري - NBE',
+      accountType: 'debit_card',
+      last4: '4512',
+      initialBalance: 1000,
+    );
     await db.importSms('NBE', _sms, receivedAt: DateTime(2026, 12, 10, 22, 0));
     final Database raw = await db.database;
-    final List<Map<String, Object?>> before = await raw.query('app_meta',
-        where: 'key = ?',
-        whereArgs: <Object?>[app.DatabaseService.lastInboxImportKey]);
+    final List<Map<String, Object?>> before = await raw.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: <Object?>[app.DatabaseService.lastInboxImportKey],
+    );
     await db.clearAllMessages();
-    final List<Map<String, Object?>> after = await raw.query('app_meta',
-        where: 'key = ?',
-        whereArgs: <Object?>[app.DatabaseService.lastInboxImportKey]);
+    final List<Map<String, Object?>> after = await raw.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: <Object?>[app.DatabaseService.lastInboxImportKey],
+    );
     expect(after, isNotEmpty, reason: 'العلامة موجودة بعد المسح');
     final DateTime? beforeAt = before.isEmpty
         ? null
         : DateTime.tryParse('${before.first['value']}');
     final DateTime afterAt = DateTime.parse('${after.first['value']}');
     if (beforeAt != null) {
-      expect(afterAt.isAfter(beforeAt) || afterAt.isAtSameMomentAs(beforeAt), isTrue);
+      expect(
+        afterAt.isAfter(beforeAt) || afterAt.isAtSameMomentAs(beforeAt),
+        isTrue,
+      );
     }
   });
 
-  testWidgets('الدوسة التانية بعد المسح مابتفتحش حوار', (WidgetTester tester) async {
+  testWidgets('الدوسة التانية بعد المسح مابتفتحش حوار', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     await tester.runAsync(() async {
@@ -157,7 +186,8 @@ void main() {
     Future<void> settle([int frames = 9]) async {
       for (var i = 0; i < frames; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -167,15 +197,21 @@ void main() {
     await tester.tap(find.text('الإعدادات').last);
     await settle(3);
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
-    for (var i = 0;
-        i < 12 &&
-            find.byKey(const Key('settings-clear-messages')).evaluate().isEmpty;
-        i++) {
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
+    for (
+      var i = 0;
+      i < 12 &&
+          find.byKey(const Key('settings-clear-messages')).evaluate().isEmpty;
+      i++
+    ) {
       await tester.drag(list.first, const Offset(0, -240));
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await tester.ensureVisible(find.byKey(const Key('settings-clear-messages')));
+    await tester.ensureVisible(
+      find.byKey(const Key('settings-clear-messages')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-clear-messages')));
     await tester.pump(const Duration(milliseconds: 200));
@@ -185,33 +221,44 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
   });
 
-  testWidgets('الصف موجود، والتأكيد بيقول العدد، والمسح بيمشي',
-      (WidgetTester tester) async {
+  testWidgets('الصف موجود، والتأكيد بيقول العدد، والمسح بيمشي', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك الأهلي المصري - NBE',
-          accountType: 'debit_card',
-          last4: '4512',
-          initialBalance: 1000);
-      await db.importSms('NBE', _sms, receivedAt: DateTime(2026, 12, 10, 22, 0));
+        bankName: 'البنك الأهلي المصري - NBE',
+        accountType: 'debit_card',
+        last4: '4512',
+        initialBalance: 1000,
+      );
+      await db.importSms(
+        'NBE',
+        _sms,
+        receivedAt: DateTime(2026, 12, 10, 22, 0),
+      );
     });
-    final int expected = (await tester.runAsync(() => db.storedMessageCount()))!;
+    final int expected = (await tester.runAsync(
+      () => db.storedMessageCount(),
+    ))!;
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     Future<void> settle([int frames = 9]) async {
       for (var i = 0; i < frames; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -222,15 +269,21 @@ void main() {
     await settle(3);
 
     final Finder list = find.descendant(
-        of: find.byType(SettingsPage), matching: find.byType(ListView));
-    for (var i = 0;
-        i < 12 &&
-            find.byKey(const Key('settings-clear-messages')).evaluate().isEmpty;
-        i++) {
+      of: find.byType(SettingsPage),
+      matching: find.byType(ListView),
+    );
+    for (
+      var i = 0;
+      i < 12 &&
+          find.byKey(const Key('settings-clear-messages')).evaluate().isEmpty;
+      i++
+    ) {
       await tester.drag(list.first, const Offset(0, -240));
       await tester.pump(const Duration(milliseconds: 200));
     }
-    await tester.ensureVisible(find.byKey(const Key('settings-clear-messages')));
+    await tester.ensureVisible(
+      find.byKey(const Key('settings-clear-messages')),
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('settings-clear-messages')));
     await tester.pump(const Duration(milliseconds: 200));

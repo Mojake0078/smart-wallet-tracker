@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/inbox_backlog.dart';
 import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 
 class FakeInbox implements InboxMessageSource {
@@ -56,9 +57,10 @@ void main() {
 
   Future<double> balanceOf(int accountId) async {
     final List<Map<String, dynamic>> accounts = await db.getAccounts();
-    return (accounts
-            .firstWhere((Map<String, dynamic> a) => a['id'] == accountId)['balance']
-        as num)
+    return (accounts.firstWhere(
+              (Map<String, dynamic> a) => a['id'] == accountId,
+            )['balance']
+            as num)
         .toDouble();
   }
 
@@ -72,10 +74,16 @@ void main() {
     await db.updateTransactionFields(tx['id'] as int, accountId: accountId);
 
     expect((await db.getTransactions()).single['account_id'], accountId);
-    expect(await balanceOf(accountId), 700,
-        reason: '٣٠٠ خرجوا من الحساب اللي المعاملة اتربطت بيه');
-    expect(calculateCashBalance(await db.getAccounts()), 700,
-        reason: 'والإجمالي بيقول نفس الكلام');
+    expect(
+      await balanceOf(accountId),
+      700,
+      reason: '٣٠٠ خرجوا من الحساب اللي المعاملة اتربطت بيه',
+    );
+    expect(
+      calculateCashBalance(await db.getAccounts()),
+      700,
+      reason: 'والإجمالي بيقول نفس الكلام',
+    );
   });
 
   test('فصل المعاملة بيرجّع الرصيد زي ما كان', () async {
@@ -87,19 +95,31 @@ void main() {
     expect(await balanceOf(accountId), 700);
 
     await db.updateTransactionFields(tx['id'] as int, clearAccount: true);
-    expect(await balanceOf(accountId), 1000,
-        reason: 'المعاملة بقت من غير حساب، فمش على الحساب ده');
+    expect(
+      await balanceOf(accountId),
+      1000,
+      reason: 'المعاملة بقت من غير حساب، فمش على الحساب ده',
+    );
   });
 
   test('نقل المعاملة لحساب تاني بينقل أثرها', () async {
     await db.createAccount(
-        bankName: 'NBE', accountType: 'bank_account', last4: '1234',
-        initialBalance: 2000);
+      bankName: 'NBE',
+      accountType: 'bank_account',
+      last4: '1234',
+      initialBalance: 2000,
+    );
     final List<Map<String, dynamic>> accounts = await db.getAccounts();
-    final int cib = accounts.firstWhere((Map<String, dynamic> a) =>
-        a['bank_name'] == 'CIB')['id'] as int;
-    final int nbe = accounts.firstWhere((Map<String, dynamic> a) =>
-        a['bank_name'] == 'NBE')['id'] as int;
+    final int cib =
+        accounts.firstWhere(
+              (Map<String, dynamic> a) => a['bank_name'] == 'CIB',
+            )['id']
+            as int;
+    final int nbe =
+        accounts.firstWhere(
+              (Map<String, dynamic> a) => a['bank_name'] == 'NBE',
+            )['id']
+            as int;
 
     await db.processIncomingSms('BANK', kUnattached);
     final Map<String, dynamic> tx = (await db.getTransactions()).single;
@@ -119,8 +139,11 @@ void main() {
     expect(await balanceOf(accountId), 500);
 
     await db.updateTransactionFields(tx['id'] as int, type: 'credit');
-    expect(await balanceOf(accountId), 1500,
-        reason: '٥٠٠ كانت خرجت، وبقت داخلة: الفرق ١٠٠٠');
+    expect(
+      await balanceOf(accountId),
+      1500,
+      reason: '٥٠٠ كانت خرجت، وبقت داخلة: الفرق ١٠٠٠',
+    );
 
     await db.updateTransactionFields(tx['id'] as int, type: 'debit');
     expect(await balanceOf(accountId), 500);
@@ -147,7 +170,9 @@ void main() {
   });
 
   test('رسالة وصلت والتطبيق مقفول بتتحسب في الرصيد عند الفتح', () async {
-    final DateTime arrived = DateTime.now().subtract(const Duration(minutes: 3));
+    final DateTime arrived = DateTime.now().subtract(
+      const Duration(minutes: 3),
+    );
     final InboxBacklogImporter importer = InboxBacklogImporter(
       store: db,
       source: FakeInbox(<InboxMessage>[
@@ -162,8 +187,11 @@ void main() {
 
     final int accountId = (await db.getAccounts()).single['id'] as int;
     expect((await db.getTransactions()).single['account_id'], accountId);
-    expect(await balanceOf(accountId), 500,
-        reason: 'الرسالة دي عمرها ما اتخصمت من الرصيد قبل كده');
+    expect(
+      await balanceOf(accountId),
+      500,
+      reason: 'الرسالة دي عمرها ما اتخصمت من الرصيد قبل كده',
+    );
   });
 
   test('زر الأرشيف لسه مابيلمسش الرصيد', () async {
@@ -171,15 +199,19 @@ void main() {
       store: db,
       source: FakeInbox(<InboxMessage>[
         InboxMessage(
-            sender: 'CIB',
-            body: kAttached,
-            receivedAt: DateTime.now().subtract(const Duration(days: 400))),
+          sender: 'CIB',
+          body: kAttached,
+          receivedAt: DateTime.now().subtract(const Duration(days: 400)),
+        ),
       ]),
     );
 
     expect((await importer.importBacklog()).saved, 1);
     final int accountId = (await db.getAccounts()).single['id'] as int;
-    expect(await balanceOf(accountId), 1000,
-        reason: 'أرشيف سنين مش بيتخصم من رصيد النهارده');
+    expect(
+      await balanceOf(accountId),
+      1000,
+      reason: 'أرشيف سنين مش بيتخصم من رصيد النهارده',
+    );
   });
 }

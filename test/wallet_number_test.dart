@@ -38,10 +38,12 @@ void main() {
     });
 
     test('أرقام الرسالة بتتطلّع بمفاتيحها', () {
-      expect(walletNumberKeysIn('تم تحويل 100 جنيه لرقم 01012345678'),
-          <String>['1012345678']);
-      expect(walletNumberKeysIn('Transfer to +201012345678 done'),
-          <String>['1012345678']);
+      expect(walletNumberKeysIn('تم تحويل 100 جنيه لرقم 01012345678'), <String>[
+        '1012345678',
+      ]);
+      expect(walletNumberKeysIn('Transfer to +201012345678 done'), <String>[
+        '1012345678',
+      ]);
       // رقم قصير مش رقم محفظة.
       expect(walletNumberKeysIn('كود 1234'), isEmpty);
     });
@@ -54,26 +56,33 @@ void main() {
       final app.DatabaseService db = app.DatabaseService.instance;
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'فودافون كاش',
-          accountType: 'wallet',
-          last4: '5678',
-          initialBalance: 500,
-          walletNumber: '01012345678');
+        bankName: 'فودافون كاش',
+        accountType: 'wallet',
+        last4: '5678',
+        initialBalance: 500,
+        walletNumber: '01012345678',
+      );
       await db.addAccount(
-          bankName: 'فودافون كاش',
-          accountType: 'bank_current',
-          last4: '5678',
-          initialBalance: 900);
+        bankName: 'فودافون كاش',
+        accountType: 'bank_current',
+        last4: '5678',
+        initialBalance: 900,
+      );
     }
 
     test('الرقم الكامل بيحسم بين حسابين بنفس آخر أربع', () async {
       await seedTwoWithSameTail();
       final Map<String, dynamic>? matched =
           await app.DatabaseService.matchAccountForSms(
-              'VodafoneCash', 'تم تحويل 100 جنيه إلى محفظة 01012345678');
+            'VodafoneCash',
+            'تم تحويل 100 جنيه إلى محفظة 01012345678',
+          );
       expect(matched, isNotNull);
-      expect(matched!['account_type'], 'wallet',
-          reason: 'الرقم الكامل بيرجّح المحفظة مش الحساب اللي بنفس الذيل');
+      expect(
+        matched!['account_type'],
+        'wallet',
+        reason: 'الرقم الكامل بيرجّح المحفظة مش الحساب اللي بنفس الذيل',
+      );
     });
 
     // الذيل بيكفي لما يوجّه لحساب واحد بالظبط — وإلا كانت رسايل رصيد
@@ -82,15 +91,18 @@ void main() {
       final app.DatabaseService db = app.DatabaseService.instance;
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'فودافون كاش',
-          accountType: 'wallet',
-          last4: '5678',
-          initialBalance: 500,
-          walletNumber: '01012345678');
+        bankName: 'فودافون كاش',
+        accountType: 'wallet',
+        last4: '5678',
+        initialBalance: 500,
+        walletNumber: '01012345678',
+      );
 
       final Map<String, dynamic>? matched =
           await app.DatabaseService.matchAccountForSms(
-              'VodafoneCash', 'تم خصم 100 جنيه من محفظتك المنتهية بـ5678');
+            'VodafoneCash',
+            'تم خصم 100 جنيه من محفظتك المنتهية بـ5678',
+          );
       expect(matched, isNotNull, reason: 'حساب واحد مطابق = ربط');
       expect(matched!['last4'], '5678');
     });
@@ -99,11 +111,15 @@ void main() {
       await seedTwoWithSameTail();
       final List<Map<String, dynamic>> all =
           await app.DatabaseService.matchingAccountsForSms(
-              'VodafoneCash', 'تم خصم 100 جنيه من محفظتك المنتهية بـ5678');
+            'VodafoneCash',
+            'تم خصم 100 جنيه من محفظتك المنتهية بـ5678',
+          );
       expect(all, hasLength(2), reason: 'الذيل لوحده بيطابق الاتنين');
       final Map<String, dynamic>? matched =
           await app.DatabaseService.matchAccountForSms(
-              'VodafoneCash', 'تم خصم 100 جنيه من محفظتك المنتهية بـ5678');
+            'VodafoneCash',
+            'تم خصم 100 جنيه من محفظتك المنتهية بـ5678',
+          );
       expect(matched, isNull, reason: 'اتنين مطابقين = غموض يروح المراجعة');
     });
 
@@ -112,8 +128,10 @@ void main() {
     test('رقم مش بتاعنا مايحسمش الغموض', () async {
       await seedTwoWithSameTail();
       final Map<String, dynamic>? matched =
-          await app.DatabaseService.matchAccountForSms('VodafoneCash',
-              'تم تحويل 100 جنيه إلى محفظة 01055555678 من محفظتك 5678');
+          await app.DatabaseService.matchAccountForSms(
+            'VodafoneCash',
+            'تم تحويل 100 جنيه إلى محفظة 01055555678 من محفظتك 5678',
+          );
       expect(matched, isNull, reason: 'الرقم مش بتاعنا، والذيل بيطابق اتنين');
     });
   });
@@ -126,12 +144,15 @@ void main() {
       for (final String name in _mockedChannels) {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
-                MethodChannel(name), (MethodCall call) async => null);
+              MethodChannel(name),
+              (MethodCall call) async => null,
+            );
       }
       await tester.pumpWidget(const app.SmartBankTrackerApp());
       for (var i = 0; i < 8; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 300)));
+          () => Future<void>.delayed(const Duration(milliseconds: 300)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
@@ -145,24 +166,27 @@ void main() {
       await tester.tap(edit);
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 200)));
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
     }
 
-    testWidgets('خانة الرقم بتظهر للمحفظة بقيمتها المخزّنة، وبنتحفظ',
-        (WidgetTester tester) async {
+    testWidgets('خانة الرقم بتظهر للمحفظة بقيمتها المخزّنة، وبنتحفظ', (
+      WidgetTester tester,
+    ) async {
       final app.DatabaseService db = app.DatabaseService.instance;
       late int id;
       await tester.runAsync(() async {
         await db.clearAllForTesting();
         await db.addAccount(
-            bankName: 'فودافون كاش',
-            accountType: 'wallet',
-            last4: '5678',
-            initialBalance: 500,
-            walletNumber: '01012345678');
+          bankName: 'فودافون كاش',
+          accountType: 'wallet',
+          last4: '5678',
+          initialBalance: 500,
+          walletNumber: '01012345678',
+        );
         id = (await db.getAccounts()).single['id'] as int;
       });
       await openApp(tester);
@@ -170,34 +194,40 @@ void main() {
 
       final Finder field = find.byKey(const Key('edit-account-wallet-number'));
       expect(field, findsOneWidget, reason: 'خانة رقم المحفظة مش في الشيت');
-      expect(tester.widget<TextField>(field).controller!.text, '01012345678',
-          reason: 'القيمة المخزّنة لازم تبان عشان تتصلّح');
+      expect(
+        tester.widget<TextField>(field).controller!.text,
+        '01012345678',
+        reason: 'القيمة المخزّنة لازم تبان عشان تتصلّح',
+      );
 
       await tester.enterText(field, '01098765678');
       await tester.tap(find.byKey(const Key('edit-account-save')));
       for (var i = 0; i < 6; i++) {
         await tester.runAsync(
-            () => Future<void>.delayed(const Duration(milliseconds: 200)));
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
         await tester.pump(const Duration(milliseconds: 150));
         drainPlatformExceptions(tester);
       }
       final List<Map<String, dynamic>> accounts =
           await tester.runAsync(() => db.getAccounts()) ??
-              <Map<String, dynamic>>[];
+          <Map<String, dynamic>>[];
       expect(accounts.single['wallet_number'], '01098765678');
     });
 
-    testWidgets('الحساب البنكي مالوش خانة رقم محفظة',
-        (WidgetTester tester) async {
+    testWidgets('الحساب البنكي مالوش خانة رقم محفظة', (
+      WidgetTester tester,
+    ) async {
       final app.DatabaseService db = app.DatabaseService.instance;
       late int id;
       await tester.runAsync(() async {
         await db.clearAllForTesting();
         await db.addAccount(
-            bankName: 'البنك الأهلي المصري - NBE',
-            accountType: 'bank_current',
-            last4: '4512',
-            initialBalance: 1000);
+          bankName: 'البنك الأهلي المصري - NBE',
+          accountType: 'bank_current',
+          last4: '4512',
+          initialBalance: 1000,
+        );
         id = (await db.getAccounts()).single['id'] as int;
       });
       await openApp(tester);
@@ -212,11 +242,12 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'فودافون كاش',
-        accountType: 'wallet',
-        last4: '5678',
-        initialBalance: 500,
-        walletNumber: '01012345678');
+      bankName: 'فودافون كاش',
+      accountType: 'wallet',
+      last4: '5678',
+      initialBalance: 500,
+      walletNumber: '01012345678',
+    );
     final int id = (await db.getAccounts()).single['id'] as int;
 
     await db.saveAccountWalletNumber(id, '01098765678');

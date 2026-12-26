@@ -13,8 +13,11 @@ import '../../money_format.dart' show formatMoney;
 import 'period.dart' show oraDateAr;
 
 /// المبلغ: نفس تنسيق التطبيق، والعملة جنب الرقم.
-String oraMoney(double value, {bool withCurrency = true, bool signed = false}) =>
-    formatMoney(value, withCurrency: withCurrency, showPlus: signed);
+String oraMoney(
+  double value, {
+  bool withCurrency = true,
+  bool signed = false,
+}) => formatMoney(value, withCurrency: withCurrency, showPlus: signed);
 
 /// عدد بالعربي: 1 «دولة»، 2 «دولتين»، 3..10 «دول»، وأكتر «دولة».
 String oraCountLabel(int count, String one, String two, String few) {
@@ -36,7 +39,8 @@ String oraDaysLabel(int days) {
 }
 
 /// رقم صحيح بفواصل الآلاف زي المبالغ، من غير خانات عشرية.
-String oraCount(int value) => formatMoney(value, withCurrency: false, decimals: false);
+String oraCount(int value) =>
+    formatMoney(value, withCurrency: false, decimals: false);
 
 /// «3 ديسمبر 2026، 9:05 م» — الوقت بتوقيت الجهاز.
 String oraDateTimeAr(DateTime when) {

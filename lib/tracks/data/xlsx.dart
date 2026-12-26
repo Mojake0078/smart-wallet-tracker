@@ -45,11 +45,16 @@ Uint8List buildOraXlsx(List<OraXlsxSheet> sheets) {
     _ZipEntry('[Content_Types].xml', _utf8(_contentTypes(sheets.length))),
     _ZipEntry('_rels/.rels', _utf8(_rootRels())),
     _ZipEntry('xl/workbook.xml', _utf8(_workbook(sheets))),
-    _ZipEntry('xl/_rels/workbook.xml.rels', _utf8(_workbookRels(sheets.length))),
+    _ZipEntry(
+      'xl/_rels/workbook.xml.rels',
+      _utf8(_workbookRels(sheets.length)),
+    ),
     _ZipEntry('xl/styles.xml', _utf8(_styles())),
   ];
   for (int i = 0; i < sheets.length; i++) {
-    entries.add(_ZipEntry('xl/worksheets/sheet${i + 1}.xml', _utf8(_sheet(sheets[i]))));
+    entries.add(
+      _ZipEntry('xl/worksheets/sheet${i + 1}.xml', _utf8(_sheet(sheets[i]))),
+    );
   }
   return _buildZip(entries);
 }
@@ -59,9 +64,11 @@ List<int> _utf8(String text) => utf8.encode(text);
 String _contentTypes(int sheetCount) {
   final StringBuffer overrides = StringBuffer();
   for (int i = 1; i <= sheetCount; i++) {
-    overrides.write('<Override PartName="/xl/worksheets/sheet$i.xml" '
-        'ContentType="application/vnd.openxmlformats-officedocument.'
-        'spreadsheetml.worksheet+xml"/>');
+    overrides.write(
+      '<Override PartName="/xl/worksheets/sheet$i.xml" '
+      'ContentType="application/vnd.openxmlformats-officedocument.'
+      'spreadsheetml.worksheet+xml"/>',
+    );
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
@@ -82,8 +89,10 @@ String _rootRels() =>
 String _workbook(List<OraXlsxSheet> sheets) {
   final StringBuffer body = StringBuffer();
   for (int i = 0; i < sheets.length; i++) {
-    body.write('<sheet name="${_escapeXml(_sheetName(sheets[i].name))}" '
-        'sheetId="${i + 1}" r:id="rId${i + 1}"/>');
+    body.write(
+      '<sheet name="${_escapeXml(_sheetName(sheets[i].name))}" '
+      'sheetId="${i + 1}" r:id="rId${i + 1}"/>',
+    );
   }
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" '
@@ -94,13 +103,17 @@ String _workbook(List<OraXlsxSheet> sheets) {
 String _workbookRels(int sheetCount) {
   final StringBuffer body = StringBuffer();
   for (int i = 1; i <= sheetCount; i++) {
-    body.write('<Relationship Id="rId$i" '
-        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
-        'Target="worksheets/sheet$i.xml"/>');
+    body.write(
+      '<Relationship Id="rId$i" '
+      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" '
+      'Target="worksheets/sheet$i.xml"/>',
+    );
   }
-  body.write('<Relationship Id="rId${sheetCount + 1}" '
-      'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
-      'Target="styles.xml"/>');
+  body.write(
+    '<Relationship Id="rId${sheetCount + 1}" '
+    'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" '
+    'Target="styles.xml"/>',
+  );
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       '$body</Relationships>';
@@ -132,8 +145,10 @@ String _sheet(OraXlsxSheet sheet) {
   if (sheet.columnWidths.isNotEmpty) {
     cols.write('<cols>');
     for (int i = 0; i < sheet.columnWidths.length; i++) {
-      cols.write('<col min="${i + 1}" max="${i + 1}" '
-          'width="${sheet.columnWidths[i]}" customWidth="1"/>');
+      cols.write(
+        '<col min="${i + 1}" max="${i + 1}" '
+        'width="${sheet.columnWidths[i]}" customWidth="1"/>',
+      );
     }
     cols.write('</cols>');
   }
@@ -155,8 +170,10 @@ String _sheet(OraXlsxSheet sheet) {
         body.write('<c r="$ref" t="n" s="2"><v>$text</v></c>');
       } else {
         final String style = r == 0 ? ' s="1"' : '';
-        body.write('<c r="$ref" t="inlineStr"$style><is><t xml:space="preserve">'
-            '${_escapeXml(value.toString())}</t></is></c>');
+        body.write(
+          '<c r="$ref" t="inlineStr"$style><is><t xml:space="preserve">'
+          '${_escapeXml(value.toString())}</t></is></c>',
+        );
       }
     }
     body.write('</row>');
@@ -168,8 +185,12 @@ String _sheet(OraXlsxSheet sheet) {
 }
 
 String _sheetName(String name) {
-  final String cleaned = name.replaceAll(RegExp(r'[\[\]\:\*\?\/\\]'), ' ').trim();
-  final String trimmed = cleaned.length > 31 ? cleaned.substring(0, 31) : cleaned;
+  final String cleaned = name
+      .replaceAll(RegExp(r'[\[\]\:\*\?\/\\]'), ' ')
+      .trim();
+  final String trimmed = cleaned.length > 31
+      ? cleaned.substring(0, 31)
+      : cleaned;
   return trimmed.isEmpty ? 'ورقة' : trimmed;
 }
 

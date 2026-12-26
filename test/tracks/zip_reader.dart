@@ -19,8 +19,9 @@ Map<String, String> readStoredZip(Uint8List bytes) {
     final int size = data.getUint32(offset + 18, Endian.little);
     final int nameLength = data.getUint16(offset + 26, Endian.little);
     final int extraLength = data.getUint16(offset + 28, Endian.little);
-    final String name =
-        utf8.decode(bytes.sublist(offset + 30, offset + 30 + nameLength));
+    final String name = utf8.decode(
+      bytes.sublist(offset + 30, offset + 30 + nameLength),
+    );
     final int start = offset + 30 + nameLength + extraLength;
     final List<int> content = bytes.sublist(start, start + size);
     files[name] = method == 0 ? utf8.decode(content) : '<deflated>';

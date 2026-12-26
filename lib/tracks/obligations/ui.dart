@@ -31,10 +31,7 @@ class OraScreen extends StatelessWidget {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: Text(title),
-          actions: actions,
-        ),
+        appBar: AppBar(title: Text(title), actions: actions),
         floatingActionButton: floatingAction,
         body: SafeArea(child: child),
       ),
@@ -57,7 +54,9 @@ class OraCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: color ?? colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(kOraCardRadius),
-        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.35),
+        ),
       ),
       padding: padding ?? const EdgeInsets.all(14),
       child: child,
@@ -111,11 +110,13 @@ class OraMoney extends StatelessWidget {
     return Text(
       formatMoney(value, withCurrency: withCurrency),
       textDirection: TextDirection.rtl,
-      style: moneyStyle(TextStyle(
-        fontSize: size,
-        fontWeight: weight,
-        color: color ?? colors.onSurface,
-      )),
+      style: moneyStyle(
+        TextStyle(
+          fontSize: size,
+          fontWeight: weight,
+          color: color ?? colors.onSurface,
+        ),
+      ),
     );
   }
 }

@@ -18,12 +18,7 @@ import 'budget_store.dart';
 import 'budget_sync.dart';
 
 class BudgetHomePage extends StatefulWidget {
-  const BudgetHomePage({
-    super.key,
-    this.store,
-    this.now,
-    this.notifier,
-  });
+  const BudgetHomePage({super.key, this.store, this.now, this.notifier});
 
   final BudgetStore? store;
   final DateTime? now;
@@ -39,7 +34,8 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
 
   bool _loading = true;
   List<BudgetRow> _rows = const <BudgetRow>[];
-  Map<String, SpendingPriority> _priorities = const <String, SpendingPriority>{};
+  Map<String, SpendingPriority> _priorities =
+      const <String, SpendingPriority>{};
   List<SavingsRateRow> _rates = const <SavingsRateRow>[];
   PrioritySplit _split = const PrioritySplit.empty();
   List<Map<String, dynamic>> _transactions = const <Map<String, dynamic>>[];
@@ -60,9 +56,12 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
   Future<void> _load() async {
     final List<BudgetLimit> limits = await _store.limits();
     final Map<String, SpendingPriority> priorities = await _store.priorities();
-    final ({double threshold, bool enabled}) settings =
-        await _store.alertSettings();
-    final GoalSyncResult sync = await syncGoalDeposits(store: _store, now: _now);
+    final ({double threshold, bool enabled}) settings = await _store
+        .alertSettings();
+    final GoalSyncResult sync = await syncGoalDeposits(
+      store: _store,
+      now: _now,
+    );
     final List<Map<String, dynamic>> transactions = await _store.transactions();
     final List<BudgetRow> rows = budgetRows(limits, transactions, now: _now);
     final List<BudgetAlert> alerts = planBudgetAlerts(
@@ -120,14 +119,15 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
     await _store.setLimit(row.category.id, value);
     await _load();
     if (!mounted) return;
-    _snack(value <= 0
-        ? 'اتشال حد «${row.category.label}»'
-        : 'حد «${row.category.label}» بقى ${formatMoney(value)}');
+    _snack(
+      value <= 0
+          ? 'اتشال حد «${row.category.label}»'
+          : 'حد «${row.category.label}» بقى ${formatMoney(value)}',
+    );
   }
 
   Future<void> _openSuggestions() async {
-    final SuggestionSet set =
-        suggestBudgetLimits(_transactions, now: _now);
+    final SuggestionSet set = suggestBudgetLimits(_transactions, now: _now);
     final Map<String, double> accepted = await showBudgetSuggestionsSheet(
       context,
       set: set,
@@ -138,9 +138,9 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
     }
     await _load();
     if (!mounted) return;
-    _snack(accepted.length == 1
-        ? 'اتحفظ حد واحد'
-        : 'اتحفظت ${accepted.length} حدود');
+    _snack(
+      accepted.length == 1 ? 'اتحفظ حد واحد' : 'اتحفظت ${accepted.length} حدود',
+    );
   }
 
   Future<void> _openPriorities() async {
@@ -172,9 +172,11 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
     await _store.saveGoal(goal);
     await _load();
     if (!mounted) return;
-    _snack(kind == GoalKind.emergency
-        ? 'اتعمل صندوق الطوارئ'
-        : 'اتعمل هدف «${goal.name}»');
+    _snack(
+      kind == GoalKind.emergency
+          ? 'اتعمل صندوق الطوارئ'
+          : 'اتعمل هدف «${goal.name}»',
+    );
   }
 
   Future<void> _openGoal(SavingsGoal goal) async {
@@ -231,13 +233,7 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
 
   Widget _savingsRateCard(BuildContext context) {
     final SavingsRateRow current = _rates.isEmpty
-        ? SavingsRateRow(
-            month: _now,
-            income: 0,
-            expense: 0,
-            refund: 0,
-            net: 0,
-          )
+        ? SavingsRateRow(month: _now, income: 0, expense: 0, refund: 0, net: 0)
         : _rates.first;
     final double? average = averageSavingsRate(_rates.skip(1).toList());
     return _card(
@@ -330,8 +326,8 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                     fontWeight: FontWeight.w600,
                     color: row.hasIncome
                         ? (row.net >= 0
-                            ? AppColors.credit(context)
-                            : AppColors.debit(context))
+                              ? AppColors.credit(context)
+                              : AppColors.debit(context))
                         : AppColors.secondaryText(context),
                   ),
                 ),
@@ -385,8 +381,7 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
             ),
           )
         else
-          for (final BudgetRow row in _rows)
-            _budgetCard(context, row),
+          for (final BudgetRow row in _rows) _budgetCard(context, row),
         if (_uncategorized > 0)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -429,7 +424,7 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
               MoneyText(
                 limit > 0
                     ? '${formatMoney(row.spentTotal, withCurrency: false)} / '
-                        '${formatMoney(limit, withCurrency: false)}'
+                          '${formatMoney(limit, withCurrency: false)}'
                     : formatMoney(row.spentTotal, withCurrency: false),
                 key: Key('budget-amount-${row.category.id}'),
                 textDirection: TextDirection.ltr,
@@ -452,8 +447,8 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
               child: LinearProgressIndicator(
                 value: row.ratio,
                 minHeight: 6,
-                backgroundColor:
-                    AppColors.secondaryText(context).withValues(alpha: 0.15),
+                backgroundColor: AppColors.secondaryText(context)
+                    .withValues(alpha: 0.15),
                 valueColor: AlwaysStoppedAnimation<Color>(tone),
               ),
             ),
@@ -485,8 +480,11 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                 children: <Widget>[
                   Row(
                     children: <Widget>[
-                      Icon(child.category.icon,
-                          size: 15, color: child.category.color),
+                      Icon(
+                        child.category.icon,
+                        size: 15,
+                        color: child.category.color,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -497,7 +495,7 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                       MoneyText(
                         child.limit > 0
                             ? '${formatMoney(child.spentOwn, withCurrency: false)}'
-                                ' / ${formatMoney(child.limit, withCurrency: false)}'
+                                  ' / ${formatMoney(child.limit, withCurrency: false)}'
                             : formatMoney(child.spentOwn, withCurrency: false),
                         key: Key('budget-child-amount-${child.category.id}'),
                         textDirection: TextDirection.ltr,
@@ -511,18 +509,20 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                       TextButton(
                         key: Key('budget-child-edit-${child.category.id}'),
                         onPressed: () => _editLimit(child),
-                        child: const Text('تعديل',
-                            style: TextStyle(fontSize: 10)),
+                        child: const Text(
+                          'تعديل',
+                          style: TextStyle(fontSize: 10),
+                        ),
                       ),
                     ],
                   ),
                   Text(
                     child.limit > 0
                         ? (child.over
-                            ? 'عدّى حده بـ${formatMoney(child.spentOwn - child.limit)}'
-                            : 'فاضل ${formatMoney(child.limit - child.spentOwn)}')
+                              ? 'عدّى حده بـ${formatMoney(child.spentOwn - child.limit)}'
+                              : 'فاضل ${formatMoney(child.limit - child.spentOwn)}')
                         : 'من غير حد لوحده، ومصروفه داخل في حد '
-                            '«${row.category.label}»',
+                              '«${row.category.label}»',
                     style: TextStyle(
                       fontSize: 10,
                       color: child.over
@@ -567,7 +567,9 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
   Widget _priorityCard(BuildContext context) {
     final double total = _split.total;
     final List<PrioritySpendRow> luxury = _split.rows
-        .where((PrioritySpendRow row) => row.priority == SpendingPriority.luxury)
+        .where(
+          (PrioritySpendRow row) => row.priority == SpendingPriority.luxury,
+        )
         .take(3)
         .toList();
     return _card(
@@ -578,7 +580,9 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Expanded(child: _sectionHeader(context, 'أساسي وكمالي', 'الشهر ده')),
+              Expanded(
+                child: _sectionHeader(context, 'أساسي وكمالي', 'الشهر ده'),
+              ),
               TextButton(
                 key: const Key('budget-priority-edit'),
                 onPressed: _openPriorities,
@@ -654,7 +658,11 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
                   padding: const EdgeInsets.only(top: 3),
                   child: Row(
                     children: <Widget>[
-                      Icon(row.category.icon, size: 13, color: row.category.color),
+                      Icon(
+                        row.category.icon,
+                        size: 13,
+                        color: row.category.color,
+                      ),
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
@@ -700,7 +708,10 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
           children: <Widget>[
             Text(
               label,
-              style: TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.secondaryText(context),
+              ),
             ),
             const SizedBox(height: 2),
             MoneyText(
@@ -714,7 +725,10 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
             ),
             Text(
               percentText(share),
-              style: TextStyle(fontSize: 10, color: AppColors.secondaryText(context)),
+              style: TextStyle(
+                fontSize: 10,
+                color: AppColors.secondaryText(context),
+              ),
             ),
           ],
         ),
@@ -810,8 +824,8 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
               child: LinearProgressIndicator(
                 value: progress.ratio,
                 minHeight: 6,
-                backgroundColor:
-                    AppColors.secondaryText(context).withValues(alpha: 0.15),
+                backgroundColor: AppColors.secondaryText(context)
+                    .withValues(alpha: 0.15),
                 valueColor: AlwaysStoppedAnimation<Color>(
                   Theme.of(context).colorScheme.primary,
                 ),
@@ -855,12 +869,16 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
       parts.add('هتوصل في ${monthLabel(progress.projectedDate!)}');
     }
     if (progress.requiredMonthly != null) {
-      parts.add('محتاج ${formatMoney(progress.requiredMonthly!)} شهريًا للموعد');
+      parts.add(
+        'محتاج ${formatMoney(progress.requiredMonthly!)} شهريًا للموعد',
+      );
     }
     if (emergency) {
-      parts.add(progress.coverageMonths == null
-          ? 'التغطية محتاجة شهر كامل من المصروف الأساسي'
-          : 'بيغطي ${progress.coverageMonths!.toStringAsFixed(1)} شهر من الأساسي');
+      parts.add(
+        progress.coverageMonths == null
+            ? 'التغطية محتاجة شهر كامل من المصروف الأساسي'
+            : 'بيغطي ${progress.coverageMonths!.toStringAsFixed(1)} شهر من الأساسي',
+      );
     }
     if (parts.isEmpty) {
       return 'محتاج إيداع شهري عشان نقول هتوصل امتى.';
@@ -869,15 +887,15 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
   }
 
   Widget _footnote(BuildContext context) => Text(
-        'كل الأرقام من معاملاتك المسجلة في التطبيق. التطبيق مابيوصلش لحسابك '
-        'ومابيحوّلش فلوس — بيقرا رسايلك، والإيداع بيتعرف عليه لما تحوّله إنت.',
-        key: const Key('budget-footnote'),
-        style: TextStyle(
-          fontSize: 10,
-          height: 1.5,
-          color: AppColors.secondaryText(context),
-        ),
-      );
+    'كل الأرقام من معاملاتك المسجلة في التطبيق. التطبيق مابيوصلش لحسابك '
+    'ومابيحوّلش فلوس — بيقرا رسايلك، والإيداع بيتعرف عليه لما تحوّله إنت.',
+    key: const Key('budget-footnote'),
+    style: TextStyle(
+      fontSize: 10,
+      height: 1.5,
+      color: AppColors.secondaryText(context),
+    ),
+  );
 
   // ---- عناصر مشتركة ----
 
@@ -885,30 +903,28 @@ class _BudgetHomePageState extends State<BudgetHomePage> {
     BuildContext context, {
     required Key key,
     required Widget child,
-  }) =>
-      Container(
-        key: key,
-        // نفس كارت التصميم: مسافة 12 تحت، حشو 16، زاوية AppRadius.card،
-        // وحد outlineVariant — الشاشة دي كانت لسه بالقياسات القديمة بعد ما
-        // مسار الميزانيات شال الصفحة القديمة اللي كانت متظبّطة.
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant),
-        ),
-        child: child,
-      );
+  }) => Container(
+    key: key,
+    // نفس كارت التصميم: مسافة 12 تحت، حشو 16، زاوية AppRadius.card،
+    // وحد outlineVariant — الشاشة دي كانت لسه بالقياسات القديمة بعد ما
+    // مسار الميزانيات شال الصفحة القديمة اللي كانت متظبّطة.
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+    ),
+    child: child,
+  );
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Text(
-          title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-        ),
-      );
+    padding: const EdgeInsets.only(bottom: 6),
+    child: Text(
+      title,
+      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+    ),
+  );
 
   Widget _sectionHeader(BuildContext context, String title, String trailing) =>
       Row(

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 import 'shot_helper.dart';
 
@@ -65,7 +66,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -80,8 +83,10 @@ void main() {
     double counts = 0;
     try {
       page = await _medianMs(() async {
-        await app.DatabaseService.instance
-            .transactionsPage(limit: 50, offset: 0);
+        await app.DatabaseService.instance.transactionsPage(
+          limit: 50,
+          offset: 0,
+        );
       });
       counts = await _medianMs(() async {
         await app.DatabaseService.instance.transactionsCount();
@@ -91,12 +96,15 @@ void main() {
     } catch (e) {
       page = -1;
     }
-    debugPrint('MEASURE_DB all_rows_ms=${_f(all)} '
-        'first_page_ms=${_f(page)} counts_ms=${_f(counts)}');
+    debugPrint(
+      'MEASURE_DB all_rows_ms=${_f(all)} '
+      'first_page_ms=${_f(page)} counts_ms=${_f(counts)}',
+    );
   });
 
-  testWidgets('time to first transaction row with 1000 rows',
-      (WidgetTester tester) async {
+  testWidgets('time to first transaction row with 1000 rows', (
+    WidgetTester tester,
+  ) async {
     await tester.runAsync(() => _seed(5000));
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
@@ -107,8 +115,9 @@ void main() {
     // لسه زمن أول صف، بس من لحظة ما القسم يبان — مش من لحظة فتح التطبيق.
     var ready = false;
     for (var i = 0; i < 300 && !ready; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
       await tester.pump(const Duration(milliseconds: 10));
       drainPlatformExceptions(tester);
       ready = find.textContaining('أحدث المعاملات').evaluate().isNotEmpty;
@@ -118,10 +127,13 @@ void main() {
     var found = false;
     for (var i = 0; i < 600 && !found; i++) {
       await tester.drag(
-          find.byType(Scrollable).first, const Offset(0, -120),
-          warnIfMissed: false);
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        find.byType(Scrollable).first,
+        const Offset(0, -120),
+        warnIfMissed: false,
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
       await tester.pump(const Duration(milliseconds: 10));
       drainPlatformExceptions(tester);
       found = find.textContaining('متجر').evaluate().isNotEmpty;

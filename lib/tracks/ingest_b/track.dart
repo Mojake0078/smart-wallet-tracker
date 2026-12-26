@@ -20,9 +20,9 @@ Widget buildIngestBSettingsRow(BuildContext context) {
     title: const Text('سجّل مصروف'),
     subtitle: const Text('بالصوت، أو بصورة فاتورة، أو بجملة واحدة'),
     trailing: const Icon(AppIcons.caretLeft),
-    onTap: () => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const IngestBPage()),
-    ),
+    onTap: () =>
+        Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => const IngestBPage())),
   );
 }
 

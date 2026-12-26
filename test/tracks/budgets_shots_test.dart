@@ -41,8 +41,14 @@ Future<Database> shotDb() async {
       },
     ),
   );
-  Future<void> add(double amount, String type, String category, DateTime at,
-      {String title = 'شراء', String? counterparty}) async {
+  Future<void> add(
+    double amount,
+    String type,
+    String category,
+    DateTime at, {
+    String title = 'شراء',
+    String? counterparty,
+  }) async {
     await db.insert('transactions', <String, Object?>{
       'title': title,
       'type': type,
@@ -60,25 +66,44 @@ Future<Database> shotDb() async {
     await add(11000, 'credit', 'salary', DateTime(2026, m, 1), title: 'راتب');
     await add(3200, 'debit', 'rent', DateTime(2026, m, 2), title: 'إيجار');
     await add(1500, 'debit', 'food', DateTime(2026, m, 5), title: 'سوبر ماركت');
-    await add(900, 'debit', 'restaurants', DateTime(2026, m, 9), title: 'TALABAT');
+    await add(
+      900,
+      'debit',
+      'restaurants',
+      DateTime(2026, m, 9),
+      title: 'TALABAT',
+    );
     await add(300, 'debit', 'coffee', DateTime(2026, m, 12), title: 'قهوة');
     await add(700, 'debit', 'transport', DateTime(2026, m, 14), title: 'أوبر');
   }
   await add(12000, 'credit', 'salary', DateTime(2026, 12, 1), title: 'راتب');
   await add(3200, 'debit', 'rent', DateTime(2026, 12, 2), title: 'إيجار');
   await add(1850, 'debit', 'food', DateTime(2026, 12, 4), title: 'سوبر ماركت');
-  await add(1250, 'debit', 'restaurants', DateTime(2026, 12, 6), title: 'TALABAT');
+  await add(
+    1250,
+    'debit',
+    'restaurants',
+    DateTime(2026, 12, 6),
+    title: 'TALABAT',
+  );
   await add(420, 'debit', 'coffee', DateTime(2026, 12, 8), title: 'قهوة');
   await add(650, 'debit', 'transport', DateTime(2026, 12, 9), title: 'أوبر');
   await add(2400, 'debit', 'shopping', DateTime(2026, 12, 11), title: 'نون');
-  await add(500, 'debit', 'savings', DateTime(2026, 12, 15), title: 'تحويل لمدخراتي');
+  await add(
+    500,
+    'debit',
+    'savings',
+    DateTime(2026, 12, 15),
+    title: 'تحويل لمدخراتي',
+  );
   return db;
 }
 
 Future<void> settle(WidgetTester tester, {int rounds = 16}) async {
   for (var i = 0; i < rounds; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
     await tester.pump(const Duration(milliseconds: 60));
   }
 }
@@ -100,15 +125,19 @@ Future<void> shot(WidgetTester tester, String name) async {
     autoUpdateGoldenFiles = previous;
   }
   await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 120)));
+    () => Future<void>.delayed(const Duration(milliseconds: 120)),
+  );
 }
 
 Future<void> _loadFont(String path, String family) async {
   final File file = File(path);
   if (!file.existsSync()) return;
   final FontLoader loader = FontLoader(family)
-    ..addFont(Future<ByteData>.value(
-        ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer)));
+    ..addFont(
+      Future<ByteData>.value(
+        ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer),
+      ),
+    );
   await loader.load();
 }
 
@@ -122,32 +151,42 @@ void main() {
     await store.setLimit('restaurants', 1000);
     await store.setLimit('transport', 700);
     await store.setLimit('shopping', 2000);
-    await store.saveGoal(SavingsGoal(
-      name: 'صندوق الطوارئ',
-      kind: GoalKind.emergency,
-      target: 30000,
-      monthlyDeposit: 1000,
-      depositDay: 1,
-      openingBalance: 6000,
-      createdAt: DateTime(2026, 9, 1),
-    ));
-    await store.saveGoal(SavingsGoal(
-      name: 'لابتوب جديد',
-      kind: GoalKind.savings,
-      target: 40000,
-      monthlyDeposit: 2000,
-      depositDay: 5,
-      createdAt: DateTime(2026, 10, 1),
-    ));
+    await store.saveGoal(
+      SavingsGoal(
+        name: 'صندوق الطوارئ',
+        kind: GoalKind.emergency,
+        target: 30000,
+        monthlyDeposit: 1000,
+        depositDay: 1,
+        openingBalance: 6000,
+        createdAt: DateTime(2026, 9, 1),
+      ),
+    );
+    await store.saveGoal(
+      SavingsGoal(
+        name: 'لابتوب جديد',
+        kind: GoalKind.savings,
+        target: 40000,
+        monthlyDeposit: 2000,
+        depositDay: 5,
+        createdAt: DateTime(2026, 10, 1),
+      ),
+    );
     return store;
   }
 
-  Future<void> open(WidgetTester tester, BudgetStore store, Brightness b) async {
-    await tester.pumpWidget(MaterialApp(
-      debugShowCheckedModeBanner: false,
-      theme: b == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
+  Future<void> open(
+    WidgetTester tester,
+    BudgetStore store,
+    Brightness b,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: b == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
+        home: BudgetHomePage(store: store, now: now),
+      ),
+    );
     await settle(tester);
   }
 
@@ -155,9 +194,14 @@ void main() {
     // الخطوط في setUpAll زي باقي هارنسات الريبو: التحميل جوه الاختبار
     // بيوصل متأخر، والأيقونات بتترسم مربع فاضي.
     await loadAlexandria();
-    await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');
     await _loadFont(
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      'Roboto',
+    );
+    await _loadFont(
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+      'Roboto',
+    );
     await _loadFont('assets/fonts/phosphor/Phosphor-Regular.ttf', 'Phosphor');
     await _loadFont('assets/fonts/phosphor/Phosphor-Fill.ttf', 'PhosphorFill');
   });
@@ -196,9 +240,18 @@ void main() {
     // ورقة هدف جديد.
     await tester.tap(find.byKey(const Key('budget-goal-new')));
     await settle(tester);
-    await tester.enterText(find.widgetWithText(TextField, 'اسم الهدف'), 'سفرة الصيف');
-    await tester.enterText(find.widgetWithText(TextField, 'المبلغ المطلوب'), '30000');
-    await tester.enterText(find.widgetWithText(TextField, 'بتدّخر كام كل شهر'), '1500');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'اسم الهدف'),
+      'سفرة الصيف',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'المبلغ المطلوب'),
+      '30000',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'بتدّخر كام كل شهر'),
+      '1500',
+    );
     await tester.pump(const Duration(milliseconds: 200));
     await shot(tester, 'budgets-06-new-goal');
     await tester.tapAt(const Offset(20, 20));

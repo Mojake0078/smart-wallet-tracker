@@ -42,10 +42,14 @@ class SubscriptionsPage extends StatefulWidget {
   final Future<void> Function(int id) onRemoveSaved;
 
   /// بيرجع صف الاشتراك بعد ما «الجاي» بيتحسب من جديد، أو `null`.
-  final Future<Map<String, dynamic>?> Function(int subscriptionId, int chargeId)?
-      onUnlinkCharge;
+  final Future<Map<String, dynamic>?> Function(
+    int subscriptionId,
+    int chargeId,
+  )?
+  onUnlinkCharge;
 
-  final Future<ReminderToggleResult> Function(int id, bool enabled)? onSetReminder;
+  final Future<ReminderToggleResult> Function(int id, bool enabled)?
+  onSetReminder;
   final Future<void> Function(int id, int days)? onSetReminderDays;
   final Future<void> Function()? onOpenNotificationSettings;
 
@@ -59,8 +63,9 @@ class SubscriptionsPage extends StatefulWidget {
 class _SubscriptionsPageState extends State<SubscriptionsPage> {
   late List<SubscriptionSuggestion> _suggestions =
       List<SubscriptionSuggestion>.of(widget.suggestions);
-  late List<Map<String, dynamic>> _saved =
-      List<Map<String, dynamic>>.of(widget.saved);
+  late List<Map<String, dynamic>> _saved = List<Map<String, dynamic>>.of(
+    widget.saved,
+  );
   late Map<int, Map<String, dynamic>> _charges =
       Map<int, Map<String, dynamic>>.of(widget.lastCharges);
 
@@ -110,15 +115,21 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
       _replaceSaved(id, <String, Object?>{'reminder_enabled': 1});
     } else if (result == ReminderToggleResult.grantedNothingToSchedule) {
       _replaceSaved(id, <String, Object?>{'reminder_enabled': 1});
-      _snack('التذكير اتفعّل، بس مفيش خصم جاي متسجل، فمفيش تنبيه هيتظبط دلوقتي.');
+      _snack(
+        'التذكير اتفعّل، بس مفيش خصم جاي متسجل، فمفيش تنبيه هيتظبط دلوقتي.',
+      );
     } else if (result == ReminderToggleResult.disabled) {
       _replaceSaved(id, <String, Object?>{'reminder_enabled': 0});
     } else if (result == ReminderToggleResult.denied) {
-      _snack('التنبيهات مقفولة للتطبيق، فمفيش تذكير هيوصل. تقدر تفتحها من إعدادات النظام.');
+      _snack(
+        'التنبيهات مقفولة للتطبيق، فمفيش تذكير هيوصل. تقدر تفتحها من إعدادات النظام.',
+      );
     } else if (result == ReminderToggleResult.permanentlyDenied) {
       await _explainPermanentlyDenied();
     } else {
-      _snack('تعذّر ضبط التذكير. جرّب تاني، ولو المشكلة استمرت اقفل التطبيق وافتحه.');
+      _snack(
+        'تعذّر ضبط التذكير. جرّب تاني، ولو المشكلة استمرت اقفل التطبيق وافتحه.',
+      );
     }
   }
 
@@ -130,8 +141,9 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
         child: AlertDialog(
           title: const Text('الإشعارات مقفولة'),
           content: const Text(
-              'أندرويد مش هيسألك تاني. عشان التذكير يوصل، افتح إعدادات التطبيق '
-              'وفعّل «الإشعارات».'),
+            'أندرويد مش هيسألك تاني. عشان التذكير يوصل، افتح إعدادات التطبيق '
+            'وفعّل «الإشعارات».',
+          ),
           actions: <Widget>[
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
@@ -154,11 +166,14 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     final Map<String, dynamic>? charge = _charges[subscriptionId];
     if (charge == null) return;
     final int chargeId = (charge['id'] as num).toInt();
-    final Map<String, dynamic>? fresh =
-        await widget.onUnlinkCharge?.call(subscriptionId, chargeId);
+    final Map<String, dynamic>? fresh = await widget.onUnlinkCharge?.call(
+      subscriptionId,
+      chargeId,
+    );
     if (!mounted) return;
     setState(() {
-      _charges = <int, Map<String, dynamic>>{..._charges}..remove(subscriptionId);
+      _charges = <int, Map<String, dynamic>>{..._charges}
+        ..remove(subscriptionId);
       if (fresh != null) {
         _saved = <Map<String, dynamic>>[
           for (final Map<String, dynamic> r in _saved)
@@ -171,7 +186,9 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
   @override
   Widget build(BuildContext context) {
     final TextStyle secondary = TextStyle(
-        fontSize: 11, color: AppColors.secondaryText(context));
+      fontSize: 11,
+      color: AppColors.secondaryText(context),
+    );
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -179,37 +196,53 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: <Widget>[
-            Text('مثبتة',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.secondaryText(context))),
+            Text(
+              'مثبتة',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
             const SizedBox(height: 8),
             if (_saved.isEmpty)
-              Text('مفيش اشتراكات مثبتة.',
-                  key: const Key('subs-none-saved'),
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.secondaryText(context))),
+              Text(
+                'مفيش اشتراكات مثبتة.',
+                key: const Key('subs-none-saved'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
             for (final Map<String, dynamic> row in _saved)
               _savedCard(row, secondary),
             const SizedBox(height: 18),
-            Text('اقتراحات من رسايلك',
-                style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.secondaryText(context))),
+            Text(
+              'اقتراحات من رسايلك',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
             const SizedBox(height: 4),
             Text(
               'الاقتراح بيظهر لما يكون فيه $kSubscriptionMinOccurrences خصومات على الأقل لنفس المتجر، '
               'بفواصل شهرية، وبمبلغ ثابت تقريبًا. مفيش اشتراك بيتعمل من غير موافقتك.',
               key: const Key('subs-rule'),
-              style:
-                  TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.secondaryText(context),
+              ),
             ),
             const SizedBox(height: 8),
             if (_suggestions.isEmpty)
-              Text('مفيش اقتراحات دلوقتي.',
-                  key: const Key('subs-none-suggested'),
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.secondaryText(context))),
+              Text(
+                'مفيش اقتراحات دلوقتي.',
+                key: const Key('subs-none-suggested'),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
             for (final SubscriptionSuggestion suggestion in _suggestions)
               _suggestionCard(suggestion, secondary),
           ],
@@ -222,15 +255,19 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
     final int id = (row['id'] as num).toInt();
     final Map<String, dynamic>? charge = _charges[id];
     final DateTime? due = DateTime.tryParse('${row['next_due_at'] ?? ''}');
-    final bool overdue = due != null && due.isBefore(DateTime(_now.year, _now.month, _now.day));
-    final bool amountChanged = charge != null && '${charge['status']}' == 'amount_changed';
+    final bool overdue =
+        due != null && due.isBefore(DateTime(_now.year, _now.month, _now.day));
+    final bool amountChanged =
+        charge != null && '${charge['status']}' == 'amount_changed';
     // لون التحذير بيتغيّر مع الثيم: الخلفية الفاتحة على الثيم الغامق بتبقى
     // لوحة ساطعة في نص الشاشة.
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color warnBackground =
-        isDark ? const Color(0xFF3B2F12) : const Color(0xFFFEF3C7);
-    final Color warnText =
-        isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+    final Color warnBackground = isDark
+        ? const Color(0xFF3B2F12)
+        : const Color(0xFFFEF3C7);
+    final Color warnText = isDark
+        ? const Color(0xFFFCD34D)
+        : const Color(0xFF92400E);
     final bool reminderOn = _reminderOn(row);
     final int days = reminderDaysOf(row);
     final bool hasUpcoming =
@@ -253,9 +290,13 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('${row['label']}',
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.bold)),
+                    Text(
+                      '${row['label']}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     Text(
                       '${_amount(row['amount'] as num?)} ج.م كل ${row['cadence_days']} يوم',
                       style: secondary,
@@ -269,10 +310,12 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 icon: const Icon(Icons.delete_outline, size: 18),
                 onPressed: () async {
                   await widget.onRemoveSaved(id);
-                  setState(() => _saved = <Map<String, dynamic>>[
-                        for (final Map<String, dynamic> r in _saved)
-                          if (r['id'] != id) r,
-                      ]);
+                  setState(
+                    () => _saved = <Map<String, dynamic>>[
+                      for (final Map<String, dynamic> r in _saved)
+                        if (r['id'] != id) r,
+                    ],
+                  );
                 },
               ),
             ],
@@ -282,8 +325,8 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
             due == null
                 ? 'مفيش تاريخ خصم جاي متسجل.'
                 : overdue
-                    ? 'الخصم كان متوقع ${shortArabicDate(due)} — مفيش رسالة وصلت.'
-                    : 'الخصم الجاي ${shortArabicDate(due)}.',
+                ? 'الخصم كان متوقع ${shortArabicDate(due)} — مفيش رسالة وصلت.'
+                : 'الخصم الجاي ${shortArabicDate(due)}.',
             key: Key('subs-next-due-$id'),
             style: TextStyle(
               fontSize: 11,
@@ -294,8 +337,11 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
           ),
           const SizedBox(height: 2),
           if (charge == null)
-            Text('مفيش خصم متطابق في السجل لسه.',
-                key: Key('subs-charge-none-$id'), style: secondary)
+            Text(
+              'مفيش خصم متطابق في السجل لسه.',
+              key: Key('subs-charge-none-$id'),
+              style: secondary,
+            )
           else
             Text(
               'آخر خصم اتطابق: ${shortArabicDate(DateTime.tryParse('${charge['charged_at']}') ?? _now)} '
@@ -325,9 +371,13 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                   ),
                   TextButton(
                     key: Key('subs-unlink-$id'),
-                    onPressed: widget.onUnlinkCharge == null ? null : () => _unlink(row),
-                    child: Text('مش خصم الاشتراك',
-                        style: TextStyle(fontSize: 11, color: warnText)),
+                    onPressed: widget.onUnlinkCharge == null
+                        ? null
+                        : () => _unlink(row),
+                    child: Text(
+                      'مش خصم الاشتراك',
+                      style: TextStyle(fontSize: 11, color: warnText),
+                    ),
                   ),
                 ],
               ),
@@ -336,13 +386,17 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
           const Divider(height: 18),
           Row(
             children: <Widget>[
-              Icon(Icons.notifications_none,
-                  size: 16, color: AppColors.secondaryText(context)),
+              Icon(
+                Icons.notifications_none,
+                size: 16,
+                color: AppColors.secondaryText(context),
+              ),
               const SizedBox(width: 6),
               const Expanded(
-                child: Text('ذكّرني قبل التجديد',
-                    style:
-                        TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                child: Text(
+                  'ذكّرني قبل التجديد',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                ),
               ),
               if (reminderOn)
                 DropdownButton<int>(
@@ -352,10 +406,13 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                   isDense: true,
                   // الستايل هنا بيحل محل ستايل الثيم، فلو مافيهوش الخط
                   // العربي بيرجع لخط النظام.
-                  style: (Theme.of(context).textTheme.bodyMedium ?? const TextStyle())
-                      .copyWith(
-                          fontSize: 11,
-                          color: AppColors.secondaryText(context)),
+                  style:
+                      (Theme.of(context).textTheme.bodyMedium ??
+                              const TextStyle())
+                          .copyWith(
+                            fontSize: 11,
+                            color: AppColors.secondaryText(context),
+                          ),
                   items: <DropdownMenuItem<int>>[
                     for (final int option in kReminderDaysOptions)
                       DropdownMenuItem<int>(
@@ -365,7 +422,9 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                   ],
                   onChanged: (int? value) async {
                     if (value == null) return;
-                    _replaceSaved(id, <String, Object?>{'reminder_days_before': value});
+                    _replaceSaved(id, <String, Object?>{
+                      'reminder_days_before': value,
+                    });
                     await widget.onSetReminderDays?.call(id, value);
                   },
                 ),
@@ -393,7 +452,9 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
   }
 
   Widget _suggestionCard(
-      SubscriptionSuggestion suggestion, TextStyle secondary) {
+    SubscriptionSuggestion suggestion,
+    TextStyle secondary,
+  ) {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.all(12),
@@ -407,10 +468,14 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(suggestion.label,
-                    key: Key('subs-suggest-${suggestion.merchantKey}'),
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
+                child: Text(
+                  suggestion.label,
+                  key: Key('subs-suggest-${suggestion.merchantKey}'),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
               Text(
                 '${formatMoney(suggestion.amount, withCurrency: false)} ج.م',
@@ -430,10 +495,12 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 key: Key('subs-confirm-${suggestion.merchantKey}'),
                 onPressed: () async {
                   await widget.onConfirm(suggestion);
-                  setState(() => _suggestions = <SubscriptionSuggestion>[
-                        for (final SubscriptionSuggestion s in _suggestions)
-                          if (s.merchantKey != suggestion.merchantKey) s,
-                      ]);
+                  setState(
+                    () => _suggestions = <SubscriptionSuggestion>[
+                      for (final SubscriptionSuggestion s in _suggestions)
+                        if (s.merchantKey != suggestion.merchantKey) s,
+                    ],
+                  );
                 },
                 child: const Text('ثبّت الاشتراك'),
               ),
@@ -441,10 +508,12 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
                 key: Key('subs-dismiss-${suggestion.merchantKey}'),
                 onPressed: () async {
                   await widget.onDismiss(suggestion.merchantKey);
-                  setState(() => _suggestions = <SubscriptionSuggestion>[
-                        for (final SubscriptionSuggestion s in _suggestions)
-                          if (s.merchantKey != suggestion.merchantKey) s,
-                      ]);
+                  setState(
+                    () => _suggestions = <SubscriptionSuggestion>[
+                      for (final SubscriptionSuggestion s in _suggestions)
+                        if (s.merchantKey != suggestion.merchantKey) s,
+                    ],
+                  );
                 },
                 child: const Text('مش اشتراك'),
               ),

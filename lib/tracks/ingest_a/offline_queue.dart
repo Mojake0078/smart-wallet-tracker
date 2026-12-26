@@ -45,10 +45,10 @@ class QueuedEntry {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'capturedAt': capturedAt.toIso8601String(),
-        'draft': draft,
-      };
+    'id': id,
+    'capturedAt': capturedAt.toIso8601String(),
+    'draft': draft,
+  };
 
   static QueuedEntry? fromJson(Map<String, Object?> json) {
     final Object? id = json['id'];
@@ -78,8 +78,8 @@ class OfflineEntryQueue {
   OfflineEntryQueue({
     required Future<Directory> Function() directory,
     DateTime Function() now = DateTime.now,
-  })  : _directory = directory,
-        _now = now;
+  }) : _directory = directory,
+       _now = now;
 
   final Future<Directory> Function() _directory;
   final DateTime Function() _now;
@@ -107,8 +107,9 @@ class OfflineEntryQueue {
       final List<QueuedEntry> entries = <QueuedEntry>[];
       for (final Object? item in raw) {
         if (item is! Map) continue;
-        final QueuedEntry? entry =
-            QueuedEntry.fromJson(item.cast<String, Object?>());
+        final QueuedEntry? entry = QueuedEntry.fromJson(
+          item.cast<String, Object?>(),
+        );
         if (entry != null) entries.add(entry);
       }
       return entries;
@@ -121,12 +122,14 @@ class OfflineEntryQueue {
 
   Future<void> _write(List<QueuedEntry> entries) async {
     final File file = await _file();
-    await file.writeAsString(jsonEncode(<String, Object?>{
-      'version': 1,
-      'entries': <Map<String, Object?>>[
-        for (final QueuedEntry entry in entries) entry.toJson(),
-      ],
-    }));
+    await file.writeAsString(
+      jsonEncode(<String, Object?>{
+        'version': 1,
+        'entries': <Map<String, Object?>>[
+          for (final QueuedEntry entry in entries) entry.toJson(),
+        ],
+      }),
+    );
   }
 
   /// بيضيف إدخال ويرجّعه بحالته المحفوظة.

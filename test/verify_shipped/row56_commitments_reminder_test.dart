@@ -19,38 +19,66 @@ Map<String, dynamic> _sub({
   bool enabled = true,
   bool reminder = true,
   int daysBefore = 1,
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'label': label,
-      'amount': amount,
-      'next_due_at': nextDue,
-      'enabled': enabled ? 1 : 0,
-      'reminder_enabled': reminder ? 1 : 0,
-      'reminder_days_before': daysBefore,
-      'billing_day': 18,
-      'cadence_days': 30,
-      'merchant_key': label,
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'label': label,
+  'amount': amount,
+  'next_due_at': nextDue,
+  'enabled': enabled ? 1 : 0,
+  'reminder_enabled': reminder ? 1 : 0,
+  'reminder_days_before': daysBefore,
+  'billing_day': 18,
+  'cadence_days': 30,
+  'merchant_key': label,
+};
 
 void main() {
   test('تذكير واحد لكل التزام مستحق، بمعرّفه ووقته', () {
     // ٨ الصبح: تذكير الالتزام المستحق بكرة (٩ الصبح النهاردة) لسه جاي.
     final DateTime now = DateTime(2026, 12, 17, 8);
     final List<PlannedReminder> plan = planReminders(<Map<String, dynamic>>[
-      _sub(id: 7, label: 'نتفليكس', amount: 250, nextDue: '2026-12-18T00:00:00.000'),
-      _sub(id: 9, label: 'سبوتيفاي', amount: 120, nextDue: '2026-12-28T00:00:00.000'),
+      _sub(
+        id: 7,
+        label: 'نتفليكس',
+        amount: 250,
+        nextDue: '2026-12-18T00:00:00.000',
+      ),
+      _sub(
+        id: 9,
+        label: 'سبوتيفاي',
+        amount: 120,
+        nextDue: '2026-12-28T00:00:00.000',
+      ),
       // تذكيره مقفول: مابيدخلش الخطة.
-      _sub(id: 11, label: 'مقفول', amount: 90, nextDue: '2026-12-19T00:00:00.000', reminder: false),
+      _sub(
+        id: 11,
+        label: 'مقفول',
+        amount: 90,
+        nextDue: '2026-12-19T00:00:00.000',
+        reminder: false,
+      ),
       // الاشتراك نفسه موقوف.
-      _sub(id: 13, label: 'موقوف', amount: 60, nextDue: '2026-12-20T00:00:00.000', enabled: false),
+      _sub(
+        id: 13,
+        label: 'موقوف',
+        amount: 60,
+        nextDue: '2026-12-20T00:00:00.000',
+        enabled: false,
+      ),
       // مستحق النهاردة: وقت التذكير عدّى، فمفيش تذكير.
-      _sub(id: 15, label: 'النهاردة', amount: 30, nextDue: '2026-12-17T00:00:00.000'),
+      _sub(
+        id: 15,
+        label: 'النهاردة',
+        amount: 30,
+        nextDue: '2026-12-17T00:00:00.000',
+      ),
     ], now: now);
 
     expect(plan.length, 2, reason: 'التزامين بس ليهم تذكير في المستقبل');
-    expect(plan.map((PlannedReminder r) => r.subscriptionId).toList(),
-        <int>[7, 9]);
+    expect(plan.map((PlannedReminder r) => r.subscriptionId).toList(), <int>[
+      7,
+      9,
+    ]);
 
     // الوقت: الساعة ٩ صباح اليوم اللي قبل الاستحقاق.
     expect(plan.first.at, DateTime(2026, 12, 17, 9));
@@ -99,7 +127,11 @@ void main() {
       reason: 'التذكير كان المفروض امبارح، فمفيش تذكير فات',
     );
     expect(
-      reminderTimeFor(dueAt: null, daysBefore: 1, now: DateTime(2026, 12, 17, 8)),
+      reminderTimeFor(
+        dueAt: null,
+        daysBefore: 1,
+        now: DateTime(2026, 12, 17, 8),
+      ),
       isNull,
       reason: 'التزام من غير تاريخ استحقاق مابيتذكرش',
     );

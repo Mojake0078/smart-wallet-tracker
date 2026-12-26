@@ -19,7 +19,7 @@ class AccountSyncDialog extends StatelessWidget {
     if (p.links.isNotEmpty) {
       return p.storedMessages > 0
           ? '${p.links.length} من ${p.unlinkedMessages} رسالة مخزّنة من غير حساب '
-              'ممكن تتربط.'
+                'ممكن تتربط.'
           : '${arabicTransactionsCount(p.links.length)} ممكن تتربط.';
     }
     if (p.storedMessages == 0) {
@@ -64,9 +64,10 @@ class AccountSyncDialog extends StatelessWidget {
       Padding(
         padding: const EdgeInsets.only(bottom: 4),
         child: Text(
-            '• ${p.skipCount(AccountSyncSkip.noAccount)} مفيش حساب مفتوح بيطابق '
-            'بنكها وآخر أرقامها:',
-            style: const TextStyle(fontSize: 12)),
+          '• ${p.skipCount(AccountSyncSkip.noAccount)} مفيش حساب مفتوح بيطابق '
+          'بنكها وآخر أرقامها:',
+          style: const TextStyle(fontSize: 12),
+        ),
       ),
       for (final group in shown)
         Padding(
@@ -81,14 +82,18 @@ class AccountSyncDialog extends StatelessWidget {
       if (rest > 0)
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 12, bottom: 2),
-          child: Text('– و$rest مجموعة تانية',
-              style: const TextStyle(fontSize: 12)),
+          child: Text(
+            '– و$rest مجموعة تانية',
+            style: const TextStyle(fontSize: 12),
+          ),
         ),
       const Padding(
         padding: EdgeInsets.only(bottom: 4),
-        child: Text('ضيف الحساب الناقص، أو اربط الرسايل بإيدك من '
-            '«معاملات من غير حساب».',
-            style: TextStyle(fontSize: 12)),
+        child: Text(
+          'ضيف الحساب الناقص، أو اربط الرسايل بإيدك من '
+          '«معاملات من غير حساب».',
+          style: TextStyle(fontSize: 12),
+        ),
       ),
     ];
   }
@@ -97,7 +102,8 @@ class AccountSyncDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final canApply = preview.links.isNotEmpty;
     final compared = preview.accounts.where(
-        (a) => a.links > 0 || (a.balance - a.transactionNet).abs() >= 0.01);
+      (a) => a.links > 0 || (a.balance - a.transactionNet).abs() >= 0.01,
+    );
     final reasons = _reasons;
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -111,10 +117,13 @@ class AccountSyncDialog extends StatelessWidget {
             Text(_summary, key: const Key('sync-summary')),
             if (canApply) ...[
               Text(
-                  'لو عدّلت الرصيد، ${preview.balancesChanged} حساب هيتغيّر رصيده.'),
+                'لو عدّلت الرصيد، ${preview.balancesChanged} حساب هيتغيّر رصيده.',
+              ),
               const SizedBox(height: 12),
-              const Text('الرصيد ممكن يكون شامل المعاملات دي بالفعل. '
-                  'لو عدّلته، ممكن تتحسب مرتين. لو مش متأكد، اختار «اربط بس».'),
+              const Text(
+                'الرصيد ممكن يكون شامل المعاملات دي بالفعل. '
+                'لو عدّلته، ممكن تتحسب مرتين. لو مش متأكد، اختار «اربط بس».',
+              ),
             ],
             if (!canApply) ...[
               ..._unmatchedLines,
@@ -122,19 +131,26 @@ class AccountSyncDialog extends StatelessWidget {
               for (final reason in reasons)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text('• $reason', style: const TextStyle(fontSize: 12)),
+                  child: Text(
+                    '• $reason',
+                    style: const TextStyle(fontSize: 12),
+                  ),
                 ),
             ],
             for (final a in compared) ...[
               const Divider(height: 24),
-              Text('${a.name} • ${a.last4}',
-                  style: Theme.of(context).textTheme.titleSmall),
+              Text(
+                '${a.name} • ${a.last4}',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _amount(a.isCreditCard ? 'الحد الحالي' : 'الرصيد الحالي',
-                      a.balance),
+                  _amount(
+                    a.isCreditCard ? 'الحد الحالي' : 'الرصيد الحالي',
+                    a.balance,
+                  ),
                   _amount('أثر الربط', a.delta, signed: true),
                   _amount('صافي المعاملات', a.transactionNet, signed: true),
                 ],
@@ -142,8 +158,10 @@ class AccountSyncDialog extends StatelessWidget {
               if (a.links > 0)
                 Text('بعد تعديل الرصيد: ${formatMoney(a.proposedBalance)}'),
               if ((a.balance - a.transactionNet).abs() >= 0.01)
-                const Text('الرصيد الحالي مختلف عن صافي المعاملات. '
-                    'لو مش مطابق للبنك، عدّله من الشاشة.'),
+                const Text(
+                  'الرصيد الحالي مختلف عن صافي المعاملات. '
+                  'لو مش مطابق للبنك، عدّله من الشاشة.',
+                ),
             ],
             if (compared.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -189,9 +207,10 @@ class AccountSyncDialog extends StatelessWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(
-                  formatMoney(value, withCurrency: false, showPlus: signed),
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                formatMoney(value, withCurrency: false, showPlus: signed),
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
             ),
           ],
         ),

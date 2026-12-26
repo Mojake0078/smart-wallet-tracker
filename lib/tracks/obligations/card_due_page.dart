@@ -122,7 +122,8 @@ class _CardDuePageState extends State<CardDuePage> {
                     const OraEmptyState(
                       icon: AppIcons.creditCard,
                       title: 'مفيش كروت ائتمان',
-                      subtitle: 'ضيف كارت ائتمان من الحسابات، وبعدها تقدر '
+                      subtitle:
+                          'ضيف كارت ائتمان من الحسابات، وبعدها تقدر '
                           'تسجّل موعد السداد والحد الأدنى والتذكير هنا.',
                     )
                   else ...<Widget>[
@@ -140,10 +141,13 @@ class _CardDuePageState extends State<CardDuePage> {
 
   Widget _cardCard(CardTerms card, ColorScheme colors) {
     final DateTime? due = nextDueDate(card.dueDay, _now);
-    final CardReminderStatus planned =
-        cardReminderStatus(terms: card, now: _now);
+    final CardReminderStatus planned = cardReminderStatus(
+      terms: card,
+      now: _now,
+    );
     final CardReminderStatus? actual = _statuses[card.accountId];
-    final String reminderText = actual?.text ??
+    final String reminderText =
+        actual?.text ??
         (planned.state == CardReminderState.scheduled
             ? 'التنبيه مش متظبط دلوقتي — دوس «ظبّط التنبيه» وهيتظبط قبل الموعد.'
             : planned.text);
@@ -162,7 +166,11 @@ class _CardDuePageState extends State<CardDuePage> {
                   color: colors.primary.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(AppIcons.creditCard, size: 20, color: colors.primary),
+                child: Icon(
+                  AppIcons.creditCard,
+                  size: 20,
+                  color: colors.primary,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -172,12 +180,16 @@ class _CardDuePageState extends State<CardDuePage> {
                     Text(
                       card.cardName.isEmpty ? 'كارت ائتمان' : card.cardName,
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w700),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     Text(
                       card.last4.isEmpty ? '' : '•••• ${card.last4}',
                       style: TextStyle(
-                          fontSize: 11, color: colors.onSurfaceVariant),
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -196,16 +208,18 @@ class _CardDuePageState extends State<CardDuePage> {
               Expanded(
                 child: _fact(
                   'المتاح',
-                  card.availableLimit == null
-                      ? 'محتاج الحد الائتماني'
-                      : null,
+                  card.availableLimit == null ? 'محتاج الحد الائتماني' : null,
                   value: card.availableLimit,
                   color: colors.primary,
                 ),
               ),
               Expanded(
-                child: _fact('على الكارت', null,
-                    value: card.used, color: colors.onSurface),
+                child: _fact(
+                  'على الكارت',
+                  null,
+                  value: card.used,
+                  color: colors.onSurface,
+                ),
               ),
             ],
           ),
@@ -218,7 +232,9 @@ class _CardDuePageState extends State<CardDuePage> {
                   due == null
                       ? 'مش متسجل'
                       : '${shortArabicDate(due)} · ${dueLabel(card.dueDay, _now)}',
-                  warn: due != null && (daysUntilDue(card.dueDay, _now) ?? 99) <= 3,
+                  warn:
+                      due != null &&
+                      (daysUntilDue(card.dueDay, _now) ?? 99) <= 3,
                 ),
               ),
               Expanded(
@@ -268,34 +284,45 @@ class _CardDuePageState extends State<CardDuePage> {
     );
   }
 
-  Widget _fact(String label, String? text,
-      {double? value, required Color color}) {
+  Widget _fact(
+    String label,
+    String? text, {
+    double? value,
+    required Color color,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label,
-            style: TextStyle(
-                fontSize: 11,
-                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
         const SizedBox(height: 2),
         if (value != null)
           OraMoney(value, size: 15, color: color)
         else
-          Text(text ?? '',
-              style: TextStyle(fontSize: 13, color: color)),
+          Text(text ?? '', style: TextStyle(fontSize: 13, color: color)),
       ],
     );
   }
 
-  Widget _textFact(String label, String text,
-      {double? value, bool warn = false}) {
+  Widget _textFact(
+    String label,
+    String text, {
+    double? value,
+    bool warn = false,
+  }) {
     final ColorScheme colors = Theme.of(context).colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(label,
-            style:
-                TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+        Text(
+          label,
+          style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+        ),
         const SizedBox(height: 2),
         if (value != null)
           OraMoney(value, size: 13)
@@ -324,14 +351,17 @@ class _CardTermsSheet extends StatefulWidget {
 }
 
 class _CardTermsSheetState extends State<_CardTermsSheet> {
-  late final TextEditingController _dueDay =
-      TextEditingController(text: widget.card.dueDay?.toString() ?? '');
+  late final TextEditingController _dueDay = TextEditingController(
+    text: widget.card.dueDay?.toString() ?? '',
+  );
   late final TextEditingController _statementDay = TextEditingController(
-      text: widget.card.statementDay?.toString() ?? '');
+    text: widget.card.statementDay?.toString() ?? '',
+  );
   late final TextEditingController _minimum = TextEditingController(
-      text: widget.card.minimumDue == null
-          ? ''
-          : widget.card.minimumDue!.toStringAsFixed(2));
+    text: widget.card.minimumDue == null
+        ? ''
+        : widget.card.minimumDue!.toStringAsFixed(2),
+  );
   late int _daysBefore = widget.card.reminderDaysBefore;
   late bool _enabled = widget.card.reminderEnabled;
   String? _error;
@@ -396,7 +426,9 @@ class _CardTermsSheetState extends State<_CardTermsSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
             Text(
-              widget.card.cardName.isEmpty ? 'كارت ائتمان' : widget.card.cardName,
+              widget.card.cardName.isEmpty
+                  ? 'كارت ائتمان'
+                  : widget.card.cardName,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
@@ -415,7 +447,9 @@ class _CardTermsSheetState extends State<_CardTermsSheet> {
             OraField(
               controller: _minimum,
               label: 'الحد الأدنى للسداد',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               hint: 'المبلغ اللي البنك بيطلبه',
               prefix: 'ج.م ',
             ),
@@ -423,8 +457,10 @@ class _CardTermsSheetState extends State<_CardTermsSheet> {
             Row(
               children: <Widget>[
                 const Expanded(
-                  child: Text('التذكير قبل الموعد بـ',
-                      style: TextStyle(fontSize: 13)),
+                  child: Text(
+                    'التذكير قبل الموعد بـ',
+                    style: TextStyle(fontSize: 13),
+                  ),
                 ),
                 DropdownButton<int>(
                   value: _daysBefore,
@@ -432,7 +468,10 @@ class _CardTermsSheetState extends State<_CardTermsSheet> {
                       setState(() => _daysBefore = value ?? _daysBefore),
                   items: <DropdownMenuItem<int>>[
                     for (final int days in kCardReminderDaysOptions)
-                      DropdownMenuItem<int>(value: days, child: Text('$days يوم')),
+                      DropdownMenuItem<int>(
+                        value: days,
+                        child: Text('$days يوم'),
+                      ),
                   ],
                 ),
               ],
@@ -444,7 +483,10 @@ class _CardTermsSheetState extends State<_CardTermsSheet> {
               title: const Text('تذكير قبل موعد السداد'),
             ),
             if (_error != null) ...<Widget>[
-              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: colors.error, fontSize: 12),
+              ),
               const SizedBox(height: 8),
             ],
             OraPrimaryButton(label: 'احفظ', onPressed: _save),

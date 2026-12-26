@@ -62,8 +62,10 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
   String _source = 'manual';
   String _rawText = '';
   List<String> _notes = const <String>[];
-  AmountExpression _expression =
-      const AmountExpression.rejected(kAmountEmptyReason, isExpression: false);
+  AmountExpression _expression = const AmountExpression.rejected(
+    kAmountEmptyReason,
+    isExpression: false,
+  );
   bool _saving = false;
 
   DateTime get _now => (widget.now ?? DateTime.now)();
@@ -101,9 +103,11 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
   }
 
   List<AppCategory> get _categories => kAllCategories
-      .where((AppCategory category) => _type == 'credit'
-          ? category.kind == CategoryKind.income
-          : category.kind == CategoryKind.expense)
+      .where(
+        (AppCategory category) => _type == 'credit'
+            ? category.kind == CategoryKind.income
+            : category.kind == CategoryKind.expense,
+      )
       .toList();
 
   void _setType(String type) {
@@ -111,9 +115,11 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
     setState(() {
       _type = type;
       final List<AppCategory> allowed = kAllCategories
-          .where((AppCategory category) => type == 'credit'
-              ? category.kind == CategoryKind.income
-              : category.kind == CategoryKind.expense)
+          .where(
+            (AppCategory category) => type == 'credit'
+                ? category.kind == CategoryKind.income
+                : category.kind == CategoryKind.expense,
+          )
           .toList();
       if (!allowed.any((AppCategory category) => category.id == _categoryId)) {
         _categoryId = allowed.isEmpty ? 'other' : allowed.first.id;
@@ -123,10 +129,7 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
 
   void _snack(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        key: const Key('ora-add-result'),
-        content: Text(message),
-      ),
+      SnackBar(key: const Key('ora-add-result'), content: Text(message)),
     );
   }
 
@@ -187,7 +190,9 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
   }
 
   Future<void> _save() async {
-    final AmountExpression expression = readAmountExpression(_amountController.text);
+    final AmountExpression expression = readAmountExpression(
+      _amountController.text,
+    );
     if (!expression.ok) {
       _snack(expression.reason ?? kAmountEmptyReason);
       return;
@@ -258,10 +263,7 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('إضافة حركة'),
-          centerTitle: true,
-        ),
+        appBar: AppBar(title: const Text('إضافة حركة'), centerTitle: true),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
@@ -277,12 +279,15 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                     textDirection: TextDirection.ltr,
                     textAlign: TextAlign.center,
                     keyboardType: TextInputType.text,
-                    style: moneyStyle(const TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                    )),
+                    style: moneyStyle(
+                      const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                     onChanged: (String value) => setState(
-                        () => _expression = readAmountExpression(value)),
+                      () => _expression = readAmountExpression(value),
+                    ),
                     decoration: const InputDecoration(
                       hintText: '120+35',
                       border: InputBorder.none,
@@ -318,7 +323,8 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                     // المفتاح بيتغيّر مع الحساب المختار عشان الورقة تعرض اللي
                     // اتاختار من الرسالة، مش قيمة أول بناء بس.
                     key: ValueKey<String>(
-                        'ora-add-account-${_accountId ?? 'none'}'),
+                      'ora-add-account-${_accountId ?? 'none'}',
+                    ),
                     initialValue: _accountId,
                     isExpanded: true,
                     decoration: const InputDecoration(
@@ -339,7 +345,8 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                           ),
                         ),
                     ],
-                    onChanged: (int? value) => setState(() => _accountId = value),
+                    onChanged: (int? value) =>
+                        setState(() => _accountId = value),
                   ),
                   const SizedBox(height: 8),
                   ListTile(
@@ -395,9 +402,7 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
                       )
                     : const Icon(AppIcons.checkCircle),
                 label: Text(
-                  _saving
-                      ? 'بيتسجل...'
-                      : 'احفظ الحركة في ${category.label}',
+                  _saving ? 'بيتسجل...' : 'احفظ الحركة في ${category.label}',
                 ),
               ),
             ),
@@ -457,10 +462,7 @@ class _OraAddEntryScreenState extends State<OraAddEntryScreen> {
       );
     }
     if (!_expression.ok && _expression.reason != kAmountEmptyReason) {
-      return OraReasonBox(
-        _expression.reason!,
-        tone: OraReasonTone.problem,
-      );
+      return OraReasonBox(_expression.reason!, tone: OraReasonTone.problem);
     }
     return const SizedBox.shrink();
   }
@@ -580,10 +582,7 @@ class _PasteSheetState extends State<_PasteSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
               OraFactRow('المبلغ', formatMoney(reading.amount!)),
-              OraFactRow(
-                'النوع',
-                reading.type == 'credit' ? 'دخل' : 'مصروف',
-              ),
+              OraFactRow('النوع', reading.type == 'credit' ? 'دخل' : 'مصروف'),
               OraFactRow('الجهة', reading.title ?? ''),
               OraFactRow('التصنيف', category.label),
               OraFactRow(

@@ -19,8 +19,11 @@ void main() {
     test('صفر بيرجع Etc/GMT — الاسم اللي في الداتا', () {
       expect(etcGmtZoneName(0), 'Etc/GMT');
       // اللي كان بيحصل: الصيغة العادية على صفر.
-      expect(() => tz.getLocation('Etc/GMT-0'), throwsA(anything),
-          reason: 'Etc/GMT-0 مش في داتا الحزمة، وده كان سبب فشل التهيئة');
+      expect(
+        () => tz.getLocation('Etc/GMT-0'),
+        throwsA(anything),
+        reason: 'Etc/GMT-0 مش في داتا الحزمة، وده كان سبب فشل التهيئة',
+      );
       expect(tz.getLocation(etcGmtZoneName(0)).name, 'Etc/GMT');
     });
 
@@ -40,8 +43,11 @@ void main() {
     test('كل فرق من -12 لـ14 بيدي منطقة موجودة فعلًا', () {
       for (int hours = -12; hours <= 14; hours += 1) {
         final String name = etcGmtZoneName(hours);
-        expect(() => tz.getLocation(name), returnsNormally,
-            reason: 'ساعة $hours → $name');
+        expect(
+          () => tz.getLocation(name),
+          returnsNormally,
+          reason: 'ساعة $hours → $name',
+        );
       }
     });
 
@@ -63,55 +69,67 @@ void main() {
       final LocalZone zone = setLocalZone(offset: const Duration(hours: 2));
       expect(zone.name, 'Etc/GMT-2');
       expect(zone.exact, isTrue);
-      expect(tz.TZDateTime.now(tz.local).timeZoneOffset,
-          const Duration(hours: 2));
+      expect(
+        tz.TZDateTime.now(tz.local).timeZoneOffset,
+        const Duration(hours: 2),
+      );
     });
 
     test('إزاحة كسرية (+5:30) بترجع UTC وتقول إنها مش دقيقة', () {
-      final LocalZone zone =
-          setLocalZone(offset: const Duration(hours: 5, minutes: 30));
-      expect(zone.exact, isFalse,
-          reason: 'نص ساعة مالهاش اسم Etc/GMT، والسكوت معناه تذكير في ساعة غلط');
+      final LocalZone zone = setLocalZone(
+        offset: const Duration(hours: 5, minutes: 30),
+      );
+      expect(
+        zone.exact,
+        isFalse,
+        reason: 'نص ساعة مالهاش اسم Etc/GMT، والسكوت معناه تذكير في ساعة غلط',
+      );
       expect(zone.name, 'UTC');
-      expect(tz.local.name, 'Etc/UTC',
-          reason: 'المنطقة اللي اتحطت فعلًا هي UTC');
+      expect(
+        tz.local.name,
+        'Etc/UTC',
+        reason: 'المنطقة اللي اتحطت فعلًا هي UTC',
+      );
     });
   });
 
-
-    test('الفولباك القديم كان بيأخر التذكير ٣٠ دقيقة بصمت', () {
-      // اللي كان بيحصل: +5:30 → inHours = 5 → Etc/GMT-5 (+05:00)، فالتذكير
-      // ٩ الصبح بيتحفظ 4:00Z بدل 3:30Z — نص ساعة تأخير من غير أي رسالة.
-      final tz.Location old =
-          tz.getLocation('Etc/GMT-5');
-      final tz.TZDateTime oldAt = tz.TZDateTime(old, 2026, 12, 21, 9);
-      final tz.Location kolkata = tz.getLocation('Asia/Kolkata');
-      final tz.TZDateTime rightAt = tz.TZDateTime(kolkata, 2026, 12, 21, 9);
-      expect(oldAt.toUtc(), DateTime.utc(2026, 12, 21, 4));
-      expect(rightAt.toUtc(), DateTime.utc(2026, 12, 21, 3, 30));
-      expect(oldAt.toUtc().difference(rightAt.toUtc()),
-          const Duration(minutes: 30),
-          reason: 'دي الـ٣٠ دقيقة اللي كانت بتضيع في سكوت');
-    });
+  test('الفولباك القديم كان بيأخر التذكير ٣٠ دقيقة بصمت', () {
+    // اللي كان بيحصل: +5:30 → inHours = 5 → Etc/GMT-5 (+05:00)، فالتذكير
+    // ٩ الصبح بيتحفظ 4:00Z بدل 3:30Z — نص ساعة تأخير من غير أي رسالة.
+    final tz.Location old = tz.getLocation('Etc/GMT-5');
+    final tz.TZDateTime oldAt = tz.TZDateTime(old, 2026, 12, 21, 9);
+    final tz.Location kolkata = tz.getLocation('Asia/Kolkata');
+    final tz.TZDateTime rightAt = tz.TZDateTime(kolkata, 2026, 12, 21, 9);
+    expect(oldAt.toUtc(), DateTime.utc(2026, 12, 21, 4));
+    expect(rightAt.toUtc(), DateTime.utc(2026, 12, 21, 3, 30));
+    expect(
+      oldAt.toUtc().difference(rightAt.toUtc()),
+      const Duration(minutes: 30),
+      reason: 'دي الـ٣٠ دقيقة اللي كانت بتضيع في سكوت',
+    );
+  });
 
   group('معرّف المنطقة من الجهاز', () {
     test('UTC بمعرّفه بيتحط (UTC = Etc/UTC في الحزمة)', () {
-      final LocalZone zone = setLocalZone(identifier: 'UTC', offset: Duration.zero);
+      final LocalZone zone = setLocalZone(
+        identifier: 'UTC',
+        offset: Duration.zero,
+      );
       expect(zone.name, 'Etc/UTC');
       expect(zone.exact, isTrue);
       expect(tz.TZDateTime.now(tz.local).timeZoneOffset, Duration.zero);
     });
 
     test('القاهرة: المعرّف بيعرف التوقيت الصيفي، مش إزاحة ثابتة', () {
-      final LocalZone zone =
-          setLocalZone(identifier: 'Africa/Cairo', offset: const Duration(hours: 2));
+      final LocalZone zone = setLocalZone(
+        identifier: 'Africa/Cairo',
+        offset: const Duration(hours: 2),
+      );
       expect(zone.name, 'Africa/Cairo');
       expect(zone.exact, isTrue);
       // يناير +02:00، يوليو +03:00 — الإزاحة الثابتة كانت هتغلط نص السنة.
-      final tz.TZDateTime winter =
-          tz.TZDateTime(tz.local, 2026, 1, 15, 9);
-      final tz.TZDateTime summer =
-          tz.TZDateTime(tz.local, 2026, 7, 15, 9);
+      final tz.TZDateTime winter = tz.TZDateTime(tz.local, 2026, 1, 15, 9);
+      final tz.TZDateTime summer = tz.TZDateTime(tz.local, 2026, 7, 15, 9);
       expect(winter.timeZoneOffset, const Duration(hours: 2));
       expect(summer.timeZoneOffset, const Duration(hours: 3));
       expect(winter.timeZoneName, isNotEmpty);
@@ -148,7 +166,10 @@ void main() {
     });
 
     test('تذكير ٩ الصبح في القاهرة الشتا بيتحفظ 7:00Z', () {
-      setLocalZone(identifier: 'Africa/Cairo', offset: const Duration(hours: 2));
+      setLocalZone(
+        identifier: 'Africa/Cairo',
+        offset: const Duration(hours: 2),
+      );
       final tz.TZDateTime at = tz.TZDateTime(tz.local, 2026, 12, 21, 9);
       expect(at.toUtc(), DateTime.utc(2026, 12, 21, 7));
     });

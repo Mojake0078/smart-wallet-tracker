@@ -43,38 +43,61 @@ class InstalmentProvider {
 /// Lucky) موجود بالاسم وبيفتح خطة عادي — بس من غير علامة.
 const List<InstalmentProvider> kInstalmentProviders = <InstalmentProvider>[
   InstalmentProvider(
-      nameAr: 'فاليو', nameEn: 'valU', domain: 'valu.com.eg',
-      aliases: <String>['valU', 'فاليو', 'Value']),
+    nameAr: 'فاليو',
+    nameEn: 'valU',
+    domain: 'valu.com.eg',
+    aliases: <String>['valU', 'فاليو', 'Value'],
+  ),
   InstalmentProvider(
-      nameAr: 'حالًا', nameEn: 'Halan', domain: 'halan.com',
-      aliases: <String>['Halan', 'حالًا', 'حالا']),
+    nameAr: 'حالًا',
+    nameEn: 'Halan',
+    domain: 'halan.com',
+    aliases: <String>['Halan', 'حالًا', 'حالا'],
+  ),
   InstalmentProvider(
-      nameAr: 'سهولة', nameEn: 'Souhoola', domain: 'souhoola.com',
-      aliases: <String>['Souhoola', 'سهولة', 'Souhoola Egypt']),
+    nameAr: 'سهولة',
+    nameEn: 'Souhoola',
+    domain: 'souhoola.com',
+    aliases: <String>['Souhoola', 'سهولة', 'Souhoola Egypt'],
+  ),
   InstalmentProvider(
-      nameAr: 'سيمبل', nameEn: 'Sympl', domain: 'sympl.ai',
-      aliases: <String>['Sympl', 'سيمبل', 'sympl']),
+    nameAr: 'سيمبل',
+    nameEn: 'Sympl',
+    domain: 'sympl.ai',
+    aliases: <String>['Sympl', 'سيمبل', 'sympl'],
+  ),
   InstalmentProvider(
-      nameAr: 'كونتكت', nameEn: 'Contact', domain: 'contact.eg',
-      aliases: <String>['Contact', 'كونتكت', 'Contact Now']),
+    nameAr: 'كونتكت',
+    nameEn: 'Contact',
+    domain: 'contact.eg',
+    aliases: <String>['Contact', 'كونتكت', 'Contact Now'],
+  ),
   InstalmentProvider(
-      nameAr: 'خزنة', nameEn: 'Khazna', domain: 'khazna.app',
-      aliases: <String>['Khazna', 'خزنة']),
+    nameAr: 'خزنة',
+    nameEn: 'Khazna',
+    domain: 'khazna.app',
+    aliases: <String>['Khazna', 'خزنة'],
+  ),
   InstalmentProvider(
-      nameAr: 'تابي', nameEn: 'Tabby', domain: 'tabby.ai',
-      aliases: <String>['Tabby', 'تابي']),
+    nameAr: 'تابي',
+    nameEn: 'Tabby',
+    domain: 'tabby.ai',
+    aliases: <String>['Tabby', 'تابي'],
+  ),
   // فرصة: العلامة متقصوصة من الشبكة المرجعية نفسها (مفيش مصدر أعلى دقة).
   InstalmentProvider(
-      nameAr: 'فرصة',
-      nameEn: 'Forsa',
-      domain: 'forsaegypt.com',
-      aliases: <String>['Forsa', 'فرصة']),
+    nameAr: 'فرصة',
+    nameEn: 'Forsa',
+    domain: 'forsaegypt.com',
+    aliases: <String>['Forsa', 'فرصة'],
+  ),
   // Lucky: علامة من موقعها الرسمي thelucky.app.
   InstalmentProvider(
-      nameAr: 'Lucky',
-      nameEn: 'Lucky',
-      domain: 'thelucky.app',
-      aliases: <String>['Lucky', 'لاكي']),
+    nameAr: 'Lucky',
+    nameEn: 'Lucky',
+    domain: 'thelucky.app',
+    aliases: <String>['Lucky', 'لاكي'],
+  ),
 ];
 
 /// الجهة اللي الاسم ده بيشاور عليها، أو null لو الاسم مش في السجل.

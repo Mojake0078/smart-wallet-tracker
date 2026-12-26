@@ -13,10 +13,10 @@ enum IngestSource { voice, invoice, sentence }
 extension IngestSourceLabel on IngestSource {
   /// العنوان اللي المستخدم بيشوفه. عربي دايماً.
   String get arabicLabel => switch (this) {
-        IngestSource.voice => 'تسجيل صوتي',
-        IngestSource.invoice => 'صورة فاتورة',
-        IngestSource.sentence => 'جملة مكتوبة',
-      };
+    IngestSource.voice => 'تسجيل صوتي',
+    IngestSource.invoice => 'صورة فاتورة',
+    IngestSource.sentence => 'جملة مكتوبة',
+  };
 }
 
 /// أقل ثقة نقبلها عشان زرار «سجّل المعاملة» يتفتح.

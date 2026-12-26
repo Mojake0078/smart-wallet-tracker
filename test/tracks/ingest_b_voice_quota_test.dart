@@ -47,7 +47,10 @@ void main() {
       const VoiceQuotaStore store = VoiceQuotaStore(monthlyLimit: 2);
       await store.consume(meta, now: DateTime(2026, 12, 31, 23, 50));
       await store.consume(meta, now: DateTime(2026, 12, 31, 23, 55));
-      final VoiceQuota january = await store.read(meta, now: DateTime(2027, 1, 1, 0, 5));
+      final VoiceQuota january = await store.read(
+        meta,
+        now: DateTime(2027, 1, 1, 0, 5),
+      );
       expect(january.month, '2027-01');
       expect(january.used, 0);
       expect(january.remaining, 2);
@@ -57,7 +60,10 @@ void main() {
       final MemoryMeta meta = MemoryMeta();
       await meta.writeMeta(kVoiceQuotaKey, 'مش JSON');
       const VoiceQuotaStore store = VoiceQuotaStore(monthlyLimit: 5);
-      final VoiceQuota quota = await store.read(meta, now: DateTime(2026, 12, 17));
+      final VoiceQuota quota = await store.read(
+        meta,
+        now: DateTime(2026, 12, 17),
+      );
       expect(quota.used, 0);
       expect(quota.remaining, 5);
     });
@@ -79,47 +85,59 @@ void main() {
 
     test('قناة الجهاز الغايبة بترجع رسالة عربية مش استثناء', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel,
-              (MethodCall call) async {
-        throw MissingPluginException('no channel');
-      });
+          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, (
+            MethodCall call,
+          ) async {
+            throw MissingPluginException('no channel');
+          });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null);
       });
-      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(ensurePermission: _micGranted).listenOnce();
+      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(
+        ensurePermission: _micGranted,
+      ).listenOnce();
       expect(outcome.hasText, isFalse);
       expect(outcome.error, contains('مش متاح'));
     });
 
     test('القناة بترجّع نص: بيتقرا زي ما هو', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel,
-              (MethodCall call) async {
-        expect(call.method, 'recognize');
-        expect((call.arguments as Map<Object?, Object?>)['locale'], 'ar-EG');
-        return 'صرفت ٥٠ على القهوة';
-      });
+          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, (
+            MethodCall call,
+          ) async {
+            expect(call.method, 'recognize');
+            expect(
+              (call.arguments as Map<Object?, Object?>)['locale'],
+              'ar-EG',
+            );
+            return 'صرفت ٥٠ على القهوة';
+          });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null);
       });
-      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(ensurePermission: _micGranted).listenOnce();
+      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(
+        ensurePermission: _micGranted,
+      ).listenOnce();
       expect(outcome.text, 'صرفت ٥٠ على القهوة');
       expect(outcome.error, isNull);
     });
 
     test('خطأ أوفلاين من الجهاز بيوصل للمستخدم بالعربي', () async {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel,
-              (MethodCall call) async {
-        throw PlatformException(code: 'offline_unavailable');
-      });
+          .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, (
+            MethodCall call,
+          ) async {
+            throw PlatformException(code: 'offline_unavailable');
+          });
       addTearDown(() {
         TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(PlatformSpeechRecognizer.channel, null);
       });
-      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(ensurePermission: _micGranted).listenOnce();
+      final SpeechOutcome outcome = await const PlatformSpeechRecognizer(
+        ensurePermission: _micGranted,
+      ).listenOnce();
       expect(outcome.hasText, isFalse);
       expect(outcome.error, contains('حزمة اللغة العربية'));
     });

@@ -22,15 +22,15 @@ class _CountingLedger implements OraLedger {
 }
 
 LedgerEntry _entry(String key) => LedgerEntry(
-      title: 'CARREFOUR',
-      type: 'debit',
-      amount: 250,
-      categoryId: 'food',
-      date: DateTime(2026, 12, 10, 18, 20),
-      rawText: 'تم خصم 250.00 جم',
-      sourceLabel: 'manual',
-      dedupeKey: key,
-    );
+  title: 'CARREFOUR',
+  type: 'debit',
+  amount: 250,
+  categoryId: 'food',
+  date: DateTime(2026, 12, 10, 18, 20),
+  rawText: 'تم خصم 250.00 جم',
+  sourceLabel: 'manual',
+  dedupeKey: key,
+);
 
 void main() {
   late Directory dir;
@@ -46,56 +46,79 @@ void main() {
   OfflineEntryQueue queueAt(DateTime Function() now) =>
       OfflineEntryQueue(directory: () async => dir, now: now);
 
-  test('عدّى ٧ أيام: لسه في الطابور، وبيتسجل بعد إعادة التشغيل، مرة واحدة بس',
-      () async {
-    final DateTime t0 = DateTime(2026, 12, 1, 9);
-    DateTime now = t0;
-    await queueAt(() => now).add(_entry('k1').toJson());
+  test(
+    'عدّى ٧ أيام: لسه في الطابور، وبيتسجل بعد إعادة التشغيل، مرة واحدة بس',
+    () async {
+      final DateTime t0 = DateTime(2026, 12, 1, 9);
+      DateTime now = t0;
+      await queueAt(() => now).add(_entry('k1').toJson());
 
-    // ٨ أيام من غير مزامنة — ده اللي كان بيتمسح قبل البند.
-    now = t0.add(const Duration(days: 8));
-    expect(await queueAt(() => now).pending(), hasLength(1),
-        reason: 'مفيش مسح بالمدة: الإدخال اللي المستخدم كتبه مايتشالش');
+      // ٨ أيام من غير مزامنة — ده اللي كان بيتمسح قبل البند.
+      now = t0.add(const Duration(days: 8));
+      expect(
+        await queueAt(() => now).pending(),
+        hasLength(1),
+        reason: 'مفيش مسح بالمدة: الإدخال اللي المستخدم كتبه مايتشالش',
+      );
 
-    final _CountingLedger ledger = _CountingLedger();
-    final QueueSyncReport first =
-        await syncQueuedEntries(queue: queueAt(() => now), ledger: ledger);
-    expect(first.saved, 1, reason: 'اتسجل بعد ٨ أيام');
-    expect(ledger.written, hasLength(1), reason: 'كتابة واحدة');
-    expect(await queueAt(() => now).pending(), isEmpty,
-        reason: 'اتشال من الطابور لأنه اتسجل');
+      final _CountingLedger ledger = _CountingLedger();
+      final QueueSyncReport first = await syncQueuedEntries(
+        queue: queueAt(() => now),
+        ledger: ledger,
+      );
+      expect(first.saved, 1, reason: 'اتسجل بعد ٨ أيام');
+      expect(ledger.written, hasLength(1), reason: 'كتابة واحدة');
+      expect(
+        await queueAt(() => now).pending(),
+        isEmpty,
+        reason: 'اتشال من الطابور لأنه اتسجل',
+      );
 
-    // إعادة تشغيل: طابور جديد على نفس المجلد، ونفس الدفتر.
-    final QueueSyncReport second =
-        await syncQueuedEntries(queue: queueAt(() => now), ledger: ledger);
-    expect(second.saved, 0);
-    expect(second.duplicates, 0);
-    expect(ledger.written, hasLength(1),
-        reason: 'المزامنة التانية ما سجلتش نفس الحركة تاني');
+      // إعادة تشغيل: طابور جديد على نفس المجلد، ونفس الدفتر.
+      final QueueSyncReport second = await syncQueuedEntries(
+        queue: queueAt(() => now),
+        ledger: ledger,
+      );
+      expect(second.saved, 0);
+      expect(second.duplicates, 0);
+      expect(
+        ledger.written,
+        hasLength(1),
+        reason: 'المزامنة التانية ما سجلتش نفس الحركة تاني',
+      );
 
-    // محاولة تالتة كمان، عشان «لو المزامنة أعادت المحاولة».
-    final QueueSyncReport third =
-        await syncQueuedEntries(queue: queueAt(() => now), ledger: ledger);
-    expect(third.saved, 0);
-    expect(ledger.written, hasLength(1));
-  });
+      // محاولة تالتة كمان، عشان «لو المزامنة أعادت المحاولة».
+      final QueueSyncReport third = await syncQueuedEntries(
+        queue: queueAt(() => now),
+        ledger: ledger,
+      );
+      expect(third.saved, 0);
+      expect(ledger.written, hasLength(1));
+    },
+  );
 
-  test('الكتابة فشلت: الإدخال يفضل في الطابور ويتسجل مرة واحدة في المحاولة اللي بعدها',
-      () async {
+  test('الكتابة فشلت: الإدخال يفضل في الطابور ويتسجل مرة واحدة في المحاولة اللي بعدها', () async {
     await queueAt(() => DateTime(2026, 12, 1)).add(_entry('k2').toJson());
 
     final _CountingLedger ledger = _CountingLedger()..throws = true;
-    final QueueSyncReport failed =
-        await syncQueuedEntries(queue: queueAt(() => DateTime(2026, 12, 1)), ledger: ledger);
+    final QueueSyncReport failed = await syncQueuedEntries(
+      queue: queueAt(() => DateTime(2026, 12, 1)),
+      ledger: ledger,
+    );
     expect(failed.saved, 0);
     expect(failed.failed, 1);
-    expect(await queueAt(() => DateTime(2026, 12, 1)).pending(), hasLength(1),
-        reason: 'ما اتمسحش من الطابور لما الكتابة فشلت');
+    expect(
+      await queueAt(() => DateTime(2026, 12, 1)).pending(),
+      hasLength(1),
+      reason: 'ما اتمسحش من الطابور لما الكتابة فشلت',
+    );
 
     ledger.throws = false;
     // إعادة تشغيل بعد ٢٠ يوم من الإدخال، والمزامنة بتنجح.
     final QueueSyncReport retried = await syncQueuedEntries(
-        queue: queueAt(() => DateTime(2026, 12, 20)), ledger: ledger);
+      queue: queueAt(() => DateTime(2026, 12, 20)),
+      ledger: ledger,
+    );
     expect(retried.saved, 1);
     expect(ledger.written, hasLength(1), reason: 'مرة واحدة، مش مرتين');
     expect(await queueAt(() => DateTime(2026, 12, 20)).pending(), isEmpty);

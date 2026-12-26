@@ -44,31 +44,30 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('تحليلات الفترة')),
-          body: FutureBuilder<InsightSnapshot>(
-            future: _snapshot,
-            builder: (BuildContext context,
-                AsyncSnapshot<InsightSnapshot> async) {
-              if (async.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final InsightSnapshot? snapshot = async.data;
-              if (snapshot == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: InsightEmptyState(
-                    title: 'مقدرناش نقرا بياناتك',
-                    note: 'جرّب تفتح الشاشة تاني.',
-                  ),
-                );
-              }
-              return _body(context, snapshot);
-            },
-          ),
-        ),
-      );
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('تحليلات الفترة')),
+      body: FutureBuilder<InsightSnapshot>(
+        future: _snapshot,
+        builder: (BuildContext context, AsyncSnapshot<InsightSnapshot> async) {
+          if (async.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final InsightSnapshot? snapshot = async.data;
+          if (snapshot == null) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: InsightEmptyState(
+                title: 'مقدرناش نقرا بياناتك',
+                note: 'جرّب تفتح الشاشة تاني.',
+              ),
+            );
+          }
+          return _body(context, snapshot);
+        },
+      ),
+    ),
+  );
 
   Widget _body(BuildContext context, InsightSnapshot snapshot) {
     final InsightPeriodReport report = buildPeriodReport(snapshot, _range);
@@ -117,7 +116,12 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
             for (int i = 0; i < rows.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: _rowCard(context, rows[i], report.totals.expenseGross, i),
+                child: _rowCard(
+                  context,
+                  rows[i],
+                  report.totals.expenseGross,
+                  i,
+                ),
               ),
           const InsightNote(
             'المقارنة بالفترة اللي قبلها بنفس الطول، وبتشمل اللي اختفى كمان: '
@@ -144,13 +148,12 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
                 child: Text(
                   '${report.range.labelAr} مقابل ${report.previousLabelAr}',
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              InsightChip(
-                text: '${report.currentCount} حركة',
-                color: muted,
-              ),
+              InsightChip(text: '${report.currentCount} حركة', color: muted),
             ],
           ),
           const SizedBox(height: 12),
@@ -185,7 +188,11 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
   }
 
   Widget _totalColumn(
-      BuildContext context, String label, double amount, Color color) {
+    BuildContext context,
+    String label,
+    double amount,
+    Color color,
+  ) {
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +208,10 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
           MoneyText(
             formatMoney(amount, decimals: false),
             style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w700, color: color),
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
           ),
         ],
       ),
@@ -242,17 +252,27 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
 
     return Row(
       children: <Widget>[
-        segment(InsightBreakdownMode.categories, 'بالتصنيف',
-            const Key('insight-period-mode-categories')),
+        segment(
+          InsightBreakdownMode.categories,
+          'بالتصنيف',
+          const Key('insight-period-mode-categories'),
+        ),
         const SizedBox(width: 8),
-        segment(InsightBreakdownMode.merchants, 'بالتاجر',
-            const Key('insight-period-mode-merchants')),
+        segment(
+          InsightBreakdownMode.merchants,
+          'بالتاجر',
+          const Key('insight-period-mode-merchants'),
+        ),
       ],
     );
   }
 
-  Widget _rowCard(BuildContext context, InsightPeriodRow row, double total,
-      int index) {
+  Widget _rowCard(
+    BuildContext context,
+    InsightPeriodRow row,
+    double total,
+    int index,
+  ) {
     final Color muted = AppColors.secondaryText(context);
     final Color color = row.color ?? AppColors.debit(context);
     final int percent = (row.shareOf(total) * 100).round();
@@ -271,7 +291,9 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
                 child: Text(
                   row.label,
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -279,7 +301,9 @@ class _InsightPeriodScreenState extends State<InsightPeriodScreen> {
               MoneyText(
                 formatMoney(row.amount, decimals: false),
                 style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ],
           ),

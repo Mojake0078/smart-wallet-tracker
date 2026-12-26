@@ -32,11 +32,12 @@ class SurfaceSettings {
   final bool confirmBeforeSave;
 
   SurfaceSettings copyWith({bool? confirmBeforeSave}) => SurfaceSettings(
-        confirmBeforeSave: confirmBeforeSave ?? this.confirmBeforeSave,
-      );
+    confirmBeforeSave: confirmBeforeSave ?? this.confirmBeforeSave,
+  );
 
-  Map<String, Object?> toJson() =>
-      <String, Object?>{'confirm_before_save': confirmBeforeSave};
+  Map<String, Object?> toJson() => <String, Object?>{
+    'confirm_before_save': confirmBeforeSave,
+  };
 
   String encode() => jsonEncode(toJson());
 
@@ -47,7 +48,8 @@ class SurfaceSettings {
       final Object? decoded = jsonDecode(raw);
       if (decoded is Map && decoded['confirm_before_save'] is bool) {
         return SurfaceSettings(
-            confirmBeforeSave: decoded['confirm_before_save'] as bool);
+          confirmBeforeSave: decoded['confirm_before_save'] as bool,
+        );
       }
     } catch (_) {
       // ملف مقصوص أو مش JSON: الافتراضي هو التأكيد.
@@ -84,13 +86,13 @@ class PendingQuickSave {
   final DateTime createdAt;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'type': type,
-        'amount': amount,
-        'account_id': accountId,
-        'note': note,
-        'created_at': createdAt.toIso8601String(),
-      };
+    'id': id,
+    'type': type,
+    'amount': amount,
+    'account_id': accountId,
+    'note': note,
+    'created_at': createdAt.toIso8601String(),
+  };
 
   /// سطر واحد من الملف. السطر اللي مش مفهوم بيرجع `null` وبعديه بيتشال،
   /// عشان سطر مكسور ما يقفش طابور كامل.
@@ -107,8 +109,9 @@ class PendingQuickSave {
       if (id is! String || id.isEmpty || type is! String || amount is! num) {
         return null;
       }
-      final DateTime? parsed =
-          createdAt is String ? DateTime.tryParse(createdAt) : null;
+      final DateTime? parsed = createdAt is String
+          ? DateTime.tryParse(createdAt)
+          : null;
       if (parsed == null) return null;
       // الودجت بيكتب الوقت المحلي زي باقي التطبيق، وأي وقت جاي بمنطقة
       // زمنية بيتحوّل محلي عشان الشهر واليوم يتحسبوا بتوقيت المستخدم.

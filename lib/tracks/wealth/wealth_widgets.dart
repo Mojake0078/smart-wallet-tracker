@@ -54,9 +54,10 @@ class WealthSectionTitle extends StatelessWidget {
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(title,
-                style: const TextStyle(
-                    fontSize: 16, fontWeight: FontWeight.bold)),
+            child: Text(
+              title,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
           ),
           if (trailing != null) trailing!,
         ],
@@ -95,16 +96,23 @@ class AmountRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(label,
-                    style: const TextStyle(
-                        fontSize: 14, fontWeight: FontWeight.w600)),
+                Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 if (detail != null && detail!.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Text(detail!,
-                        style: TextStyle(
-                            fontSize: 12,
-                            color: AppColors.secondaryText(context))),
+                    child: Text(
+                      detail!,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
                   ),
               ],
             ),
@@ -150,9 +158,13 @@ class ActionRow extends StatelessWidget {
       title: Text(title, style: const TextStyle(fontSize: 14)),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle!,
+          : Text(
+              subtitle!,
               style: TextStyle(
-                  fontSize: 12, color: AppColors.secondaryText(context))),
+                fontSize: 12,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
       trailing: trailing,
       onTap: onTap,
     );
@@ -184,16 +196,26 @@ class AllocationBar extends StatelessWidget {
           Row(
             children: <Widget>[
               Expanded(
-                child: Text(label,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  label,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ),
-              Text('${(share * 100).toStringAsFixed(0)}٪',
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.secondaryText(context))),
+              Text(
+                '${(share * 100).toStringAsFixed(0)}٪',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
               const SizedBox(width: 8),
-              MoneyText(formatMoney(amount, decimals: false),
-                  style: const TextStyle(fontSize: 12)),
+              MoneyText(
+                formatMoney(amount, decimals: false),
+                style: const TextStyle(fontSize: 12),
+              ),
             ],
           ),
           const SizedBox(height: 5),

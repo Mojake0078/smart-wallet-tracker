@@ -18,8 +18,9 @@ Future<void> pumpUntilFound(
       await tester.pumpAndSettle();
       return;
     }
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
   fail(reason ?? 'الحاجة اللي بنستناها مظهرتش: $finder');
@@ -38,8 +39,9 @@ Future<void> pumpUntilTrue(
       await tester.pump();
       return;
     }
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
   fail(reason ?? 'الشرط ماتحققش في الوقت المتوقع');
@@ -66,8 +68,9 @@ Future<void> pumpUntilText(
         return;
       }
     }
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
   fail(reason ?? 'النص مبقاش "$expected": $finder');

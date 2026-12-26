@@ -19,12 +19,12 @@ import 'db_isolation.dart';
 Map<String, dynamic>? lastReport;
 
 Future<void> runFixture() async {
-
   final Map<String, dynamic> fixture = json.decode(
-      File('test/fixtures/benchmark_500_messages.json').readAsStringSync())
-      as Map<String, dynamic>;
+    File('test/fixtures/benchmark_500_messages.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final List<dynamic> messages = fixture['messages'] as List<dynamic>;
-  final Map<String, dynamic> accounts = fixture['accounts'] as Map<String, dynamic>;
+  final Map<String, dynamic> accounts =
+      fixture['accounts'] as Map<String, dynamic>;
 
   final app.DatabaseService db = await app.DatabaseService.openForTesting();
   try {
@@ -59,7 +59,8 @@ Future<void> runFixture() async {
     // وهو نفس التاريخ اللي مقارنة الشهور في التحليلات بتقراه.
     final Map<String, int> savedByMonth = <String, int>{};
     final Map<String, int> byKind = <String, int>{};
-    final Map<String, Map<String, int>> byKindOutcome = <String, Map<String, int>>{};
+    final Map<String, Map<String, int>> byKindOutcome =
+        <String, Map<String, int>>{};
 
     for (final dynamic raw in messages) {
       final Map<String, dynamic> m = raw as Map<String, dynamic>;
@@ -73,9 +74,15 @@ Future<void> runFixture() async {
       void bump(String k) =>
           byKindOutcome[kind]![k] = (byKindOutcome[kind]![k] ?? 0) + 1;
 
-      final app.ParsedSmsResult? parsed = app.EgyptSmsParser.parse(sender, body);
-      final InboxImportOutcome outcome =
-          await db.importSms(sender, body, receivedAt: at);
+      final app.ParsedSmsResult? parsed = app.EgyptSmsParser.parse(
+        sender,
+        body,
+      );
+      final InboxImportOutcome outcome = await db.importSms(
+        sender,
+        body,
+        receivedAt: at,
+      );
       m['_outcome'] = outcome.name;
       final Map<String, dynamic> finding = <String, dynamic>{
         'id': m['id'],
@@ -97,13 +104,15 @@ Future<void> runFixture() async {
       } else {
         rejectedCount++;
         bump('rejected');
-        rejected.add(InboxSms(
-          sender: sender,
-          body: body,
-          receivedAt: m['received_at'] as String,
-          parts: 1,
-          source: 'benchmark',
-        ));
+        rejected.add(
+          InboxSms(
+            sender: sender,
+            body: body,
+            receivedAt: m['received_at'] as String,
+            parts: 1,
+            source: 'benchmark',
+          ),
+        );
         if (exp['parse'] == true) {
           unexpectedReject++;
           finding['defect'] = 'rejected a money message';
@@ -118,22 +127,26 @@ Future<void> runFixture() async {
         };
         if (exp['type'] != null && parsed.type != exp['type']) {
           typeWrong++;
-          finding['defect'] = '${finding['defect'] ?? ''} type ${parsed.type} != ${exp['type']}';
+          finding['defect'] =
+              '${finding['defect'] ?? ''} type ${parsed.type} != ${exp['type']}';
         }
         final num? want = exp['amount'] as num?;
         if (want != null && (parsed.amount - want.toDouble()).abs() > 0.01) {
           amountWrong++;
-          finding['defect'] = '${finding['defect'] ?? ''} amount ${parsed.amount} != $want';
+          finding['defect'] =
+              '${finding['defect'] ?? ''} amount ${parsed.amount} != $want';
         }
         final String? wantTail = exp['tail'] as String?;
         if (wantTail != null && parsed.last4Digits != wantTail) {
           tailWrong++;
-          finding['defect'] = '${finding['defect'] ?? ''} tail ${parsed.last4Digits} != $wantTail';
+          finding['defect'] =
+              '${finding['defect'] ?? ''} tail ${parsed.last4Digits} != $wantTail';
         }
       }
       if (outcome == InboxImportOutcome.saved && exp['parse'] == false) {
         bookedNonMoney++;
-        finding['defect'] = '${finding['defect'] ?? ''} booked a message that is not a transaction';
+        finding['defect'] =
+            '${finding['defect'] ?? ''} booked a message that is not a transaction';
       }
       if (outcome == InboxImportOutcome.saved) {
         final List<Map<String, dynamic>> rows = await db.getTransactions();
@@ -146,14 +159,18 @@ Future<void> runFixture() async {
         if (row['account_id'] == null) {
           if (exp['account_key'] != null) {
             linkedBankNoAccount++;
-            finding['defect'] = '${finding['defect'] ?? ''} no account though the bank is linked';
+            finding['defect'] =
+                '${finding['defect'] ?? ''} no account though the bank is linked';
             bump('no_account_linked_bank');
           } else if (bankEntryFor(sender) != null &&
-              ids.keys.any((String k) =>
-                  bankEntryFor(k.split('|').first)?.number ==
-                  bankEntryFor(sender)?.number)) {
+              ids.keys.any(
+                (String k) =>
+                    bankEntryFor(k.split('|').first)?.number ==
+                    bankEntryFor(sender)?.number,
+              )) {
             unlinkedButBankLinked++;
-            finding['defect'] = '${finding['defect'] ?? ''} unlinked although that bank is on the app';
+            finding['defect'] =
+                '${finding['defect'] ?? ''} unlinked although that bank is on the app';
             bump('unlinked_bank_linked');
           } else {
             foreignNoAccount++;
@@ -164,7 +181,8 @@ Future<void> runFixture() async {
           bump('linked');
           final String? wantKey = exp['account_key'] as String?;
           if (wantKey != null && ids[wantKey] != row['account_id']) {
-            finding['defect'] = '${finding['defect'] ?? ''} landed on the wrong account';
+            finding['defect'] =
+                '${finding['defect'] ?? ''} landed on the wrong account';
           }
         }
       }
@@ -201,7 +219,8 @@ Future<void> runFixture() async {
     for (final dynamic raw in messages) {
       final Map<String, dynamic> m = raw as Map<String, dynamic>;
       if (m['_outcome'] == 'rejected') {
-        final String k = (m['expect'] as Map<String, dynamic>)['kind'] as String;
+        final String k =
+            (m['expect'] as Map<String, dynamic>)['kind'] as String;
         reviewByKind[k] = (reviewByKind[k] ?? 0) + 1;
       }
     }
@@ -254,19 +273,31 @@ Future<void> runFixture() async {
     // فعلاً عشان النص المكتوب يبقى قابل للفحص.
     final rawDb = await db.database;
     // Raw SQLite assertions, no tolerance or floating-point reconstruction.
-    expect((await rawDb.rawQuery(
-      'SELECT COUNT(*) AS rows, SUM(amount) AS piastres FROM transactions',
-    )).single, {'rows': 457, 'piastres': 81432971});
-    expect((await rawDb.rawQuery(
-      'SELECT COUNT(*) AS rows, SUM(balance) AS piastres FROM accounts',
-    )).single, {'rows': 7, 'piastres': 14926878});
-    expect((await rawDb.query('accounts', columns: ['balance'], orderBy: 'id'))
-        .map((row) => row['balance']).toList(),
-      [6395986, 2130402, 910418, -241618, 2974248, -1215237, 3972679]);
+    expect(
+      (await rawDb.rawQuery(
+        'SELECT COUNT(*) AS rows, SUM(amount) AS piastres FROM transactions',
+      )).single,
+      {'rows': 457, 'piastres': 81432971},
+    );
+    expect(
+      (await rawDb.rawQuery(
+        'SELECT COUNT(*) AS rows, SUM(balance) AS piastres FROM accounts',
+      )).single,
+      {'rows': 7, 'piastres': 14926878},
+    );
+    expect(
+      (await rawDb.query(
+        'accounts',
+        columns: ['balance'],
+        orderBy: 'id',
+      )).map((row) => row['balance']).toList(),
+      [6395986, 2130402, 910418, -241618, 2974248, -1215237, 3972679],
+    );
 
     final List<Map<String, Object?>> queueRows = await rawDb.rawQuery(
-        "SELECT message_key, sender, substr(body, 1, 70) AS body "
-        "FROM sms_review_queue WHERE status = 'pending' ORDER BY id");
+      "SELECT message_key, sender, substr(body, 1, 70) AS body "
+      "FROM sms_review_queue WHERE status = 'pending' ORDER BY id",
+    );
     final Map<String, String> kindByBody = <String, String>{
       for (final dynamic raw in messages)
         (raw as Map<String, dynamic>)['body'] as String:
@@ -282,9 +313,11 @@ Future<void> runFixture() async {
         },
     ];
     final List<Map<String, Object?>> ignoredRows = await db.database.then(
-        (Database raw) => raw.rawQuery(
-            "SELECT message_key, sender, status, substr(body, 1, 70) AS body "
-            "FROM sms_review_queue WHERE status = 'ignored' ORDER BY id"));
+      (Database raw) => raw.rawQuery(
+        "SELECT message_key, sender, status, substr(body, 1, 70) AS body "
+        "FROM sms_review_queue WHERE status = 'ignored' ORDER BY id",
+      ),
+    );
     report['review_queue_ignored_rows'] = <Map<String, Object?>>[
       for (final Map<String, Object?> row in ignoredRows)
         <String, Object?>{
@@ -305,37 +338,21 @@ Future<void> runFixture() async {
         .writeAsStringSync(const JsonEncoder.withIndent(' ').convert(report));
     final List<Map<String, Object?>> balances = await db.getAccounts();
     // ignore: avoid_print
-    print('BALANCES ${json.encode(<String, dynamic>{
-      for (final Map<String, Object?> a in balances)
-        '${a['bank_name']}|${a['last4']}': (a['balance'] as num).toDouble(),
-    })}');
+    print(
+      'BALANCES ${json.encode(<String, dynamic>{for (final Map<String, Object?> a in balances) '${a['bank_name']}|${a['last4']}': (a['balance'] as num).toDouble()})}',
+    );
     // ignore: avoid_print
     print('QUEUE ${json.encode(report['review_queue_rows'])}');
     // ignore: avoid_print
-    print('BENCH500 ${json.encode(<String, dynamic>{
-      'total': report['total'],
-      'saved': saved,
-      'rejected': rejectedCount,
-      'unexpected_reject_money_message': unexpectedReject,
-      'linked_to_account': linkedWithAccount,
-      'no_account_bank_is_linked': linkedBankNoAccount,
-      'no_account_bank_not_linked': foreignNoAccount,
-      'unlinked_although_bank_linked': unlinkedButBankLinked,
-      'type_wrong': typeWrong,
-      'amount_wrong': amountWrong,
-      'tail_wrong': tailWrong,
-      'booked_non_transaction': bookedNonMoney,
-      'review_queue_pending': pendingReview,
-      'saved_by_month': savedByMonth,
-      'by_kind_outcome': byKindOutcome,
-    })}');
+    print(
+      'BENCH500 ${json.encode(<String, dynamic>{'total': report['total'], 'saved': saved, 'rejected': rejectedCount, 'unexpected_reject_money_message': unexpectedReject, 'linked_to_account': linkedWithAccount, 'no_account_bank_is_linked': linkedBankNoAccount, 'no_account_bank_not_linked': foreignNoAccount, 'unlinked_although_bank_linked': unlinkedButBankLinked, 'type_wrong': typeWrong, 'amount_wrong': amountWrong, 'tail_wrong': tailWrong, 'booked_non_transaction': bookedNonMoney, 'review_queue_pending': pendingReview, 'saved_by_month': savedByMonth, 'by_kind_outcome': byKindOutcome})}',
+    );
   } finally {
     await db.closeForTesting();
   }
 }
 
 void main() {
-
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
   sqfliteFfiInit();
@@ -360,9 +377,16 @@ void main() {
     // المراجعة بقت بتتحفظ «متجاهلة»، فالمستني للمراجعة بقى صفر. الأرقام
     // المنشورة (٤٤٢ اتسجلت / ٥٨ اترمت) ماتغيّرتش — اللي اتحرك هو مكان
     // الإعلانات، مش عددها.
-    expect(report['review_queue_pending'], 0, reason: 'ولا إعلان بيستني مراجعة');
-    expect(report['review_queue_ignored_marketing'], 3,
-        reason: '٣ إعلانات كاش باك اتحفظوا «متجاهلين» مش مستنيين');
+    expect(
+      report['review_queue_pending'],
+      0,
+      reason: 'ولا إعلان بيستني مراجعة',
+    );
+    expect(
+      report['review_queue_ignored_marketing'],
+      3,
+      reason: '٣ إعلانات كاش باك اتحفظوا «متجاهلين» مش مستنيين',
+    );
     expect(report['review_queue_composition'], <String, int>{
       'otp': 34,
       'declined': 12,
@@ -377,23 +401,33 @@ void main() {
     final List<Map<String, Object?>> ignored =
         (report['review_queue_ignored_rows'] as List<dynamic>)
             .cast<Map<String, Object?>>();
-    expect(ignored.length, report['rejected'],
-        reason: 'كل رسالة اترمت ليها نسخة «متجاهلة»: ٥٨');
+    expect(
+      ignored.length,
+      report['rejected'],
+      reason: 'كل رسالة اترمت ليها نسخة «متجاهلة»: ٥٨',
+    );
     final List<Map<String, Object?>> cashback = <Map<String, Object?>>[
       for (final Map<String, Object?> row in ignored)
         if ('${row['body']}'.toLowerCase().contains('cashback')) row,
     ];
     expect(cashback.length, 3, reason: '٣ إعلانات كاش باك بينهم');
     for (final Map<String, Object?> row in cashback) {
-      expect('${row['body']}'.toLowerCase(), contains('cashback'),
-          reason: 'التلاتة إعلانات كاش باك');
-      expect('${row['body']}', isNot(contains('رصيد')),
-          reason: 'ولا واحد منهم إشعار رصيد');
+      expect(
+        '${row['body']}'.toLowerCase(),
+        contains('cashback'),
+        reason: 'التلاتة إعلانات كاش باك',
+      );
+      expect(
+        '${row['body']}',
+        isNot(contains('رصيد')),
+        reason: 'ولا واحد منهم إشعار رصيد',
+      );
     }
 
     final Map<String, int> months =
-        (report['saved_by_month'] as Map<String, dynamic>)
-            .map((String k, dynamic v) => MapEntry<String, int>(k, v as int));
+        (report['saved_by_month'] as Map<String, dynamic>).map(
+          (String k, dynamic v) => MapEntry<String, int>(k, v as int),
+        );
     expect(months, <String, int>{
       '2026-07': 46,
       '2026-08': 104,

@@ -123,7 +123,8 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
     }
     setState(() => _busy = true);
 
-    final OfflineEntryQueue queue = widget.queue ??
+    final OfflineEntryQueue queue =
+        widget.queue ??
         OfflineEntryQueue(
           directory: oraQueueDirectory,
           now: widget.now ?? DateTime.now,
@@ -146,11 +147,17 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
         type: line.type,
         amount: line.amount!,
         categoryId: category.id,
-        date: DateTime(line.date!.year, line.date!.month, line.date!.day,
-            now.hour, now.minute),
+        date: DateTime(
+          line.date!.year,
+          line.date!.month,
+          line.date!.day,
+          now.hour,
+          now.minute,
+        ),
         rawText: line.description,
         sourceLabel: 'csv',
-        dedupeKey: 'ora-ingest-a|csv|${_file?.name ?? ''}|${line.lineNumber}|'
+        dedupeKey:
+            'ora-ingest-a|csv|${_file?.name ?? ''}|${line.lineNumber}|'
             '${line.amount!.toStringAsFixed(2)}|${_dateText(line.date!)}',
       );
       // الدفتر المحلي هو المصدر: بنسجل على طول، أونلاين أو أوفلاين. الطابور
@@ -196,7 +203,10 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('استيراد كشف حساب'), centerTitle: true),
+        appBar: AppBar(
+          title: const Text('استيراد كشف حساب'),
+          centerTitle: true,
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: <Widget>[
@@ -239,10 +249,10 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                 children: <Widget>[
                   for (final MapEntry<String, String> option
                       in const <String, String>{
-                    'auto': 'السالب مصروف والموجب دخل',
-                    'debit': 'كل الأرقام مصاريف',
-                    'credit': 'كل الأرقام دخل',
-                  }.entries)
+                        'auto': 'السالب مصروف والموجب دخل',
+                        'debit': 'كل الأرقام مصاريف',
+                        'credit': 'كل الأرقام دخل',
+                      }.entries)
                     ChoiceChip(
                       key: Key('ora-import-direction-${option.key}'),
                       label: Text(option.value),
@@ -259,10 +269,7 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     OraFactRow('هيتسجل', '${reading.readyCount} سطر'),
-                    OraFactRow(
-                      'مش هيتسجل',
-                      '${reading.skippedCount} سطر',
-                    ),
+                    OraFactRow('مش هيتسجل', '${reading.skippedCount} سطر'),
                     OraFactRow(
                       'مجموع اللي هيتسجل',
                       formatMoney(reading.readyTotal),
@@ -272,8 +279,7 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
               ),
               for (final String note in reading.notes) OraReasonBox(note),
               if (reading.fileReason != null)
-                OraReasonBox(reading.fileReason!,
-                    tone: OraReasonTone.problem),
+                OraReasonBox(reading.fileReason!, tone: OraReasonTone.problem),
               const SizedBox(height: 8),
               for (final StatementLine line in reading.lines)
                 _lineTile(context, line),
@@ -290,30 +296,29 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(AppIcons.checkCircle, size: 18),
-                  label: Text(_busy
-                      ? 'بيتسجل...'
-                      : 'سجّل ${reading.readyCount} حركة'),
+                  label: Text(
+                    _busy ? 'بيتسجل...' : 'سجّل ${reading.readyCount} حركة',
+                  ),
                 ),
               ),
             ],
             if (_resultText != null)
-              OraReasonBox(
-                _resultText!,
-                tone: OraReasonTone.note,
-              ),
+              OraReasonBox(_resultText!, tone: OraReasonTone.note),
             OraSectionTitle('صيغ لسه مش مدعومة'),
             _unsupported(
               context,
               icon: AppIcons.fileText,
               title: 'PDF',
-              reason: 'قراية PDF محتاجة مكتبة تقرا نصوص الملفات، ودي حاجة بنسأل '
+              reason:
+                  'قراية PDF محتاجة مكتبة تقرا نصوص الملفات، ودي حاجة بنسأل '
                   'قبل ما نضيفها. حوّل الكشف لـCSV من تطبيق بنكك واستورده هنا.',
             ),
             _unsupported(
               context,
               icon: AppIcons.house,
               title: 'صورة الكشف',
-              reason: 'قراية صورة محتاجة قارئ نصوص على الجهاز، ودي كمان بنسأل '
+              reason:
+                  'قراية صورة محتاجة قارئ نصوص على الجهاز، ودي كمان بنسأل '
                   'قبل ما نضيفها.',
             ),
           ],
@@ -327,8 +332,8 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
     final Color color = ok
         ? AppColors.secondaryText(context)
         : (Theme.of(context).brightness == Brightness.dark
-            ? const Color(0xFFF87171)
-            : const Color(0xFFB91C1C));
+              ? const Color(0xFFF87171)
+              : const Color(0xFFB91C1C));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -348,8 +353,8 @@ class _OraStatementImportScreenState extends State<OraStatementImportScreen> {
                 Text(
                   ok
                       ? (line.description.isEmpty
-                          ? 'من غير وصف'
-                          : line.description)
+                            ? 'من غير وصف'
+                            : line.description)
                       : (line.issue ?? ''),
                   style: TextStyle(
                     fontSize: 12,

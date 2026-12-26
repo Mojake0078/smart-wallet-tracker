@@ -40,17 +40,18 @@ List<List<Object?>> oraTransactionRows(
     if (id is num) accountNames[id.toInt()] = oraAccountLabel(account);
   }
 
-  final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[
-    for (final Map<String, dynamic> tx in transactions)
-      if (period == null || _inPeriod(tx, period)) tx,
-  ]..sort((Map<String, dynamic> a, Map<String, dynamic> b) {
-      final DateTime? wa = oraWhenOf(a);
-      final DateTime? wb = oraWhenOf(b);
-      if (wa == null && wb == null) return 0;
-      if (wa == null) return 1;
-      if (wb == null) return -1;
-      return wa.compareTo(wb);
-    });
+  final List<Map<String, dynamic>> rows =
+      <Map<String, dynamic>>[
+        for (final Map<String, dynamic> tx in transactions)
+          if (period == null || _inPeriod(tx, period)) tx,
+      ]..sort((Map<String, dynamic> a, Map<String, dynamic> b) {
+        final DateTime? wa = oraWhenOf(a);
+        final DateTime? wb = oraWhenOf(b);
+        if (wa == null && wb == null) return 0;
+        if (wa == null) return 1;
+        if (wb == null) return -1;
+        return wa.compareTo(wb);
+      });
 
   return <List<Object?>>[
     kOraTransactionHeaders,
@@ -90,7 +91,9 @@ bool _inPeriod(Map<String, dynamic> tx, OraPeriod period) {
 String buildOraCsv(List<List<Object?>> rows) {
   final StringBuffer out = StringBuffer('\uFEFF');
   for (final List<Object?> row in rows) {
-    final List<String> cells = <String>[for (final Object? cell in row) _csvCell(cell)];
+    final List<String> cells = <String>[
+      for (final Object? cell in row) _csvCell(cell),
+    ];
     out.write(cells.join(','));
     out.write('\r\n');
   }
@@ -107,7 +110,8 @@ String _csvCell(Object? value) {
   } else {
     text = '$value';
   }
-  final bool needsQuotes = text.contains(',') ||
+  final bool needsQuotes =
+      text.contains(',') ||
       text.contains('"') ||
       text.contains('\n') ||
       text.contains('\r') ||
@@ -117,20 +121,21 @@ String _csvCell(Object? value) {
 }
 
 /// ورقة إكسل للحركات، بنفس الأعمدة.
-OraXlsxSheet oraTransactionsSheet(List<List<Object?>> rows, {String name = 'الحركات'}) =>
-    OraXlsxSheet(
-      name: name,
-      rows: rows,
-      columnWidths: const <double>[18, 10, 14, 18, 30, 24, 18, 16, 8],
-    );
+OraXlsxSheet oraTransactionsSheet(
+  List<List<Object?>> rows, {
+  String name = 'الحركات',
+}) => OraXlsxSheet(
+  name: name,
+  rows: rows,
+  columnWidths: const <double>[18, 10, 14, 18, 30, 24, 18, 16, 8],
+);
 
 /// اسم ملف التصدير: النوع والتاريخ، وأرقام 123.
 String oraExportFileName({
   required String prefix,
   required String extension,
   required DateTime when,
-}) =>
-    '$prefix-${oraDateForFileName(when)}.$extension';
+}) => '$prefix-${oraDateForFileName(when)}.$extension';
 
 /// الترميز لبايتات جاهزة للحفظ.
 List<int> oraUtf8Bytes(String text) => utf8.encode(text);

@@ -22,8 +22,9 @@ abstract class BackupStorage {
 class DownloadsBackupStorage implements BackupStorage {
   const DownloadsBackupStorage();
 
-  static const MethodChannel channel =
-      MethodChannel('smart_wallet/backup_storage');
+  static const MethodChannel channel = MethodChannel(
+    'smart_wallet/backup_storage',
+  );
 
   @override
   Future<String?> save({

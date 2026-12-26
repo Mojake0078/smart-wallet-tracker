@@ -43,8 +43,9 @@ const benchmarkMessageCount = 1000;
           'تم إضافة مبلغ $amount جم إلى حسابك رقم ***${benchmarkAccountSuffixes['NBE']} بتاريخ 10/12/2026 (تحويل راتب) [دفعة اختبار رقم $index].',
     );
   }
-  final sender =
-      benchmarkAccountSuffixes.keys.elementAt(index % merchants.length);
+  final sender = benchmarkAccountSuffixes.keys.elementAt(
+    index % merchants.length,
+  );
   final suffix = benchmarkAccountSuffixes[sender]!;
   final merchant = merchants[index % merchants.length];
   final amount = (120 + (index % 25) * 35.5).toStringAsFixed(2);

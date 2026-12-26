@@ -42,21 +42,20 @@ class _Auth implements LockAuthenticator {
   }
 }
 
-bool _ignoring(WidgetTester tester) =>
-    tester.widget<IgnorePointer>(find.byKey(const Key('lock-gate-ignore')))
-        .ignoring;
+bool _ignoring(WidgetTester tester) => tester
+    .widget<IgnorePointer>(find.byKey(const Key('lock-gate-ignore')))
+    .ignoring;
 
-bool _excludingSemantics(WidgetTester tester) =>
-    tester
-        .widget<ExcludeSemantics>(
-            find.byKey(const Key('lock-gate-semantics')))
-        .excluding;
+bool _excludingSemantics(WidgetTester tester) => tester
+    .widget<ExcludeSemantics>(find.byKey(const Key('lock-gate-semantics')))
+    .excluding;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('مفعّل: بيبدأ مقفول، ويفتح بالبصمة، والفشل بيسيبه مقفول',
-      (WidgetTester tester) async {
+  testWidgets('مفعّل: بيبدأ مقفول، ويفتح بالبصمة، والفشل بيسيبه مقفول', (
+    WidgetTester tester,
+  ) async {
     final _MemoryStore store = _MemoryStore();
     await AppLockStore(store).write(
       const AppLockSettings(enabled: true, timeout: LockTimeout.immediately),
@@ -71,20 +70,25 @@ void main() {
     await controller.load();
     expect(controller.locked, isTrue, reason: 'القفل مفعّل، فالبداية مقفولة');
 
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: AppLockGate(
-        controller: controller,
-        child: const Scaffold(body: Text('أرقام الحساب')),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: AppLockGate(
+          controller: controller,
+          child: const Scaffold(body: Text('أرقام الحساب')),
+        ),
       ),
-    ));
+    );
     await tester.pump();
 
     // مقفول: شاشة القفل موجودة، والمحتوى مش بيتلمس ومش بيتقري.
     expect(find.byKey(const Key('lock-screen')), findsOneWidget);
     expect(_ignoring(tester), isTrue, reason: 'المحتوى تحت القفل مايتلمسش');
-    expect(_excludingSemantics(tester), isTrue,
-        reason: 'قارئ الشاشة مايقراش أرقام الحساب والقفل مقفول');
+    expect(
+      _excludingSemantics(tester),
+      isTrue,
+      reason: 'قارئ الشاشة مايقراش أرقام الحساب والقفل مقفول',
+    );
     // شاشة القفل بتغطي نفس مساحة المحتوى (مادة معتمة فوقه).
     expect(
       tester.getRect(find.byKey(const Key('lock-screen'))),
@@ -98,10 +102,12 @@ void main() {
     expect(controller.locked, isFalse);
     expect(find.byKey(const Key('lock-screen')), findsNothing);
     expect(_ignoring(tester), isFalse, reason: 'المحتوى رجع يتلمس');
-    expect(_excludingSemantics(tester), isFalse,
-        reason: 'المحتوى رجع يتقري');
-    expect(find.text('أرقام الحساب'), findsOneWidget,
-        reason: 'الفتح الناجح بيوري المحتوى');
+    expect(_excludingSemantics(tester), isFalse, reason: 'المحتوى رجع يتقري');
+    expect(
+      find.text('أرقام الحساب'),
+      findsOneWidget,
+      reason: 'الفتح الناجح بيوري المحتوى',
+    );
 
     // محاولة فاشلة على كونترولر تاني بنفس الإعدادات.
     final AppLockController failing = AppLockController(
@@ -110,28 +116,34 @@ void main() {
       clock: () => DateTime(2026, 12, 17, 12),
     );
     await failing.load();
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: AppLockGate(
-        // مفتاح مختلف عشان الشجرة تتبني من جديد: الغلاف بيشترك في مستمع
-        // الكونترولر مرة واحدة في initState، والكونترولر في التطبيق واحد
-        // وعمره ما بيتغيّر، فالحالة دي بتخص الاختبار بس.
-        key: const ValueKey<String>('failing-gate'),
-        controller: failing,
-        child: const Scaffold(body: Text('أرقام الحساب')),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: AppLockGate(
+          // مفتاح مختلف عشان الشجرة تتبني من جديد: الغلاف بيشترك في مستمع
+          // الكونترولر مرة واحدة في initState، والكونترولر في التطبيق واحد
+          // وعمره ما بيتغيّر، فالحالة دي بتخص الاختبار بس.
+          key: const ValueKey<String>('failing-gate'),
+          controller: failing,
+          child: const Scaffold(body: Text('أرقام الحساب')),
+        ),
       ),
-    ));
+    );
     await tester.pump();
     await tester.tap(find.byKey(const Key('lock-unlock')));
     await tester.pumpAndSettle();
     expect(failing.locked, isTrue, reason: 'الفشل بيسيب التطبيق مقفول');
     expect(_ignoring(tester), isTrue, reason: 'المحتوى فضل مقفول على اللمس');
-    expect(find.byKey(const Key('lock-error')), findsOneWidget,
-        reason: 'الشاشة بتقول إن الفتح فشل');
+    expect(
+      find.byKey(const Key('lock-error')),
+      findsOneWidget,
+      reason: 'الشاشة بتقول إن الفتح فشل',
+    );
   });
 
-  testWidgets('مقفول: القفل مطفّي، فالمحتوى بيظهر من غير فتح',
-      (WidgetTester tester) async {
+  testWidgets('مقفول: القفل مطفّي، فالمحتوى بيظهر من غير فتح', (
+    WidgetTester tester,
+  ) async {
     final _MemoryStore store = _MemoryStore();
     final AppLockController controller = AppLockController(
       store: AppLockStore(store),
@@ -141,13 +153,15 @@ void main() {
     await controller.load();
     expect(controller.locked, isFalse);
 
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: AppLockGate(
-        controller: controller,
-        child: const Scaffold(body: Text('أرقام الحساب')),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: AppLockGate(
+          controller: controller,
+          child: const Scaffold(body: Text('أرقام الحساب')),
+        ),
       ),
-    ));
+    );
     await tester.pump();
     expect(find.text('أرقام الحساب'), findsOneWidget);
     expect(find.byKey(const Key('lock-screen')), findsNothing);

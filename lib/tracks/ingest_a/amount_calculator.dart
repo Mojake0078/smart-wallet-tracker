@@ -13,10 +13,10 @@ import '../../digits.dart';
 /// نتيجة قراية اللي في خانة المبلغ.
 class AmountExpression {
   const AmountExpression.value(this.value, {required this.isExpression})
-      : reason = null;
+    : reason = null;
 
   const AmountExpression.rejected(this.reason, {required this.isExpression})
-      : value = null;
+    : value = null;
 
   /// الناتج مقرّب لقرشين، أو null لو التعبير مش مفهوم.
   final double? value;
@@ -47,19 +47,25 @@ String amountUnknownCharacterReason(String text) =>
 AmountExpression readAmountExpression(String raw) {
   final String text = _normalize(raw);
   if (text.isEmpty) {
-    return const AmountExpression.rejected(kAmountEmptyReason,
-        isExpression: false);
+    return const AmountExpression.rejected(
+      kAmountEmptyReason,
+      isExpression: false,
+    );
   }
   if (text.length > 120) {
-    return const AmountExpression.rejected(kAmountTooLongReason,
-        isExpression: false);
+    return const AmountExpression.rejected(
+      kAmountTooLongReason,
+      isExpression: false,
+    );
   }
   final bool expression = _operator.hasMatch(text);
   try {
     final double value = _Calculator(text).parse();
     if (!value.isFinite) {
-      return AmountExpression.rejected(kAmountHugeReason,
-          isExpression: expression);
+      return AmountExpression.rejected(
+        kAmountHugeReason,
+        isExpression: expression,
+      );
     }
     return AmountExpression.value(_round2(value), isExpression: expression);
   } on _CalcError catch (error) {
@@ -70,9 +76,7 @@ AmountExpression readAmountExpression(String raw) {
 /// الناتج زي ما بيتكتب تاني في الخانة: من غير فاصلة آلاف، ومن غير أصفار زيادة.
 String plainAmountText(double value) {
   final String fixed = value.toStringAsFixed(2);
-  return fixed.endsWith('.00')
-      ? fixed.substring(0, fixed.length - 3)
-      : fixed;
+  return fixed.endsWith('.00') ? fixed.substring(0, fixed.length - 3) : fixed;
 }
 
 final RegExp _operator = RegExp(r'[+\-*/()×÷−–]');

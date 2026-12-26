@@ -22,7 +22,7 @@ class ContactDestination {
 
   const ContactDestination.unset() : this._(ContactKind.unset, '');
   const ContactDestination.email(String address)
-      : this._(ContactKind.email, address);
+    : this._(ContactKind.email, address);
   const ContactDestination.url(String link) : this._(ContactKind.url, link);
 
   final ContactKind kind;
@@ -40,8 +40,10 @@ const ContactDestination kContactDestination = ContactDestination.url(
 );
 
 class ContactScreen extends StatefulWidget {
-  const ContactScreen(
-      {super.key, this.transport = const ShareSheetCrashLogTransport()});
+  const ContactScreen({
+    super.key,
+    this.transport = const ShareSheetCrashLogTransport(),
+  });
 
   /// طريقة توصيل السجل — قابلة للتبديل (ملف / حافظة / mailto بعدين).
   final CrashLogTransport transport;
@@ -84,8 +86,10 @@ class _ContactScreenState extends State<ContactScreen> {
     final ContactDestination destination = kContactDestination;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('اتصل بينا',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text(
+          'اتصل بينا',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -99,16 +103,19 @@ class _ContactScreenState extends State<ContactScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text('عايز تكلمنا؟',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const Text(
+                  'عايز تكلمنا؟',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'أي مشكلة أو اقتراح: افتح Issue جديدة على GitHub واكتب اللي '
                   'حصل. ولو التطبيق عمل حاجة غريبة، ارفق سجل الأعطال معاك — '
                   'بيخلينا نلاقي السبب أسرع بكتير.',
                   style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 12),
+                    color: AppColors.secondaryText(context),
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 _destinationRow(destination),
@@ -125,9 +132,10 @@ class _ContactScreenState extends State<ContactScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text('سجل الأعطال',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const Text(
+                  'سجل الأعطال',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
                 const SizedBox(height: 8),
                 Text(
                   'بيتسجل محلياً على تليفونك: وقت العطل، إصدار التطبيق، الخطأ، '
@@ -135,7 +143,9 @@ class _ContactScreenState extends State<ContactScreen> {
                   'الأرقام كلها بتتشال قبل ما يتكتب. الزرار بجهّز الملف ويفتح '
                   'شيت المشاركة، وإنت اللي بتختار تبعته فين.',
                   style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 12),
+                    color: AppColors.secondaryText(context),
+                    fontSize: 12,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 SizedBox(
@@ -146,14 +156,16 @@ class _ContactScreenState extends State<ContactScreen> {
                       backgroundColor: const Color(0xFF10B981),
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
                     onPressed: _busy ? null : _prepareLog,
                     icon: _busy
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.bug_report_outlined),
                     label: Text(widget.transport.label),
                   ),
@@ -162,7 +174,9 @@ class _ContactScreenState extends State<ContactScreen> {
                 Text(
                   'مفيش حاجة بتتبعت لوحدها: بنجهّز الملف بس، والمشاركة بإيدك.',
                   style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 11),
+                    color: AppColors.secondaryText(context),
+                    fontSize: 11,
+                  ),
                 ),
               ],
             ),
@@ -182,14 +196,19 @@ class _ContactScreenState extends State<ContactScreen> {
         ),
         child: Row(
           children: <Widget>[
-            Icon(Icons.info_outline,
-                size: 18, color: AppColors.secondaryText(context)),
+            Icon(
+              Icons.info_outline,
+              size: 18,
+              color: AppColors.secondaryText(context),
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 'طريقة التواصل لسه مش متحددة — جاية في تحديث قريب.',
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 12),
+                  color: AppColors.secondaryText(context),
+                  fontSize: 12,
+                ),
               ),
             ),
           ],
@@ -205,16 +224,22 @@ class _ContactScreenState extends State<ContactScreen> {
       ),
       child: Row(
         children: <Widget>[
-          Icon(isEmail ? Icons.alternate_email : Icons.link,
-              size: 18, color: AppColors.credit(context)),
+          Icon(
+            isEmail ? Icons.alternate_email : Icons.link,
+            size: 18,
+            color: AppColors.credit(context),
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: SelectableText(destination.value,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                    color: AppColors.credit(context),
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold)),
+            child: SelectableText(
+              destination.value,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: AppColors.credit(context),
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),

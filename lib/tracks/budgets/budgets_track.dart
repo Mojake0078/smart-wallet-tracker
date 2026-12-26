@@ -19,15 +19,14 @@ const OraTrack budgetsTrack = OraTrack(
 /// صف الإعدادات. بيبني الشاشة بمخزنها الحقيقي؛ الاختبارات بتبني
 /// [BudgetHomePage] بمخزن في الذاكرة على طول.
 Widget buildBudgetsSettingsRow(BuildContext context) => ListTile(
-      key: const Key('ora-budgets-row'),
-      leading: const Icon(AppIcons.chartLineUp, color: Color(0xFF10B981)),
-      title: const Text('الميزانيات والأهداف'),
-      subtitle: Text(
-        'حدود الفئات، أساسي وكمالي، وأهداف الادخار',
-        style: TextStyle(color: AppColors.secondaryText(context), fontSize: 11),
-      ),
-      trailing: const Icon(AppIcons.caretLeft),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const BudgetHomePage()),
-      ),
-    );
+  key: const Key('ora-budgets-row'),
+  leading: const Icon(AppIcons.chartLineUp, color: Color(0xFF10B981)),
+  title: const Text('الميزانيات والأهداف'),
+  subtitle: Text(
+    'حدود الفئات، أساسي وكمالي، وأهداف الادخار',
+    style: TextStyle(color: AppColors.secondaryText(context), fontSize: 11),
+  ),
+  trailing: const Icon(AppIcons.caretLeft),
+  onTap: () => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => const BudgetHomePage())),
+);

@@ -72,16 +72,17 @@ class PaidMark {
       this.periodKey == periodKey;
 
   Map<String, Object?> toRow() => <String, Object?>{
-        'kind': kind.id,
-        'source_id': sourceId,
-        'period_key': periodKey,
-        'amount': amount,
-        'paid_at': paidAt.toIso8601String(),
-      };
+    'kind': kind.id,
+    'source_id': sourceId,
+    'period_key': periodKey,
+    'amount': amount,
+    'paid_at': paidAt.toIso8601String(),
+  };
 
   static PaidMark? fromRow(Map<String, Object?> row) {
-    final ObligationKind? kind =
-        ObligationKindText.fromId(row['kind']?.toString());
+    final ObligationKind? kind = ObligationKindText.fromId(
+      row['kind']?.toString(),
+    );
     final Object? id = row['source_id'];
     final String? period = row['period_key']?.toString();
     if (kind == null || id is! num || period == null || period.isEmpty) {
@@ -105,8 +106,7 @@ bool isMarkedPaid({
   required ObligationKind kind,
   required int sourceId,
   required String periodKey,
-}) =>
-    marks.any((PaidMark mark) => mark.sameAs(kind, sourceId, periodKey));
+}) => marks.any((PaidMark mark) => mark.sameAs(kind, sourceId, periodKey));
 
 /// نتيجة اللمسة.
 enum MarkPaidOutcome {
@@ -192,7 +192,8 @@ class BillRow {
   bool get isInstalment => kind == ObligationKind.instalment;
 
   /// كام يوم فاضل (سالب يعني متأخر).
-  int daysLeft(DateTime now) => dayStart(dueDate).difference(dayStart(now)).inDays;
+  int daysLeft(DateTime now) =>
+      dayStart(dueDate).difference(dayStart(now)).inDays;
 
   /// فات معاده ولسه ما اتعلمش مدفوع.
   bool isLate(DateTime now) => !paid && daysLeft(now) < 0;
@@ -243,16 +244,18 @@ List<BillRow> billRows({
     final String name = item.isInstalment && item.instalmentIndex != null
         ? '${item.name} — القسط ${item.instalmentIndex} من ${item.instalmentsTotal}'
         : item.name;
-    rows.add(BillRow(
-      kind: kind,
-      sourceId: item.sourceId,
-      name: name,
-      mark: item.mark,
-      amount: item.amount,
-      dueDate: item.dueDate,
-      paid: paid,
-      paidAt: paidAt,
-    ));
+    rows.add(
+      BillRow(
+        kind: kind,
+        sourceId: item.sourceId,
+        name: name,
+        mark: item.mark,
+        amount: item.amount,
+        dueDate: item.dueDate,
+        paid: paid,
+        paidAt: paidAt,
+      ),
+    );
   }
   return rows;
 }
@@ -315,8 +318,9 @@ bool expenseAlreadyRecorded({
     if ('${tx['type'] ?? ''}' != 'debit') continue;
     final double amount = (tx['amount'] as num?)?.toDouble() ?? 0;
     if ((amount - bill.amount).abs() > 0.005) continue;
-    final DateTime? at =
-        DateTime.tryParse('${tx['received_at'] ?? tx['created_at'] ?? ''}');
+    final DateTime? at = DateTime.tryParse(
+      '${tx['received_at'] ?? tx['created_at'] ?? ''}',
+    );
     if (at == null) continue;
     if (periodKeyFor(at) != key) continue;
     return true;

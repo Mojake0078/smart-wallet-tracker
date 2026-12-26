@@ -139,29 +139,27 @@ class QuickSaveDrainer {
       // المبلغ اللي جاي من الودجت بالجنيه، والخزنة بالقرش: التحويل بيحصل
       // هنا مرة واحدة على حدود الخزنة (`insertPounds`)، مش في الشاشة ولا في
       // الودجت. الرصيد تحت بيتحرك بالقرش زي `shiftBalancePiastres` في main.
-      await txn.insertPounds(
-        'transactions',
-        <String, Object?>{
-          'account_id': accountId,
-          'title': note.isEmpty ? kQuickSaveSourceNote : note,
-          'type': entry.type,
-          'amount': entry.amount,
-          'category':
-              income ? kQuickSaveIncomeCategory : kQuickSaveExpenseCategory,
-          'raw_sms': kQuickSaveSourceNote,
-          'source_sender': null,
-          'received_at': entry.createdAt.toIso8601String(),
-          'dedupe_key': dedupeKey,
-          'created_at': now.toIso8601String(),
-          'manual_account_choice': accountId == null ? 0 : 1,
-        },
-        conflictAlgorithm: ConflictAlgorithm.abort,
-      );
+      await txn.insertPounds('transactions', <String, Object?>{
+        'account_id': accountId,
+        'title': note.isEmpty ? kQuickSaveSourceNote : note,
+        'type': entry.type,
+        'amount': entry.amount,
+        'category': income
+            ? kQuickSaveIncomeCategory
+            : kQuickSaveExpenseCategory,
+        'raw_sms': kQuickSaveSourceNote,
+        'source_sender': null,
+        'received_at': entry.createdAt.toIso8601String(),
+        'dedupe_key': dedupeKey,
+        'created_at': now.toIso8601String(),
+        'manual_account_choice': accountId == null ? 0 : 1,
+      }, conflictAlgorithm: ConflictAlgorithm.abort);
       if (accountId != null) {
         // نفس قاعدة أثر الرصيد، بس بالقرش: العمود integer piastres، فإضافة
         // جنيه عليه كانت بتنقص المبلغ ١٠٠ مرة.
         final int effect = piastresFromPounds(
-            quickSaveBalanceEffect(entry.type, entry.amount));
+          quickSaveBalanceEffect(entry.type, entry.amount),
+        );
         if (effect != 0) {
           await txn.rawUpdate(
             'UPDATE accounts SET balance = balance + ? WHERE id = ?',

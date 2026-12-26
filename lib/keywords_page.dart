@@ -30,7 +30,11 @@ class KeywordsPage extends StatefulWidget {
 
   /// إضافة كلمة: الكلمة ومعناها والحساب اللي بتروح عليه (اختياري).
   final Future<KeywordEntry> Function(
-      String word, KeywordMeaning meaning, int? accountId)? onAdd;
+    String word,
+    KeywordMeaning meaning,
+    int? accountId,
+  )?
+  onAdd;
 
   /// شيل كلمة بمعرّفها.
   final Future<void> Function(int id)? onRemove;
@@ -83,20 +87,21 @@ class _KeywordsPageState extends State<KeywordsPage> {
     final Future<KeywordEntry> Function(String, KeywordMeaning, int?)? add =
         widget.onAdd;
     if (add == null) return;
-    final List<Map<String, dynamic>> accounts =
-        widget.loadAccounts == null ? <Map<String, dynamic>>[] : await widget.loadAccounts!();
+    final List<Map<String, dynamic>> accounts = widget.loadAccounts == null
+        ? <Map<String, dynamic>>[]
+        : await widget.loadAccounts!();
     if (!mounted) return;
     final (String, KeywordMeaning, int?)? result =
         await showModalBottomSheet<(String, KeywordMeaning, int?)>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (BuildContext context) =>
-          _AddKeywordSheet(accounts: accounts),
-    );
+          context: context,
+          isScrollControlled: true,
+          backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          ),
+          builder: (BuildContext context) =>
+              _AddKeywordSheet(accounts: accounts),
+        );
     if (result == null) return;
     try {
       await add(result.$1, result.$2, result.$3);
@@ -111,8 +116,9 @@ class _KeywordsPageState extends State<KeywordsPage> {
   Future<void> _remove(KeywordEntry entry) async {
     final Future<void> Function(int)? remove = widget.onRemove;
     if (remove == null || entry.id == null) return;
-    final int accepted =
-        widget.acceptedCount == null ? 0 : await widget.acceptedCount!(entry.word);
+    final int accepted = widget.acceptedCount == null
+        ? 0
+        : await widget.acceptedCount!(entry.word);
     if (!mounted) return;
     final bool? ok = await showDialog<bool>(
       context: context,
@@ -121,27 +127,34 @@ class _KeywordsPageState extends State<KeywordsPage> {
         child: AlertDialog(
           backgroundColor: Theme.of(context).colorScheme.surfaceContainerLow,
           shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16)),
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Text('تشيل «${entry.word}»؟'),
           content: Text(
             accepted == 0
                 ? 'الكلمة دي ما قبلتش رسايل لسه. شيلها والرسايل الجديدة '
-                    'هترجع للقواعد اللي قبلها.'
+                      'هترجع للقواعد اللي قبلها.'
                 : 'الكلمة دي قبلت $accepted رسالة. الرسايل دي بتفضل حركات '
-                    'بمبالغها، وهتظهر في «رسايل اتشالت من الكلمات» تحت.',
+                      'بمبالغها، وهتظهر في «رسايل اتشالت من الكلمات» تحت.',
           ),
           actions: <Widget>[
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text('سيبها',
-                    style: TextStyle(
-                        color: Theme.of(context).primaryColor))),
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(
+                'سيبها',
+                style: TextStyle(color: Theme.of(context).primaryColor),
+              ),
+            ),
             TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text('شيلها',
-                    style: TextStyle(
-                        color: AppColors.debit(context),
-                        fontWeight: FontWeight.bold))),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(
+                'شيلها',
+                style: TextStyle(
+                  color: AppColors.debit(context),
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -172,98 +185,110 @@ class _KeywordsPageState extends State<KeywordsPage> {
         ),
         body: FutureBuilder<List<KeywordEntry>>(
           future: _entries,
-          builder: (BuildContext context,
-              AsyncSnapshot<List<KeywordEntry>> result) {
-            if (result.hasError) {
-              return Center(
-                child: TextButton(
-                  onPressed: _refresh,
-                  child: const Text('التحميل ماكملش. جرّب تاني'),
-                ),
-              );
-            }
-            if (result.connectionState != ConnectionState.done ||
-                !result.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final List<KeywordEntry> all = result.data!;
-            final List<KeywordEntry> mine =
-                all.where((KeywordEntry entry) => !entry.builtIn).toList();
-            final List<KeywordEntry> income = all
-                .where((KeywordEntry e) => e.meaning == KeywordMeaning.income)
-                .toList();
-            final List<KeywordEntry> expense = all
-                .where((KeywordEntry e) => e.meaning == KeywordMeaning.expense)
-                .toList();
-            final List<KeywordEntry> notMoney = all
-                .where((KeywordEntry e) =>
-                    e.meaning == KeywordMeaning.notMoney &&
-                    !e.onlyWithoutMovement)
-                .toList();
-            final List<KeywordEntry> balanceOrOffer = all
-                .where((KeywordEntry e) =>
-                    e.meaning == KeywordMeaning.notMoney &&
-                    e.onlyWithoutMovement)
-                .toList();
-            final List<KeywordEntry> declined = all
-                .where((KeywordEntry e) => e.meaning == KeywordMeaning.declined)
-                .toList();
+          builder:
+              (BuildContext context, AsyncSnapshot<List<KeywordEntry>> result) {
+                if (result.hasError) {
+                  return Center(
+                    child: TextButton(
+                      onPressed: _refresh,
+                      child: const Text('التحميل ماكملش. جرّب تاني'),
+                    ),
+                  );
+                }
+                if (result.connectionState != ConnectionState.done ||
+                    !result.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final List<KeywordEntry> all = result.data!;
+                final List<KeywordEntry> mine = all
+                    .where((KeywordEntry entry) => !entry.builtIn)
+                    .toList();
+                final List<KeywordEntry> income = all
+                    .where(
+                      (KeywordEntry e) => e.meaning == KeywordMeaning.income,
+                    )
+                    .toList();
+                final List<KeywordEntry> expense = all
+                    .where(
+                      (KeywordEntry e) => e.meaning == KeywordMeaning.expense,
+                    )
+                    .toList();
+                final List<KeywordEntry> notMoney = all
+                    .where(
+                      (KeywordEntry e) =>
+                          e.meaning == KeywordMeaning.notMoney &&
+                          !e.onlyWithoutMovement,
+                    )
+                    .toList();
+                final List<KeywordEntry> balanceOrOffer = all
+                    .where(
+                      (KeywordEntry e) =>
+                          e.meaning == KeywordMeaning.notMoney &&
+                          e.onlyWithoutMovement,
+                    )
+                    .toList();
+                final List<KeywordEntry> declined = all
+                    .where(
+                      (KeywordEntry e) => e.meaning == KeywordMeaning.declined,
+                    )
+                    .toList();
 
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
-              children: <Widget>[
-                _Header(
-                  builtInCount: all.length - mine.length,
-                  mineCount: mine.length,
-                ),
-                const SizedBox(height: 14),
-                _Section(
-                  key: const Key('keywords-section-income'),
-                  title: 'بتخلّي الرسالة دخل',
-                  titleEn: 'Money in',
-                  note: 'الفلوس داخلة أو راجعة: إيداع، استرداد، كاش باك.',
-                  entries: income,
-                ),
-                _Section(
-                  key: const Key('keywords-section-expense'),
-                  title: 'بتخلّي الرسالة مصروف',
-                  titleEn: 'Money out',
-                  note: 'الفلوس خارجة: خصم، سحب، شراء، رسوم.',
-                  entries: expense,
-                ),
-                _Section(
-                  key: const Key('keywords-section-not-money'),
-                  title: 'بتقول الرسالة مش فلوس',
-                  titleEn: 'Not money',
-                  note: 'كود تحقق أو كشف حساب — مش حركة، ومالهاش مبلغ أصلاً.',
-                  entries: notMoney,
-                ),
-                _Section(
-                  key: const Key('keywords-section-balance'),
-                  title: 'إشعار رصيد أو عرض',
-                  titleEn: 'Balance or offer',
-                  note: 'رسالة بتقول الرصيد وبس، أو عرض بحد ائتماني — مش '
-                      'فلوس اتحركت. وبتتشال لو الرسالة فيها حركة حقيقية.',
-                  entries: balanceOrOffer,
-                ),
-                _Section(
-                  key: const Key('keywords-section-declined'),
-                  title: 'بتقول العملية ما تمتش',
-                  titleEn: 'Declined',
-                  note: 'البنك رفض العملية، فمفيش فلوس اتحركت.',
-                  entries: declined,
-                ),
-                const SizedBox(height: 6),
-                _MyWords(
-                  entries: mine,
-                  canEdit: widget.canEdit,
-                  onRemove: widget.onRemove == null ? null : _remove,
-                ),
-                if (widget.loadOrphans != null)
-                  _Orphans(future: _orphans),
-              ],
-            );
-          },
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 28),
+                  children: <Widget>[
+                    _Header(
+                      builtInCount: all.length - mine.length,
+                      mineCount: mine.length,
+                    ),
+                    const SizedBox(height: 14),
+                    _Section(
+                      key: const Key('keywords-section-income'),
+                      title: 'بتخلّي الرسالة دخل',
+                      titleEn: 'Money in',
+                      note: 'الفلوس داخلة أو راجعة: إيداع، استرداد، كاش باك.',
+                      entries: income,
+                    ),
+                    _Section(
+                      key: const Key('keywords-section-expense'),
+                      title: 'بتخلّي الرسالة مصروف',
+                      titleEn: 'Money out',
+                      note: 'الفلوس خارجة: خصم، سحب، شراء، رسوم.',
+                      entries: expense,
+                    ),
+                    _Section(
+                      key: const Key('keywords-section-not-money'),
+                      title: 'بتقول الرسالة مش فلوس',
+                      titleEn: 'Not money',
+                      note:
+                          'كود تحقق أو كشف حساب — مش حركة، ومالهاش مبلغ أصلاً.',
+                      entries: notMoney,
+                    ),
+                    _Section(
+                      key: const Key('keywords-section-balance'),
+                      title: 'إشعار رصيد أو عرض',
+                      titleEn: 'Balance or offer',
+                      note:
+                          'رسالة بتقول الرصيد وبس، أو عرض بحد ائتماني — مش '
+                          'فلوس اتحركت. وبتتشال لو الرسالة فيها حركة حقيقية.',
+                      entries: balanceOrOffer,
+                    ),
+                    _Section(
+                      key: const Key('keywords-section-declined'),
+                      title: 'بتقول العملية ما تمتش',
+                      titleEn: 'Declined',
+                      note: 'البنك رفض العملية، فمفيش فلوس اتحركت.',
+                      entries: declined,
+                    ),
+                    const SizedBox(height: 6),
+                    _MyWords(
+                      entries: mine,
+                      canEdit: widget.canEdit,
+                      onRemove: widget.onRemove == null ? null : _remove,
+                    ),
+                    if (widget.loadOrphans != null) _Orphans(future: _orphans),
+                  ],
+                );
+              },
         ),
       ),
     );
@@ -294,14 +319,16 @@ class _Header extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(Icons.text_fields,
-                  size: 20, color: Theme.of(context).primaryColor),
+              Icon(
+                Icons.text_fields,
+                size: 20,
+                color: Theme.of(context).primaryColor,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
                   'الكلمة هي اللي بتقرر',
-                  style:
-                      TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -349,13 +376,22 @@ class _Count extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.baseline,
       textBaseline: TextBaseline.alphabetic,
       children: <Widget>[
-        Text(value,
-            style: TextStyle(
-                fontSize: 17, fontWeight: FontWeight.bold, color: color)),
+        Text(
+          value,
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: color,
+          ),
+        ),
         const SizedBox(width: 5),
-        Text(label,
-            style: TextStyle(
-                fontSize: 11, color: AppColors.secondaryText(context))),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            color: AppColors.secondaryText(context),
+          ),
+        ),
       ],
     );
   }
@@ -404,32 +440,40 @@ class _Section extends StatelessWidget {
                     Text(
                       title,
                       style: const TextStyle(
-                          fontSize: 14, height: 1.3, fontWeight: FontWeight.bold),
+                        fontSize: 14,
+                        height: 1.3,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       titleEn,
                       style: TextStyle(
-                          fontSize: 10,
-                          color: AppColors.secondaryText(context)),
+                        fontSize: 10,
+                        color: AppColors.secondaryText(context),
+                      ),
                     ),
                   ],
                 ),
               ),
-              Text('${entries.length}',
-                  style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: AppColors.secondaryText(context))),
+              Text(
+                '${entries.length}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 5),
           Text(
             note,
             style: TextStyle(
-                fontSize: 11,
-                height: 1.5,
-                color: AppColors.secondaryText(context)),
+              fontSize: 11,
+              height: 1.5,
+              color: AppColors.secondaryText(context),
+            ),
           ),
           const SizedBox(height: 10),
           Wrap(
@@ -489,11 +533,7 @@ class _Chip extends StatelessWidget {
 }
 
 class _MyWords extends StatelessWidget {
-  const _MyWords({
-    required this.entries,
-    required this.canEdit,
-    this.onRemove,
-  });
+  const _MyWords({required this.entries, required this.canEdit, this.onRemove});
 
   final List<KeywordEntry> entries;
   final bool canEdit;
@@ -513,14 +553,16 @@ class _MyWords extends StatelessWidget {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(Icons.person_outline,
-                  size: 18, color: Theme.of(context).primaryColor),
+              Icon(
+                Icons.person_outline,
+                size: 18,
+                color: Theme.of(context).primaryColor,
+              ),
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
                   'كلماتك أنت',
-                  style:
-                      TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
                 ),
               ),
             ],
@@ -531,9 +573,10 @@ class _MyWords extends StatelessWidget {
               'لسه مفيش كلمة من عندك. الكلمة اللي تضيفها بتختار معناها '
               'وحسابها، وبتغلب الكلمة الجاهزة لو الاتنين في نفس الرسالة.',
               style: TextStyle(
-                  fontSize: 12,
-                  height: 1.55,
-                  color: AppColors.secondaryText(context)),
+                fontSize: 12,
+                height: 1.55,
+                color: AppColors.secondaryText(context),
+              ),
             )
           else
             for (final KeywordEntry entry in entries)
@@ -542,20 +585,28 @@ class _MyWords extends StatelessWidget {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text(entry.word,
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600)),
+                      child: Text(
+                        entry.word,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
-                    Text(entry.meaning.labelAr,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: entry.meaning.color(context))),
+                    Text(
+                      entry.meaning.labelAr,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: entry.meaning.color(context),
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     Text(
                       entry.accountLabel ?? 'أي حساب يطابق',
                       style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondaryText(context)),
+                        fontSize: 11,
+                        color: AppColors.secondaryText(context),
+                      ),
                     ),
                     if (onRemove != null)
                       IconButton(
@@ -573,9 +624,10 @@ class _MyWords extends StatelessWidget {
             Text(
               'الإضافة والشيل هيتفتحوا بعد ما توافق على الكلمات اللي فوق.',
               style: TextStyle(
-                  fontSize: 11,
-                  height: 1.5,
-                  color: AppColors.secondaryText(context)),
+                fontSize: 11,
+                height: 1.5,
+                color: AppColors.secondaryText(context),
+              ),
             ),
           ],
           const SizedBox(height: 10),
@@ -583,9 +635,10 @@ class _MyWords extends StatelessWidget {
             'لو شلت كلمة، الرسايل اللي كانت اتقبلت بيها بتفضل حركات مكانها '
             'بمبالغها، وبتظهر في قايمة «رسايل اتشالت من الكلمات» عشان تشوفها.',
             style: TextStyle(
-                fontSize: 11,
-                height: 1.5,
-                color: AppColors.secondaryText(context)),
+              fontSize: 11,
+              height: 1.5,
+              color: AppColors.secondaryText(context),
+            ),
           ),
         ],
       ),
@@ -633,13 +686,19 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
       textDirection: TextDirection.rtl,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-            16, 16, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
+          16,
+          16,
+          16,
+          16 + MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('كلمة جديدة',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text(
+              'كلمة جديدة',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 10),
             TextField(
               key: const Key('keyword-word-field'),
@@ -653,20 +712,26 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(
-                      color: AppColors.secondaryText(context).withOpacity(0.5)),
+                    color: AppColors.secondaryText(context).withOpacity(0.5),
+                  ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(
-                      color: Theme.of(context).primaryColor, width: 2),
+                    color: Theme.of(context).primaryColor,
+                    width: 2,
+                  ),
                 ),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
             ),
             const SizedBox(height: 12),
-            const Text('المعنى',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            const Text(
+              'المعنى',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -678,8 +743,8 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                     selected: _meaning == meaning,
                     // ألوان التطبيق مش ألوان ماتيريال الافتراضية: البنفسجي
                     // اللي بيطلع لوحده مش من الهوية.
-                    selectedColor:
-                        Theme.of(context).primaryColor.withOpacity(0.18),
+                    selectedColor: Theme.of(context).primaryColor
+                        .withOpacity(0.18),
                     labelStyle: TextStyle(
                       fontSize: 12,
                       fontWeight: _meaning == meaning
@@ -702,19 +767,24 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
                   borderSide: BorderSide(
-                      color: AppColors.secondaryText(context).withOpacity(0.5)),
+                    color: AppColors.secondaryText(context).withOpacity(0.5),
+                  ),
                 ),
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               items: <DropdownMenuItem<int?>>[
                 const DropdownMenuItem<int?>(
-                    value: null, child: Text('أي حساب يطابق')),
+                  value: null,
+                  child: Text('أي حساب يطابق'),
+                ),
                 for (final Map<String, dynamic> account in widget.accounts)
                   DropdownMenuItem<int?>(
                     value: account['id'] as int,
                     child: Text(
-                        '${account['bank_name']} • ${account['last4']}'),
+                      '${account['bank_name']} • ${account['last4']}',
+                    ),
                   ),
               ],
               onChanged: (int? value) => setState(() => _accountId = value),
@@ -730,7 +800,8 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(44),
                       shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                     onPressed: _submit,
                     child: const Text('احفظ'),
@@ -738,8 +809,9 @@ class _AddKeywordSheetState extends State<_AddKeywordSheet> {
                 ),
                 const SizedBox(width: 8),
                 TextButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('إلغاء')),
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('إلغاء'),
+                ),
               ],
             ),
           ],
@@ -761,67 +833,75 @@ class _Orphans extends StatelessWidget {
   Widget build(BuildContext context) {
     return FutureBuilder<List<Map<String, Object?>>>(
       future: future,
-      builder: (BuildContext context,
-          AsyncSnapshot<List<Map<String, Object?>>> snapshot) {
-        final List<Map<String, Object?>> rows =
-            snapshot.data ?? const <Map<String, Object?>>[];
-        if (rows.isEmpty) return const SizedBox.shrink();
-        return Container(
-          key: const Key('keywords-orphans'),
-          margin: const EdgeInsets.only(top: 12),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                'رسايل اتشالت من الكلمات (${rows.length})',
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.bold),
+      builder:
+          (
+            BuildContext context,
+            AsyncSnapshot<List<Map<String, Object?>>> snapshot,
+          ) {
+            final List<Map<String, Object?>> rows =
+                snapshot.data ?? const <Map<String, Object?>>[];
+            if (rows.isEmpty) return const SizedBox.shrink();
+            return Container(
+              key: const Key('keywords-orphans'),
+              margin: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(16),
               ),
-              const SizedBox(height: 6),
-              Text(
-                'دي حركات اتقبلت بكلمة شلتها. فضلت بمبالغها ومحسوبة زي ما '
-                'هي، والقايمة دي بتوريهالك عشان تعرفها.',
-                style: TextStyle(
-                    fontSize: 11,
-                    height: 1.5,
-                    color: AppColors.secondaryText(context)),
-              ),
-              const SizedBox(height: 8),
-              for (final Map<String, Object?> row in rows.take(20))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 6),
-                  child: Row(
-                    children: <Widget>[
-                      Expanded(
-                        child: Text(
-                          '${row['title'] ?? ''} · ${row['keyword_word'] ?? ''}',
-                          style: const TextStyle(fontSize: 12),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      Text(
-                        // formatMoney زي باقي التطبيق: فواصل الآلاف و«ج.م»
-                        // بالشكل الموحّد. الرقم نفسه جنيه من الخزنة
-                        // (queryPounds)، فمفيش أي تحويل هنا — تنسيق بس.
-                        row['amount'] == null
-                            ? ''
-                            : formatMoney(row['amount'] as num),
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.bold),
-                      ),
-                    ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'رسايل اتشالت من الكلمات (${rows.length})',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
-            ],
-          ),
-        );
-      },
+                  const SizedBox(height: 6),
+                  Text(
+                    'دي حركات اتقبلت بكلمة شلتها. فضلت بمبالغها ومحسوبة زي ما '
+                    'هي، والقايمة دي بتوريهالك عشان تعرفها.',
+                    style: TextStyle(
+                      fontSize: 11,
+                      height: 1.5,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final Map<String, Object?> row in rows.take(20))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: <Widget>[
+                          Expanded(
+                            child: Text(
+                              '${row['title'] ?? ''} · ${row['keyword_word'] ?? ''}',
+                              style: const TextStyle(fontSize: 12),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          Text(
+                            // formatMoney زي باقي التطبيق: فواصل الآلاف و«ج.م»
+                            // بالشكل الموحّد. الرقم نفسه جنيه من الخزنة
+                            // (queryPounds)، فمفيش أي تحويل هنا — تنسيق بس.
+                            row['amount'] == null
+                                ? ''
+                                : formatMoney(row['amount'] as num),
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
     );
   }
 }

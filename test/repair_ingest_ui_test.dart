@@ -41,7 +41,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -50,14 +52,16 @@ void main() {
   Future<void> settle(WidgetTester tester, {int rounds = 14}) async {
     for (var i = 0; i < rounds; i++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 120)));
+        () => Future<void>.delayed(const Duration(milliseconds: 120)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       drainPlatformExceptions(tester);
     }
   }
 
-  testWidgets('a refused SMS permission says so on 320, 360 and 411 dp',
-      (WidgetTester tester) async {
+  testWidgets('a refused SMS permission says so on 320, 360 and 411 dp', (
+    WidgetTester tester,
+  ) async {
     // المستخدم رفض الإذن قبل كده: الصف هو اللي بيقول الحقيقة، ومفيش حوار
     // بيتكرر في كل فتح.
     SmsAccessGateway.status = () async => PermissionStatus.denied;
@@ -82,74 +86,100 @@ void main() {
       await settle(tester);
 
       final String at = '${size.width.toInt()}dp';
-      expect(find.byKey(const Key('sms-access-row')), findsOneWidget,
-          reason: 'the row has to be reachable at $at');
-      expect(find.text(SmsAccessText.rowTitleDenied), findsOneWidget,
-          reason: 'the row has to say the messages are not being read at $at');
-      expect(find.text(SmsAccessText.trackingPaused), findsOneWidget,
-          reason: 'the tracking chip has to be honest at $at');
-      expect(tester.takeException(), isNull,
-          reason: 'nothing overflows at $at');
+      expect(
+        find.byKey(const Key('sms-access-row')),
+        findsOneWidget,
+        reason: 'the row has to be reachable at $at',
+      );
+      expect(
+        find.text(SmsAccessText.rowTitleDenied),
+        findsOneWidget,
+        reason: 'the row has to say the messages are not being read at $at',
+      );
+      expect(
+        find.text(SmsAccessText.trackingPaused),
+        findsOneWidget,
+        reason: 'the tracking chip has to be honest at $at',
+      );
+      expect(
+        tester.takeException(),
+        isNull,
+        reason: 'nothing overflows at $at',
+      );
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
     }
   });
 
-  testWidgets('a possible duplicate is shown with its label and its two choices',
-      (WidgetTester tester) async {
-    late app.DatabaseService db;
-    const String body = 'تم خصم مبلغ 40.00 جم من بطاقتك ***4512 لدى COSTA';
-    await tester.runAsync(() async {
-      db = app.DatabaseService.instance;
-      await app.DatabaseService.useInMemoryDatabaseForTesting();
-      await db.addAccount(
-        bankName: 'NBE',
-        accountType: 'bank_account',
-        last4: '4512',
-        initialBalance: 1000,
+  testWidgets(
+    'a possible duplicate is shown with its label and its two choices',
+    (WidgetTester tester) async {
+      late app.DatabaseService db;
+      const String body = 'تم خصم مبلغ 40.00 جم من بطاقتك ***4512 لدى COSTA';
+      await tester.runAsync(() async {
+        db = app.DatabaseService.instance;
+        await app.DatabaseService.useInMemoryDatabaseForTesting();
+        await db.addAccount(
+          bankName: 'NBE',
+          accountType: 'bank_account',
+          last4: '4512',
+          initialBalance: 1000,
+        );
+        expect(
+          await db.importSms(
+            'NBE',
+            body,
+            receivedAt: DateTime(2026, 12, 14, 15, 0, 45),
+          ),
+          InboxImportOutcome.saved,
+        );
+        // ٣٠ ثانية بعدها: جوّه النافذة، فبتتحفظ «ممكن تكون مكررة».
+        expect(
+          await db.importSms(
+            'NBE',
+            body,
+            receivedAt: DateTime(2026, 12, 14, 15, 1, 15),
+          ),
+          InboxImportOutcome.duplicate,
+        );
+      });
+
+      tester.view.physicalSize = const Size(411, 891);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: ReviewQueuePage(
+            load: db.pendingReviewMessages,
+            loadIgnored: db.ignoredReviewMessages,
+            loadPossibleDuplicates: db.possibleDuplicateReviewMessages,
+            loadDuplicateLabels: db.possibleDuplicateLabels,
+            dismiss: db.dismissReviewMessage,
+            createTransaction: (ReviewTransactionDraft draft) async => 0,
+            createTransactionOnAccounts: (ReviewTransactionDraft draft) async =>
+                0,
+            loadAccounts: db.getAccounts,
+            matchAccounts: (String sender, String body) async =>
+                <Map<String, dynamic>>[],
+          ),
+        ),
       );
-      expect(
-          await db.importSms('NBE', body,
-              receivedAt: DateTime(2026, 12, 14, 15, 0, 45)),
-          InboxImportOutcome.saved);
-      // ٣٠ ثانية بعدها: جوّه النافذة، فبتتحفظ «ممكن تكون مكررة».
-      expect(
-          await db.importSms('NBE', body,
-              receivedAt: DateTime(2026, 12, 14, 15, 1, 15)),
-          InboxImportOutcome.duplicate);
-    });
+      await settle(tester, rounds: 8);
 
-    tester.view.physicalSize = const Size(411, 891);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: ReviewQueuePage(
-        load: db.pendingReviewMessages,
-        loadIgnored: db.ignoredReviewMessages,
-        loadPossibleDuplicates: db.possibleDuplicateReviewMessages,
-        loadDuplicateLabels: db.possibleDuplicateLabels,
-        dismiss: db.dismissReviewMessage,
-        createTransaction: (ReviewTransactionDraft draft) async => 0,
-        createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
-        loadAccounts: db.getAccounts,
-        matchAccounts: (String sender, String body) async =>
-            <Map<String, dynamic>>[],
-      ),
-    ));
-    await settle(tester, rounds: 8);
+      expect(find.byKey(const Key('review-duplicate-header')), findsOneWidget);
+      expect(find.textContaining('ممكن تكون مكررة'), findsWidgets);
+      expect(find.textContaining('COSTA'), findsWidgets);
+      expect(find.textContaining('مش متحسبة في أي مجموع'), findsOneWidget);
+      expect(find.textContaining('ممكن تكون مكررة لـ'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-    expect(find.byKey(const Key('review-duplicate-header')), findsOneWidget);
-    expect(find.textContaining('ممكن تكون مكررة'), findsWidgets);
-    expect(find.textContaining('COSTA'), findsWidgets);
-    expect(find.textContaining('مش متحسبة في أي مجموع'), findsOneWidget);
-    expect(find.textContaining('ممكن تكون مكررة لـ'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the review page says how many kept-but-ignored messages exist',
-      (WidgetTester tester) async {
+  testWidgets('the review page says how many kept-but-ignored messages exist', (
+    WidgetTester tester,
+  ) async {
     late app.DatabaseService db;
     await tester.runAsync(() async {
       db = app.DatabaseService.instance;
@@ -174,34 +204,44 @@ void main() {
     tester.view.physicalSize = const Size(411, 891);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: ReviewQueuePage(
-        load: db.pendingReviewMessages,
-        loadIgnored: db.ignoredReviewMessages,
-        dismiss: db.dismissReviewMessage,
-        createTransaction: (ReviewTransactionDraft draft) async => 0,
-        createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
-        loadAccounts: db.getAccounts,
-        matchAccounts: (String sender, String body) async =>
-            <Map<String, dynamic>>[],
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: ReviewQueuePage(
+          load: db.pendingReviewMessages,
+          loadIgnored: db.ignoredReviewMessages,
+          dismiss: db.dismissReviewMessage,
+          createTransaction: (ReviewTransactionDraft draft) async => 0,
+          createTransactionOnAccounts: (ReviewTransactionDraft draft) async =>
+              0,
+          loadAccounts: db.getAccounts,
+          matchAccounts: (String sender, String body) async =>
+              <Map<String, dynamic>>[],
+        ),
       ),
-    ));
+    );
     await settle(tester, rounds: 8);
 
-    expect(find.byKey(const Key('review-ignored-section')), findsOneWidget,
-        reason: 'the kept copy has to be findable without querying the database');
+    expect(
+      find.byKey(const Key('review-ignored-section')),
+      findsOneWidget,
+      reason: 'the kept copy has to be findable without querying the database',
+    );
     expect(find.textContaining('1 رسالة محفوظة'), findsOneWidget);
 
     await tester.tap(find.textContaining('1 رسالة محفوظة'));
     await settle(tester, rounds: 4);
-    expect(find.textContaining('رمز التحقق'), findsOneWidget,
-        reason: 'opening the section shows the message itself');
+    expect(
+      find.textContaining('رمز التحقق'),
+      findsOneWidget,
+      reason: 'opening the section shows the message itself',
+    );
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a real bank message is read and shows in the app list',
-      (WidgetTester tester) async {
+  testWidgets('a real bank message is read and shows in the app list', (
+    WidgetTester tester,
+  ) async {
     late app.DatabaseService db;
     await tester.runAsync(() async {
       db = app.DatabaseService.instance;
@@ -214,50 +254,56 @@ void main() {
       );
       // نفس الدالة اللي مسار الاستقبال بينادي عليها، بنفس وقت الرسالة.
       expect(
-        await db.importSms('NBE', _realBankSms,
-            receivedAt: DateTime(2026, 12, 14, 20, 0)),
+        await db.importSms(
+          'NBE',
+          _realBankSms,
+          receivedAt: DateTime(2026, 12, 14, 20, 0),
+        ),
         InboxImportOutcome.saved,
       );
     });
 
     final List<Map<String, dynamic>> accounts =
-        await tester.runAsync(() => db.getAccounts()) ?? <Map<String, dynamic>>[];
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: TransactionsPage(
-          load: (TransactionsFilter filter, int limit, int offset) =>
-              db.transactionsSearch(
-            query: filter.query,
-            type: filter.type,
-            month: filter.month,
-            billsOnly: filter.billsOnly,
-            unlinkedOnly: filter.unlinkedOnly,
-            sort: filter.sort,
-            limit: limit,
-            offset: offset,
+        await tester.runAsync(() => db.getAccounts()) ??
+        <Map<String, dynamic>>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: Directionality(
+          textDirection: TextDirection.rtl,
+          child: TransactionsPage(
+            load: (TransactionsFilter filter, int limit, int offset) =>
+                db.transactionsSearch(
+                  query: filter.query,
+                  type: filter.type,
+                  month: filter.month,
+                  billsOnly: filter.billsOnly,
+                  unlinkedOnly: filter.unlinkedOnly,
+                  sort: filter.sort,
+                  limit: limit,
+                  offset: offset,
+                ),
+            count: (TransactionsFilter filter) => db.transactionsSearchCount(
+              query: filter.query,
+              type: filter.type,
+              month: filter.month,
+              billsOnly: filter.billsOnly,
+              unlinkedOnly: filter.unlinkedOnly,
+            ),
+            totals: (TransactionsFilter filter) => db.transactionsSearchTotals(
+              query: filter.query,
+              type: filter.type,
+              month: filter.month,
+              billsOnly: filter.billsOnly,
+              unlinkedOnly: filter.unlinkedOnly,
+            ),
+            months: () => db.transactionMonths(),
+            accounts: accounts,
+            onOpen: (Map<String, dynamic> _) {},
           ),
-          count: (TransactionsFilter filter) => db.transactionsSearchCount(
-            query: filter.query,
-            type: filter.type,
-            month: filter.month,
-            billsOnly: filter.billsOnly,
-            unlinkedOnly: filter.unlinkedOnly,
-          ),
-          totals: (TransactionsFilter filter) => db.transactionsSearchTotals(
-            query: filter.query,
-            type: filter.type,
-            month: filter.month,
-            billsOnly: filter.billsOnly,
-            unlinkedOnly: filter.unlinkedOnly,
-          ),
-          months: () => db.transactionMonths(),
-          accounts: accounts,
-          onOpen: (Map<String, dynamic> _) {},
         ),
       ),
-    ));
+    );
     await settle(tester, rounds: 8);
 
     // المتجر والمبلغ من نص الرسالة نفسها، مش من صف مزروع في القاعدة.

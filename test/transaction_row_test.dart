@@ -29,39 +29,36 @@ const List<String> _mockedChannels = <String>[
 const List<List<String>> _messages = <List<String>>[
   <String>[
     'NBE',
-    'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.'
+    'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.',
   ],
   <String>[
     'CIB',
-    'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.'
+    'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
   ],
   <String>[
     'CIB',
-    'تم خصم مبلغ EGP 100.00 من حساب ********1234 عبر شبكة المدفوعات اللحظية (IPN) بتاريخ 05-01-2026 14:30 إلى JOHN DOE برقم مرجعي FT26005ABCD3'
+    'تم خصم مبلغ EGP 100.00 من حساب ********1234 عبر شبكة المدفوعات اللحظية (IPN) بتاريخ 05-01-2026 14:30 إلى JOHN DOE برقم مرجعي FT26005ABCD3',
   ],
   <String>[
     'NBE',
-    'تم إيداع مبلغ 5,000.00 جم في حسابك رقم ***4512 من رقم 01098765432 بتاريخ 12/12/2026. رصيدك المتاح 23,450.00 جم.'
+    'تم إيداع مبلغ 5,000.00 جم في حسابك رقم ***4512 من رقم 01098765432 بتاريخ 12/12/2026. رصيدك المتاح 23,450.00 جم.',
   ],
   <String>[
     'BM',
-    'تم خصم مبلغ 640.00 جنيه مصري من حسابك ***3091 سداد فاتورة كهرباء جنوب القاهرة بتاريخ 10/12/2026. رصيدك المتاح 13,560.00 جنيه مصري.'
+    'تم خصم مبلغ 640.00 جنيه مصري من حسابك ***3091 سداد فاتورة كهرباء جنوب القاهرة بتاريخ 10/12/2026. رصيدك المتاح 13,560.00 جنيه مصري.',
   ],
   <String>[
     'NBE',
-    'تم خصم مبلغ 320.00 جم من حسابك ***4512 سداد فاتورة كهرباء بتاريخ 12/12/2026. رصيدك المتاح 23,130.00 جم.'
+    'تم خصم مبلغ 320.00 جم من حسابك ***4512 سداد فاتورة كهرباء بتاريخ 12/12/2026. رصيدك المتاح 23,130.00 جم.',
   ],
   <String>[
     'NBE',
-    'تم إضافة مبلغ 15,000.00 جم إلى حسابك رقم ***4512 بتاريخ 10/12/2026 (تحويل راتب). رصيدك الحالي 33,450.00 جم.'
+    'تم إضافة مبلغ 15,000.00 جم إلى حسابك رقم ***4512 بتاريخ 10/12/2026 (تحويل راتب). رصيدك الحالي 33,450.00 جم.',
   ],
-  <String>[
-    'Mashreq',
-    'تم خصم مبلغ EGP 120.00 من حسابك # ******3091'
-  ],
+  <String>['Mashreq', 'تم خصم مبلغ EGP 120.00 من حسابك # ******3091'],
   <String>[
     'VF-Cash',
-    'تم تحويل مبلغ 500.00 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 2699.00 جنيه.'
+    'تم تحويل مبلغ 500.00 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 2699.00 جنيه.',
   ],
 ];
 
@@ -77,7 +74,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -92,25 +91,29 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'NBE الأهلي',
-          accountType: 'debit_card',
-          last4: '4512',
-          initialBalance: 23450.00);
+        bankName: 'NBE الأهلي',
+        accountType: 'debit_card',
+        last4: '4512',
+        initialBalance: 23450.00,
+      );
       await db.addAccount(
-          bankName: 'CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 48759.50);
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 48759.50,
+      );
       await db.addAccount(
-          bankName: 'بنك مصر',
-          accountType: 'credit_card',
-          last4: '3091',
-          initialBalance: 13560.00);
+        bankName: 'بنك مصر',
+        accountType: 'credit_card',
+        last4: '3091',
+        initialBalance: 13560.00,
+      );
       await db.addAccount(
-          bankName: 'فودافون كاش',
-          accountType: 'wallet',
-          last4: '0101',
-          initialBalance: 2699.00);
+        bankName: 'فودافون كاش',
+        accountType: 'wallet',
+        last4: '0101',
+        initialBalance: 2699.00,
+      );
       for (final List<String> message in _messages) {
         await db.processIncomingSms(message[0], message[1]);
       }
@@ -120,10 +123,12 @@ void main() {
     // قراءات الفتح بتمشي على قاعدة حقيقية بعد الرسم؛ بنسيبها تخلص قبل
     // ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 150)));
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 400)));
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
       for (var frame = 0; frame < 4; frame++) {
         await tester.pump(const Duration(milliseconds: 150));
         _drain(tester);
@@ -132,10 +137,16 @@ void main() {
 
     // ١. السحب: نوع العملية بس، من غير اسم الفرع.
     expect(find.text('سحب ATM'), findsOneWidget);
-    expect(find.text('سحب ATM • رسالة SMS'), findsNothing,
-        reason: 'السطر التاني بيكرر العنوان');
-    expect(find.textContaining('فرع الهرم'), findsNothing,
-        reason: 'الفرع مش تاجر ومش المفروض يبقى في العنوان');
+    expect(
+      find.text('سحب ATM • رسالة SMS'),
+      findsNothing,
+      reason: 'السطر التاني بيكرر العنوان',
+    );
+    expect(
+      find.textContaining('فرع الهرم'),
+      findsNothing,
+      reason: 'الفرع مش تاجر ومش المفروض يبقى في العنوان',
+    );
 
     // ٢. الإيداع من رقم: النوع والرقم مع بعض.
     expect(find.text('إيداع من 01098765432'), findsOneWidget);
@@ -158,16 +169,28 @@ void main() {
     expect(find.text('رسالة SMS'), findsWidgets);
 
     // ٧. شارة البنك: كل بنك ومحفظة على السجل بياخدوا بلاطة لوجو.
-    expect(find.byKey(const Key('logo-plate-2')), findsWidgets,
-        reason: 'NBE ليه لوجو في السجل');
-    expect(find.byKey(const Key('logo-plate-10')), findsWidgets,
-        reason: 'CIB ليه لوجو في السجل');
+    expect(
+      find.byKey(const Key('logo-plate-2')),
+      findsWidgets,
+      reason: 'NBE ليه لوجو في السجل',
+    );
+    expect(
+      find.byKey(const Key('logo-plate-10')),
+      findsWidgets,
+      reason: 'CIB ليه لوجو في السجل',
+    );
     // فودافون كاش بقى لها علامتها الرسمية (101)، فبقت بلاطة لوجو زي الباقي
     // بدل الكود النصي «VFC».
-    expect(find.byKey(const Key('logo-plate-101')), findsWidgets,
-        reason: 'فودافون كاش بقى لها لوجو، مش كود نصي');
-    expect(find.text('VFC'), findsNothing,
-        reason: 'الكود النصي مش المفروض يظهر بعد ما اللوجو وصل');
+    expect(
+      find.byKey(const Key('logo-plate-101')),
+      findsWidgets,
+      reason: 'فودافون كاش بقى لها لوجو، مش كود نصي',
+    );
+    expect(
+      find.text('VFC'),
+      findsNothing,
+      reason: 'الكود النصي مش المفروض يظهر بعد ما اللوجو وصل',
+    );
 
     // ٨. السحب بقى على أيقونة تصنيفه، مش «أخرى».
     expect(find.byIcon(AppIcons.coins), findsOneWidget);

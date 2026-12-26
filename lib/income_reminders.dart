@@ -63,17 +63,22 @@ List<PlannedIncomeReminder> planIncomeReminders(
   final List<PlannedIncomeReminder> out = <PlannedIncomeReminder>[];
   for (int i = 0; i < incomes.length; i++) {
     final RecurringIncome income = incomes[i];
-    final DateTime at = income.nextExpected.subtract(Duration(days: daysBefore));
+    final DateTime at = income.nextExpected.subtract(
+      Duration(days: daysBefore),
+    );
     if (!at.isAfter(today)) continue;
-    out.add(PlannedIncomeReminder(
-      id: incomeReminderId(i),
-      at: DateTime(at.year, at.month, at.day, kIncomeReminderHour),
-      title: 'دخل متوقع بكرة',
-      body: '${income.label}: ${formatMoney(income.amount)} متوقعين '
-          '${income.nextExpected.day}/${income.nextExpected.month}. '
-          'ده توقع من حركاتك، مش رصيد في حسابك.',
-      key: income.key,
-    ));
+    out.add(
+      PlannedIncomeReminder(
+        id: incomeReminderId(i),
+        at: DateTime(at.year, at.month, at.day, kIncomeReminderHour),
+        title: 'دخل متوقع بكرة',
+        body:
+            '${income.label}: ${formatMoney(income.amount)} متوقعين '
+            '${income.nextExpected.day}/${income.nextExpected.month}. '
+            'ده توقع من حركاتك، مش رصيد في حسابك.',
+        key: income.key,
+      ),
+    );
   }
   return out;
 }
@@ -93,7 +98,7 @@ abstract class IncomeReminderScheduler {
 /// الجدولة الحقيقية عند النظام.
 class LocalIncomeReminderScheduler implements IncomeReminderScheduler {
   LocalIncomeReminderScheduler({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;

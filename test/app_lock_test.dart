@@ -30,9 +30,9 @@ class _FakeAuthenticator implements LockAuthenticator {
 
   @override
   Future<LockAvailability> availability() async => LockAvailability(
-        deviceCredential: deviceCredential,
-        biometrics: biometrics,
-      );
+    deviceCredential: deviceCredential,
+    biometrics: biometrics,
+  );
 
   @override
   Future<bool> authenticate({required String reason}) async {
@@ -48,10 +48,10 @@ void main() {
   late DateTime now;
 
   AppLockController controller() => AppLockController(
-        store: lockStore,
-        authenticator: auth,
-        clock: () => now,
-      );
+    store: lockStore,
+    authenticator: auth,
+    clock: () => now,
+  );
 
   setUp(() {
     store = _MemoryStore();
@@ -61,8 +61,9 @@ void main() {
   });
 
   test('قفل مشغّل: التطبيق بيفتح مقفول حتى بعد موت العملية', () async {
-    await lockStore.write(const AppLockSettings(
-        enabled: true, timeout: LockTimeout.fiveMinutes));
+    await lockStore.write(
+      const AppLockSettings(enabled: true, timeout: LockTimeout.fiveMinutes),
+    );
 
     final AppLockController first = controller();
     await first.load();
@@ -92,8 +93,11 @@ void main() {
     expect(await c.enable(), isFalse);
     expect(c.settings.enabled, isFalse);
     expect(c.notice, contains('مفيش قفل على الجهاز'));
-    expect(store.values[AppLockStore.enabledKey], isNull,
-        reason: 'مفيش إعداد اتحفظ لما الجهاز ما يقدرش');
+    expect(
+      store.values[AppLockStore.enabledKey],
+      isNull,
+      reason: 'مفيش إعداد اتحفظ لما الجهاز ما يقدرش',
+    );
   });
 
   test('جهاز بقفل: التشغيل بيمشي، والاختيار بيتحفظ', () async {

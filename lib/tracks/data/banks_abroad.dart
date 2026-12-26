@@ -178,7 +178,13 @@ String oraCountryNameAr(String code) {
 
 /// الكلمات اللي مش بتدخل في العلامة المحايدة: بتتكرر في كل اسم، فلو دخلت
 /// كل البنوك هتاخد نفس الحرفين.
-const List<String> _kNameFillers = <String>['بنك', 'مصرف', 'البنك', 'المصرف', 'شركة'];
+const List<String> _kNameFillers = <String>[
+  'بنك',
+  'مصرف',
+  'البنك',
+  'المصرف',
+  'شركة',
+];
 
 /// العلامة المحايدة: أول حرفين من الاسم العربي بعد شيل «بنك» و«مصرف» و«ال».
 ///
@@ -190,7 +196,10 @@ String oraNeutralMark(String nameAr) {
       .split(RegExp(r'\s+'))
       .map((String word) => word.trim())
       .where((String word) => word.isNotEmpty && !_kNameFillers.contains(word))
-      .map((String word) => word.startsWith('ال') && word.length > 3 ? word.substring(2) : word)
+      .map(
+        (String word) =>
+            word.startsWith('ال') && word.length > 3 ? word.substring(2) : word,
+      )
       .where((String word) => word.isNotEmpty)
       .toList();
   if (words.isEmpty) return nameAr.isEmpty ? '؟' : nameAr.substring(0, 1);

@@ -39,21 +39,33 @@ void main() {
   group('parseChangelog', () {
     test('reads the real CHANGELOG.md and opens on the app version', () {
       expect(appChangelog, isNotEmpty);
-      expect(appChangelog.first.version, kAppVersion,
-          reason: 'أول إصدار في CHANGELOG.md لازم يبقى نسخة التطبيق');
+      expect(
+        appChangelog.first.version,
+        kAppVersion,
+        reason: 'أول إصدار في CHANGELOG.md لازم يبقى نسخة التطبيق',
+      );
       expect(appChangelog.first.date, matches(r'^\d{4}-\d{2}-\d{2}$'));
       expect(appChangelog.first.lines, isNotEmpty);
     });
 
     test('no bullet reaches the screen from an internal-only entry', () {
       for (final AppChange change in appChangelog) {
-        expect(change.lines, isNotEmpty,
-            reason: 'إصدار من غير بنود مابيتحولش لشاشة ${change.version}');
+        expect(
+          change.lines,
+          isNotEmpty,
+          reason: 'إصدار من غير بنود مابيتحولش لشاشة ${change.version}',
+        );
         for (final String line in change.lines) {
-          expect(line.contains('**internal**'), isFalse,
-              reason: 'بنود داخلية مش للمستخدم: $line');
-          expect(line.startsWith('- '), isFalse,
-              reason: 'الشرطة بتتشال من البند: $line');
+          expect(
+            line.contains('**internal**'),
+            isFalse,
+            reason: 'بنود داخلية مش للمستخدم: $line',
+          );
+          expect(
+            line.startsWith('- '),
+            isFalse,
+            reason: 'الشرطة بتتشال من البند: $line',
+          );
         }
       }
     });
@@ -76,21 +88,22 @@ void main() {
 
     test('the old entries show no internal bullet as a user change', () {
       List<String> linesOf(String version) => <String>[
-            for (final AppChange change in changelogForVersion(version))
-              ...change.lines,
-          ];
+        for (final AppChange change in changelogForVersion(version))
+          ...change.lines,
+      ];
       // أول بند في قسم Internal في 1.3.0.
       expect(
-          linesOf('1.3.0')
-              .any((String line) => line.startsWith('Schema 6')),
-          isFalse,
-          reason: 'بند داخلي في 1.3.0 بيظهر كتغيير للمستخدم');
+        linesOf('1.3.0').any((String line) => line.startsWith('Schema 6')),
+        isFalse,
+        reason: 'بند داخلي في 1.3.0 بيظهر كتغيير للمستخدم',
+      );
       // بند قسم Known limit في 1.2.0، اللي جانبه في الملف.
       expect(
-          linesOf('1.2.0')
-              .any((String line) => line.startsWith('Clearing storage')),
-          isFalse,
-          reason: 'حد معروف مش تغيير، ومش بياخد بند في «الجديد»');
+        linesOf('1.2.0')
+            .any((String line) => line.startsWith('Clearing storage')),
+        isFalse,
+        reason: 'حد معروف مش تغيير، ومش بياخد بند في «الجديد»',
+      );
       // والبنود اللي المستخدم بيشوفها في نفس الإصدارين لسه موجودة.
       expect(linesOf('1.3.0'), hasLength(7));
       expect(linesOf('1.2.0'), hasLength(4));
@@ -124,8 +137,9 @@ void main() {
 
       final AppChange arabicOnly = parsed.last;
       expect(arabicOnly.hasEnglish, isFalse);
-      expect(arabicOnly.linesFor('en'), <String>['بند عربي بس.'],
-          reason: 'إصدار بلغة واحدة مايختفيش لما الواجهة بلغة تانية');
+      expect(arabicOnly.linesFor('en'), <String>[
+        'بند عربي بس.',
+      ], reason: 'إصدار بلغة واحدة مايختفيش لما الواجهة بلغة تانية');
     });
 
     test('the preamble and non-bullet lines are not entries', () {
@@ -145,7 +159,11 @@ void main() {
 
 - **internal** تجهيز داخلي بس.
 ''');
-      expect(parsed.length, 1, reason: 'الإصدار اللي كل بنوده داخلية مابيتحولش');
+      expect(
+        parsed.length,
+        1,
+        reason: 'الإصدار اللي كل بنوده داخلية مابيتحولش',
+      );
       expect(parsed.single.version, '2.1.0');
       expect(parsed.single.date, '2027-01-02');
       expect(parsed.single.lines, <String>['بند للمستخدم.', 'بند تاني.']);
@@ -161,8 +179,11 @@ void main() {
   test('the bundled asset is the same file the repo has', () async {
     // ده اللي بيمنع النسخة التانية: التطبيق بيقرا الأصل، والأصل هو الملف.
     await loadAppChangelog();
-    expect(appChangelog, isNotEmpty,
-        reason: 'CHANGELOG.md لازم يكون متسجّل في أصول pubspec.yaml');
+    expect(
+      appChangelog,
+      isNotEmpty,
+      reason: 'CHANGELOG.md لازم يكون متسجّل في أصول pubspec.yaml',
+    );
     expect(appChangelog.first.version, kAppVersion);
     expect(appChangelog.first.lines, parseChangelog(changelogText).first.lines);
   });
@@ -172,8 +193,11 @@ void main() {
       expect(compareVersions('1.7.0', '1.6.0'), 1);
       expect(compareVersions('1.7.0', '1.7.0'), 0);
       expect(compareVersions('1.7.0', '1.7.1'), -1);
-      expect(compareVersions('1.10.0', '1.9.9'), 1,
-          reason: '10 أكبر من 9، ولو قارنّا نص كان 1.10 جاي قبل 1.9');
+      expect(
+        compareVersions('1.10.0', '1.9.9'),
+        1,
+        reason: '10 أكبر من 9، ولو قارنّا نص كان 1.10 جاي قبل 1.9',
+      );
       expect(compareVersions('2.0', '2.0.0'), 0);
     });
   });
@@ -181,46 +205,53 @@ void main() {
   group('WhatsNewStore.decide', () {
     test('a fresh install records the version and shows nothing', () async {
       final _FakeStore store = _FakeStore();
-      final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '1.7.0');
+      final WhatsNewDecision decision = await WhatsNewStore(store)
+          .decide(currentVersion: '1.7.0');
 
       expect(decision.outcome, WhatsNewOutcome.firstInstall);
-      expect(decision.shouldShow, isFalse,
-          reason: 'مفيش نسخة قديمة، فمفيش حاجة «اتغيّرت» لحد لسه مركّب');
+      expect(
+        decision.shouldShow,
+        isFalse,
+        reason: 'مفيش نسخة قديمة، فمفيش حاجة «اتغيّرت» لحد لسه مركّب',
+      );
       expect(store.values[WhatsNewStore.seenVersionKey], '1.7.0');
     });
 
-    test('an existing user with no marker still sees the notes, once',
-        () async {
-      // مستخدم عنده بيانات من نسخة قديمة، وأول إصدار فيه الشاشة دي. من غير
-      // الحالة دي الخاصية كانت هتعدي عليه من غير ما يشوفها ولا مرة.
-      final _FakeStore store = _FakeStore();
+    test(
+      'an existing user with no marker still sees the notes, once',
+      () async {
+        // مستخدم عنده بيانات من نسخة قديمة، وأول إصدار فيه الشاشة دي. من غير
+        // الحالة دي الخاصية كانت هتعدي عليه من غير ما يشوفها ولا مرة.
+        final _FakeStore store = _FakeStore();
 
-      final WhatsNewDecision decision = await WhatsNewStore(store)
-          .decide(currentVersion: '1.7.0', hadPreviousInstall: true);
-      expect(decision.outcome, WhatsNewOutcome.newer);
-      expect(decision.shouldShow, isTrue);
-      expect(store.values[WhatsNewStore.seenVersionKey], '1.7.0');
+        final WhatsNewDecision decision = await WhatsNewStore(store)
+            .decide(currentVersion: '1.7.0', hadPreviousInstall: true);
+        expect(decision.outcome, WhatsNewOutcome.newer);
+        expect(decision.shouldShow, isTrue);
+        expect(store.values[WhatsNewStore.seenVersionKey], '1.7.0');
 
-      final WhatsNewDecision again = await WhatsNewStore(store)
-          .decide(currentVersion: '1.7.0', hadPreviousInstall: true);
-      expect(again.shouldShow, isFalse);
-    });
+        final WhatsNewDecision again = await WhatsNewStore(store)
+            .decide(currentVersion: '1.7.0', hadPreviousInstall: true);
+        expect(again.shouldShow, isFalse);
+      },
+    );
 
-    test('an existing user on a version with no notes gets no screen',
-        () async {
-      final _FakeStore store = _FakeStore();
-      final WhatsNewDecision decision = await WhatsNewStore(store)
-          .decide(currentVersion: '99.0.0', hadPreviousInstall: true);
-      expect(decision.outcome, WhatsNewOutcome.noNotes);
-      expect(decision.shouldShow, isFalse);
-    });
+    test(
+      'an existing user on a version with no notes gets no screen',
+      () async {
+        final _FakeStore store = _FakeStore();
+        final WhatsNewDecision decision = await WhatsNewStore(store)
+            .decide(currentVersion: '99.0.0', hadPreviousInstall: true);
+        expect(decision.outcome, WhatsNewOutcome.noNotes);
+        expect(decision.shouldShow, isFalse);
+      },
+    );
 
     test('the same version never shows twice', () async {
       final _FakeStore store = _FakeStore();
       await WhatsNewStore(store).decide(currentVersion: '1.7.0');
-      final WhatsNewDecision second =
-          await WhatsNewStore(store).decide(currentVersion: '1.7.0');
+      final WhatsNewDecision second = await WhatsNewStore(store)
+          .decide(currentVersion: '1.7.0');
 
       expect(second.outcome, WhatsNewOutcome.upToDate);
       expect(second.shouldShow, isFalse);
@@ -230,18 +261,20 @@ void main() {
       final _FakeStore store = _FakeStore();
       store.values[WhatsNewStore.seenVersionKey] = '1.6.0';
 
-      final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '1.7.0');
+      final WhatsNewDecision decision = await WhatsNewStore(store)
+          .decide(currentVersion: '1.7.0');
       expect(decision.outcome, WhatsNewOutcome.newer);
       expect(decision.shouldShow, isTrue);
       expect(decision.changes, isNotEmpty);
-      expect(decision.changes.every((AppChange c) => c.version == '1.7.0'),
-          isTrue);
+      expect(
+        decision.changes.every((AppChange c) => c.version == '1.7.0'),
+        isTrue,
+      );
       // التسجيل بيحصل مع القرار، فلو التطبيق اتقفل والشاشة مفتوحة مابترجعش.
       expect(store.values[WhatsNewStore.seenVersionKey], '1.7.0');
 
-      final WhatsNewDecision again =
-          await WhatsNewStore(store).decide(currentVersion: '1.7.0');
+      final WhatsNewDecision again = await WhatsNewStore(store)
+          .decide(currentVersion: '1.7.0');
       expect(again.outcome, WhatsNewOutcome.upToDate);
     });
 
@@ -249,38 +282,44 @@ void main() {
       final _FakeStore store = _FakeStore();
       store.values[WhatsNewStore.seenVersionKey] = '1.7.1';
 
-      final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '1.7.0');
+      final WhatsNewDecision decision = await WhatsNewStore(store)
+          .decide(currentVersion: '1.7.0');
       expect(decision.outcome, WhatsNewOutcome.older);
       expect(decision.shouldShow, isFalse);
-      expect(store.values[WhatsNewStore.seenVersionKey], '1.7.0',
-          reason: 'الرجوع لإصدار قديم بيسجّل اللي شغّال دلوقتي');
+      expect(
+        store.values[WhatsNewStore.seenVersionKey],
+        '1.7.0',
+        reason: 'الرجوع لإصدار قديم بيسجّل اللي شغّال دلوقتي',
+      );
     });
 
     test('a version with no notes in the changelog shows nothing', () async {
       final _FakeStore store = _FakeStore();
       store.values[WhatsNewStore.seenVersionKey] = '1.7.0';
 
-      final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '99.0.0');
-      expect(decision.outcome, WhatsNewOutcome.noNotes,
-          reason: 'نسخة اتغيّرت بس مفيش بنود مكتوبة: مفيش شاشة فاضية');
+      final WhatsNewDecision decision = await WhatsNewStore(store)
+          .decide(currentVersion: '99.0.0');
+      expect(
+        decision.outcome,
+        WhatsNewOutcome.noNotes,
+        reason: 'نسخة اتغيّرت بس مفيش بنود مكتوبة: مفيش شاشة فاضية',
+      );
       expect(decision.shouldShow, isFalse);
       expect(store.values[WhatsNewStore.seenVersionKey], '99.0.0');
     });
 
     test('an unknown version string shows nothing', () async {
       final _FakeStore store = _FakeStore();
-      final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '  ');
+      final WhatsNewDecision decision = await WhatsNewStore(store)
+          .decide(currentVersion: '  ');
       expect(decision.shouldShow, isFalse);
       expect(store.values, isEmpty);
     });
 
     test('a store that cannot be read never blocks the app', () async {
       final _FakeStore store = _FakeStore(failRead: true);
-      final WhatsNewDecision decision =
-          await WhatsNewStore(store).decide(currentVersion: '1.7.0');
+      final WhatsNewDecision decision = await WhatsNewStore(store)
+          .decide(currentVersion: '1.7.0');
       expect(decision.shouldShow, isFalse);
     });
   });

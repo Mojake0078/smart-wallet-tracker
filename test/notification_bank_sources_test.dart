@@ -13,6 +13,7 @@ import 'package:smart_bank_tracker_egypt/main.dart';
 import 'package:smart_bank_tracker_egypt/notification_sources.dart';
 import 'package:smart_bank_tracker_egypt/sms_inbox.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 
 /// إشعار بنك عادي: خصم بمبلغ متغيّر، عشان كل إشعار يبقى عملية مختلفة ومفيش
@@ -23,11 +24,12 @@ String bankNotificationBody(int amount) =>
 
 /// حفظ حقيقي في قاعدة الاختبار، بنفس توقيع handleNotification في التطبيق.
 Future<InboxImportOutcome> Function(String sender, String body) _saveInto(
-        DatabaseService db) =>
+  DatabaseService db,
+) =>
     (String sender, String body) async =>
         await db.processIncomingSms(sender, body)
-            ? InboxImportOutcome.saved
-            : InboxImportOutcome.duplicate;
+        ? InboxImportOutcome.saved
+        : InboxImportOutcome.duplicate;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -41,42 +43,67 @@ void main() {
       for (final MapEntry<String, BankNotificationSource> row
           in kBankNotificationSources.entries) {
         final BankEntry? bank = bankEntryByNumber(row.value.bankNumber);
-        expect(bank, isNotNull,
-            reason: '${row.key}: رقم ${row.value.bankNumber} مش على السجل');
-        expect(bank!.nameAr.trim(), isNotEmpty,
-            reason: '${row.key}: البنك رقم ${row.value.bankNumber} من غير اسم');
-        expect(bank.codes, isNotEmpty,
-            reason: '${row.key}: البنك من غير أي كود لاتيني');
-        expect(row.value.appName.trim(), isNotEmpty,
-            reason: '${row.key}: التطبيق من غير اسم من المتجر');
+        expect(
+          bank,
+          isNotNull,
+          reason: '${row.key}: رقم ${row.value.bankNumber} مش على السجل',
+        );
+        expect(
+          bank!.nameAr.trim(),
+          isNotEmpty,
+          reason: '${row.key}: البنك رقم ${row.value.bankNumber} من غير اسم',
+        );
+        expect(
+          bank.codes,
+          isNotEmpty,
+          reason: '${row.key}: البنك من غير أي كود لاتيني',
+        );
+        expect(
+          row.value.appName.trim(),
+          isNotEmpty,
+          reason: '${row.key}: التطبيق من غير اسم من المتجر',
+        );
       }
     });
 
     test('الحزم مكتوبة بصيغة حزمة أندرويد', () {
-      final RegExp pattern =
-          RegExp(r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$');
+      final RegExp pattern = RegExp(
+        r'^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$',
+      );
       for (final String packageName in kBankNotificationSources.keys) {
-        expect(pattern.hasMatch(packageName), isTrue,
-            reason: '«$packageName» مش اسم حزمة أندرويد');
+        expect(
+          pattern.hasMatch(packageName),
+          isTrue,
+          reason: '«$packageName» مش اسم حزمة أندرويد',
+        );
       }
       for (final String packageName in kUnattributedNotificationPackages) {
-        expect(pattern.hasMatch(packageName), isTrue,
-            reason: '«$packageName» مش اسم حزمة أندرويد');
+        expect(
+          pattern.hasMatch(packageName),
+          isTrue,
+          reason: '«$packageName» مش اسم حزمة أندرويد',
+        );
       }
     });
 
     test('حزمة مش منسوبة لبنك مالهاش سطر في الخريطة', () {
       for (final String packageName in kUnattributedNotificationPackages) {
-        expect(kBankNotificationSources.containsKey(packageName), isFalse,
-            reason: '$packageName: يا منسوبة يا لأ، مش الاتنين');
+        expect(
+          kBankNotificationSources.containsKey(packageName),
+          isFalse,
+          reason: '$packageName: يا منسوبة يا لأ، مش الاتنين',
+        );
       }
     });
 
     test('إنستاباي بيتقرا بس مابيتنسبش لبنك', () {
       const String instapay = 'com.egyptianbanks.instapay';
       expect(isUnattributedNotificationPackage(instapay), isTrue);
-      expect(bankNotificationSource(instapay), isNull,
-          reason: 'إنستاباي شبكة بين البنوك، والحزمة مابتقولش بنك');
+      expect(
+        bankNotificationSource(instapay),
+        isNull,
+        reason: 'إنستاباي شبكة بين البنوك، والحزمة مابتقولش بنك',
+      );
     });
 
     test('تطبيقات الشركة اللي فيها محفظة مش في القايمة', () {
@@ -87,9 +114,16 @@ void main() {
         'com.etisalat.flous',
         'com.orange.mobinilandme',
       ]) {
-        expect(bankNotificationSource(packageName), isNull, reason: packageName);
-        expect(isUnattributedNotificationPackage(packageName), isFalse,
-            reason: packageName);
+        expect(
+          bankNotificationSource(packageName),
+          isNull,
+          reason: packageName,
+        );
+        expect(
+          isUnattributedNotificationPackage(packageName),
+          isFalse,
+          reason: packageName,
+        );
         expect(
           NotificationTrackerService.shouldReadNotification(
             packageName,
@@ -144,8 +178,9 @@ void main() {
 
   group('المُرسل', () {
     test('عنوان الإشعار اللي مش اسم بنك بياخد كود البنك من الحزمة', () {
-      final BankNotificationSource cib =
-          bankNotificationSource('com.cibeg.ddc1.digitalbanking.live')!;
+      final BankNotificationSource cib = bankNotificationSource(
+        'com.cibeg.ddc1.digitalbanking.live',
+      )!;
       expect(notificationSenderName(cib, 'تنبيه'), 'CIB');
       expect(notificationSenderName(cib, 'معاملة جديدة'), 'CIB');
       expect(notificationSenderName(cib, null), 'CIB');
@@ -153,11 +188,15 @@ void main() {
     });
 
     test('العنوان اللي بيسمّي بنك بيفضل زي ما هو', () {
-      final BankNotificationSource nbe =
-          bankNotificationSource('com.ofss.obdx.and.nbe.com.eg')!;
+      final BankNotificationSource nbe = bankNotificationSource(
+        'com.ofss.obdx.and.nbe.com.eg',
+      )!;
       expect(notificationSenderName(nbe, 'NBE'), 'NBE');
-      expect(notificationSenderName(nbe, 'CIB'), 'CIB',
-          reason: 'التطبيق اللي بيقول اسم بنك بيتصدّق، مش بنستبدله');
+      expect(
+        notificationSenderName(nbe, 'CIB'),
+        'CIB',
+        reason: 'التطبيق اللي بيقول اسم بنك بيتصدّق، مش بنستبدله',
+      );
     });
 
     test('كل حزمة في الخريطة ليها مُرسل بيتعرّف على السجل', () {
@@ -167,8 +206,11 @@ void main() {
         expect(sender.trim(), isNotEmpty, reason: row.key);
         final BankEntry? bank = bankEntryFor(sender);
         expect(bank, isNotNull, reason: '${row.key}: «$sender» مش على السجل');
-        expect(bank!.number, row.value.bankNumber,
-            reason: '${row.key}: المُرسل «$sender» رجع لبنك تاني');
+        expect(
+          bank!.number,
+          row.value.bankNumber,
+          reason: '${row.key}: المُرسل «$sender» رجع لبنك تاني',
+        );
       }
     });
   });
@@ -199,11 +241,15 @@ void main() {
         expect(saved, isTrue, reason: '${row.key} ماسجّلش معاملة');
       }
       final List<Map<String, dynamic>> rows = await db.getTransactions();
-      expect(rows.length, kBankNotificationSources.length,
-          reason: 'كل حزمة = معاملة واحدة، مفيش صف زيادة ولا ناقص');
+      expect(
+        rows.length,
+        kBankNotificationSources.length,
+        reason: 'كل حزمة = معاملة واحدة، مفيش صف زيادة ولا ناقص',
+      );
       // كل مبلغ مرة واحدة: مفيش حزمة سجّلت مرتين ومبلغها اتكرر.
-      final Set<Object?> amounts =
-          rows.map((Map<String, dynamic> r) => r['amount']).toSet();
+      final Set<Object?> amounts = rows
+          .map((Map<String, dynamic> r) => r['amount'])
+          .toSet();
       expect(amounts.length, rows.length);
     });
 
@@ -212,17 +258,24 @@ void main() {
       final bool saved = await NotificationTrackerService.handleNotification(
         instapay,
         title: 'InstaPay',
-        content: 'تم تنفيذ معاملة تحويل لحظي بمبلغ 2,500.00 جم إلى '
+        content:
+            'تم تنفيذ معاملة تحويل لحظي بمبلغ 2,500.00 جم إلى '
             'ahmed.ali@instapay بنجاح. رقم المرجع 610948271.',
         smsPermissionGranted: true,
         save: _saveInto(db),
       );
       expect(saved, isTrue);
       final Map<String, dynamic> row = (await db.getTransactions()).single;
-      expect('${row['source_sender']}'.toLowerCase(), 'instapay',
-          reason: 'الشبكة مش بنك: المُرسل هو اللي الإشعار قاله');
-      expect(bankNumberFor('${row['source_sender']}'), 105,
-          reason: 'التحليل بيعرف إنها محفظة من السجل، من غير ما الحزمة تقول');
+      expect(
+        '${row['source_sender']}'.toLowerCase(),
+        'instapay',
+        reason: 'الشبكة مش بنك: المُرسل هو اللي الإشعار قاله',
+      );
+      expect(
+        bankNumberFor('${row['source_sender']}'),
+        105,
+        reason: 'التحليل بيعرف إنها محفظة من السجل، من غير ما الحزمة تقول',
+      );
     });
 
     test('نفس الإشعار مرتين بيسجّل معاملة واحدة', () async {
@@ -264,26 +317,29 @@ void main() {
 
       final bool withPermission =
           await NotificationTrackerService.handleNotification(
-        'com.google.android.apps.messaging',
-        title: 'CIB',
-        content: bankNotificationBody(700),
-        smsPermissionGranted: true,
-        save: spy,
-      );
+            'com.google.android.apps.messaging',
+            title: 'CIB',
+            content: bankNotificationBody(700),
+            smsPermissionGranted: true,
+            save: spy,
+          );
       expect(withPermission, isFalse);
       expect(sent, isEmpty, reason: 'الرسالة دي واصلة من الصندوق');
 
       final bool withoutPermission =
           await NotificationTrackerService.handleNotification(
-        'com.google.android.apps.messaging',
-        title: 'CIB',
-        content: bankNotificationBody(800),
-        smsPermissionGranted: false,
-        save: spy,
-      );
+            'com.google.android.apps.messaging',
+            title: 'CIB',
+            content: bankNotificationBody(800),
+            smsPermissionGranted: false,
+            save: spy,
+          );
       expect(withoutPermission, isTrue);
-      expect(sent.single, startsWith('CIB|'),
-          reason: 'تطبيق الرسايل بيسيب المُرسل زي ما التطبيق قاراه');
+      expect(
+        sent.single,
+        startsWith('CIB|'),
+        reason: 'تطبيق الرسايل بيسيب المُرسل زي ما التطبيق قاراه',
+      );
     });
 
     test('إشعار بنك بيتسجّل على بنكه، مش على كلمة «تنبيه»', () async {

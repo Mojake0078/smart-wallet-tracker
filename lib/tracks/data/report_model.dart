@@ -126,7 +126,10 @@ OraPeriodReport buildOraPeriodReport(
   OraPeriod period, {
   int topMerchants = 8,
 }) {
-  final PeriodTotals totals = periodTotals(transactions, DateRange(period.start, period.endExclusive));
+  final PeriodTotals totals = periodTotals(
+    transactions,
+    DateRange(period.start, period.endExclusive),
+  );
 
   int incomeCount = 0;
   int expenseCount = 0;
@@ -187,13 +190,16 @@ OraPeriodReport buildOraPeriodReport(
   }
 
   // التصنيفات: نفس دالة التحليلات، عشان الشاشة والتقرير ما يختلفوش.
-  final Map<String, double> byCategory =
-      spendingByCategoryIn(transactions, DateRange(period.start, period.endExclusive));
-  final List<MapEntry<String, double>> categoryEntries = byCategory.entries.toList()
-    ..sort((MapEntry<String, double> a, MapEntry<String, double> b) {
-      final int byAmount = b.value.compareTo(a.value);
-      return byAmount != 0 ? byAmount : a.key.compareTo(b.key);
-    });
+  final Map<String, double> byCategory = spendingByCategoryIn(
+    transactions,
+    DateRange(period.start, period.endExclusive),
+  );
+  final List<MapEntry<String, double>> categoryEntries =
+      byCategory.entries.toList()
+        ..sort((MapEntry<String, double> a, MapEntry<String, double> b) {
+          final int byAmount = b.value.compareTo(a.value);
+          return byAmount != 0 ? byAmount : a.key.compareTo(b.key);
+        });
 
   final List<double> categoryAmounts = <double>[
     for (final MapEntry<String, double> entry in categoryEntries) entry.value,
@@ -208,13 +214,16 @@ OraPeriodReport buildOraPeriodReport(
       ),
   ];
 
-  final List<MapEntry<String, double>> merchantEntries = merchantTotals.entries.toList()
-    ..sort((MapEntry<String, double> a, MapEntry<String, double> b) {
-      final int byAmount = b.value.compareTo(a.value);
-      return byAmount != 0 ? byAmount : a.key.compareTo(b.key);
-    });
+  final List<MapEntry<String, double>> merchantEntries =
+      merchantTotals.entries.toList()
+        ..sort((MapEntry<String, double> a, MapEntry<String, double> b) {
+          final int byAmount = b.value.compareTo(a.value);
+          return byAmount != 0 ? byAmount : a.key.compareTo(b.key);
+        });
   final List<OraReportLine> merchants = <OraReportLine>[
-    for (final MapEntry<String, double> entry in merchantEntries.take(topMerchants))
+    for (final MapEntry<String, double> entry in merchantEntries.take(
+      topMerchants,
+    ))
       OraReportLine(
         label: entry.key,
         amount: entry.value,
@@ -232,11 +241,13 @@ OraPeriodReport buildOraPeriodReport(
     // الحساب اللي مالوش حركات في الفترة ومش مقفول بيتعرض بصفر: المستخدم
     // محتاج يشوف إنه موجود ومحصلش عليه حاجة، مش إنه اختفى.
     if (count == 0 && closed) continue;
-    accountLines.add(OraReportAccountLine(
-      label: oraAccountLabel(account),
-      net: accountNet[id] ?? 0,
-      count: count,
-    ));
+    accountLines.add(
+      OraReportAccountLine(
+        label: oraAccountLabel(account),
+        net: accountNet[id] ?? 0,
+        count: count,
+      ),
+    );
   }
   accountLines.sort((OraReportAccountLine a, OraReportAccountLine b) {
     final int byCount = b.count.compareTo(a.count);
@@ -250,22 +261,32 @@ OraPeriodReport buildOraPeriodReport(
         'تانية، رقمها داخل هنا على إنه جنيه.',
   ];
   if (unlinked > 0) {
-    unknowns.add('${oraCountLabel(unlinked, 'حركة', 'حركتين', 'حركات')} في '
-        'الفترة مش مربوطة بحساب، فمش داخلة في تقسيم الحسابات اللي تحت.');
+    unknowns.add(
+      '${oraCountLabel(unlinked, 'حركة', 'حركتين', 'حركات')} في '
+      'الفترة مش مربوطة بحساب، فمش داخلة في تقسيم الحسابات اللي تحت.',
+    );
   }
   if (undatedCount > 0) {
-    unknowns.add('${oraCountLabel(undatedCount, 'حركة', 'حركتين', 'حركات')} '
-        'في التطبيق من غير تاريخ، فمستحيل تتحدد لفترة، ومش داخلة في أي تقرير.');
+    unknowns.add(
+      '${oraCountLabel(undatedCount, 'حركة', 'حركتين', 'حركات')} '
+      'في التطبيق من غير تاريخ، فمستحيل تتحدد لفترة، ومش داخلة في أي تقرير.',
+    );
   }
   if (neutralCount > 0) {
-    unknowns.add('${oraCountLabel(neutralCount, 'تحويل', 'تحويلين', 'تحويلات')} '
-        'بين حساباتك: مش دخل ومش مصروف، فمش داخل في الصافي.');
+    unknowns.add(
+      '${oraCountLabel(neutralCount, 'تحويل', 'تحويلين', 'تحويلات')} '
+      'بين حساباتك: مش دخل ومش مصروف، فمش داخل في الصافي.',
+    );
   }
   if (totals.refund > 0) {
-    unknowns.add('الاسترداد مش دخل: بيتخصم من المصروف في الصافي، زي شاشة '
-        'التحليلات.');
+    unknowns.add(
+      'الاسترداد مش دخل: بيتخصم من المصروف في الصافي، زي شاشة '
+      'التحليلات.',
+    );
   }
-  if (totals.hasNoData && !period.contains(DateTime.now()) && incomeCount + expenseCount + refundCount > 0) {
+  if (totals.hasNoData &&
+      !period.contains(DateTime.now()) &&
+      incomeCount + expenseCount + refundCount > 0) {
     unknowns.add('مفيش دخل ولا مصروف في الفترة دي رغم إن فيها حركات.');
   }
 

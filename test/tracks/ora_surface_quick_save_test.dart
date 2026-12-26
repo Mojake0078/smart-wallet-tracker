@@ -21,17 +21,19 @@ PendingQuickSave _entry({
   double amount = 75.5,
   int? accountId,
   String note = 'قهوة',
-}) =>
-    PendingQuickSave(
-      id: id,
-      type: type,
-      amount: amount,
-      accountId: accountId,
-      note: note,
-      createdAt: DateTime(2026, 12, 17, 15, 30),
-    );
+}) => PendingQuickSave(
+  id: id,
+  type: type,
+  amount: amount,
+  accountId: accountId,
+  note: note,
+  createdAt: DateTime(2026, 12, 17, 15, 30),
+);
 
-Future<void> _writePending(SurfaceFiles files, List<PendingQuickSave> entries) async {
+Future<void> _writePending(
+  SurfaceFiles files,
+  List<PendingQuickSave> entries,
+) async {
   await files.directory.create(recursive: true);
   await files.pendingFile.writeAsString(
     entries.map((PendingQuickSave e) => jsonEncode(e.toJson())).join('\n'),
@@ -74,16 +76,23 @@ void main() {
   /// بيقارن قروش بجنيه.
   Future<double> balanceOf(int id) async {
     final Database raw = await db.database;
-    final List<Map<String, Object?>> rows =
-        await raw.query('accounts', where: 'id = ?', whereArgs: <Object?>[id]);
+    final List<Map<String, Object?>> rows = await raw.query(
+      'accounts',
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
     return poundsFromPiastres((rows.single['balance']! as num).toInt());
   }
 
   /// نفس الشيء للمبلغ المخزَّن في المعاملة: بالقرش في القاعدة.
   Future<int> storedPiastresOf(String title) async {
     final Database raw = await db.database;
-    final List<Map<String, Object?>> rows = await raw.query('transactions',
-        columns: <String>['amount'], where: 'title = ?', whereArgs: <Object?>[title]);
+    final List<Map<String, Object?>> rows = await raw.query(
+      'transactions',
+      columns: <String>['amount'],
+      where: 'title = ?',
+      whereArgs: <Object?>[title],
+    );
     return (rows.single['amount']! as num).toInt();
   }
 
@@ -119,7 +128,12 @@ void main() {
 
   test('إدخال دخل بيزوّد الرصيد وبياخد تصنيف الدخل', () async {
     await _writePending(files, <PendingQuickSave>[
-      _entry(id: 'entry-income', type: 'credit', amount: 200, accountId: accountId),
+      _entry(
+        id: 'entry-income',
+        type: 'credit',
+        amount: 200,
+        accountId: accountId,
+      ),
     ]);
 
     await QuickSaveDrainer(database: await db.database, files: files).drain();
@@ -140,8 +154,10 @@ void main() {
     await _writePending(files, <PendingQuickSave>[
       _entry(accountId: accountId),
     ]);
-    final QuickSaveReport second =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport second = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(second.booked, 0);
     expect(second.alreadyBooked, 1);
@@ -154,8 +170,10 @@ void main() {
       _entry(id: 'entry-orphan', accountId: 9999),
     ]);
 
-    final QuickSaveReport report =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport report = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(report.booked, 1);
     final Map<String, dynamic> tx = (await db.getTransactions()).single;
@@ -171,8 +189,10 @@ void main() {
       _entry(id: 'good', amount: 30, accountId: accountId),
     ]);
 
-    final QuickSaveReport report =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport report = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(report.booked, 1);
     expect(report.dropped.length, 2);
@@ -187,8 +207,10 @@ void main() {
       '${jsonEncode(_entry(id: 'entry-ok', amount: 12, accountId: accountId).toJson())}',
     );
 
-    final QuickSaveReport report =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport report = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(report.booked, 1);
     expect((await db.getTransactions()).single['amount'], 12);
@@ -205,8 +227,10 @@ void main() {
       '"created_at":"2026-12-17T15:40:12.123"}\n',
     );
 
-    final QuickSaveReport report =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport report = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(report.booked, 1);
     final Map<String, dynamic> tx = (await db.getTransactions()).single;
@@ -222,11 +246,12 @@ void main() {
     // 12,000,000 (جنيه اتضرب ميتين).
     await _writePending(files, <PendingQuickSave>[
       _entry(
-          id: 'entry-1200',
-          type: 'credit',
-          amount: 1200,
-          accountId: accountId,
-          note: 'مرتب'),
+        id: 'entry-1200',
+        type: 'credit',
+        amount: 1200,
+        accountId: accountId,
+        note: 'مرتب',
+      ),
     ]);
 
     await QuickSaveDrainer(database: await db.database, files: files).drain();
@@ -257,8 +282,10 @@ void main() {
       _entry(id: 'tiny', amount: 0.004, accountId: accountId),
     ]);
 
-    final QuickSaveReport report =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport report = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(report.booked, 0);
     expect(report.dropped.length, 1);
@@ -276,8 +303,10 @@ void main() {
       _entry(id: 'after', amount: 10, accountId: accountId),
     ]);
 
-    final QuickSaveReport report =
-        await QuickSaveDrainer(database: await db.database, files: files).drain();
+    final QuickSaveReport report = await QuickSaveDrainer(
+      database: await db.database,
+      files: files,
+    ).drain();
 
     expect(report.booked, 1);
     expect(report.dropped.length, 1);
@@ -296,9 +325,13 @@ void main() {
   });
 
   test('تصنيف الإدخال السريع تصنيف معروف للتطبيق', () {
-    expect(quickSaveCategoryMatchesKind(kQuickSaveExpenseCategory, income: false),
-        isTrue);
-    expect(quickSaveCategoryMatchesKind(kQuickSaveIncomeCategory, income: true),
-        isTrue);
+    expect(
+      quickSaveCategoryMatchesKind(kQuickSaveExpenseCategory, income: false),
+      isTrue,
+    );
+    expect(
+      quickSaveCategoryMatchesKind(kQuickSaveIncomeCategory, income: true),
+      isTrue,
+    );
   });
 }

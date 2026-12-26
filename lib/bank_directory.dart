@@ -59,48 +59,169 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
   // بالإنجليزي كده كمان. «AHLY CASH» محفظة (١٠٧) والكود الأطول بيفوز، فمفيش
   // تعارض.
   BankEntry(
-      2,
-      <String>[
-        'NATIONAL BANK OF EGYPT',
-        'NBE',
-        'NBE EGYPT',
-        'AL AHLY',
-        'ALAHY',
-        'AHLY',
-      ],
-      'البنك الأهلي المصري',
-      'NBE'),
-  BankEntry(3, <String>['EGYPTIAN ARAB LAND BANK', 'EALB'], 'البنك العقاري المصري العربي', 'EAL'),
-  BankEntry(4, <String>['AGRICULTURAL BANK OF EGYPT', 'ABE'], 'البنك الزراعي المصري', 'ABE'),
-  BankEntry(5, <String>['INDUSTRIAL DEVELOPMENT BANK', 'IDB'], 'بنك التنمية الصناعية', 'IDB'),
+    2,
+    <String>[
+      'NATIONAL BANK OF EGYPT',
+      'NBE',
+      'NBE EGYPT',
+      'AL AHLY',
+      'ALAHY',
+      'AHLY',
+    ],
+    'البنك الأهلي المصري',
+    'NBE',
+  ),
+  BankEntry(
+    3,
+    <String>['EGYPTIAN ARAB LAND BANK', 'EALB'],
+    'البنك العقاري المصري العربي',
+    'EAL',
+  ),
+  BankEntry(
+    4,
+    <String>['AGRICULTURAL BANK OF EGYPT', 'ABE'],
+    'البنك الزراعي المصري',
+    'ABE',
+  ),
+  BankEntry(
+    5,
+    <String>['INDUSTRIAL DEVELOPMENT BANK', 'IDB'],
+    'بنك التنمية الصناعية',
+    'IDB',
+  ),
   BankEntry(6, <String>['BANQUE DU CAIRE', 'BDC'], 'بنك القاهرة', 'BDC'),
-  BankEntry(7, <String>['THE UNITED BANK', 'UNITED BANK'], 'المصرف المتحد', 'UB'),
-  BankEntry(8, <String>['BANK OF ALEXANDRIA', 'ALEXBANK', 'ALEX BANK'], 'بنك الإسكندرية', 'ALX'),
+  BankEntry(
+    7,
+    <String>['THE UNITED BANK', 'UNITED BANK'],
+    'المصرف المتحد',
+    'UB',
+  ),
+  BankEntry(
+    8,
+    <String>['BANK OF ALEXANDRIA', 'ALEXBANK', 'ALEX BANK'],
+    'بنك الإسكندرية',
+    'ALX',
+  ),
   BankEntry(9, <String>['MIDBANK'], 'ميد بنك', 'MID'),
-  BankEntry(10, <String>['COMMERCIAL INTERNATIONAL BANK', 'CIB'], 'البنك التجاري الدولي - مصر', 'CIB'),
-  BankEntry(11, <String>['ATTIJARIWAFA', 'ATTIJARI WAFA BANK'], 'التجاري وفا بنك إيجيبت', 'AWB'),
-  BankEntry(12, <String>['SOCIETE ARABE INTERNATIONALE DE BANQUE', 'SAIB'], 'بنك الشركة المصرفية العربية الدولية', 'SAI'),
+  BankEntry(
+    10,
+    <String>['COMMERCIAL INTERNATIONAL BANK', 'CIB'],
+    'البنك التجاري الدولي - مصر',
+    'CIB',
+  ),
+  BankEntry(
+    11,
+    <String>['ATTIJARIWAFA', 'ATTIJARI WAFA BANK'],
+    'التجاري وفا بنك إيجيبت',
+    'AWB',
+  ),
+  BankEntry(
+    12,
+    <String>['SOCIETE ARABE INTERNATIONALE DE BANQUE', 'SAIB'],
+    'بنك الشركة المصرفية العربية الدولية',
+    'SAI',
+  ),
   BankEntry(13, <String>['CREDIT AGRICOLE'], 'بنك كريدي أجريكول - مصر', 'CA'),
-  BankEntry(14, <String>['EMIRATES NBD', 'ENBD', 'EMIRATESNBD'], 'بنك الإمارات دبي الوطني', 'ENB'),
+  BankEntry(
+    14,
+    <String>['EMIRATES NBD', 'ENBD', 'EMIRATESNBD'],
+    'بنك الإمارات دبي الوطني',
+    'ENB',
+  ),
   BankEntry(15, <String>['SUEZ CANAL BANK'], 'بنك قناة السويس', 'SCB'),
-  BankEntry(16, <String>['QATAR NATIONAL BANK', 'QNB'], 'بنك قطر الوطني', 'QNB'),
+  BankEntry(
+    16,
+    <String>['QATAR NATIONAL BANK', 'QNB'],
+    'بنك قطر الوطني',
+    'QNB',
+  ),
   BankEntry(17, <String>['BANK NXT', 'NXT'], 'بنك نكست التجاري', 'NXT'),
-  BankEntry(18, <String>['AL AHLI BANK OF KUWAIT', 'ABK'], 'البنك الأهلي الكويتي - مصر', 'ABK'),
-  BankEntry(19, <String>['FIRST ABU DHABI BANK', 'FABMISR', 'FAB MISR'], 'بنك أبوظبي الأول - مصر', 'FAB'),
-  BankEntry(20, <String>['KUWAIT FINANCE HOUSE', 'KFH'], 'بنك بيت التمويل الكويتي - مصر', 'KFH'),
-  BankEntry(21, <String>['FAISAL ISLAMIC BANK'], 'بنك فيصل الإسلامي المصري', 'FIB'),
-  BankEntry(22, <String>['HOUSING AND DEVELOPMENT BANK', 'HDB'], 'بنك التعمير والإسكان', 'HDB'),
+  BankEntry(
+    18,
+    <String>['AL AHLI BANK OF KUWAIT', 'ABK'],
+    'البنك الأهلي الكويتي - مصر',
+    'ABK',
+  ),
+  BankEntry(
+    19,
+    <String>['FIRST ABU DHABI BANK', 'FABMISR', 'FAB MISR'],
+    'بنك أبوظبي الأول - مصر',
+    'FAB',
+  ),
+  BankEntry(
+    20,
+    <String>['KUWAIT FINANCE HOUSE', 'KFH'],
+    'بنك بيت التمويل الكويتي - مصر',
+    'KFH',
+  ),
+  BankEntry(
+    21,
+    <String>['FAISAL ISLAMIC BANK'],
+    'بنك فيصل الإسلامي المصري',
+    'FIB',
+  ),
+  BankEntry(
+    22,
+    <String>['HOUSING AND DEVELOPMENT BANK', 'HDB'],
+    'بنك التعمير والإسكان',
+    'HDB',
+  ),
   BankEntry(23, <String>['AL BARAKA', 'BARAKA'], 'بنك البركة - مصر', 'BRK'),
-  BankEntry(24, <String>['NATIONAL BANK OF KUWAIT', 'NBK'], 'بنك الكويت الوطني - مصر', 'NBK'),
-  BankEntry(25, <String>['ABU DHABI ISLAMIC BANK', 'ADIB'], 'مصرف أبوظبي الإسلامي - مصر', 'ADI'),
-  BankEntry(26, <String>['ABU DHABI COMMERCIAL BANK', 'ADCB'], 'بنك أبوظبي التجاري - مصر', 'ADC'),
-  BankEntry(27, <String>['EGYPTIAN GULF BANK', 'EGB'], 'البنك المصري الخليجي', 'EGB'),
-  BankEntry(28, <String>['ARAB AFRICAN INTERNATIONAL BANK', 'AAIB'], 'البنك العربي الإفريقي الدولي', 'AAI'),
+  BankEntry(
+    24,
+    <String>['NATIONAL BANK OF KUWAIT', 'NBK'],
+    'بنك الكويت الوطني - مصر',
+    'NBK',
+  ),
+  BankEntry(
+    25,
+    <String>['ABU DHABI ISLAMIC BANK', 'ADIB'],
+    'مصرف أبوظبي الإسلامي - مصر',
+    'ADI',
+  ),
+  BankEntry(
+    26,
+    <String>['ABU DHABI COMMERCIAL BANK', 'ADCB'],
+    'بنك أبوظبي التجاري - مصر',
+    'ADC',
+  ),
+  BankEntry(
+    27,
+    <String>['EGYPTIAN GULF BANK', 'EGB'],
+    'البنك المصري الخليجي',
+    'EGB',
+  ),
+  BankEntry(
+    28,
+    <String>['ARAB AFRICAN INTERNATIONAL BANK', 'AAIB'],
+    'البنك العربي الإفريقي الدولي',
+    'AAI',
+  ),
   BankEntry(29, <String>['HSBC'], 'بنك إتش إس بي سي مصر', 'HSB'),
-  BankEntry(30, <String>['ARAB BANKING CORPORATION', 'BANK ABC'], 'بنك المؤسسة العربية المصرفية - مصر', 'ABC'),
-  BankEntry(31, <String>['EXPORT DEVELOPMENT BANK OF EGYPT', 'EDBE'], 'البنك المصري لتنمية الصادرات', 'EDB'),
-  BankEntry(32, <String>['ARAB INTERNATIONAL BANK', 'AIB'], 'المصرف العربي الدولي', 'AIB'),
-  BankEntry(33, <String>['CITI BANK', 'CITIBANK', 'CITI'], 'سيتي بنك - مصر', 'CIT'),
+  BankEntry(
+    30,
+    <String>['ARAB BANKING CORPORATION', 'BANK ABC'],
+    'بنك المؤسسة العربية المصرفية - مصر',
+    'ABC',
+  ),
+  BankEntry(
+    31,
+    <String>['EXPORT DEVELOPMENT BANK OF EGYPT', 'EDBE'],
+    'البنك المصري لتنمية الصادرات',
+    'EDB',
+  ),
+  BankEntry(
+    32,
+    <String>['ARAB INTERNATIONAL BANK', 'AIB'],
+    'المصرف العربي الدولي',
+    'AIB',
+  ),
+  BankEntry(
+    33,
+    <String>['CITI BANK', 'CITIBANK', 'CITI'],
+    'سيتي بنك - مصر',
+    'CIT',
+  ),
   BankEntry(34, <String>['ARAB BANK PLC', 'ARAB BANK'], 'البنك العربي', 'ARB'),
   BankEntry(35, <String>['MASHREQ'], 'بنك المشرق', 'MSH'),
   BankEntry(36, <String>['STANDARD CHARTERED'], 'بنك ستاندرد تشارترد', 'SC'),
@@ -110,13 +231,23 @@ const List<BankEntry> kEgyptBanks = <BankEntry>[
 /// المحافظ المصرية. مش بنوك وملهاش رقم على سجل البنك المركزي، فبتاخد أرقام
 /// فوق السجل (101+). أصولها في `assets/logos/<الدومين>-on-*.png` زي البنوك.
 const List<BankEntry> kEgyptWallets = <BankEntry>[
-  BankEntry(101, <String>['VODAFONE CASH', 'VODAFONE', 'VF-CASH', 'VFCASH'], 'فودافون كاش', 'VFC'),
+  BankEntry(
+    101,
+    <String>['VODAFONE CASH', 'VODAFONE', 'VF-CASH', 'VFCASH'],
+    'فودافون كاش',
+    'VFC',
+  ),
   BankEntry(102, <String>['ETISALAT CASH', 'ETISALAT'], 'اتصالات كاش', 'ETI'),
   BankEntry(103, <String>['ORANGE CASH', 'ORANGE'], 'أورنج كاش', 'ORA'),
   BankEntry(104, <String>['WE PAY', 'WEPAY'], 'WE Pay', 'WE'),
   BankEntry(105, <String>['INSTAPAY', 'INSTA PAY'], 'إنستاباي', 'INS'),
   BankEntry(106, <String>['MEEZA'], 'ميزة', 'MEE'),
-  BankEntry(107, <String>['NBE PHONECASH', 'PHONECASH', 'AHLY CASH'], 'أهلي كاش', 'AHL'),
+  BankEntry(
+    107,
+    <String>['NBE PHONECASH', 'PHONECASH', 'AHLY CASH'],
+    'أهلي كاش',
+    'AHL',
+  ),
 ];
 
 /// السجل الكامل: البنوك الـ37 الأول، وبعدها المحافظ، بالترتيب اللي فوق.
@@ -196,10 +327,10 @@ String _normalizeArabic(String value) => value
 ///   جوه المصري وجوه الكويتي، والمصري أقرب (الزيادة فيه أقل).
 /// «مصرف» لوحده كلمة عامة ومش بتطابق.
 List<String> _arabicCandidates(BankEntry entry) => <String>[
-      entry.nameAr,
-      if (entry.nameAr.contains(' - '))
-        entry.nameAr.substring(0, entry.nameAr.indexOf(' - ')).trim(),
-    ];
+  entry.nameAr,
+  if (entry.nameAr.contains(' - '))
+    entry.nameAr.substring(0, entry.nameAr.indexOf(' - ')).trim(),
+];
 
 /// كلمات معناها «بنك» أو «كاش» ومش أسماء بنوك. لو المستخدم كتب واحدة منهم
 /// لوحده مش بنطابقها بحد — «مصرف» لوحدها مش المصرف المتحد.
@@ -287,7 +418,7 @@ BankEntry? bankEntryFor(String raw) {
       if (code.length <= 2
           ? _wholeWord(name, code)
           : name.contains(code) ||
-              (compactCode.length > 2 && compact.contains(compactCode))) {
+                (compactCode.length > 2 && compact.contains(compactCode))) {
         best = entry;
         bestLength = code.length;
       }
@@ -308,8 +439,10 @@ bool isTailLinkingNetworkSender(String raw) {
   final String sender = _normalizeArabic(raw).toUpperCase();
   if (sender == 'IPN') return true;
   for (final BankEntry entry in kEgyptWallets) {
-    if (entry.number != 105 && entry.number != 106) continue; // InstaPay, Meeza.
-    if (entry.codes.contains(sender) || sender == _normalizeArabic(entry.nameAr)) {
+    if (entry.number != 105 && entry.number != 106)
+      continue; // InstaPay, Meeza.
+    if (entry.codes.contains(sender) ||
+        sender == _normalizeArabic(entry.nameAr)) {
       return true;
     }
   }
@@ -350,9 +483,11 @@ String _tailCode(String raw) {
 bool _wholeWord(String haystack, String needle) {
   final int at = haystack.indexOf(needle);
   if (at < 0) return false;
-  final bool before = at == 0 || !RegExp(r'[A-Z0-9]').hasMatch(haystack[at - 1]);
+  final bool before =
+      at == 0 || !RegExp(r'[A-Z0-9]').hasMatch(haystack[at - 1]);
   final int end = at + needle.length;
-  final bool after = end == haystack.length || !RegExp(r'[A-Z0-9]').hasMatch(haystack[end]);
+  final bool after =
+      end == haystack.length || !RegExp(r'[A-Z0-9]').hasMatch(haystack[end]);
   return before && after;
 }
 

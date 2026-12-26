@@ -31,8 +31,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -70,15 +71,15 @@ Widget _harness(app.DatabaseService db) {
       child: TransactionsPage(
         load: (TransactionsFilter filter, int limit, int offset) =>
             db.transactionsSearch(
-          query: filter.query,
-          type: filter.type,
-          month: filter.month,
-          billsOnly: filter.billsOnly,
-          unlinkedOnly: filter.unlinkedOnly,
-          sort: filter.sort,
-          limit: limit,
-          offset: offset,
-        ),
+              query: filter.query,
+              type: filter.type,
+              month: filter.month,
+              billsOnly: filter.billsOnly,
+              unlinkedOnly: filter.unlinkedOnly,
+              sort: filter.sort,
+              limit: limit,
+              offset: offset,
+            ),
         count: (TransactionsFilter filter) => db.transactionsSearchCount(
           query: filter.query,
           type: filter.type,
@@ -104,7 +105,8 @@ Widget _harness(app.DatabaseService db) {
 /// لون حدود النقطة.
 Color _dotColor(WidgetTester tester, String key, int index) {
   final Container dot = tester.widget<Container>(
-      find.byKey(Key(key)).at(index));
+    find.byKey(Key(key)).at(index),
+  );
   final BoxDecoration decoration = dot.decoration! as BoxDecoration;
   return (decoration.border! as Border).top.color;
 }
@@ -119,11 +121,15 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('نقطة لكل حركة، والخط واصل جوه اليوم بس', (WidgetTester tester) async {
+  testWidgets('نقطة لكل حركة، والخط واصل جوه اليوم بس', (
+    WidgetTester tester,
+  ) async {
     // شاشة بموبايل حقيقي: الافتراضي ٨٠٠×٦٠٠ وبيقطع الصفوف تحت،
     // والقايمة بتبني اللي باين بس.
     tester.view.physicalSize = const Size(1080, 2400);
@@ -134,53 +140,64 @@ void main() {
     // قاعدة البيانات بتشتغل على مؤقتات حقيقية: أي قراءة/كتابة لازم تكون
     // جوّه runAsync، وإلا الاختبار بيستنى للأبد جوّه الساعة الوهمية.
     await tester.runAsync(() async {
-    await db.clearAllForTesting();
-    await db.addAccount(
+      await db.clearAllForTesting();
+      await db.addAccount(
         bankName: 'البنك التجاري الدولي - CIB',
         accountType: 'debit_card',
         last4: '5207',
-        initialBalance: 40000);
-    final int cib = ((await db.getAccounts()).first['id']) as int;
+        initialBalance: 40000,
+      );
+      final int cib = ((await db.getAccounts()).first['id']) as int;
 
-    // ١٧: حركتين بنفس الوقت بالظبط.
-    final DateTime shared = DateTime(2026, 12, 17, 9, 20);
-    await _insertTx(db,
+      // ١٧: حركتين بنفس الوقت بالظبط.
+      final DateTime shared = DateTime(2026, 12, 17, 9, 20);
+      await _insertTx(
+        db,
         title: 'TALABAT EGYPT',
         type: 'debit',
         amount: 185,
         category: 'restaurants',
         at: shared,
-        accountId: cib);
-    await _insertTx(db,
+        accountId: cib,
+      );
+      await _insertTx(
+        db,
         title: 'UBER EGYPT',
         type: 'debit',
         amount: 62,
         category: 'transport',
         at: shared,
-        accountId: cib);
-    // ١٦: حركة واحدة.
-    await _insertTx(db,
+        accountId: cib,
+      );
+      // ١٦: حركة واحدة.
+      await _insertTx(
+        db,
         title: 'AMAZON.EG',
         type: 'debit',
         amount: 800,
         category: 'shopping',
         at: DateTime(2026, 12, 16, 20, 5),
-        accountId: cib);
-    // ١٥: دخل ومصروف.
-    await _insertTx(db,
+        accountId: cib,
+      );
+      // ١٥: دخل ومصروف.
+      await _insertTx(
+        db,
         title: 'راتب الشركة',
         type: 'credit',
         amount: 15000,
         category: 'salary',
         at: DateTime(2026, 12, 15, 9),
-        accountId: cib);
-    await _insertTx(db,
+        accountId: cib,
+      );
+      await _insertTx(
+        db,
         title: 'VODAFONE',
         type: 'debit',
         amount: 250,
         category: 'internet_mobile',
         at: DateTime(2026, 12, 15, 11, 10),
-        accountId: cib);
+        accountId: cib,
+      );
     });
 
     await tester.pumpWidget(_harness(db));
@@ -198,13 +215,20 @@ void main() {
     expect(find.byKey(const Key('tx-line-bottom-on')), findsNWidgets(2));
 
     // العمود على يمين الكارت في RTL: مركز النقطة يمين أول صف.
-    final Rect firstDot = tester.getRect(find.byKey(const Key('tx-dot-out')).first);
+    final Rect firstDot = tester.getRect(
+      find.byKey(const Key('tx-dot-out')).first,
+    );
     final Rect firstTitle = tester.getRect(find.text('UBER EGYPT'));
-    expect(firstDot.center.dx, greaterThan(firstTitle.center.dx),
-        reason: 'النقط لازم تبقى على يمين المحتوى في RTL');
+    expect(
+      firstDot.center.dx,
+      greaterThan(firstTitle.center.dx),
+      reason: 'النقط لازم تبقى على يمين المحتوى في RTL',
+    );
 
     // نقطة الدخل بلون الدخل، والمصروف بلون الخط.
-    expect(_dotColor(tester, 'tx-dot-income', 0),
-        AppColors.credit(tester.element(find.text('راتب الشركة'))));
+    expect(
+      _dotColor(tester, 'tx-dot-income', 0),
+      AppColors.credit(tester.element(find.text('راتب الشركة'))),
+    );
   });
 }

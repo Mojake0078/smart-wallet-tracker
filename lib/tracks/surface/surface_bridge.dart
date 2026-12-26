@@ -34,8 +34,9 @@ class MethodChannelSurfaceBridge implements SurfaceBridge {
   @override
   Future<bool> requestPinWidget() async {
     try {
-      final Object? result =
-          await channel.invokeMethod<Object?>('requestPinWidget');
+      final Object? result = await channel.invokeMethod<Object?>(
+        'requestPinWidget',
+      );
       return result == true;
     } on MissingPluginException {
       return false;

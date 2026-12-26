@@ -14,8 +14,10 @@ import 'wealth_page.dart';
 Widget buildWealthSettingsRow(BuildContext context) {
   return ListTile(
     key: const Key('settings-wealth'),
-    leading: Icon(AppIcons.chartLineUp,
-        color: Theme.of(context).colorScheme.primary),
+    leading: Icon(
+      AppIcons.chartLineUp,
+      color: Theme.of(context).colorScheme.primary,
+    ),
     title: const Text('الثروة'),
     subtitle: Text(
       'صافي الثروة والزكاة وفواتير الصاغة',
@@ -28,9 +30,11 @@ Widget buildWealthSettingsRow(BuildContext context) {
 
 /// بيفتح شاشة الثروة.
 Future<void> openWealth(BuildContext context) {
-  return Navigator.of(context).push<void>(MaterialPageRoute<void>(
-    builder: (BuildContext context) => const WealthPage(),
-  ));
+  return Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (BuildContext context) => const WealthPage(),
+    ),
+  );
 }
 
 /// السطر اللي بيتحط في `oraTracks` (مسار الدمج بيضيفه).

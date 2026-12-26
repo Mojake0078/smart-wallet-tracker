@@ -29,8 +29,7 @@ class InvoicePhotoStore {
   /// بايتات الصورة زي ما هي، والصورة بتتعرض عن طريق `Image.file`.
   Future<String> save(List<int> bytes, {required DateTime now}) async {
     final String folder = await _folderPath();
-    final String path =
-        '$folder/invoice-${now.millisecondsSinceEpoch}.jpg';
+    final String path = '$folder/invoice-${now.millisecondsSinceEpoch}.jpg';
     await File(path).writeAsBytes(bytes, flush: true);
     return path;
   }

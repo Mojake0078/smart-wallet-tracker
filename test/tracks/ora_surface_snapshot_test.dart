@@ -37,7 +37,11 @@ void main() {
     test('الأرقام اللي بتوصل للودجت لاتينية ومن غير فواصل عربية', () {
       final SurfaceSnapshot snapshot = SurfaceSnapshot.fromTotals(
         month: DateTime(2026, 12, 1),
-        totals: const PeriodTotals(income: 12500.5, expenseGross: 3400, refund: 0),
+        totals: const PeriodTotals(
+          income: 12500.5,
+          expenseGross: 3400,
+          refund: 0,
+        ),
         accounts: accounts,
         publishedAt: DateTime(2026, 12, 1, 9, 5),
       );
@@ -93,8 +97,9 @@ void main() {
         accounts: accounts,
         publishedAt: DateTime(2026, 12, 17, 12, 0),
       );
-      final SurfaceSnapshot? back =
-          SurfaceSnapshot.fromJsonString(snapshot.encode());
+      final SurfaceSnapshot? back = SurfaceSnapshot.fromJsonString(
+        snapshot.encode(),
+      );
       expect(back, isNotNull);
       expect(back!.expenseText, snapshot.expenseText);
       expect(back.netText, snapshot.netText);

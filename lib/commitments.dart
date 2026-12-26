@@ -83,8 +83,7 @@ class Commitment {
   bool isLate(DateTime today) => dueDate.isBefore(dayStart(today));
 
   /// كام يوم فاضل (سالب يعني متأخر).
-  int daysFrom(DateTime today) =>
-      dueDate.difference(dayStart(today)).inDays;
+  int daysFrom(DateTime today) => dueDate.difference(dayStart(today)).inDays;
 
   /// قريب: خلال أسبوع، مش متأخر.
   bool isDueSoon(DateTime today) {
@@ -148,7 +147,11 @@ DateTime _dayInMonth(int year, int month, int day) {
 DateTime _firstCharge(SavedSubscription sub, DateTime from) {
   final DateTime start = dayStart(from);
   if (sub.nextCharge != null) return dayStart(sub.nextCharge!);
-  final DateTime thisMonth = _dayInMonth(start.year, start.month, sub.billingDay);
+  final DateTime thisMonth = _dayInMonth(
+    start.year,
+    start.month,
+    sub.billingDay,
+  );
   if (!thisMonth.isBefore(start)) return thisMonth;
   final DateTime nextMonth = start.month == 12
       ? DateTime(start.year + 1, 1)
@@ -176,8 +179,9 @@ List<Commitment> instalmentCommitments(
 }) {
   final DateTime start = dayStart(from);
   final DateTime end = dayStart(to);
-  final DateTime floor =
-      start.subtract(const Duration(days: kCommitmentOverdueLookbackDays));
+  final DateTime floor = start.subtract(
+    const Duration(days: kCommitmentOverdueLookbackDays),
+  );
   final List<Commitment> out = <Commitment>[];
   for (final InstalmentPlan plan in plans) {
     if (!plan.isActive) continue;
@@ -187,17 +191,19 @@ List<Commitment> instalmentCommitments(
       if (due.isAfter(end)) break;
       if (due.isBefore(floor)) continue;
       final bool last = index == plan.instalmentCount - 1;
-      out.add(Commitment(
-        kind: CommitmentKind.instalment,
-        name: plan.providerName,
-        mark: plan.providerMark,
-        amount: last ? plan.lastInstalmentAmount : plan.monthlyAmount,
-        dueDate: due,
-        sourceId: plan.id,
-        instalmentIndex: index + 1,
-        instalmentsTotal: plan.instalmentCount,
-        isLastInstalment: last,
-      ));
+      out.add(
+        Commitment(
+          kind: CommitmentKind.instalment,
+          name: plan.providerName,
+          mark: plan.providerMark,
+          amount: last ? plan.lastInstalmentAmount : plan.monthlyAmount,
+          dueDate: due,
+          sourceId: plan.id,
+          instalmentIndex: index + 1,
+          instalmentsTotal: plan.instalmentCount,
+          isLastInstalment: last,
+        ),
+      );
     }
   }
   return out;
@@ -211,8 +217,9 @@ List<Commitment> subscriptionCommitments(
 }) {
   final DateTime start = dayStart(from);
   final DateTime end = dayStart(to);
-  final DateTime floor =
-      start.subtract(const Duration(days: kCommitmentOverdueLookbackDays));
+  final DateTime floor = start.subtract(
+    const Duration(days: kCommitmentOverdueLookbackDays),
+  );
   final List<Commitment> out = <Commitment>[];
   for (final Map<String, dynamic> row in rows) {
     final SavedSubscription sub = SavedSubscription.fromRow(row);
@@ -223,14 +230,16 @@ List<Commitment> subscriptionCommitments(
     while (!due.isAfter(end) && guard < 400) {
       guard++;
       if (!due.isBefore(floor)) {
-        out.add(Commitment(
-          kind: CommitmentKind.subscription,
-          name: sub.name,
-          mark: _initials(sub.name),
-          amount: sub.amount,
-          dueDate: due,
-          sourceId: sub.id,
-        ));
+        out.add(
+          Commitment(
+            kind: CommitmentKind.subscription,
+            name: sub.name,
+            mark: _initials(sub.name),
+            amount: sub.amount,
+            dueDate: due,
+            sourceId: sub.id,
+          ),
+        );
       }
       due = _nextCharge(sub, due);
     }
@@ -240,8 +249,10 @@ List<Commitment> subscriptionCommitments(
 
 /// أول حرفين من الاسم، للبلاطة اللي في الصف.
 String _initials(String name) {
-  final List<String> words =
-      name.split(' ').where((String w) => w.trim().isNotEmpty).toList();
+  final List<String> words = name
+      .split(' ')
+      .where((String w) => w.trim().isNotEmpty)
+      .toList();
   if (words.length >= 2) {
     return '${words[0][0]}${words[1][0]}'.toUpperCase();
   }
@@ -257,14 +268,15 @@ List<Commitment> upcomingCommitments({
   required DateTime from,
   required DateTime to,
 }) {
-  final List<Commitment> out = <Commitment>[
-    ...instalmentCommitments(plans, from: from, to: to),
-    ...subscriptionCommitments(subscriptions, from: from, to: to),
-  ]..sort((Commitment a, Commitment b) {
-      final int byDate = a.dueDate.compareTo(b.dueDate);
-      if (byDate != 0) return byDate;
-      return b.amount.compareTo(a.amount);
-    });
+  final List<Commitment> out =
+      <Commitment>[
+        ...instalmentCommitments(plans, from: from, to: to),
+        ...subscriptionCommitments(subscriptions, from: from, to: to),
+      ]..sort((Commitment a, Commitment b) {
+        final int byDate = a.dueDate.compareTo(b.dueDate);
+        if (byDate != 0) return byDate;
+        return b.amount.compareTo(a.amount);
+      });
   return out;
 }
 
@@ -296,8 +308,7 @@ class CommitmentDay {
   final DateTime day;
   final List<Commitment> items;
 
-  double get total =>
-      sumPounds(items.map((item) => item.amount));
+  double get total => sumPounds(items.map((item) => item.amount));
 }
 
 /// الالتزامات مجمّعة باليوم، مرتبة، للتقويم.
@@ -373,8 +384,7 @@ const int kForecastSampleDays = 30;
 Set<String> committedMerchantKeys(List<Map<String, dynamic>> subscriptions) =>
     <String>{
       for (final Map<String, dynamic> row in subscriptions)
-        if ('${row['merchant_key'] ?? ''}'.isNotEmpty)
-          '${row['merchant_key']}',
+        if ('${row['merchant_key'] ?? ''}'.isNotEmpty) '${row['merchant_key']}',
     };
 
 /// هل الحركة دي داخلة في متوسط الصرف المتغيّر؟
@@ -383,10 +393,7 @@ Set<String> committedMerchantKeys(List<Map<String, dynamic>> subscriptions) =>
 /// كانت جوّه [forecastBalance]، وبقت هنا لأن «تقدر تصرف النهاردة» بيحسب
 /// صرف الدورة بنفس القاعدة — ولو اتكتبت مرتين، رقمين في نفس الشاشة يختلفوا
 /// أول ما حد يعدّل واحد منهم.
-bool countsAsVariableSpend(
-  Map<String, dynamic> tx,
-  Set<String> committedKeys,
-) {
+bool countsAsVariableSpend(Map<String, dynamic> tx, Set<String> committedKeys) {
   if (tx['type'] != 'debit') return false;
   if (isNeutralMovement(tx)) return false;
   final String? key = ruleKeyFor((tx['title'] ?? '').toString());
@@ -434,18 +441,20 @@ BalanceForecast forecastBalance({
     from: from,
     to: to,
   );
-  final double committed =
-      sumPounds(commitments.map((item) => item.amount));
+  final double committed = sumPounds(commitments.map((item) => item.amount));
 
   final Set<String> committedKeys = committedMerchantKeys(subscriptions);
 
-  final DateTime windowStart = from.subtract(const Duration(days: kForecastSampleDays));
+  final DateTime windowStart = from.subtract(
+    const Duration(days: kForecastSampleDays),
+  );
   int spendSum = 0;
   DateTime? earliest;
   for (final Map<String, dynamic> tx in transactions) {
     if (!countsAsVariableSpend(tx, committedKeys)) continue;
-    final DateTime? when =
-        DateTime.tryParse('${tx['received_at'] ?? tx['created_at'] ?? ''}');
+    final DateTime? when = DateTime.tryParse(
+      '${tx['received_at'] ?? tx['created_at'] ?? ''}',
+    );
     if (when == null) continue;
     final DateTime day = dayStart(when);
     if (day.isBefore(windowStart) || day.isAfter(from)) continue;
@@ -458,7 +467,9 @@ BalanceForecast forecastBalance({
   final int sampleDays = earliest == null
       ? 0
       : (from.difference(earliest).inDays + 1).clamp(1, kForecastSampleDays);
-  final double averageDailySpend = sampleDays == 0 ? 0 : poundsFromPiastres(spendSum) / sampleDays;
+  final double averageDailySpend = sampleDays == 0
+      ? 0
+      : poundsFromPiastres(spendSum) / sampleDays;
   final double variableSpend = averageDailySpend * horizonDays;
 
   return BalanceForecast(
@@ -491,7 +502,8 @@ List<DateTime?> calendarCells(DateTime month) {
   final int days = DateTime(month.year, month.month + 1, 0).day;
   final List<DateTime?> cells = <DateTime?>[
     for (int i = 0; i < leading; i++) null,
-    for (int day = 1; day <= days; day++) DateTime(month.year, month.month, day),
+    for (int day = 1; day <= days; day++)
+      DateTime(month.year, month.month, day),
   ];
   while (cells.length % 7 != 0) {
     cells.add(null);

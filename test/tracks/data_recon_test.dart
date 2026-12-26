@@ -32,8 +32,14 @@ void main() {
       );
       expect(entry.verdict, OraReconVerdict.matched);
       expect(entry.difference, closeTo(0, 0.0001));
-      expect(entry.unknowns.any((String line) => line.contains('متفقين')), isTrue);
-      expect(entry.unknowns.any((String line) => line.contains('ضايعة')), isTrue);
+      expect(
+        entry.unknowns.any((String line) => line.contains('متفقين')),
+        isTrue,
+      );
+      expect(
+        entry.unknowns.any((String line) => line.contains('ضايعة')),
+        isTrue,
+      );
     });
 
     test('في فرق: الحكم فرق، والفرق متسجل، ومفيش أي تعديل على الرصيد', () {
@@ -52,7 +58,10 @@ void main() {
         isTrue,
         reason: 'الفرق لازم يتقال إنه مش معروف سببه',
       );
-      expect(entry.unknowns.any((String line) => line.contains('مابيعدّلش الرصيد')), isTrue);
+      expect(
+        entry.unknowns.any((String line) => line.contains('مابيعدّلش الرصيد')),
+        isTrue,
+      );
       expect(entry.summaryAr, contains('24.50'));
     });
 
@@ -64,7 +73,10 @@ void main() {
       );
       expect(entry.verdict, OraReconVerdict.unknown);
       expect(entry.difference, isNull);
-      expect(entry.unknowns.any((String line) => line.contains('مفيش رصيد كشف')), isTrue);
+      expect(
+        entry.unknowns.any((String line) => line.contains('مفيش رصيد كشف')),
+        isTrue,
+      );
     });
 
     test('الحساب اللي مالوش حركات بيتقال عليه كده', () {
@@ -81,7 +93,10 @@ void main() {
         statementBalance: 400,
       );
       expect(entry.transactionCount, 0);
-      expect(entry.unknowns.any((String line) => line.contains('مفيش حركات مسجّلة')), isTrue);
+      expect(
+        entry.unknowns.any((String line) => line.contains('مفيش حركات مسجّلة')),
+        isTrue,
+      );
       expect(entry.verdict, OraReconVerdict.difference);
     });
 
@@ -97,7 +112,10 @@ void main() {
       expect(entry.transactionCount, 7);
       expect(entry.firstAt, DateTime(2026, 11, 20, 13));
       expect(entry.lastAt, DateTime(2026, 12, 15, 8));
-      expect(entry.unknowns.any((String line) => line.contains('بيغطي الحركات')), isTrue);
+      expect(
+        entry.unknowns.any((String line) => line.contains('بيغطي الحركات')),
+        isTrue,
+      );
     });
   });
 
@@ -186,11 +204,13 @@ void main() {
     test('السقف بيمنع الدفتر إنه يكبر من غير حد', () async {
       final OraReconStore store = OraReconStore(_MemoryMetaStore());
       for (int i = 0; i < 5; i++) {
-        await store.add(buildOraReconEntry(
-          account: _account(),
-          transactions: oraFixtureTransactions(),
-          at: DateTime(2026, 12, 1, 9).add(Duration(days: i)),
-        ));
+        await store.add(
+          buildOraReconEntry(
+            account: _account(),
+            transactions: oraFixtureTransactions(),
+            at: DateTime(2026, 12, 1, 9).add(Duration(days: i)),
+          ),
+        );
       }
       final OraReconJournal journal = await store.load();
       expect(journal.entries.length, 5);
@@ -200,9 +220,14 @@ void main() {
     test('تغيير التذكير بيتحفظ', () async {
       final _MemoryMetaStore meta = _MemoryMetaStore();
       final OraReconStore store = OraReconStore(meta);
-      final OraReconJournal journal = await store.setCadence(OraReconCadence.monthly);
+      final OraReconJournal journal = await store.setCadence(
+        OraReconCadence.monthly,
+      );
       expect(journal.cadence, OraReconCadence.monthly);
-      expect((await OraReconStore(meta).load()).cadence, OraReconCadence.monthly);
+      expect(
+        (await OraReconStore(meta).load()).cadence,
+        OraReconCadence.monthly,
+      );
     });
   });
 }

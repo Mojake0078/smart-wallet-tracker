@@ -93,8 +93,10 @@ class CardTerms {
       dueDay: (dueDayColumn as num?)?.toInt(),
       statementDay: (statementColumn as num?)?.toInt(),
       minimumDue: (minimumColumn as num?)?.toDouble(),
-      reminderDaysBefore: (reminderDays ?? kCardDefaultReminderDays)
-          .clamp(0, kCardMaxReminderDays),
+      reminderDaysBefore: (reminderDays ?? kCardDefaultReminderDays).clamp(
+        0,
+        kCardMaxReminderDays,
+      ),
       reminderEnabled:
           enabledColumn == null || (enabledColumn as num).toInt() != 0,
     );
@@ -106,19 +108,18 @@ class CardTerms {
     double? minimumDue,
     int? reminderDaysBefore,
     bool? reminderEnabled,
-  }) =>
-      CardTerms(
-        accountId: accountId,
-        cardName: cardName,
-        last4: last4,
-        used: used,
-        creditLimit: creditLimit,
-        dueDay: dueDay ?? this.dueDay,
-        statementDay: statementDay ?? this.statementDay,
-        minimumDue: minimumDue ?? this.minimumDue,
-        reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
-        reminderEnabled: reminderEnabled ?? this.reminderEnabled,
-      );
+  }) => CardTerms(
+    accountId: accountId,
+    cardName: cardName,
+    last4: last4,
+    used: used,
+    creditLimit: creditLimit,
+    dueDay: dueDay ?? this.dueDay,
+    statementDay: statementDay ?? this.statementDay,
+    minimumDue: minimumDue ?? this.minimumDue,
+    reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
+    reminderEnabled: reminderEnabled ?? this.reminderEnabled,
+  );
 }
 
 /// يوم في شهر مقصوص على آخر يوم فيه (٣١ في شهر ٣٠ يوم = ٣٠).
@@ -163,8 +164,12 @@ DateTime? cardReminderTime({
   if (due == null) return null;
   final int days = daysBefore.clamp(0, kCardMaxReminderDays);
   final DateTime target = due.subtract(Duration(days: days));
-  final DateTime at =
-      DateTime(target.year, target.month, target.day, kCardReminderHour);
+  final DateTime at = DateTime(
+    target.year,
+    target.month,
+    target.day,
+    kCardReminderHour,
+  );
   if (!at.isAfter(now)) return null;
   return at;
 }
@@ -193,11 +198,7 @@ enum CardReminderState {
 
 @immutable
 class CardReminderStatus {
-  const CardReminderStatus({
-    required this.state,
-    required this.text,
-    this.at,
-  });
+  const CardReminderStatus({required this.state, required this.text, this.at});
 
   final CardReminderState state;
 
@@ -251,7 +252,8 @@ CardReminderStatus cardReminderStatus({
   if (at == null) {
     return CardReminderStatus(
       state: CardReminderState.past,
-      text: 'ميعاد التذكير فات (السداد ${relativeDaysLabel(due, now)})، '
+      text:
+          'ميعاد التذكير فات (السداد ${relativeDaysLabel(due, now)})، '
           'فالتنبيه مش هيتنبه قبل الموعد ده.',
     );
   }
@@ -272,7 +274,8 @@ CardReminderStatus cardReminderAfterAttempt({
   if (!permissionGranted) {
     return const CardReminderStatus(
       state: CardReminderState.noPermission,
-      text: 'إذن الإشعارات مقفول للتطبيق، فالتنبيه مش هيتنبه. '
+      text:
+          'إذن الإشعارات مقفول للتطبيق، فالتنبيه مش هيتنبه. '
           'افتح إعدادات النظام واسمح بالإشعارات.',
     );
   }

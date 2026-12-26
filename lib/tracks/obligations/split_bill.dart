@@ -34,11 +34,11 @@ class SplitShare {
   final DateTime? paidAt;
 
   SplitShare copyWith({bool? paid, DateTime? paidAt}) => SplitShare(
-        person: person,
-        amount: amount,
-        paid: paid ?? this.paid,
-        paidAt: paidAt ?? this.paidAt,
-      );
+    person: person,
+    amount: amount,
+    paid: paid ?? this.paid,
+    paidAt: paidAt ?? this.paidAt,
+  );
 }
 
 /// فاتورة مقسومة.
@@ -81,18 +81,17 @@ class BillSplit {
     List<SplitShare>? shares,
     DateTime? sharedAt,
     String? sharedWith,
-  }) =>
-      BillSplit(
-        id: id,
-        title: title ?? this.title,
-        total: total,
-        payer: payer ?? this.payer,
-        reference: reference,
-        createdAt: createdAt,
-        shares: shares ?? this.shares,
-        sharedAt: sharedAt ?? this.sharedAt,
-        sharedWith: sharedWith ?? this.sharedWith,
-      );
+  }) => BillSplit(
+    id: id,
+    title: title ?? this.title,
+    total: total,
+    payer: payer ?? this.payer,
+    reference: reference,
+    createdAt: createdAt,
+    shares: shares ?? this.shares,
+    sharedAt: sharedAt ?? this.sharedAt,
+    sharedWith: sharedWith ?? this.sharedWith,
+  );
 }
 
 /// قسمة الفاتورة على [people] نصيب، بالقرش وبدون كسر ضايع.

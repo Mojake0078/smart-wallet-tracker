@@ -78,41 +78,42 @@ class _InsightPendingScreenState extends State<InsightPendingScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('رسايل من مصدر مجهول')),
-          body: FutureBuilder<InsightSnapshot>(
-            future: _snapshot,
-            builder: (BuildContext context,
-                AsyncSnapshot<InsightSnapshot> async) {
-              if (async.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final InsightSnapshot? snapshot = async.data;
-              if (snapshot == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: InsightEmptyState(
-                    title: 'مقدرناش نقرا بياناتك',
-                    note: 'جرّب تفتح الشاشة تاني.',
-                  ),
-                );
-              }
-              return _body(context, snapshot);
-            },
-          ),
-        ),
-      );
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('رسايل من مصدر مجهول')),
+      body: FutureBuilder<InsightSnapshot>(
+        future: _snapshot,
+        builder: (BuildContext context, AsyncSnapshot<InsightSnapshot> async) {
+          if (async.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final InsightSnapshot? snapshot = async.data;
+          if (snapshot == null) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: InsightEmptyState(
+                title: 'مقدرناش نقرا بياناتك',
+                note: 'جرّب تفتح الشاشة تاني.',
+              ),
+            );
+          }
+          return _body(context, snapshot);
+        },
+      ),
+    ),
+  );
 
   Widget _body(BuildContext context, InsightSnapshot snapshot) {
     final KnownSources known = knownSourcesFrom(
       accounts: snapshot.accounts,
       transactions: snapshot.transactions,
     );
-    final List<InsightPendingItem> items = pendingFromUnknownSources(
-      snapshot.pendingMessages,
-      known,
-    ).where((InsightPendingItem item) => !_handled.contains(item.message.id)).toList();
+    final List<InsightPendingItem> items =
+        pendingFromUnknownSources(snapshot.pendingMessages, known)
+            .where(
+              (InsightPendingItem item) => !_handled.contains(item.message.id),
+            )
+            .toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -122,8 +123,7 @@ class _InsightPendingScreenState extends State<InsightPendingScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Icon(AppIcons.warning,
-                  size: 20, color: AppColors.debit(context)),
+              Icon(AppIcons.warning, size: 20, color: AppColors.debit(context)),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -178,7 +178,9 @@ class _InsightPendingScreenState extends State<InsightPendingScreen> {
                       ? 'رقم مش مذكور'
                       : item.message.sender,
                   style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -203,7 +205,9 @@ class _InsightPendingScreenState extends State<InsightPendingScreen> {
                 MoneyText(
                   formatMoney(item.amount!),
                   style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w700),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 )
               else
                 Text(

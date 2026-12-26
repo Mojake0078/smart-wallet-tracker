@@ -48,13 +48,13 @@ class InsightAccount {
   bool get isCreditCardAccount => isCreditCard(accountType);
 
   static InsightAccount fromRow(Map<String, dynamic> row) => InsightAccount(
-        id: (row['id'] as num?)?.toInt() ?? 0,
-        bankName: (row['bank_name'] ?? '').toString(),
-        last4: (row['last4'] ?? '').toString(),
-        balance: (row['balance'] as num?)?.toDouble() ?? 0,
-        accountType: (row['account_type'] ?? '').toString(),
-        closedAt: DateTime.tryParse((row['closed_at'] ?? '').toString()),
-      );
+    id: (row['id'] as num?)?.toInt() ?? 0,
+    bankName: (row['bank_name'] ?? '').toString(),
+    last4: (row['last4'] ?? '').toString(),
+    balance: (row['balance'] as num?)?.toDouble() ?? 0,
+    accountType: (row['account_type'] ?? '').toString(),
+    closedAt: DateTime.tryParse((row['closed_at'] ?? '').toString()),
+  );
 }
 
 /// كل اللي الشاشات محتاجاه في لحظة واحدة.
@@ -168,13 +168,15 @@ class KnownSources {
 }
 
 /// رقم المرسل بشكل واحد للمقارنة: أرقام لاتينية، من غير مسافات، بحروف كبيرة.
-String insightSenderKey(String sender) => normalizeDigits(sender)
-    .replaceAll(RegExp(r'[\s\-()]+'), '')
-    .toUpperCase()
-    .trim();
+String insightSenderKey(String sender) =>
+    normalizeDigits(sender)
+        .replaceAll(RegExp(r'[\s\-()]+'), '')
+        .toUpperCase()
+        .trim();
 
 /// ذيل البطاقة بشكل واحد للمقارنة.
-String insightTailKey(String tail) => normalizeDigits(tail).trim().toUpperCase();
+String insightTailKey(String tail) =>
+    normalizeDigits(tail).trim().toUpperCase();
 
 /// المصادر المعروفة من البيانات نفسها: كل مرسل ظهر في عملية مسجّلة، وكل ذيل
 /// مربوط بحساب أو ظهر في عملية قبل كده.
@@ -189,7 +191,9 @@ KnownSources knownSourcesFrom({
     if (key.isNotEmpty) tails.add(key);
   }
   for (final Map<String, dynamic> tx in transactions) {
-    final String sender = insightSenderKey((tx['source_sender'] ?? '').toString());
+    final String sender = insightSenderKey(
+      (tx['source_sender'] ?? '').toString(),
+    );
     if (sender.isNotEmpty) senders.add(sender);
     final String tail = insightTailKey((tx['account_tail'] ?? '').toString());
     if (tail.isNotEmpty) tails.add(tail);
@@ -201,5 +205,4 @@ KnownSources knownSourcesFrom({
 List<Map<String, dynamic>> insightSpendingRows(
   InsightSnapshot snapshot,
   DateRange range,
-) =>
-    spendingTransactionsIn(snapshot.transactions, range);
+) => spendingTransactionsIn(snapshot.transactions, range);

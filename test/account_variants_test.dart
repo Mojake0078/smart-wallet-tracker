@@ -36,8 +36,10 @@ void main() {
     });
 
     test('رسالة العيب عربية ومفهومة', () {
-      expect(tailIssueMessage(TailIssue.tooFewVisible),
-          'لازم حرف ظاهر على الأقل');
+      expect(
+        tailIssueMessage(TailIssue.tooFewVisible),
+        'لازم حرف ظاهر على الأقل',
+      );
       expect(tailIssueMessage(TailIssue.tooLong), 'أربع خانات بالكتير');
     });
   });
@@ -93,7 +95,10 @@ void main() {
     test('كتابة من ٣ أرقام بتخبط الحساب اللي آخره نفس التلاتة', () {
       // رسالة «X520» تنفع للحسابين، فالحفظ بيوقف بدل ما يختار.
       final List<TailCollision> found = tailCollisions(
-          bankName: 'CIB', variants: <String>['520'], accounts: accounts);
+        bankName: 'CIB',
+        variants: <String>['520'],
+        accounts: accounts,
+      );
       expect(found, hasLength(1));
       expect(found.single.otherAccountId, 1);
     });
@@ -101,14 +106,20 @@ void main() {
     test('كتابة من ٣ أرقام مالهاش شبيه في نفس البنك بتعدي', () {
       expect(
         tailCollisions(
-            bankName: 'CIB', variants: <String>['931'], accounts: accounts),
+          bankName: 'CIB',
+          variants: <String>['931'],
+          accounts: accounts,
+        ),
         isEmpty,
       );
     });
 
     test('الكتابة المقنّعة بتخبط الحساب اللي نفس أرقامه', () {
       final List<TailCollision> found = tailCollisions(
-          bankName: 'CIB', variants: <String>['x520'], accounts: accounts);
+        bankName: 'CIB',
+        variants: <String>['x520'],
+        accounts: accounts,
+      );
       expect(found, hasLength(1));
       expect(found.single.otherAccountId, 1);
       expect(found.single.variant, 'X520');
@@ -117,14 +128,19 @@ void main() {
     test('نفس الكتابة في بنك تاني مش خبط', () {
       expect(
         tailCollisions(
-            bankName: 'CIB', variants: <String>['4411'], accounts: accounts),
+          bankName: 'CIB',
+          variants: <String>['4411'],
+          accounts: accounts,
+        ),
         isEmpty,
       );
     });
 
     test('التكرار جوّه نفس الحساب بيتكشف', () {
-      expect(duplicateTails(<String>['6520', ' 6520 ', '٦٥٢٠', 'x520']),
-          <String>['6520']);
+      expect(
+        duplicateTails(<String>['6520', ' 6520 ', '٦٥٢٠', 'x520']),
+        <String>['6520'],
+      );
     });
   });
 }

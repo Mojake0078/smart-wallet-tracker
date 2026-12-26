@@ -28,15 +28,15 @@ TransactionCardData _data({bool credit = true, int? bankNumber = 10}) =>
     );
 
 Widget _host(TransactionCardData data) => MaterialApp(
-      home: Scaffold(
-        body: Center(
-          child: SizedBox(
-            width: 380,
-            child: TransactionCard(data: data, width: 380),
-          ),
-        ),
+  home: Scaffold(
+    body: Center(
+      child: SizedBox(
+        width: 380,
+        child: TransactionCard(data: data, width: 380),
       ),
-    );
+    ),
+  ),
+);
 
 void main() {
   testWidgets('كارت ائتمان: الاسم «الحد الائتماني المتاح»', (tester) async {
@@ -45,8 +45,7 @@ void main() {
     expect(find.text('الرصيد المتاح'), findsNothing);
   });
 
-  testWidgets('حساب جاري أو محفظة: الاسم يفضل «الرصيد المتاح»',
-      (tester) async {
+  testWidgets('حساب جاري أو محفظة: الاسم يفضل «الرصيد المتاح»', (tester) async {
     await tester.pumpWidget(_host(_data(credit: false)));
     expect(find.text('الرصيد المتاح'), findsOneWidget);
     expect(find.text('الحد الائتماني المتاح'), findsNothing);
@@ -54,8 +53,9 @@ void main() {
 
   testWidgets('الرسالة الأصلية بأربع سطور بالكتير وبنقط', (tester) async {
     await tester.pumpWidget(_host(_data()));
-    final MessageBodyText body = tester
-        .widget<MessageBodyText>(find.byKey(const Key('tx-raw')));
+    final MessageBodyText body = tester.widget<MessageBodyText>(
+      find.byKey(const Key('tx-raw')),
+    );
     expect(body.maxLines, 4);
     expect(body.overflow, TextOverflow.ellipsis);
   });
@@ -65,8 +65,9 @@ void main() {
     expect(find.byKey(const Key('logo-plate-10')), findsOneWidget);
   });
 
-  testWidgets('بنك مش في السجل بيرجع للحروف ومش بيسيب خانة فاضية',
-      (tester) async {
+  testWidgets('بنك مش في السجل بيرجع للحروف ومش بيسيب خانة فاضية', (
+    tester,
+  ) async {
     await tester.pumpWidget(_host(_data(bankNumber: null)));
     expect(find.byKey(const Key('logo-plate-10')), findsNothing);
     expect(find.text('CIB'), findsOneWidget);

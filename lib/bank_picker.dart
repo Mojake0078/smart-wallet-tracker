@@ -79,9 +79,10 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
             child: Row(
               children: <Widget>[
                 const Expanded(
-                  child: Text('اختر البنك أو المحفظة',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'اختر البنك أو المحفظة',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 IconButton(
                   tooltip: 'إغلاق',
@@ -101,7 +102,8 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
                 prefixIcon: const Icon(Icons.search),
                 isDense: true,
                 border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
             ),
           ),
@@ -109,18 +111,21 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
           Expanded(
             child: empty
                 ? Center(
-                    child: Text('مفيش بنك أو محفظة بالاسم ده',
-                        style: TextStyle(
-                            color: AppColors.secondaryText(context),
-                            fontSize: 13)),
+                    child: Text(
+                      'مفيش بنك أو محفظة بالاسم ده',
+                      style: TextStyle(
+                        color: AppColors.secondaryText(context),
+                        fontSize: 13,
+                      ),
+                    ),
                   )
                 : ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     children: <Widget>[
                       if (banks.isNotEmpty) _header(context, 'بنوك'),
-                      for (final BankEntry bank in banks)
-                        _row(context, bank),
-                      if (wallets.isNotEmpty) _header(context, 'محافظ إلكترونية'),
+                      for (final BankEntry bank in banks) _row(context, bank),
+                      if (wallets.isNotEmpty)
+                        _header(context, 'محافظ إلكترونية'),
                       for (final BankEntry wallet in wallets)
                         _row(context, wallet),
                     ],
@@ -174,19 +179,26 @@ class _BankPickerSheetState extends State<BankPickerSheet> {
               const SizedBox(width: 36, height: 36),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(bank.nameAr,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w600)),
+              child: Text(
+                bank.nameAr,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
             const SizedBox(width: 8),
-            Text(bank.monogram,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                    color: AppColors.secondaryText(context),
-                    fontSize: 11,
-                    fontWeight: FontWeight.bold)),
+            Text(
+              bank.monogram,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
       ),

@@ -70,7 +70,12 @@ Future<Uint8List> buildOraReportPdf(
 
     double y = _kMargin;
     for (final _Block block in pages[i]) {
-      final Rect area = Rect.fromLTWH(_kMargin, y, _kContentWidth, block.height);
+      final Rect area = Rect.fromLTWH(
+        _kMargin,
+        y,
+        _kContentWidth,
+        block.height,
+      );
       block.paint?.call(canvas, area);
       y += block.height + block.gap;
     }
@@ -83,20 +88,27 @@ Future<Uint8List> buildOraReportPdf(
     );
     footer.paint(
       canvas,
-      Offset(_kMargin + (_kContentWidth - footer.width) / 2, _kPageHeight - _kMargin + 8),
+      Offset(
+        _kMargin + (_kContentWidth - footer.width) / 2,
+        _kPageHeight - _kMargin + 8,
+      ),
     );
 
     final ui.Picture picture = recorder.endRecording();
     final ui.Image image = await picture.toImage(pxWidth, pxHeight);
     picture.dispose();
-    final ByteData? data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+    final ByteData? data = await image.toByteData(
+      format: ui.ImageByteFormat.rawRgba,
+    );
     image.dispose();
     if (data == null) {
       throw StateError('تعذّر تجهيز صفحة التقرير');
     }
-    images.add(Uint8List.fromList(
-      ZLibCodec(level: 6).encode(_rgbaToRgb(data.buffer.asUint8List())),
-    ));
+    images.add(
+      Uint8List.fromList(
+        ZLibCodec(level: 6).encode(_rgbaToRgb(data.buffer.asUint8List())),
+      ),
+    );
   }
 
   return buildOraPdfFromRgbPages(
@@ -205,17 +217,31 @@ _Block _tableRow(
   const double labelWidth = _kContentWidth - amountWidth - middleWidth - 12;
   final FontWeight weight = header ? FontWeight.w700 : FontWeight.w400;
   final Color color = header ? _kMuted : _kInk;
-  final TextPainter start = _text(label,
-      size: 10, weight: weight, color: color, width: labelWidth, maxLines: header ? 1 : 2);
-  final TextPainter center = _text(middle,
-      size: 10, weight: weight, color: color, align: TextAlign.center, width: middleWidth);
-  final TextPainter end = _text(amount,
-      size: 10,
-      weight: weight,
-      color: color,
-      align: TextAlign.left,
-      width: amountWidth,
-      numbers: true);
+  final TextPainter start = _text(
+    label,
+    size: 10,
+    weight: weight,
+    color: color,
+    width: labelWidth,
+    maxLines: header ? 1 : 2,
+  );
+  final TextPainter center = _text(
+    middle,
+    size: 10,
+    weight: weight,
+    color: color,
+    align: TextAlign.center,
+    width: middleWidth,
+  );
+  final TextPainter end = _text(
+    amount,
+    size: 10,
+    weight: weight,
+    color: color,
+    align: TextAlign.left,
+    width: amountWidth,
+    numbers: true,
+  );
   double height = start.height;
   if (center.height > height) height = center.height;
   if (end.height > height) height = end.height;
@@ -226,7 +252,9 @@ _Block _tableRow(
     paint: (Canvas canvas, Rect area) {
       start.paint(canvas, Offset(area.right - labelWidth, area.top));
       center.paint(
-          canvas, Offset(area.right - labelWidth - middleWidth, area.top));
+        canvas,
+        Offset(area.right - labelWidth - middleWidth, area.top),
+      );
       end.paint(canvas, Offset(area.left, area.top));
     },
   );
@@ -234,7 +262,12 @@ _Block _tableRow(
 
 /// سطر ملاحظة بيلتف على كذا سطر.
 _Block _note(String value) {
-  final TextPainter painter = _text(value, size: 9, color: _kMuted, maxLines: 4);
+  final TextPainter painter = _text(
+    value,
+    size: 9,
+    color: _kMuted,
+    maxLines: 4,
+  );
   return _Block(
     height: painter.height,
     gap: 3,
@@ -243,16 +276,16 @@ _Block _note(String value) {
 }
 
 _Block _rule() => _Block(
-      height: 1,
-      gap: 10,
-      paint: (Canvas canvas, Rect area) => canvas.drawLine(
-        Offset(area.left, area.top),
-        Offset(area.right, area.top),
-        Paint()
-          ..color = _kRule
-          ..strokeWidth = 0.7,
-      ),
-    );
+  height: 1,
+  gap: 10,
+  paint: (Canvas canvas, Rect area) => canvas.drawLine(
+    Offset(area.left, area.top),
+    Offset(area.right, area.top),
+    Paint()
+      ..color = _kRule
+      ..strokeWidth = 0.7,
+  ),
+);
 
 _Block _space(double height) => _Block(height: height, gap: 0);
 
@@ -262,42 +295,69 @@ List<List<_Block>> _paginate(
   DateTime generatedAt,
 ) {
   final List<_Block> blocks = <_Block>[];
-  final TextPainter title = _text('تقرير الفترة', size: 20, weight: FontWeight.w700);
-  blocks.add(_Block(
-    height: title.height,
-    gap: 4,
-    paint: (Canvas canvas, Rect area) => title.paint(canvas, area.topLeft),
-  ));
-  final TextPainter periodLine =
-      _text('${report.period.labelAr} • ${oraDaysLabel(report.period.dayCount)}', size: 11);
-  blocks.add(_Block(
-    height: periodLine.height,
-    gap: 4,
-    paint: (Canvas canvas, Rect area) => periodLine.paint(canvas, area.topLeft),
-  ));
-  blocks.add(_note(
-      'اتعمل في ${oraDateTimeAr(generatedAt)} • نسخة التطبيق $appVersion'));
+  final TextPainter title = _text(
+    'تقرير الفترة',
+    size: 20,
+    weight: FontWeight.w700,
+  );
+  blocks.add(
+    _Block(
+      height: title.height,
+      gap: 4,
+      paint: (Canvas canvas, Rect area) => title.paint(canvas, area.topLeft),
+    ),
+  );
+  final TextPainter periodLine = _text(
+    '${report.period.labelAr} • ${oraDaysLabel(report.period.dayCount)}',
+    size: 11,
+  );
+  blocks.add(
+    _Block(
+      height: periodLine.height,
+      gap: 4,
+      paint: (Canvas canvas, Rect area) =>
+          periodLine.paint(canvas, area.topLeft),
+    ),
+  );
+  blocks.add(
+    _note('اتعمل في ${oraDateTimeAr(generatedAt)} • نسخة التطبيق $appVersion'),
+  );
   blocks.add(_rule());
 
   blocks.add(_title('الملخص'));
   blocks.add(_keyValue('الدخل', oraMoney(report.income, withCurrency: false)));
-  blocks.add(_keyValue('المصروف', oraMoney(report.expenseGross, withCurrency: false)));
-  blocks.add(_keyValue('الاسترداد', oraMoney(report.refund, withCurrency: false)));
-  blocks.add(_keyValue('الصافي', oraMoney(report.net, withCurrency: false),
-      weight: FontWeight.w700));
+  blocks.add(
+    _keyValue('المصروف', oraMoney(report.expenseGross, withCurrency: false)),
+  );
+  blocks.add(
+    _keyValue('الاسترداد', oraMoney(report.refund, withCurrency: false)),
+  );
+  blocks.add(
+    _keyValue(
+      'الصافي',
+      oraMoney(report.net, withCurrency: false),
+      weight: FontWeight.w700,
+    ),
+  );
   blocks.add(_keyValue('عدد الحركات', oraCount(report.transactionCount)));
   if (report.firstAt != null && report.lastAt != null) {
-    blocks.add(_keyValue(
-      'من أول حركة لآخرها',
-      '${oraDateAr(report.firstAt!)} إلى ${oraDateAr(report.lastAt!)}',
-    ));
+    blocks.add(
+      _keyValue(
+        'من أول حركة لآخرها',
+        '${oraDateAr(report.firstAt!)} إلى ${oraDateAr(report.lastAt!)}',
+      ),
+    );
   }
   blocks.add(_note('المبالغ بالجنيه المصري زي ما الرسايل كتبتها.'));
   blocks.add(_space(4));
 
   // التصنيفات.
-  final _Block categoryHeader =
-      _tableRow('التصنيف', 'النسبة', 'المبلغ', header: true);
+  final _Block categoryHeader = _tableRow(
+    'التصنيف',
+    'النسبة',
+    'المبلغ',
+    header: true,
+  );
   final List<_Block> categoryTitle = <_Block>[_title('المصروف حسب التصنيف')];
   blocks.addAll(categoryTitle);
   if (report.categories.isEmpty) {
@@ -305,36 +365,49 @@ List<List<_Block>> _paginate(
   } else {
     blocks.add(categoryHeader);
     for (final OraReportLine line in report.categories) {
-      blocks.add(_tableRow(
-        line.label,
-        '${line.sharePercent}%',
-        oraMoney(line.amount, withCurrency: false),
-        onNewPage: <_Block>[...categoryTitle, categoryHeader],
-      ));
+      blocks.add(
+        _tableRow(
+          line.label,
+          '${line.sharePercent}%',
+          oraMoney(line.amount, withCurrency: false),
+          onNewPage: <_Block>[...categoryTitle, categoryHeader],
+        ),
+      );
     }
   }
   blocks.add(_space(4));
 
   // أكبر المتاجر.
   if (report.merchants.isNotEmpty) {
-    final _Block merchantHeader =
-        _tableRow('المتجر', 'مرات', 'المبلغ', header: true);
+    final _Block merchantHeader = _tableRow(
+      'المتجر',
+      'مرات',
+      'المبلغ',
+      header: true,
+    );
     final List<_Block> merchantTitle = <_Block>[_title('أكبر المتاجر')];
     blocks.addAll(merchantTitle);
     blocks.add(merchantHeader);
     for (final OraReportLine line in report.merchants) {
-      blocks.add(_tableRow(
-        line.label,
-        oraCount(line.count),
-        oraMoney(line.amount, withCurrency: false),
-        onNewPage: <_Block>[...merchantTitle, merchantHeader],
-      ));
+      blocks.add(
+        _tableRow(
+          line.label,
+          oraCount(line.count),
+          oraMoney(line.amount, withCurrency: false),
+          onNewPage: <_Block>[...merchantTitle, merchantHeader],
+        ),
+      );
     }
     blocks.add(_space(4));
   }
 
   // الحسابات.
-  final _Block accountHeader = _tableRow('الحساب', 'حركات', 'الصافي', header: true);
+  final _Block accountHeader = _tableRow(
+    'الحساب',
+    'حركات',
+    'الصافي',
+    header: true,
+  );
   final List<_Block> accountTitle = <_Block>[_title('الحسابات في الفترة')];
   blocks.addAll(accountTitle);
   if (report.accounts.isEmpty) {
@@ -342,12 +415,14 @@ List<List<_Block>> _paginate(
   } else {
     blocks.add(accountHeader);
     for (final OraReportAccountLine line in report.accounts) {
-      blocks.add(_tableRow(
-        line.label,
-        oraCount(line.count),
-        oraMoney(line.net, withCurrency: false, signed: true),
-        onNewPage: <_Block>[...accountTitle, accountHeader],
-      ));
+      blocks.add(
+        _tableRow(
+          line.label,
+          oraCount(line.count),
+          oraMoney(line.net, withCurrency: false, signed: true),
+          onNewPage: <_Block>[...accountTitle, accountHeader],
+        ),
+      );
     }
   }
   blocks.add(_space(4));

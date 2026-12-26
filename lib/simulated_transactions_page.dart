@@ -94,14 +94,23 @@ class SimulatedCleanupReview {
   int get total => rows.length;
 
   /// عدد الحسابات اللي رصيدها هيرجع — مش عدد الصفوف.
-  int get accountsMoved =>
-      rows.where((SimulatedRow r) => r.linked).map((SimulatedRow r) => r.accountId).toSet().length;
+  int get accountsMoved => rows
+      .where((SimulatedRow r) => r.linked)
+      .map((SimulatedRow r) => r.accountId)
+      .toSet()
+      .length;
 
   /// أثر الحذف الصافي على الأرصدة (بالإشارة اللي هتتطبّق).
-  double get netBalanceChange => rows.where((SimulatedRow r) => r.linked).fold<double>(
-      0,
-      (double sum, SimulatedRow r) =>
-          sum - (r.type == 'credit' ? r.amount : (r.type == 'transfer' ? 0 : -r.amount)));
+  double get netBalanceChange => rows
+      .where((SimulatedRow r) => r.linked)
+      .fold<double>(
+        0,
+        (double sum, SimulatedRow r) =>
+            sum -
+            (r.type == 'credit'
+                ? r.amount
+                : (r.type == 'transfer' ? 0 : -r.amount)),
+      );
 }
 
 /// صفحة «معاملات المحاكاة»: بتعدّ، بتورّي، وبتنضّف بعد تأكيد.
@@ -182,8 +191,10 @@ class SimulatedTransactionsPage extends StatelessWidget {
             for (final SeededAccountRow account in result.accounts)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Text('• ${account.label}: ${account.reason}',
-                    style: const TextStyle(fontSize: 12)),
+                child: Text(
+                  '• ${account.label}: ${account.reason}',
+                  style: const TextStyle(fontSize: 12),
+                ),
               ),
           ],
         ),
@@ -216,16 +227,22 @@ class SimulatedTransactionsPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('${review.total} صف',
-                      key: const Key('simulated-count'),
-                      style: const TextStyle(
-                          fontSize: 18, fontWeight: FontWeight.bold)),
+                  Text(
+                    '${review.total} صف',
+                    key: const Key('simulated-count'),
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Text(
                     'دي صفوف اتزرعت من شاشة اختبار الرسايل، ومش رسايل من بنكك. '
                     'بتتحذف كلها مرة واحدة، وكل صف بيرجّع أثره على رصيد حسابه.',
                     style: TextStyle(
-                        fontSize: 12, color: AppColors.secondaryText(context)),
+                      fontSize: 12,
+                      color: AppColors.secondaryText(context),
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -234,7 +251,9 @@ class SimulatedTransactionsPage extends StatelessWidget {
                         : '${review.accountsMoved} حساب اتأثر برصيده وهيرجع.',
                     key: const Key('simulated-accounts'),
                     style: TextStyle(
-                        fontSize: 12, color: AppColors.secondaryText(context)),
+                      fontSize: 12,
+                      color: AppColors.secondaryText(context),
+                    ),
                   ),
                 ],
               ),
@@ -254,17 +273,22 @@ class SimulatedTransactionsPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Text(row.title,
-                              style: const TextStyle(
-                                  fontSize: 13, fontWeight: FontWeight.bold)),
+                          Text(
+                            row.title,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                           const SizedBox(height: 2),
                           Text(
                             row.accountLabel.isEmpty
                                 ? 'من غير حساب'
                                 : row.accountLabel,
                             style: TextStyle(
-                                fontSize: 11,
-                                color: AppColors.secondaryText(context)),
+                              fontSize: 11,
+                              color: AppColors.secondaryText(context),
+                            ),
                           ),
                         ],
                       ),

@@ -25,11 +25,12 @@ Widget oraDataSettingsRow(BuildContext context) {
     key: const Key('settings-ora-data'),
     leading: const Icon(AppIcons.fileText, color: Color(0xFF2563EB)),
     title: const Text('التقارير والبيانات'),
-    subtitle: const Text('تقارير PDF وإكسل، جرد الحساب، دليل البنوك، وتصدير الحركات'),
-    trailing: const Icon(AppIcons.caretLeft),
-    onTap: () => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const OraDataHubPage()),
+    subtitle: const Text(
+      'تقارير PDF وإكسل، جرد الحساب، دليل البنوك، وتصدير الحركات',
     ),
+    trailing: const Icon(AppIcons.caretLeft),
+    onTap: () => Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => const OraDataHubPage())),
   );
 }
 
@@ -120,8 +121,9 @@ class OraDataHubPage extends StatelessWidget {
         child: InkWell(
           key: key,
           borderRadius: BorderRadius.circular(16),
-          onTap: () => Navigator.of(context)
-              .push(MaterialPageRoute<void>(builder: (_) => page)),
+          onTap: () =>
+              Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => page)),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
             child: Row(
@@ -141,11 +143,18 @@ class OraDataHubPage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Text(title,
-                          style: const TextStyle(
-                              fontSize: 14, fontWeight: FontWeight.bold)),
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      Text(subtitle, style: TextStyle(fontSize: 11, color: muted)),
+                      Text(
+                        subtitle,
+                        style: TextStyle(fontSize: 11, color: muted),
+                      ),
                     ],
                   ),
                 ),

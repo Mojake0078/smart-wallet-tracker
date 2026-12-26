@@ -30,8 +30,7 @@ DateTime monthStart(DateTime month) => DateTime(month.year, month.month, 1);
 DateTime monthAfter(DateTime month) => DateTime(month.year, month.month + 1, 1);
 
 /// عدد أيام الشهر اللي فيه [month].
-int daysInMonth(DateTime month) =>
-    DateTime(month.year, month.month + 1, 0).day;
+int daysInMonth(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
 
 /// مفتاح الشهر زي `2026-12`، بيتخزن في جدول التنبيهات عشان التنبيه ما يتكررش
 /// في نفس الشهر.
@@ -43,7 +42,8 @@ String monthLabel(DateTime month) =>
     '${kArabicMonths[month.month - 1]} ${month.year}';
 
 /// التاريخ المختصر: `15 ديسمبر`.
-String shortDate(DateTime date) => '${date.day} ${kArabicMonths[date.month - 1]}';
+String shortDate(DateTime date) =>
+    '${date.day} ${kArabicMonths[date.month - 1]}';
 
 /// التاريخ الكامل: `15 ديسمبر 2026`.
 String longDate(DateTime date) =>
@@ -70,21 +70,22 @@ enum SpendingPriority {
 /// الكمالي رقم بيقول للمستخدم «ده اللي تقدر تقلله»، ولو دخّلنا فيه تصنيف
 /// مش متأكدين منه (زي «أخرى» أو «تحويل») الرقم يبقى أكبر من الحقيقة والنصيحة
 /// تبقى غلط. الناقص بيظهر في الشاشة، والمستخدم بيغيّره بضغطة.
-const Map<String, SpendingPriority> kDefaultPriorities = <String, SpendingPriority>{
-  'restaurants': SpendingPriority.luxury,
-  'coffee': SpendingPriority.luxury,
-  'shopping': SpendingPriority.luxury,
-  'clothing': SpendingPriority.luxury,
-  'furniture': SpendingPriority.luxury,
-  'electronics': SpendingPriority.luxury,
-  'entertainment': SpendingPriority.luxury,
-  'travel': SpendingPriority.luxury,
-  'personal_care': SpendingPriority.luxury,
-  'sports': SpendingPriority.luxury,
-  'gifts': SpendingPriority.luxury,
-  'subscriptions': SpendingPriority.luxury,
-  'home_help': SpendingPriority.luxury,
-};
+const Map<String, SpendingPriority> kDefaultPriorities =
+    <String, SpendingPriority>{
+      'restaurants': SpendingPriority.luxury,
+      'coffee': SpendingPriority.luxury,
+      'shopping': SpendingPriority.luxury,
+      'clothing': SpendingPriority.luxury,
+      'furniture': SpendingPriority.luxury,
+      'electronics': SpendingPriority.luxury,
+      'entertainment': SpendingPriority.luxury,
+      'travel': SpendingPriority.luxury,
+      'personal_care': SpendingPriority.luxury,
+      'sports': SpendingPriority.luxury,
+      'gifts': SpendingPriority.luxury,
+      'subscriptions': SpendingPriority.luxury,
+      'home_help': SpendingPriority.luxury,
+    };
 
 /// أولوية تصنيف: اختيار المستخدم الأول، وبعده الافتراضي، وأي حاجة تانية أساسي.
 SpendingPriority priorityOf(
@@ -104,9 +105,9 @@ class PrioritySplit {
   });
 
   const PrioritySplit.empty()
-      : essential = 0,
-        luxury = 0,
-        rows = const <PrioritySpendRow>[];
+    : essential = 0,
+      luxury = 0,
+      rows = const <PrioritySpendRow>[];
 
   final double essential;
   final double luxury;
@@ -156,8 +157,10 @@ PrioritySplit prioritySplit(
   Map<String, SpendingPriority> overrides = const <String, SpendingPriority>{},
 }) {
   final Map<String, int> byCategory = <String, int>{};
-  for (final Map<String, dynamic> tx
-      in spendingTransactionsIn(transactions, monthDateRange(now))) {
+  for (final Map<String, dynamic> tx in spendingTransactionsIn(
+    transactions,
+    monthDateRange(now),
+  )) {
     final String id = categoryFor(tx['category']?.toString()).id;
     byCategory[id] = (byCategory[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
   }
@@ -173,13 +176,17 @@ PrioritySplit prioritySplit(
     } else {
       essential += entry.value;
     }
-    rows.add(PrioritySpendRow(
-      category: category,
-      priority: priority,
-      spent: poundsFromPiastres(entry.value),
-    ));
+    rows.add(
+      PrioritySpendRow(
+        category: category,
+        priority: priority,
+        spent: poundsFromPiastres(entry.value),
+      ),
+    );
   }
-  rows.sort((PrioritySpendRow a, PrioritySpendRow b) => b.spent.compareTo(a.spent));
+  rows.sort(
+    (PrioritySpendRow a, PrioritySpendRow b) => b.spent.compareTo(a.spent),
+  );
   return PrioritySplit(
     essential: poundsFromPiastres(essential),
     luxury: poundsFromPiastres(luxury),
@@ -197,12 +204,17 @@ List<Map<String, dynamic>> luxuryTransactions(
   Map<String, SpendingPriority> overrides = const <String, SpendingPriority>{},
   int limit = 5,
 }) {
-  final List<Map<String, dynamic>> rows = spendingTransactionsIn(
-          transactions, monthDateRange(now))
-      .where((Map<String, dynamic> tx) =>
-          priorityOf(categoryFor(tx['category']?.toString()).id, overrides) ==
-          SpendingPriority.luxury)
-      .toList();
+  final List<Map<String, dynamic>> rows =
+      spendingTransactionsIn(transactions, monthDateRange(now))
+          .where(
+            (Map<String, dynamic> tx) =>
+                priorityOf(
+                  categoryFor(tx['category']?.toString()).id,
+                  overrides,
+                ) ==
+                SpendingPriority.luxury,
+          )
+          .toList();
   rows.sort((Map<String, dynamic> a, Map<String, dynamic> b) {
     final DateTime? da = _whenOf(a);
     final DateTime? db = _whenOf(b);
@@ -216,8 +228,7 @@ List<Map<String, dynamic>> luxuryTransactions(
 SpendingPriority priorityForTransaction(
   Map<String, dynamic> tx, [
   Map<String, SpendingPriority> overrides = const <String, SpendingPriority>{},
-]) =>
-    priorityOf(categoryFor(tx['category']?.toString()).id, overrides);
+]) => priorityOf(categoryFor(tx['category']?.toString()).id, overrides);
 
 DateTime? _whenOf(Map<String, dynamic> tx) {
   final Object? raw = tx['received_at'] ?? tx['created_at'];
@@ -310,11 +321,12 @@ class BudgetRow {
 List<Map<String, dynamic>> uncategorizedRows(
   List<Map<String, dynamic>> transactions, {
   required DateTime now,
-}) =>
-    spendingTransactionsIn(transactions, monthDateRange(now))
-        .where((Map<String, dynamic> tx) =>
-            (tx['category'] ?? '').toString().trim().isEmpty)
-        .toList();
+}) => spendingTransactionsIn(transactions, monthDateRange(now))
+    .where(
+      (Map<String, dynamic> tx) =>
+          (tx['category'] ?? '').toString().trim().isEmpty,
+    )
+    .toList();
 
 /// مصروف الشهر لكل تصنيف، من غير الصفوف اللي مالهاش تصنيف.
 ///
@@ -325,14 +337,17 @@ Map<String, double> budgetSpendingByCategory(
   required DateTime now,
 }) {
   final Map<String, int> totals = <String, int>{};
-  for (final Map<String, dynamic> tx
-      in spendingTransactionsIn(transactions, monthDateRange(now))) {
+  for (final Map<String, dynamic> tx in spendingTransactionsIn(
+    transactions,
+    monthDateRange(now),
+  )) {
     if ((tx['category'] ?? '').toString().trim().isEmpty) continue;
     final String id = categoryFor(tx['category']?.toString()).id;
     totals[id] = (totals[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
   }
   return totals.map(
-      (String id, int total) => MapEntry(id, poundsFromPiastres(total)));
+    (String id, int total) => MapEntry(id, poundsFromPiastres(total)),
+  );
 }
 
 /// شجرة الميزانية للشهر اللي فيه [now].
@@ -349,8 +364,10 @@ List<BudgetRow> budgetRows(
     for (final BudgetLimit limit in limits)
       if (limit.monthlyLimit > 0) limit.categoryId: limit.monthlyLimit,
   };
-  final Map<String, double> spent =
-      budgetSpendingByCategory(transactions, now: now);
+  final Map<String, double> spent = budgetSpendingByCategory(
+    transactions,
+    now: now,
+  );
 
   bool shows(String id) => limitsById.containsKey(id) || (spent[id] ?? 0) > 0;
 
@@ -369,12 +386,14 @@ List<BudgetRow> budgetRows(
             ),
     ];
     if (!shows(category.id) && children.isEmpty) continue;
-    roots.add(BudgetRow(
-      category: category,
-      limit: limitsById[category.id] ?? 0,
-      spentOwn: spent[category.id] ?? 0,
-      children: children,
-    ));
+    roots.add(
+      BudgetRow(
+        category: category,
+        limit: limitsById[category.id] ?? 0,
+        spentOwn: spent[category.id] ?? 0,
+        children: children,
+      ),
+    );
   }
   roots.sort(_byRisk);
   return roots;
@@ -528,18 +547,22 @@ List<CompleteMonth> completeMonths(
   while (out.length < maxMonths) {
     if (!first.isBefore(cursor)) break;
     final DateRange range = DateRange(cursor, monthAfter(cursor));
-    final List<Map<String, dynamic>> rows =
-        spendingTransactionsIn(transactions, range);
+    final List<Map<String, dynamic>> rows = spendingTransactionsIn(
+      transactions,
+      range,
+    );
     if (rows.isNotEmpty) {
       int total = 0;
       for (final Map<String, dynamic> tx in rows) {
         total += rowPoundsToPiastres(tx['amount']);
       }
-      out.add(CompleteMonth(
-        month: cursor,
-        spendingCount: rows.length,
-        total: poundsFromPiastres(total),
-      ));
+      out.add(
+        CompleteMonth(
+          month: cursor,
+          spendingCount: rows.length,
+          total: poundsFromPiastres(total),
+        ),
+      );
     }
     cursor = DateTime(cursor.year, cursor.month - 1, 1);
   }
@@ -556,8 +579,11 @@ SuggestionSet suggestBudgetLimits(
   int maxMonths = 3,
   int minMonths = 2,
 }) {
-  final List<CompleteMonth> months =
-      completeMonths(transactions, now: now, maxMonths: maxMonths);
+  final List<CompleteMonth> months = completeMonths(
+    transactions,
+    now: now,
+    maxMonths: maxMonths,
+  );
   if (months.length < minMonths) {
     final String have = months.isEmpty
         ? 'مفيش ولا شهر كامل'
@@ -565,14 +591,17 @@ SuggestionSet suggestBudgetLimits(
     return SuggestionSet(
       months: months,
       rows: const <BudgetSuggestion>[],
-      blockedReason: '$have من $maxMonths. الاقتراح محتاج $minMonths على الأقل، '
+      blockedReason:
+          '$have من $maxMonths. الاقتراح محتاج $minMonths على الأقل، '
           'عشان الرقم ما يطلعش من شهر واحد ناقص.',
     );
   }
   final Map<String, int> totals = <String, int>{};
   for (final CompleteMonth month in months) {
     for (final Map<String, dynamic> tx in spendingTransactionsIn(
-        transactions, DateRange(month.month, monthAfter(month.month)))) {
+      transactions,
+      DateRange(month.month, monthAfter(month.month)),
+    )) {
       final String id = categoryFor(tx['category']?.toString()).id;
       totals[id] = (totals[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
     }
@@ -585,28 +614,36 @@ SuggestionSet suggestBudgetLimits(
     // المتوسط نسبة مش مبلغ مخزّن: إجمالي القروش ÷ عدد الشهور.
     final double average = total / months.length / 100;
     if (average < 50) {
-      rows.add(BudgetSuggestion(
-        categoryId: category.id,
-        average: average,
-        monthsUsed: months.length,
-        reason: 'متوسطه ${formatMoney(average, withCurrency: false)} ج.م في الشهر، '
-            'أقل من إنه يبقى حد.',
-      ));
+      rows.add(
+        BudgetSuggestion(
+          categoryId: category.id,
+          average: average,
+          monthsUsed: months.length,
+          reason:
+              'متوسطه ${formatMoney(average, withCurrency: false)} ج.م في الشهر، '
+              'أقل من إنه يبقى حد.',
+        ),
+      );
       continue;
     }
     final double suggested = roundUpTo(average);
-    rows.add(BudgetSuggestion(
-      categoryId: category.id,
-      average: average,
-      monthsUsed: months.length,
-      suggested: suggested,
-      reason: 'متوسط ${formatMoney(average, withCurrency: false)} ج.م على '
-          '${months.length} ${months.length == 1 ? 'شهر' : 'شهور'} كاملة، '
-          'والتقريب فوق لأقرب 50.',
-    ));
+    rows.add(
+      BudgetSuggestion(
+        categoryId: category.id,
+        average: average,
+        monthsUsed: months.length,
+        suggested: suggested,
+        reason:
+            'متوسط ${formatMoney(average, withCurrency: false)} ج.م على '
+            '${months.length} ${months.length == 1 ? 'شهر' : 'شهور'} كاملة، '
+            'والتقريب فوق لأقرب 50.',
+      ),
+    );
   }
-  rows.sort((BudgetSuggestion a, BudgetSuggestion b) =>
-      (b.suggested ?? b.average).compareTo(a.suggested ?? a.average));
+  rows.sort(
+    (BudgetSuggestion a, BudgetSuggestion b) =>
+        (b.suggested ?? b.average).compareTo(a.suggested ?? a.average),
+  );
   return SuggestionSet(months: months, rows: rows);
 }
 
@@ -679,7 +716,10 @@ List<SubcategorySuggestion> subcategorySuggestions(
     if (!isSubcategory(id)) continue;
     final String? key = merchantKeyOf(tx);
     if (key == null) continue;
-    final Map<String, int> counts = evidence.putIfAbsent(key, () => <String, int>{});
+    final Map<String, int> counts = evidence.putIfAbsent(
+      key,
+      () => <String, int>{},
+    );
     counts[id] = (counts[id] ?? 0) + 1;
   }
   final Map<String, String> learned = <String, String>{};
@@ -719,13 +759,16 @@ List<SubcategorySuggestion> subcategorySuggestions(
     if (!isSubcategory(target)) continue;
     final AppCategory targetCategory = categoryById(target);
     if (targetCategory.parent != category.id) continue; // مش فرع للفئة الأم دي
-    out.add(SubcategorySuggestion(
-      transactionId: id,
-      merchantKey: key,
-      categoryId: target,
-      reason: '«${tx['title'] ?? key}» اتحط قبل كده تحت «${targetCategory.label}»، '
-          'فالصف ده بينزل معاه.',
-    ));
+    out.add(
+      SubcategorySuggestion(
+        transactionId: id,
+        merchantKey: key,
+        categoryId: target,
+        reason:
+            '«${tx['title'] ?? key}» اتحط قبل كده تحت «${targetCategory.label}»، '
+            'فالصف ده بينزل معاه.',
+      ),
+    );
   }
   return out;
 }
@@ -811,25 +854,29 @@ List<BudgetAlert> planBudgetAlerts(
     final double spent = row.spentTotal;
     final double ratio = spent / limit;
     if (ratio >= 1) {
-      out.add(BudgetAlert(
-        categoryId: row.category.id,
-        categoryLabel: row.category.label,
-        kind: BudgetAlertKind.over,
-        limit: limit,
-        spent: spent,
-        month: now,
-      ));
+      out.add(
+        BudgetAlert(
+          categoryId: row.category.id,
+          categoryLabel: row.category.label,
+          kind: BudgetAlertKind.over,
+          limit: limit,
+          spent: spent,
+          month: now,
+        ),
+      );
       continue;
     }
     if (ratio >= threshold) {
-      out.add(BudgetAlert(
-        categoryId: row.category.id,
-        categoryLabel: row.category.label,
-        kind: BudgetAlertKind.near,
-        limit: limit,
-        spent: spent,
-        month: now,
-      ));
+      out.add(
+        BudgetAlert(
+          categoryId: row.category.id,
+          categoryLabel: row.category.label,
+          kind: BudgetAlertKind.near,
+          limit: limit,
+          spent: spent,
+          month: now,
+        ),
+      );
       continue;
     }
     if (elapsed < kMinDaysForProjection || spent <= 0) continue;
@@ -837,15 +884,17 @@ List<BudgetAlert> planBudgetAlerts(
     if (perDay <= 0) continue;
     final int crossDay = (limit / perDay).ceil();
     if (crossDay <= days) {
-      out.add(BudgetAlert(
-        categoryId: row.category.id,
-        categoryLabel: row.category.label,
-        kind: BudgetAlertKind.projected,
-        limit: limit,
-        spent: spent,
-        month: now,
-        projectedDay: crossDay,
-      ));
+      out.add(
+        BudgetAlert(
+          categoryId: row.category.id,
+          categoryLabel: row.category.label,
+          kind: BudgetAlertKind.projected,
+          limit: limit,
+          spent: spent,
+          month: now,
+          projectedDay: crossDay,
+        ),
+      );
     }
   }
   out.sort((BudgetAlert a, BudgetAlert b) => b.ratio.compareTo(a.ratio));
@@ -983,17 +1032,16 @@ class GoalDeposit {
     int? matchedTransactionId,
     DateTime? matchedAt,
     String? note,
-  }) =>
-      GoalDeposit(
-        id: id ?? this.id,
-        goalId: goalId,
-        dueAt: dueAt,
-        amount: amount,
-        status: status ?? this.status,
-        matchedTransactionId: matchedTransactionId ?? this.matchedTransactionId,
-        matchedAt: matchedAt ?? this.matchedAt,
-        note: note ?? this.note,
-      );
+  }) => GoalDeposit(
+    id: id ?? this.id,
+    goalId: goalId,
+    dueAt: dueAt,
+    amount: amount,
+    status: status ?? this.status,
+    matchedTransactionId: matchedTransactionId ?? this.matchedTransactionId,
+    matchedAt: matchedAt ?? this.matchedAt,
+    note: note ?? this.note,
+  );
 }
 
 /// مواعيد الإيداع المستحقة من أول الهدف لحد [now] (شامل).
@@ -1016,7 +1064,13 @@ List<DateTime> depositDueDates(
       cursor.month,
       day.clamp(1, daysInMonth(cursor)),
     );
-    if (!due.isBefore(DateTime(goal.createdAt.year, goal.createdAt.month, goal.createdAt.day)) &&
+    if (!due.isBefore(
+          DateTime(
+            goal.createdAt.year,
+            goal.createdAt.month,
+            goal.createdAt.day,
+          ),
+        ) &&
         !due.isAfter(now)) {
       out.add(due);
     }
@@ -1073,16 +1127,18 @@ List<DepositMatch> matchDeposits({
   for (int i = 0; i < ordered.length; i++) {
     final GoalDeposit deposit = ordered[i];
     if (deposit.status == DepositStatus.matched) continue;
-    final DateTime windowStart = deposit.dueAt.subtract(const Duration(days: 2));
+    final DateTime windowStart = deposit.dueAt.subtract(
+      const Duration(days: 2),
+    );
     final DateTime windowEnd = i + 1 < ordered.length
         ? ordered[i + 1].dueAt
         : DateTime(clock.year, clock.month, clock.day + 1);
     final int depositPiastres = piastresFromPounds(deposit.amount);
-    final int ratioTolerance =
-        (depositPiastres * toleranceRatio).round();
+    final int ratioTolerance = (depositPiastres * toleranceRatio).round();
     final int absTolerance = piastresFromPounds(toleranceAbs);
-    final int tolerance =
-        ratioTolerance > absTolerance ? ratioTolerance : absTolerance;
+    final int tolerance = ratioTolerance > absTolerance
+        ? ratioTolerance
+        : absTolerance;
     final List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[];
     for (final Map<String, dynamic> tx in transactions) {
       final int? id = (tx['id'] as num?)?.toInt();
@@ -1097,33 +1153,36 @@ List<DepositMatch> matchDeposits({
     }
     if (candidates.isEmpty) continue;
     candidates.sort((Map<String, dynamic> a, Map<String, dynamic> b) {
-      final int da =
-          (rowPoundsToPiastres(a['amount']) - depositPiastres).abs();
-      final int db =
-          (rowPoundsToPiastres(b['amount']) - depositPiastres).abs();
+      final int da = (rowPoundsToPiastres(a['amount']) - depositPiastres).abs();
+      final int db = (rowPoundsToPiastres(b['amount']) - depositPiastres).abs();
       final int byAmount = da.compareTo(db);
       if (byAmount != 0) return byAmount;
       return _whenOf(a)!.compareTo(_whenOf(b)!);
     });
     if (candidates.length > 1) {
       final int first =
-          (rowPoundsToPiastres(candidates[0]['amount']) - depositPiastres).abs();
+          (rowPoundsToPiastres(candidates[0]['amount']) - depositPiastres)
+              .abs();
       final int second =
-          (rowPoundsToPiastres(candidates[1]['amount']) - depositPiastres).abs();
+          (rowPoundsToPiastres(candidates[1]['amount']) - depositPiastres)
+              .abs();
       if (first == second) continue;
     }
     final Map<String, dynamic> chosen = candidates.first;
     final int id = (chosen['id'] as num).toInt();
     final DateTime when = _whenOf(chosen)!;
     used.add(id);
-    out.add(DepositMatch(
-      deposit: deposit,
-      transactionId: id,
-      amount: (chosen['amount'] as num).toDouble(),
-      date: when,
-      reason: 'معاملة ${formatMoney((chosen['amount'] as num).toDouble(), withCurrency: false)} '
-          'ج.م يوم ${longDate(when)}',
-    ));
+    out.add(
+      DepositMatch(
+        deposit: deposit,
+        transactionId: id,
+        amount: (chosen['amount'] as num).toDouble(),
+        date: when,
+        reason:
+            'معاملة ${formatMoney((chosen['amount'] as num).toDouble(), withCurrency: false)} '
+            'ج.م يوم ${longDate(when)}',
+      ),
+    );
   }
   return out;
 }
@@ -1228,9 +1287,7 @@ GoalProgress goalProgress(
     int monthsLeft = (target.year - now.year) * 12 + (target.month - now.month);
     if (monthsLeft <= 0) monthsLeft = 1;
     final int left = targetPiastres - savedPiastres;
-    required = left <= 0
-        ? 0
-        : poundsFromPiastres((left / monthsLeft).round());
+    required = left <= 0 ? 0 : poundsFromPiastres((left / monthsLeft).round());
   }
   double? coverage;
   if (goal.kind == GoalKind.emergency &&
@@ -1262,8 +1319,11 @@ double? essentialMonthlyAverage(
   Map<String, SpendingPriority> overrides = const <String, SpendingPriority>{},
   int maxMonths = 3,
 }) {
-  final List<CompleteMonth> months =
-      completeMonths(transactions, now: now, maxMonths: maxMonths);
+  final List<CompleteMonth> months = completeMonths(
+    transactions,
+    now: now,
+    maxMonths: maxMonths,
+  );
   if (months.isEmpty) return null;
   double total = 0;
   for (final CompleteMonth month in months) {
@@ -1313,18 +1373,22 @@ List<SavingsRateRow> savingsRates(
   final List<SavingsRateRow> out = <SavingsRateRow>[];
   for (int i = 0; i < months; i++) {
     final DateTime month = DateTime(now.year, now.month - i, 1);
-    final PeriodTotals totals =
-        periodTotals(transactions, DateRange(month, monthAfter(month)));
+    final PeriodTotals totals = periodTotals(
+      transactions,
+      DateRange(month, monthAfter(month)),
+    );
     final int income = piastresFromPounds(totals.income);
     final int net = piastresFromPounds(totals.net);
-    out.add(SavingsRateRow(
-      month: month,
-      income: totals.income,
-      expense: totals.expenseGross,
-      refund: totals.refund,
-      net: totals.net,
-      rate: income > 0 ? net / income : null,
-    ));
+    out.add(
+      SavingsRateRow(
+        month: month,
+        income: totals.income,
+        expense: totals.expenseGross,
+        refund: totals.refund,
+        net: totals.net,
+        rate: income > 0 ? net / income : null,
+      ),
+    );
   }
   return out;
 }

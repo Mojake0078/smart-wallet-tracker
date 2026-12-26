@@ -6,6 +6,7 @@
 library;
 
 import '../../money_storage.dart';
+
 import 'package:flutter/foundation.dart';
 
 import '../budgets/budget_rules.dart';
@@ -54,7 +55,9 @@ Future<InsightSnapshot> loadInsightSnapshot({DateTime? now}) async {
   try {
     final raw = await db.database;
     subscriptions = <Map<String, dynamic>>[
-      for (final Map<String, Object?> row in await raw.queryPounds('subscriptions'))
+      for (final Map<String, Object?> row in await raw.queryPounds(
+        'subscriptions',
+      ))
         Map<String, dynamic>.from(row),
     ];
   } catch (error) {
@@ -65,7 +68,8 @@ Future<InsightSnapshot> loadInsightSnapshot({DateTime? now}) async {
     now: now ?? DateTime.now(),
     transactions: transactions,
     accounts: <InsightAccount>[
-      for (final Map<String, dynamic> row in accounts) InsightAccount.fromRow(row),
+      for (final Map<String, dynamic> row in accounts)
+        InsightAccount.fromRow(row),
     ],
     budgets: budgets,
     monthlyCommitments: monthlyCommitments(
@@ -131,7 +135,7 @@ Future<InsightSourceVerdict> classifyIncomingSms({
 
 /// مخزن الأيام المقفولة على `app_meta`.
 DayCloseStore insightDayCloseStore() => CallbackDayCloseStore(
-      read: () => DatabaseService.instance.readMeta(kInsightDayCloseMetaKey),
-      write: (String value) =>
-          DatabaseService.instance.writeMeta(kInsightDayCloseMetaKey, value),
-    );
+  read: () => DatabaseService.instance.readMeta(kInsightDayCloseMetaKey),
+  write: (String value) =>
+      DatabaseService.instance.writeMeta(kInsightDayCloseMetaKey, value),
+);

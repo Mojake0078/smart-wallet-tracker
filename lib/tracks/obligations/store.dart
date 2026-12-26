@@ -5,6 +5,7 @@
 // الأقساط، الحركات) بنقراها بس — مفيش كتابة فيها من المسار ده، عشان ما يبقاش
 // فيه مصدرين للحقيقة على نفس الرقم.
 import '../../money_storage.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../../instalments.dart';
@@ -91,7 +92,7 @@ abstract class ObligationsRepository {
 /// التنفيذ على قاعدة التطبيق.
 class SqliteObligationsRepository implements ObligationsRepository {
   SqliteObligationsRepository({Future<Database> Function()? open})
-      : _open = open ?? (() => DatabaseService.instance.database);
+    : _open = open ?? (() => DatabaseService.instance.database);
 
   final Future<Database> Function() _open;
   bool _schemaReady = false;
@@ -196,8 +197,10 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<List<PaidMark>> loadMarks() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('ora_obligation_marks', orderBy: 'paid_at DESC');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'ora_obligation_marks',
+      orderBy: 'paid_at DESC',
+    );
     return <PaidMark>[
       for (final Map<String, Object?> row in rows)
         if (PaidMark.fromRow(row) != null) PaidMark.fromRow(row)!,
@@ -228,10 +231,14 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<ObligationSources> loadObligationSources() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> planRows =
-        await db.queryPounds('instalment_plans', orderBy: 'id');
-    final List<Map<String, Object?>> subscriptionRows =
-        await db.queryPounds('subscriptions', orderBy: 'next_due_at');
+    final List<Map<String, Object?>> planRows = await db.queryPounds(
+      'instalment_plans',
+      orderBy: 'id',
+    );
+    final List<Map<String, Object?>> subscriptionRows = await db.queryPounds(
+      'subscriptions',
+      orderBy: 'next_due_at',
+    );
     final List<Map<String, Object?>> transactionRows = await db.queryPounds(
       'transactions',
       columns: <String>['type', 'amount', 'received_at', 'created_at'],
@@ -249,7 +256,8 @@ class SqliteObligationsRepository implements ObligationsRepository {
             instalmentCount: (row['instalment_count'] as num?)?.toInt() ?? 0,
             paidCount: (row['paid_count'] as num?)?.toInt() ?? 0,
             startDate:
-                DateTime.tryParse('${row['start_date'] ?? ''}') ?? DateTime.now(),
+                DateTime.tryParse('${row['start_date'] ?? ''}') ??
+                DateTime.now(),
             status: '${row['status']}' == 'finished'
                 ? PlanStatus.finished
                 : PlanStatus.active,
@@ -283,12 +291,15 @@ class SqliteObligationsRepository implements ObligationsRepository {
       where: "account_type = 'credit_card' AND closed_at IS NULL",
       orderBy: 'id',
     );
-    final List<Map<String, Object?>> terms =
-        await db.queryPounds('ora_card_terms');
-    final Map<int, Map<String, Object?>> byAccount = <int, Map<String, Object?>>{
-      for (final Map<String, Object?> row in terms)
-        if (row['account_id'] is num) (row['account_id'] as num).toInt(): row,
-    };
+    final List<Map<String, Object?>> terms = await db.queryPounds(
+      'ora_card_terms',
+    );
+    final Map<int, Map<String, Object?>> byAccount =
+        <int, Map<String, Object?>>{
+          for (final Map<String, Object?> row in terms)
+            if (row['account_id'] is num)
+              (row['account_id'] as num).toInt(): row,
+        };
     return <CardTerms>[
       for (final Map<String, Object?> account in accounts)
         CardTerms.fromRows(
@@ -308,26 +319,24 @@ class SqliteObligationsRepository implements ObligationsRepository {
     required bool reminderEnabled,
   }) async {
     final Database db = await _db();
-    await db.insertPounds(
-      'ora_card_terms',
-      <String, Object?>{
-        'account_id': accountId,
-        'due_day': dueDay,
-        'statement_day': statementDay,
-        'minimum_due': minimumDue,
-        'reminder_days_before': reminderDaysBefore,
-        'reminder_enabled': reminderEnabled ? 1 : 0,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insertPounds('ora_card_terms', <String, Object?>{
+      'account_id': accountId,
+      'due_day': dueDay,
+      'statement_day': statementDay,
+      'minimum_due': minimumDue,
+      'reminder_days_before': reminderDaysBefore,
+      'reminder_enabled': reminderEnabled ? 1 : 0,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   @override
   Future<List<Gameya>> loadGameyas() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('ora_gameyas', orderBy: 'id DESC');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'ora_gameyas',
+      orderBy: 'id DESC',
+    );
     final List<Map<String, Object?>> memberRows = await db.query(
       'ora_gameya_members',
       orderBy: 'position, id',
@@ -340,7 +349,8 @@ class SqliteObligationsRepository implements ObligationsRepository {
           shareAmount: (row['share_amount'] as num?)?.toDouble() ?? 0,
           monthlyDay: (row['monthly_day'] as num?)?.toInt() ?? 1,
           startMonth:
-              DateTime.tryParse('${row['start_month'] ?? ''}') ?? DateTime.now(),
+              DateTime.tryParse('${row['start_month'] ?? ''}') ??
+              DateTime.now(),
           adminName: '${row['admin_name'] ?? ''}',
           stoppedAt: DateTime.tryParse('${row['stopped_at'] ?? ''}'),
           createdAt: DateTime.tryParse('${row['created_at'] ?? ''}'),
@@ -364,20 +374,29 @@ class SqliteObligationsRepository implements ObligationsRepository {
       'name': gameya.name,
       'share_amount': gameya.shareAmount,
       'monthly_day': gameya.monthlyDay,
-      'start_month': DateTime(gameya.startMonth.year, gameya.startMonth.month)
-          .toIso8601String(),
+      'start_month': DateTime(
+        gameya.startMonth.year,
+        gameya.startMonth.month,
+      ).toIso8601String(),
       'admin_name': gameya.adminName,
       'stopped_at': gameya.stoppedAt?.toIso8601String(),
-      'created_at':
-          (gameya.createdAt ?? DateTime.now()).toIso8601String(),
+      'created_at': (gameya.createdAt ?? DateTime.now()).toIso8601String(),
     };
     int id = gameya.id;
     if (id == 0) {
       id = await db.insertPounds('ora_gameyas', row);
     } else {
-      await db.updatePounds('ora_gameyas', row, where: 'id = ?', whereArgs: <Object?>[id]);
-      await db.delete('ora_gameya_members',
-          where: 'gameya_id = ?', whereArgs: <Object?>[id]);
+      await db.updatePounds(
+        'ora_gameyas',
+        row,
+        where: 'id = ?',
+        whereArgs: <Object?>[id],
+      );
+      await db.delete(
+        'ora_gameya_members',
+        where: 'gameya_id = ?',
+        whereArgs: <Object?>[id],
+      );
     }
     for (int i = 0; i < gameya.members.length; i++) {
       await db.insert('ora_gameya_members', <String, Object?>{
@@ -414,10 +433,14 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<List<Loan>> loadLoans() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('ora_loans', orderBy: 'id DESC');
-    final List<Map<String, Object?>> eventRows =
-        await db.queryPounds('ora_loan_events', orderBy: 'at, id');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'ora_loans',
+      orderBy: 'id DESC',
+    );
+    final List<Map<String, Object?>> eventRows = await db.queryPounds(
+      'ora_loan_events',
+      orderBy: 'at, id',
+    );
     return <Loan>[
       for (final Map<String, Object?> row in rows)
         Loan(
@@ -439,7 +462,8 @@ class SqliteObligationsRepository implements ObligationsRepository {
                     loanId: (event['loan_id'] as num?)?.toInt() ?? 0,
                     kind: LoanEventKindText.fromId(event['kind']?.toString())!,
                     amount: (event['amount'] as num?)?.toDouble() ?? 0,
-                    at: DateTime.tryParse('${event['at'] ?? ''}') ??
+                    at:
+                        DateTime.tryParse('${event['at'] ?? ''}') ??
                         DateTime.now(),
                     note: event['note']?.toString(),
                   ),
@@ -499,10 +523,14 @@ class SqliteObligationsRepository implements ObligationsRepository {
   @override
   Future<List<BillSplit>> loadSplits() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('ora_splits', orderBy: 'id DESC');
-    final List<Map<String, Object?>> shareRows =
-        await db.queryPounds('ora_split_shares', orderBy: 'id');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'ora_splits',
+      orderBy: 'id DESC',
+    );
+    final List<Map<String, Object?>> shareRows = await db.queryPounds(
+      'ora_split_shares',
+      orderBy: 'id',
+    );
     return <BillSplit>[
       for (final Map<String, Object?> row in rows)
         BillSplit(

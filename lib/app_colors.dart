@@ -59,9 +59,8 @@ class AppColors {
   ///
   /// في الثيم الكحلي النص بيبقى الأصفر نفسه: الأخضر فوق الأصفر الغامق
   /// بيطلع طيني ومش مقروء. في الثيمين التانيين الأخضر زي ما هو.
-  static Color selectedLabel(BuildContext context) => kNavySkin.value
-      ? Theme.of(context).colorScheme.primary
-      : credit(context);
+  static Color selectedLabel(BuildContext context) =>
+      kNavySkin.value ? Theme.of(context).colorScheme.primary : credit(context);
 
   /// أقل تباين مقبول بين كبسولة التاب النشط وخلفية الشريط.
   static const double activePillMinContrast = 3.0;
@@ -82,7 +81,8 @@ class AppColors {
   static ActivePill activePill(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final Color brand = AppColors.brand(context);
-    final Color bar = theme.bottomNavigationBarTheme.backgroundColor ??
+    final Color bar =
+        theme.bottomNavigationBarTheme.backgroundColor ??
         theme.colorScheme.surfaceContainerLow;
     if (theme.brightness == Brightness.dark) {
       return ActivePill(fill: brand.withValues(alpha: 0.14), ink: brand);
@@ -96,8 +96,8 @@ class AppColors {
         break;
       }
     }
-    final Color ink = contrastRatio(Colors.white, fill) >=
-            contrastRatio(brand, fill)
+    final Color ink =
+        contrastRatio(Colors.white, fill) >= contrastRatio(brand, fill)
         ? Colors.white
         : brand;
     return ActivePill(fill: fill, ink: ink);
@@ -109,8 +109,6 @@ class AppColors {
   /// يفضل نفس اللون اللي اتاخد من صورهم ومش لون تالت مخترع.
   static Color secondaryText(BuildContext context) {
     if (_isDark(context) && kNavySkin.value) return NavyPalette.muted;
-    return _isDark(context)
-        ? const Color(0xFF9AB3AC)
-        : const Color(0xFF5F6F67);
+    return _isDark(context) ? const Color(0xFF9AB3AC) : const Color(0xFF5F6F67);
   }
 }

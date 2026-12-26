@@ -67,8 +67,9 @@ LocalZone setLocalZone({String? identifier, required Duration offset}) {
   // آخر حل: UTC، وبنقول بصراحة إنه مش توقيت الجهاز.
   tz.setLocalLocation(tz.UTC);
   debugPrint(
-      'REMINDER_ZONE_INEXACT >>> الجهاز إزاحته ${offset.inMinutes} دقيقة، '
-      'ومفيش منطقة بالاسم تناسبها؛ التذكيرات هتتحسب على UTC.');
+    'REMINDER_ZONE_INEXACT >>> الجهاز إزاحته ${offset.inMinutes} دقيقة، '
+    'ومفيش منطقة بالاسم تناسبها؛ التذكيرات هتتحسب على UTC.',
+  );
   return const LocalZone(name: 'UTC', exact: false);
 }
 

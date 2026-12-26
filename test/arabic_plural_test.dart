@@ -9,15 +9,15 @@ import 'package:smart_bank_tracker_egypt/monthly_report.dart';
 import 'package:smart_bank_tracker_egypt/monthly_report_page.dart';
 
 MonthlyReport _reportWith(int count) => MonthlyReport(
-      year: 2026,
-      month: 12,
-      income: 15000,
-      expense: 1240.5,
-      refund: 0,
-      net: 13759.5,
-      transactionCount: count,
-      top: const <MonthlyReportLine>[],
-    );
+  year: 2026,
+  month: 12,
+  income: 15000,
+  expense: 1240.5,
+  refund: 0,
+  net: 13759.5,
+  transactionCount: count,
+  top: const <MonthlyReportLine>[],
+);
 
 void main() {
   test('الأعداد الأربعة بتطلع بالصيغة الصح', () {
@@ -37,23 +37,31 @@ void main() {
     expect(arabicTransactionsCountObject(12), '12 معاملة');
   });
 
-  testWidgets('كارت التقرير بيرسم الصيغة الصح لكل عدد',
-      (WidgetTester tester) async {
+  testWidgets('كارت التقرير بيرسم الصيغة الصح لكل عدد', (
+    WidgetTester tester,
+  ) async {
     for (final MapEntry<int, String> expected in <int, String>{
       1: '1 معاملة',
       2: '2 معاملتان',
       3: '3 معاملات',
       12: '12 معاملة',
     }.entries) {
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: MonthlyReportCard(
-              report: _reportWith(expected.key), arabic: true),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: MonthlyReportCard(
+              report: _reportWith(expected.key),
+              arabic: true,
+            ),
+          ),
         ),
-      ));
+      );
       await tester.pump();
-      expect(find.textContaining(expected.value), findsOneWidget,
-          reason: 'العدد ${expected.key} لازم يقرا «${expected.value}»');
+      expect(
+        find.textContaining(expected.value),
+        findsOneWidget,
+        reason: 'العدد ${expected.key} لازم يقرا «${expected.value}»',
+      );
     }
   });
 }

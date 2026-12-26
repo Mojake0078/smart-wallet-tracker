@@ -109,7 +109,8 @@ class _GameyaPageState extends State<GameyaPage> {
                     const OraEmptyState(
                       icon: AppIcons.usersThree,
                       title: 'مفيش جمعيات',
-                      subtitle: 'اعمل جمعية بأسهم، وحدّد الأدوار والشهور، '
+                      subtitle:
+                          'اعمل جمعية بأسهم، وحدّد الأدوار والشهور، '
                           'والتطبيق هيقولك مين بيقبض الشهر الجاي.',
                     )
                   else
@@ -143,15 +144,21 @@ class _GameyaPageState extends State<GameyaPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(gameya.name,
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w800)),
+                    Text(
+                      gameya.name,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       'المدير: ${gameya.adminName} · '
                       '${summary.collectedTurns} من ${summary.totalTurns} دور قبضوا',
                       style: TextStyle(
-                          fontSize: 11, color: colors.onSurfaceVariant),
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -166,9 +173,13 @@ class _GameyaPageState extends State<GameyaPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('قيمة القبض',
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
+                    Text(
+                      'قيمة القبض',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
                     OraMoney(summary.pot, size: 15, color: colors.primary),
                   ],
                 ),
@@ -177,9 +188,13 @@ class _GameyaPageState extends State<GameyaPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('السهم في الشهر',
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
+                    Text(
+                      'السهم في الشهر',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
                     OraMoney(gameya.shareAmount, size: 13),
                   ],
                 ),
@@ -188,20 +203,30 @@ class _GameyaPageState extends State<GameyaPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('الأسهم',
-                        style: TextStyle(
-                            fontSize: 11, color: colors.onSurfaceVariant)),
-                    Text('${gameya.totalShares}',
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w700)),
+                    Text(
+                      'الأسهم',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    Text(
+                      '${gameya.totalShares}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          OraNote(gameyaNextPayoutLabel(gameya, _now),
-              icon: AppIcons.calendarDots),
+          OraNote(
+            gameyaNextPayoutLabel(gameya, _now),
+            icon: AppIcons.calendarDots,
+          ),
           const SizedBox(height: 10),
           const OraSectionTitle('الأدوار'),
           for (final GameyaTurn turn in turns.take(6)) ...<Widget>[
@@ -209,31 +234,41 @@ class _GameyaPageState extends State<GameyaPage> {
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
                 children: <Widget>[
-                  Text('${turn.index}.',
-                      style: TextStyle(
-                          fontSize: 11.5, color: colors.onSurfaceVariant)),
+                  Text(
+                    '${turn.index}.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(turn.memberName,
-                        style: const TextStyle(fontSize: 12.5)),
+                    child: Text(
+                      turn.memberName,
+                      style: const TextStyle(fontSize: 12.5),
+                    ),
                   ),
-                  Text(shortArabicDate(turn.date),
-                      style: TextStyle(
-                          fontSize: 11, color: colors.onSurfaceVariant)),
+                  Text(
+                    shortArabicDate(turn.date),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   if (turn.collected)
                     OraPill('قبض', color: colors.primary)
                   else
-                    OraPill('جاي',
-                        color: colors.onSurfaceVariant),
+                    OraPill('جاي', color: colors.onSurfaceVariant),
                 ],
               ),
             ),
           ],
           if (turns.length > 6)
-            Text('و${turns.length - 6} دور كمان',
-                style:
-                    TextStyle(fontSize: 11, color: colors.onSurfaceVariant)),
+            Text(
+              'و${turns.length - 6} دور كمان',
+              style: TextStyle(fontSize: 11, color: colors.onSurfaceVariant),
+            ),
           if (!gameya.stopped) ...<Widget>[
             const SizedBox(height: 6),
             Align(
@@ -242,8 +277,10 @@ class _GameyaPageState extends State<GameyaPage> {
                 key: Key('gameya-stop-${gameya.id}'),
                 onPressed: () => _stop(gameya),
                 icon: Icon(AppIcons.x, size: 16, color: colors.error),
-                label: Text('أوقف الجمعية',
-                    style: TextStyle(color: colors.error)),
+                label: Text(
+                  'أوقف الجمعية',
+                  style: TextStyle(color: colors.error),
+                ),
               ),
             ),
           ],
@@ -273,8 +310,7 @@ class _GameyaSheetState extends State<_GameyaSheet> {
     _MemberRow(),
     _MemberRow(),
   ];
-  late DateTime _startMonth =
-      DateTime(widget.now.year, widget.now.month);
+  late DateTime _startMonth = DateTime(widget.now.year, widget.now.month);
   String? _error;
 
   @override
@@ -340,8 +376,10 @@ class _GameyaSheetState extends State<_GameyaSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('جمعية جديدة',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const Text(
+              'جمعية جديدة',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             OraField(controller: _name, label: 'اسم الجمعية'),
             Row(
@@ -350,8 +388,9 @@ class _GameyaSheetState extends State<_GameyaSheet> {
                   child: OraField(
                     controller: _share,
                     label: 'مبلغ السهم',
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     prefix: 'ج.م ',
                   ),
                 ),
@@ -376,8 +415,7 @@ class _GameyaSheetState extends State<_GameyaSheet> {
                   key: const Key('gameya-start-month'),
                   onPressed: _pickMonth,
                   icon: const Icon(AppIcons.calendarDots, size: 16),
-                  label: Text(
-                      '${_startMonth.month} / ${_startMonth.year}'),
+                  label: Text('${_startMonth.month} / ${_startMonth.year}'),
                 ),
               ],
             ),
@@ -413,7 +451,10 @@ class _GameyaSheetState extends State<_GameyaSheet> {
               label: const Text('زوّد عضو'),
             ),
             if (_error != null) ...<Widget>[
-              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: colors.error, fontSize: 12),
+              ),
               const SizedBox(height: 8),
             ],
             OraPrimaryButton(label: 'احفظ الجمعية', onPressed: _save),

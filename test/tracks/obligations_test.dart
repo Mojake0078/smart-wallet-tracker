@@ -87,8 +87,14 @@ void main() {
         now: now,
       );
       expect(rows.length, 2);
-      expect(rows.where((BillRow r) => r.kind == ObligationKind.instalment).length, 1);
-      expect(rows.where((BillRow r) => r.kind == ObligationKind.subscription).length, 1);
+      expect(
+        rows.where((BillRow r) => r.kind == ObligationKind.instalment).length,
+        1,
+      );
+      expect(
+        rows.where((BillRow r) => r.kind == ObligationKind.subscription).length,
+        1,
+      );
       expect(rows.every((BillRow r) => !r.paid), isTrue);
       final BillSummary summary = billSummary(rows, now);
       expect(summary.total, 700);
@@ -107,29 +113,37 @@ void main() {
         paid: false,
       );
       expect(
-        expenseAlreadyRecorded(bill: bill, transactions: <Map<String, dynamic>>[
-          <String, dynamic>{
-            'type': 'debit',
-            'amount': 200.0,
-            'received_at': '2026-12-25T10:00:00.000',
-          },
-        ]),
+        expenseAlreadyRecorded(
+          bill: bill,
+          transactions: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'type': 'debit',
+              'amount': 200.0,
+              'received_at': '2026-12-25T10:00:00.000',
+            },
+          ],
+        ),
         isTrue,
       );
       expect(
-        expenseAlreadyRecorded(bill: bill, transactions: <Map<String, dynamic>>[
-          <String, dynamic>{
-            'type': 'debit',
-            'amount': 200.0,
-            'received_at': '2026-11-25T10:00:00.000',
-          },
-        ]),
+        expenseAlreadyRecorded(
+          bill: bill,
+          transactions: <Map<String, dynamic>>[
+            <String, dynamic>{
+              'type': 'debit',
+              'amount': 200.0,
+              'received_at': '2026-11-25T10:00:00.000',
+            },
+          ],
+        ),
         isFalse,
         reason: 'نفس المبلغ في شهر تاني مش نفس الدفعة',
       );
     });
 
-    testWidgets('الشاشة: لمسة واحدة بتعلّم مدفوع من غير مصروف', (WidgetTester tester) async {
+    testWidgets('الشاشة: لمسة واحدة بتعلّم مدفوع من غير مصروف', (
+      WidgetTester tester,
+    ) async {
       final FakeRepo repo = FakeRepo()
         ..plans = <InstalmentPlan>[plan(1, 500, DateTime(2026, 12, 20))]
         ..subscriptions = <Map<String, dynamic>>[
@@ -138,8 +152,9 @@ void main() {
       await pumpPage(tester, PaidMarksPage(repository: repo, now: now));
 
       expect(find.textContaining('مفيش خصم مرتين'), findsOneWidget);
-      final Finder button =
-          find.byKey(const Key('mark-paid-subscription-9-2026-12'));
+      final Finder button = find.byKey(
+        const Key('mark-paid-subscription-9-2026-12'),
+      );
       expect(button, findsOneWidget);
       await tester.tap(button);
       await tester.pumpAndSettle();
@@ -155,8 +170,11 @@ void main() {
     test('موعد السداد الجاي بيتحسب صح، والشهر القصير بيقص اليوم', () {
       expect(nextDueDate(20, DateTime(2026, 12, 17)), DateTime(2026, 12, 20));
       expect(nextDueDate(10, DateTime(2026, 12, 17)), DateTime(2027, 1, 10));
-      expect(nextDueDate(31, DateTime(2026, 4, 5)), DateTime(2026, 4, 30),
-          reason: 'أبريل ٣٠ يوم');
+      expect(
+        nextDueDate(31, DateTime(2026, 4, 5)),
+        DateTime(2026, 4, 30),
+        reason: 'أبريل ٣٠ يوم',
+      );
       expect(nextDueDate(null, now), isNull);
       expect(daysUntilDue(20, DateTime(2026, 12, 17)), 3);
     });
@@ -190,8 +208,10 @@ void main() {
         dueDay: 18,
         minimumDue: 300,
       );
-      final CardReminderStatus status =
-          cardReminderStatus(terms: card, now: DateTime(2026, 12, 17, 12));
+      final CardReminderStatus status = cardReminderStatus(
+        terms: card,
+        now: DateTime(2026, 12, 17, 12),
+      );
       expect(status.state, CardReminderState.past);
       expect(status.willFire, isFalse);
       expect(status.text, contains('مش هيتنبه'));
@@ -208,8 +228,10 @@ void main() {
         minimumDue: 300,
         reminderDaysBefore: 2,
       );
-      final CardReminderStatus status =
-          cardReminderStatus(terms: card, now: DateTime(2026, 12, 17, 12));
+      final CardReminderStatus status = cardReminderStatus(
+        terms: card,
+        now: DateTime(2026, 12, 17, 12),
+      );
       expect(status.state, CardReminderState.scheduled);
       expect(status.at, DateTime(2026, 12, 18, 9));
       expect(status.willFire, isTrue);
@@ -237,8 +259,9 @@ void main() {
       expect(failed.text, contains('مش هيتنبه'));
     });
 
-    testWidgets('الشاشة: كارت بيوري المتاح، والتذكير المقفول بيقول كده',
-        (WidgetTester tester) async {
+    testWidgets('الشاشة: كارت بيوري المتاح، والتذكير المقفول بيقول كده', (
+      WidgetTester tester,
+    ) async {
       final FakeRepo repo = FakeRepo()
         ..cards = <CardTerms>[
           const CardTerms(
@@ -267,24 +290,28 @@ void main() {
 
       expect(find.text(formatMoney(13000)), findsOneWidget);
       expect(find.textContaining('بعد 3 أيام'), findsOneWidget);
+      expect(find.byKey(const Key('card-reminder-2')), findsOneWidget);
+      final String past = tester
+          .widget<Text>(find.byKey(const Key('card-reminder-2')))
+          .data!;
       expect(
-        find.byKey(const Key('card-reminder-2')),
-        findsOneWidget,
+        past,
+        contains('مش هيتنبه'),
+        reason: 'تذكير وقته فات مايقولش إنه متظبط',
       );
-      final String past =
-          tester.widget<Text>(find.byKey(const Key('card-reminder-2'))).data!;
-      expect(past, contains('مش هيتنبه'),
-          reason: 'تذكير وقته فات مايقولش إنه متظبط');
 
       await tester.tap(find.byKey(const Key('card-remind-1')));
       await tester.pumpAndSettle();
-      final String scheduled =
-          tester.widget<Text>(find.byKey(const Key('card-reminder-1'))).data!;
+      final String scheduled = tester
+          .widget<Text>(find.byKey(const Key('card-reminder-1')))
+          .data!;
       expect(scheduled, contains('متظبط'));
       expectNoLatinLetters(tester);
     });
 
-    testWidgets('الشاشة: إذن مقفول بيظهر كنص مش هيتنبه', (WidgetTester tester) async {
+    testWidgets('الشاشة: إذن مقفول بيظهر كنص مش هيتنبه', (
+      WidgetTester tester,
+    ) async {
       final FakeRepo repo = FakeRepo()
         ..cards = <CardTerms>[
           const CardTerms(
@@ -307,32 +334,38 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('card-remind-1')));
       await tester.pumpAndSettle();
-      final String text =
-          tester.widget<Text>(find.byKey(const Key('card-reminder-1'))).data!;
+      final String text = tester
+          .widget<Text>(find.byKey(const Key('card-reminder-1')))
+          .data!;
       expect(text, contains('مش هيتنبه'));
     });
   });
 
   group('٣٠ — الجمعية بأدوار ومدير', () {
     Gameya sample({DateTime? stopped}) => Gameya(
-          id: 1,
-          name: 'جمعية الشغل',
-          shareAmount: 200,
-          monthlyDay: 5,
-          startMonth: DateTime(2026, 10, 1),
-          adminName: 'أحمد',
-          members: const <GameyaMember>[
-            GameyaMember(name: 'أحمد'),
-            GameyaMember(name: 'محمود'),
-            GameyaMember(name: 'سارة', shares: 2),
-          ],
-          stoppedAt: stopped,
-        );
+      id: 1,
+      name: 'جمعية الشغل',
+      shareAmount: 200,
+      monthlyDay: 5,
+      startMonth: DateTime(2026, 10, 1),
+      adminName: 'أحمد',
+      members: const <GameyaMember>[
+        GameyaMember(name: 'أحمد'),
+        GameyaMember(name: 'محمود'),
+        GameyaMember(name: 'سارة', shares: 2),
+      ],
+      stoppedAt: stopped,
+    );
 
     test('عدد الأدوار = عدد الأسهم، واللي معاه سهمين بياخد دورين', () {
       final Gameya gameya = sample();
       expect(gameya.totalShares, 4);
-      expect(gameyaTurnNames(gameya), <String>['أحمد', 'محمود', 'سارة', 'سارة']);
+      expect(gameyaTurnNames(gameya), <String>[
+        'أحمد',
+        'محمود',
+        'سارة',
+        'سارة',
+      ]);
       expect(gameya.pot, 800);
     });
 
@@ -381,7 +414,9 @@ void main() {
       expect(problems.any((String p) => p.contains('مكتوب مرتين')), isTrue);
     });
 
-    testWidgets('الشاشة: قيمة القبض والدور الجاي والأسهم', (WidgetTester tester) async {
+    testWidgets('الشاشة: قيمة القبض والدور الجاي والأسهم', (
+      WidgetTester tester,
+    ) async {
       final FakeRepo repo = FakeRepo()..gameyas = <Gameya>[sample()];
       await pumpPage(tester, GameyaPage(repository: repo, now: now));
 
@@ -408,13 +443,13 @@ void main() {
 
   group('٣١ — السلف بدفعات ونصيب', () {
     Loan loan({List<LoanEvent> events = const <LoanEvent>[]}) => Loan(
-          id: 1,
-          person: 'أحمد',
-          principal: 1000,
-          myShare: 300,
-          openedAt: DateTime(2026, 12, 1),
-          events: events,
-        );
+      id: 1,
+      person: 'أحمد',
+      principal: 1000,
+      myShare: 300,
+      openedAt: DateTime(2026, 12, 1),
+      events: events,
+    );
 
     test('مصروفك بنصيبك بس، واللي عليه = المبلغ − نصيبك', () {
       final Loan item = loan();
@@ -424,27 +459,31 @@ void main() {
     });
 
     test('الزيادة بتزوّد اللي عليه، والسداد بينقصه', () {
-      final Loan withIncrease = loan(events: <LoanEvent>[
-        LoanEvent(
-          id: 1,
-          loanId: 1,
-          kind: LoanEventKind.increase,
-          amount: 200,
-          at: DateTime(2026, 12, 5),
-        ),
-      ]);
+      final Loan withIncrease = loan(
+        events: <LoanEvent>[
+          LoanEvent(
+            id: 1,
+            loanId: 1,
+            kind: LoanEventKind.increase,
+            amount: 200,
+            at: DateTime(2026, 12, 5),
+          ),
+        ],
+      );
       expect(withIncrease.outstanding, 900);
       expect(withIncrease.myExpense, 300, reason: 'الزيادة مش مصروف جديد');
 
-      final Loan repaid = loan(events: <LoanEvent>[
-        LoanEvent(
-          id: 2,
-          loanId: 1,
-          kind: LoanEventKind.repayment,
-          amount: 900,
-          at: DateTime(2026, 12, 10),
-        ),
-      ]);
+      final Loan repaid = loan(
+        events: <LoanEvent>[
+          LoanEvent(
+            id: 2,
+            loanId: 1,
+            kind: LoanEventKind.repayment,
+            amount: 900,
+            at: DateTime(2026, 12, 10),
+          ),
+        ],
+      );
       expect(repaid.outstanding, 0);
       expect(repaid.settled, isTrue);
       expect(repaid.repayProgress, 1);
@@ -474,7 +513,9 @@ void main() {
       expectNoLatinLetters(tester);
     });
 
-    testWidgets('الشاشة: تسجيل سداد بيقلل اللي عليه', (WidgetTester tester) async {
+    testWidgets('الشاشة: تسجيل سداد بيقلل اللي عليه', (
+      WidgetTester tester,
+    ) async {
       final FakeRepo repo = FakeRepo()..loans = <Loan>[loan()];
       await pumpPage(tester, LoansPage(repository: repo, now: now));
       await tester.tap(find.byKey(const Key('loan-repay-1')));
@@ -489,18 +530,18 @@ void main() {
 
   group('٣٢ — تقسيم فاتورة برسالة جاهزة', () {
     BillSplit sample() => BillSplit(
-          id: 1,
-          title: 'عشاء الجمعة',
-          total: 450,
-          payer: 'سامي',
-          reference: '4821',
-          createdAt: DateTime(2026, 12, 15),
-          shares: const <SplitShare>[
-            SplitShare(person: 'أحمد', amount: 150),
-            SplitShare(person: 'محمود', amount: 150),
-            SplitShare(person: 'سامي', amount: 150),
-          ],
-        );
+      id: 1,
+      title: 'عشاء الجمعة',
+      total: 450,
+      payer: 'سامي',
+      reference: '4821',
+      createdAt: DateTime(2026, 12, 15),
+      shares: const <SplitShare>[
+        SplitShare(person: 'أحمد', amount: 150),
+        SplitShare(person: 'محمود', amount: 150),
+        SplitShare(person: 'سامي', amount: 150),
+      ],
+    );
 
     test('القسمة بالقرش بتجمع على إجمالي الفاتورة بالظبط', () {
       final List<double> three = splitAmounts(100, 3);
@@ -512,11 +553,13 @@ void main() {
     });
 
     test('التتبع: اللي اتلمّ واللي لسه', () {
-      final BillSplit split = sample().copyWith(shares: const <SplitShare>[
-        SplitShare(person: 'أحمد', amount: 150, paid: true),
-        SplitShare(person: 'محمود', amount: 150),
-        SplitShare(person: 'أحمد', amount: 150),
-      ]);
+      final BillSplit split = sample().copyWith(
+        shares: const <SplitShare>[
+          SplitShare(person: 'أحمد', amount: 150, paid: true),
+          SplitShare(person: 'محمود', amount: 150),
+          SplitShare(person: 'أحمد', amount: 150),
+        ],
+      );
       final SplitTotals totals = splitTotals(split);
       expect(totals.collected, 150);
       expect(totals.outstanding, 300);
@@ -530,8 +573,11 @@ void main() {
       expect(text, contains(formatMoney(450)));
       expect(text, contains('أحمد'));
       expect(text, contains('4821'));
-      expect(RegExp('[A-Za-z]').hasMatch(text), isFalse,
-          reason: 'الرسالة اللي بتتبعت عربي وأرقام 123');
+      expect(
+        RegExp('[A-Za-z]').hasMatch(text),
+        isFalse,
+        reason: 'الرسالة اللي بتتبعت عربي وأرقام 123',
+      );
     });
 
     test('مفيش شير من غير موافقة على النص ده بالظبط', () async {
@@ -568,42 +614,44 @@ void main() {
       expect(launcher.sent.length, 1);
     });
 
-    testWidgets('الشاشة: الرسالة بتتعرض بنصها، والزرار مابيشتغلش قبل الموافقة',
-        (WidgetTester tester) async {
-      final FakeRepo repo = FakeRepo()..splits = <BillSplit>[sample()];
-      final FakeLauncher launcher = FakeLauncher();
-      await pumpPage(
-        tester,
-        SplitBillPage(repository: repo, now: now, launcher: launcher),
-      );
+    testWidgets(
+      'الشاشة: الرسالة بتتعرض بنصها، والزرار مابيشتغلش قبل الموافقة',
+      (WidgetTester tester) async {
+        final FakeRepo repo = FakeRepo()..splits = <BillSplit>[sample()];
+        final FakeLauncher launcher = FakeLauncher();
+        await pumpPage(
+          tester,
+          SplitBillPage(repository: repo, now: now, launcher: launcher),
+        );
 
-      expect(find.textContaining('لسه'), findsOneWidget);
-      await tester.tap(find.byKey(const Key('split-share-1')));
-      await tester.pumpAndSettle();
+        expect(find.textContaining('لسه'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('split-share-1')));
+        await tester.pumpAndSettle();
 
-      expect(find.byKey(const Key('split-share-preview')), findsOneWidget);
-      final String preview = tester
-          .widget<Text>(find.byKey(const Key('split-share-preview')))
-          .data!;
-      expect(preview, splitMessage(sample()));
+        expect(find.byKey(const Key('split-share-preview')), findsOneWidget);
+        final String preview = tester
+            .widget<Text>(find.byKey(const Key('split-share-preview')))
+            .data!;
+        expect(preview, splitMessage(sample()));
 
-      // زرار الشير مقفول قبل الموافقة.
-      await tester.tap(find.widgetWithText(FilledButton, 'شارك'));
-      await tester.pumpAndSettle();
-      expect(launcher.sent, isEmpty);
+        // زرار الشير مقفول قبل الموافقة.
+        await tester.tap(find.widgetWithText(FilledButton, 'شارك'));
+        await tester.pumpAndSettle();
+        expect(launcher.sent, isEmpty);
 
-      await tester.enterText(find.byType(TextField).first, 'أحمد');
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('split-share-approve')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'شارك'));
-      await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField).first, 'أحمد');
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('split-share-approve')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(FilledButton, 'شارك'));
+        await tester.pumpAndSettle();
 
-      expect(launcher.sent.single.recipient, 'أحمد');
-      expect(repo.splits.single.sharedAt, now);
-      expect(repo.splits.single.sharedWith, 'أحمد');
-      expectNoLatinLetters(tester);
-    });
+        expect(launcher.sent.single.recipient, 'أحمد');
+        expect(repo.splits.single.sharedAt, now);
+        expect(repo.splits.single.sharedWith, 'أحمد');
+        expectNoLatinLetters(tester);
+      },
+    );
   });
 
   group('المسار ونقطة التسجيل', () {
@@ -618,18 +666,25 @@ void main() {
         tester,
         Scaffold(
           body: ListView(
-            children: <Widget>[
-              ObligationsSettingsRow(repository: FakeRepo()),
-            ],
+            children: <Widget>[ObligationsSettingsRow(repository: FakeRepo())],
           ),
         ),
       );
       expect(find.text('الالتزامات والأشخاص'), findsOneWidget);
       await tester.tap(find.byKey(const Key('settings-ora-obligations')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('obligations-entry-علّم مدفوع')), findsOneWidget);
-      expect(find.byKey(const Key('obligations-entry-الجمعية')), findsOneWidget);
-      expect(find.byKey(const Key('obligations-entry-تقسيم فاتورة')), findsOneWidget);
+      expect(
+        find.byKey(const Key('obligations-entry-علّم مدفوع')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('obligations-entry-الجمعية')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('obligations-entry-تقسيم فاتورة')),
+        findsOneWidget,
+      );
       expectNoLatinLetters(tester);
     });
   });
@@ -658,38 +713,45 @@ void main() {
         paidAt: now,
       );
       expect(await repo.saveMark(mark), MarkPaidOutcome.recorded);
-      expect(await repo.saveMark(mark), MarkPaidOutcome.alreadyPaid,
-          reason: 'لمسة تانية على نفس الشهر مابتضيفش صف');
+      expect(
+        await repo.saveMark(mark),
+        MarkPaidOutcome.alreadyPaid,
+        reason: 'لمسة تانية على نفس الشهر مابتضيفش صف',
+      );
       expect((await repo.loadMarks()).length, 1);
       await repo.deleteMark(mark);
       expect(await repo.loadMarks(), isEmpty);
     });
 
     test('الجمعية والسلفة والتقسيم بيرجعوا زي ما اتكتبوا', () async {
-      final Gameya saved = await repo.saveGameya(Gameya(
-        id: 0,
-        name: 'جمعية الشغل',
-        shareAmount: 200,
-        monthlyDay: 5,
-        startMonth: DateTime(2026, 10, 1),
-        adminName: 'أحمد',
-        members: const <GameyaMember>[
-          GameyaMember(name: 'أحمد'),
-          GameyaMember(name: 'سارة', shares: 2),
-        ],
-      ));
+      final Gameya saved = await repo.saveGameya(
+        Gameya(
+          id: 0,
+          name: 'جمعية الشغل',
+          shareAmount: 200,
+          monthlyDay: 5,
+          startMonth: DateTime(2026, 10, 1),
+          adminName: 'أحمد',
+          members: const <GameyaMember>[
+            GameyaMember(name: 'أحمد'),
+            GameyaMember(name: 'سارة', shares: 2),
+          ],
+        ),
+      );
       final List<Gameya> gameyas = await repo.loadGameyas();
       expect(gameyas.single.name, 'جمعية الشغل');
       expect(gameyas.single.totalShares, 3);
       expect(gameyas.single.id, saved.id);
 
-      final Loan loan = await repo.saveLoan(Loan(
-        id: 0,
-        person: 'أحمد',
-        principal: 1000,
-        myShare: 300,
-        openedAt: now,
-      ));
+      final Loan loan = await repo.saveLoan(
+        Loan(
+          id: 0,
+          person: 'أحمد',
+          principal: 1000,
+          myShare: 300,
+          openedAt: now,
+        ),
+      );
       await repo.addLoanEvent(
         loanId: loan.id,
         kind: LoanEventKind.repayment,
@@ -700,29 +762,27 @@ void main() {
       expect(loaded.outstanding, 300);
       expect(loaded.myExpense, 300);
 
-      final BillSplit split = await repo.saveSplit(BillSplit(
-        id: 0,
-        title: 'عشاء',
-        total: 300,
-        payer: 'أحمد',
-        reference: '1234',
-        createdAt: now,
-        shares: const <SplitShare>[
-          SplitShare(person: 'أحمد', amount: 150),
-          SplitShare(person: 'محمود', amount: 150),
-        ],
-      ));
+      final BillSplit split = await repo.saveSplit(
+        BillSplit(
+          id: 0,
+          title: 'عشاء',
+          total: 300,
+          payer: 'أحمد',
+          reference: '1234',
+          createdAt: now,
+          shares: const <SplitShare>[
+            SplitShare(person: 'أحمد', amount: 150),
+            SplitShare(person: 'محمود', amount: 150),
+          ],
+        ),
+      );
       await repo.setSplitSharePaid(
         splitId: split.id,
         person: 'أحمد',
         paid: true,
         at: now,
       );
-      await repo.markSplitShared(
-        splitId: split.id,
-        recipient: 'أحمد',
-        at: now,
-      );
+      await repo.markSplitShared(splitId: split.id, recipient: 'أحمد', at: now);
       final BillSplit loadedSplit = (await repo.loadSplits()).single;
       expect(splitTotals(loadedSplit).collected, 150);
       expect(loadedSplit.sharedWith, 'أحمد');

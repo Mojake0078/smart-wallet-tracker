@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
+
 import 'arabic_plural.dart';
 
 class SimulatorCleanupPreview {
   SimulatorCleanupPreview(List<int> ids, this.markedCount)
-      : ids = List.unmodifiable(ids);
+    : ids = List.unmodifiable(ids);
 
   final List<int> ids;
   final int markedCount;

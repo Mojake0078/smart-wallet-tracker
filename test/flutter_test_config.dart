@@ -16,8 +16,11 @@ Future<void> _loadFont(String path, String family) async {
   final File file = File(path);
   if (!file.existsSync()) return;
   final FontLoader loader = FontLoader(family)
-    ..addFont(Future<ByteData>.value(
-        ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer)));
+    ..addFont(
+      Future<ByteData>.value(
+        ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer),
+      ),
+    );
   await loader.load();
 }
 

@@ -67,7 +67,9 @@ Future<OraSaveResult> saveOraFile(OraFileRequest request) async {
     await file.writeAsBytes(request.bytes, flush: true);
     await Share.shareXFiles(
       <XFile>[XFile(file.path, mimeType: request.mimeType)],
-      subject: request.shareSubject.isEmpty ? request.fileName : request.shareSubject,
+      subject: request.shareSubject.isEmpty
+          ? request.fileName
+          : request.shareSubject,
     );
     return OraSaveResult.saved;
   } catch (error) {

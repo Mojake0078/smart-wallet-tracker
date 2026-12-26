@@ -46,7 +46,8 @@ Uint8List buildOraReportXlsx(
         <Object?>['التصنيف', 'المبلغ', 'النسبة'],
         for (final OraReportLine line in report.categories)
           <Object?>[line.label, line.amount, '${line.sharePercent}%'],
-        if (report.categories.isEmpty) <Object?>['مفيش مصروف في الفترة دي', null, null],
+        if (report.categories.isEmpty)
+          <Object?>['مفيش مصروف في الفترة دي', null, null],
       ],
     ),
     OraXlsxSheet(
@@ -56,7 +57,8 @@ Uint8List buildOraReportXlsx(
         <Object?>['المتجر', 'المبلغ', 'مرات'],
         for (final OraReportLine line in report.merchants)
           <Object?>[line.label, line.amount, line.count],
-        if (report.merchants.isEmpty) <Object?>['مفيش مصروف في الفترة دي', null, null],
+        if (report.merchants.isEmpty)
+          <Object?>['مفيش مصروف في الفترة دي', null, null],
       ],
     ),
     OraXlsxSheet(
@@ -66,7 +68,8 @@ Uint8List buildOraReportXlsx(
         <Object?>['الحساب', 'الصافي', 'حركات'],
         for (final OraReportAccountLine line in report.accounts)
           <Object?>[line.label, line.net, line.count],
-        if (report.accounts.isEmpty) <Object?>['مفيش حسابات مسجّلة', null, null],
+        if (report.accounts.isEmpty)
+          <Object?>['مفيش حسابات مسجّلة', null, null],
       ],
     ),
     oraTransactionsSheet(

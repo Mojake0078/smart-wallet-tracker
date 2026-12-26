@@ -173,8 +173,9 @@ class SettingsPage extends StatelessWidget {
     if (!ok) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-            content: Text(lock.notice ?? 'القفل ما اتشغّلش.')));
+        ..showSnackBar(
+          SnackBar(content: Text(lock.notice ?? 'القفل ما اتشغّلش.')),
+        );
     }
   }
 
@@ -196,24 +197,30 @@ class SettingsPage extends StatelessWidget {
             children: <Widget>[
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
-                child: Text('يقفل بعد ما تسيب التطبيق',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'يقفل بعد ما تسيب التطبيق',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-                child: Text('ده وقت الرجوع للتطبيق، مش وقت القفل نفسه.',
-                    style: TextStyle(
-                        fontSize: 11,
-                        color: AppColors.secondaryText(context))),
+                child: Text(
+                  'ده وقت الرجوع للتطبيق، مش وقت القفل نفسه.',
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
               ),
               for (final LockTimeout timeout in LockTimeout.values)
                 ListTile(
                   key: Key('lock-timeout-${timeout.minutes}'),
                   title: Text(timeout.label),
                   trailing: lock.settings.timeout == timeout
-                      ? const Icon(AppIcons.checkCircle,
-                          color: Color(0xFF10B981))
+                      ? const Icon(
+                          AppIcons.checkCircle,
+                          color: Color(0xFF10B981),
+                        )
                       : null,
                   onTap: () {
                     lock.setTimeout(timeout);
@@ -244,22 +251,29 @@ class SettingsPage extends StatelessWidget {
             children: <Widget>[
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 6),
-                child: Text('اللغة',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'اللغة',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
               ListTile(
-                leading: Icon(AppIcons.checkCircle, color: AppColors.brand(context)),
+                leading: Icon(
+                  AppIcons.checkCircle,
+                  color: AppColors.brand(context),
+                ),
                 title: const Text('العربية'),
                 subtitle: const Text('لغة التطبيق الحالية'),
                 onTap: () => Navigator.pop(context),
               ),
               ListTile(
-                leading: Icon(AppIcons.translate,
-                    color: AppColors.secondaryText(context)),
+                leading: Icon(
+                  AppIcons.translate,
+                  color: AppColors.secondaryText(context),
+                ),
                 title: const Text('English'),
                 subtitle: const Text(
-                    'لسه مش متاحة — التطبيق كله عربي دلوقتي. لو عايزها، ده شغل ترجمة منفصل.'),
+                  'لسه مش متاحة — التطبيق كله عربي دلوقتي. لو عايزها، ده شغل ترجمة منفصل.',
+                ),
                 enabled: false,
               ),
               const SizedBox(height: 12),
@@ -352,16 +366,23 @@ class SettingsPage extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.baseline,
         textBaseline: TextBaseline.alphabetic,
         children: <Widget>[
-          Text(first.version,
-              key: Key('changelog-version-${first.version}'),
-              style: TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w700, color: primary)),
+          Text(
+            first.version,
+            key: Key('changelog-version-${first.version}'),
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: primary,
+            ),
+          ),
           const SizedBox(width: 8),
           Expanded(
-            child: Text(first.date,
-                style: TextStyle(fontSize: 11, color: muted),
-                textDirection: TextDirection.ltr,
-                textAlign: TextAlign.left),
+            child: Text(
+              first.date,
+              style: TextStyle(fontSize: 11, color: muted),
+              textDirection: TextDirection.ltr,
+              textAlign: TextAlign.left,
+            ),
           ),
         ],
       ),
@@ -385,7 +406,11 @@ class SettingsPage extends StatelessWidget {
           if (number > 1)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Divider(height: 1, thickness: 0.6, color: muted.withOpacity(0.35)),
+              child: Divider(
+                height: 1,
+                thickness: 0.6,
+                color: muted.withOpacity(0.35),
+              ),
             ),
           Row(
             children: <Widget>[
@@ -394,21 +419,29 @@ class SettingsPage extends StatelessWidget {
                 height: 26,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle, color: primary.withOpacity(0.16)),
-                child: Text(_arabicDigits(number),
-                    style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: primary)),
+                  shape: BoxShape.circle,
+                  color: primary.withOpacity(0.16),
+                ),
+                child: Text(
+                  _arabicDigits(number),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: primary,
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(title,
-                    key: Key('changelog-heading-$title'),
-                    style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: primary)),
+                child: Text(
+                  title,
+                  key: Key('changelog-heading-$title'),
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: primary,
+                  ),
+                ),
               ),
             ],
           ),
@@ -452,13 +485,17 @@ class SettingsPage extends StatelessWidget {
                 width: 5,
                 height: 5,
                 decoration: BoxDecoration(
-                    shape: BoxShape.circle, color: muted.withOpacity(0.75)),
+                  shape: BoxShape.circle,
+                  color: muted.withOpacity(0.75),
+                ),
               ),
             ),
             const SizedBox(width: 9),
             Expanded(
-              child: Text(line,
-                  style: const TextStyle(fontSize: 12.5, height: 1.45)),
+              child: Text(
+                line,
+                style: const TextStyle(fontSize: 12.5, height: 1.45),
+              ),
             ),
           ],
         ),
@@ -481,14 +518,15 @@ class SettingsPage extends StatelessWidget {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.card),
           side: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant, width: 1),
+            color: Theme.of(context).colorScheme.outlineVariant,
+            width: 1,
+          ),
         ),
         clipBehavior: Clip.antiAlias,
         child: Column(children: children),
       ),
     );
   }
-
 
   @override
   Widget build(BuildContext context) {
@@ -534,8 +572,11 @@ class SettingsPage extends StatelessWidget {
           ),
           child: Row(
             children: <Widget>[
-              Icon(AppIcons.shieldCheck,
-                  size: 32, color: DesignTokens.of(context).onHeroGold),
+              Icon(
+                AppIcons.shieldCheck,
+                size: 32,
+                color: DesignTokens.of(context).onHeroGold,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -572,7 +613,9 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               userName.isEmpty ? UserNameText.settingsEmpty : userName,
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onEditUserName,
@@ -585,7 +628,9 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               isDarkMode ? 'غامق دلوقتي' : 'فاتح دلوقتي',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
             onChanged: (_) => onToggleTheme(),
           ),
@@ -599,7 +644,9 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               navySkin ? 'شغال دلوقتي' : 'ألوان كحلية، غامق',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
             onChanged: onToggleNavySkin == null
                 ? null
@@ -615,7 +662,9 @@ class SettingsPage extends StatelessWidget {
             subtitle: Text(
               coolSkin ? 'شغال دلوقتي' : 'فاتح بارد، خلفية #F5F7FA',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
             onChanged: onToggleCoolSkin == null
                 ? null
@@ -626,9 +675,13 @@ class SettingsPage extends StatelessWidget {
             key: const Key('settings-language'),
             leading: const Icon(AppIcons.translate),
             title: const Text('اللغة'),
-            subtitle: Text('العربية',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              'العربية',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: () => _showLanguageSheet(context),
           ),
@@ -637,7 +690,10 @@ class SettingsPage extends StatelessWidget {
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-payday'),
-            leading: Icon(AppIcons.calendarDots, color: AppColors.brand(context)),
+            leading: Icon(
+              AppIcons.calendarDots,
+              color: AppColors.brand(context),
+            ),
             title: const Text('يوم المرتب'),
             subtitle: Text(
               paydayDay == null
@@ -645,7 +701,9 @@ class SettingsPage extends StatelessWidget {
                   : '${paydayText(paydayDay)} من كل شهر',
               key: const Key('settings-payday-value'),
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onEditPayday,
@@ -653,44 +711,64 @@ class SettingsPage extends StatelessWidget {
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-instalments'),
-            leading: const Icon(AppIcons.calendarDots,
-                color: Color(0xFF10B981)),
+            leading: const Icon(
+              AppIcons.calendarDots,
+              color: Color(0xFF10B981),
+            ),
             title: const Text('الاشتراكات والأقساط'),
-            subtitle: Text('خطط التقسيط والاشتراكات، أو ابدأ خطة جديدة',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              'خطط التقسيط والاشتراكات، أو ابدأ خطة جديدة',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onInstalments,
           ),
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-backup'),
-            leading: const Icon(AppIcons.cloudArrowUp,
-                color: Color(0xFF10B981)),
+            leading: const Icon(
+              AppIcons.cloudArrowUp,
+              color: Color(0xFF10B981),
+            ),
             title: const Text('النسخ الاحتياطي والاسترداد'),
-            subtitle: Text('حفظ نسخة في ملف، أو استعادة من ملف',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              'حفظ نسخة في ملف، أو استعادة من ملف',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onBackupRestore,
           ),
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-import-old-sms'),
-            leading: const Icon(AppIcons.envelopeSimple,
-                color: Color(0xFF10B981)),
+            leading: const Icon(
+              AppIcons.envelopeSimple,
+              color: Color(0xFF10B981),
+            ),
             title: const Text('استيراد من الرسايل القديمة'),
             subtitle: Text(
-                'الرسائل البنكية القديمة من صندوق الرسائل. مسح تخزين أندرويد بيتعامل كتثبيت جديد.',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+              'الرسائل البنكية القديمة من صندوق الرسائل. مسح تخزين أندرويد بيتعامل كتثبيت جديد.',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onImportOldSms,
           ),
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-sync-accounts'),
-            leading: Icon(AppIcons.arrowsClockwise, color: AppColors.brand(context)),
+            leading: Icon(
+              AppIcons.arrowsClockwise,
+              color: AppColors.brand(context),
+            ),
             title: const Text('مزامنة الحسابات'),
             subtitle: const Text('راجع المعاملات اللي ممكن تتربط بحساباتك'),
             trailing: const Icon(AppIcons.caretLeft),
@@ -700,7 +778,10 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-unlinked-transactions'),
-              leading: Icon(AppIcons.linkBreak, color: AppColors.brand(context)),
+              leading: Icon(
+                AppIcons.linkBreak,
+                color: AppColors.brand(context),
+              ),
               title: const Text('معاملات من غير حساب'),
               subtitle: Text(arabicTransactionsCount(unlinkedCount)),
               trailing: const Icon(AppIcons.caretLeft),
@@ -713,9 +794,11 @@ class SettingsPage extends StatelessWidget {
               key: const Key('settings-category-rules'),
               leading: Icon(AppIcons.sparkle, color: AppColors.brand(context)),
               title: const Text('قواعد التصنيف'),
-              subtitle: Text(rulesCount == 0
-                  ? 'مفيش قواعد لسه — بتتعلم لما تغيّر تصنيف معاملة'
-                  : '$rulesCount قاعدة اتعلمتها من تعديلاتك'),
+              subtitle: Text(
+                rulesCount == 0
+                    ? 'مفيش قواعد لسه — بتتعلم لما تغيّر تصنيف معاملة'
+                    : '$rulesCount قاعدة اتعلمتها من تعديلاتك',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onCategoryRules,
             ),
@@ -724,12 +807,16 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-keywords'),
-              leading: const Icon(AppIcons.chatCircleText,
-                  color: Color(0xFF10B981)),
+              leading: const Icon(
+                AppIcons.chatCircleText,
+                color: Color(0xFF10B981),
+              ),
               title: const Text('قايمة الكلمات'),
-              subtitle: Text(keywordsCount == 0
-                  ? 'الكلمات اللي بتقرر الرسالة دي حركة مالية ولا لأ'
-                  : '$keywordsCount كلمة بتقرر إيه اللي بيتسجّل'),
+              subtitle: Text(
+                keywordsCount == 0
+                    ? 'الكلمات اللي بتقرر الرسالة دي حركة مالية ولا لأ'
+                    : '$keywordsCount كلمة بتقرر إيه اللي بيتسجّل',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onKeywords,
             ),
@@ -738,12 +825,16 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-review-queue'),
-              leading: const Icon(AppIcons.chatCircleText,
-                  color: Color(0xFF10B981)),
+              leading: const Icon(
+                AppIcons.chatCircleText,
+                color: Color(0xFF10B981),
+              ),
               title: const Text('رسايل محتاجة مراجعة'),
-              subtitle: Text(reviewCount == 0
-                  ? 'مفيش رسايل محتاجة مراجعة'
-                  : '$reviewCount رسالة المحلّل ما قدرش يقراها'),
+              subtitle: Text(
+                reviewCount == 0
+                    ? 'مفيش رسايل محتاجة مراجعة'
+                    : '$reviewCount رسالة المحلّل ما قدرش يقراها',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onReviewMessages,
             ),
@@ -752,11 +843,11 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-simulated-transactions'),
-              leading: const Icon(AppIcons.warning,
-                  color: Color(0xFFB45309)),
+              leading: const Icon(AppIcons.warning, color: Color(0xFFB45309)),
               title: const Text('معاملات المحاكاة'),
               subtitle: Text(
-                  '$simulatedCount صف اتزرعوا من شاشة الاختبار — اضغط تشيلهم'),
+                '$simulatedCount صف اتزرعوا من شاشة الاختبار — اضغط تشيلهم',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onSimulatedTransactions,
             ),
@@ -768,7 +859,8 @@ class SettingsPage extends StatelessWidget {
               leading: const Icon(AppIcons.export, color: Color(0xFF10B981)),
               title: const Text('تصدير الرسايل الخام'),
               subtitle: const Text(
-                  'ملف فيه كل رسالة محفوظة بنصّها ومرسلها ووقتها — التطبيق مابيرفعوش، إنت اللي تبعته'),
+                'ملف فيه كل رسالة محفوظة بنصّها ومرسلها ووقتها — التطبيق مابيرفعوش، إنت اللي تبعته',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onExportRawMessages,
             ),
@@ -780,7 +872,8 @@ class SettingsPage extends StatelessWidget {
               leading: const Icon(AppIcons.fileText, color: Color(0xFF10B981)),
               title: const Text('التقرير الشهري'),
               subtitle: const Text(
-                  'دخل الشهر ومصروفه وأكبر ٥ مصارف — جاهز تبعته صورة أو نص'),
+                'دخل الشهر ومصروفه وأكبر ٥ مصارف — جاهز تبعته صورة أو نص',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onMonthlyReport,
             ),
@@ -789,10 +882,14 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-reparse-all'),
-              leading: const Icon(AppIcons.arrowClockwise, color: Color(0xFF10B981)),
+              leading: const Icon(
+                AppIcons.arrowClockwise,
+                color: Color(0xFF10B981),
+              ),
               title: const Text('إعادة قراءة كل الرسائل'),
               subtitle: const Text(
-                  'بتقرا الرسايل المحفوظة بالبارسر الحالي وتصلّح اللي بقى يتقرا أحسن'),
+                'بتقرا الرسايل المحفوظة بالبارسر الحالي وتصلّح اللي بقى يتقرا أحسن',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onReparseAll,
             ),
@@ -802,11 +899,14 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-clear-messages'),
-              leading: Icon(Icons.delete_forever_outlined,
-                  color: Theme.of(context).colorScheme.error),
+              leading: Icon(
+                Icons.delete_forever_outlined,
+                color: Theme.of(context).colorScheme.error,
+              ),
               title: const Text('مسح كل الرسائل'),
               subtitle: const Text(
-                  'بيمسح الرسايل المحفوظة ويصفّر أرصدة الحسابات معاها'),
+                'بيمسح الرسايل المحفوظة ويصفّر أرصدة الحسابات معاها',
+              ),
               trailing: const Icon(AppIcons.caretLeft),
               onTap: onClearMessages,
             ),
@@ -821,45 +921,54 @@ class SettingsPage extends StatelessWidget {
           ],
         ]),
         if (lock != null) ...<Widget>[
-        SectionHeader(title: 'القفل والخصوصية'),
-        _card(context, <Widget>[
-          SwitchListTile(
-            key: const Key('settings-app-lock'),
-            value: lock.settings.enabled,
-            title: const Text('قفل التطبيق'),
-            subtitle: Text(
-              _lockSubtitle(),
-              style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
-            ),
-            onChanged: (bool value) => _toggleLock(context, value),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            key: const Key('settings-lock-timeout'),
-            enabled: lock.settings.enabled,
-            leading: const Icon(AppIcons.timer),
-            title: const Text('يقفل بعد'),
-            subtitle: Text(lock.settings.timeout.label,
+          SectionHeader(title: 'القفل والخصوصية'),
+          _card(context, <Widget>[
+            SwitchListTile(
+              key: const Key('settings-app-lock'),
+              value: lock.settings.enabled,
+              title: const Text('قفل التطبيق'),
+              subtitle: Text(
+                _lockSubtitle(),
                 style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
-            trailing: const Icon(AppIcons.caretLeft),
-            onTap: lock.settings.enabled
-                ? () => _showLockTimeout(context)
-                : null,
-          ),
-        ]),
+                  color: AppColors.secondaryText(context),
+                  fontSize: 11,
+                ),
+              ),
+              onChanged: (bool value) => _toggleLock(context, value),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              key: const Key('settings-lock-timeout'),
+              enabled: lock.settings.enabled,
+              leading: const Icon(AppIcons.timer),
+              title: const Text('يقفل بعد'),
+              subtitle: Text(
+                lock.settings.timeout.label,
+                style: TextStyle(
+                  color: AppColors.secondaryText(context),
+                  fontSize: 11,
+                ),
+              ),
+              trailing: const Icon(AppIcons.caretLeft),
+              onTap: lock.settings.enabled
+                  ? () => _showLockTimeout(context)
+                  : null,
+            ),
+          ]),
         ],
         SectionHeader(title: 'المساعدة'),
         _card(context, <Widget>[
           ListTile(
             key: const Key('settings-contact'),
-            leading: const Icon(AppIcons.headset,
-                color: Color(0xFF10B981)),
+            leading: const Icon(AppIcons.headset, color: Color(0xFF10B981)),
             title: const Text('اتصل بينا'),
-            subtitle: Text('مشكلة أو اقتراح — على GitHub Issues',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              'مشكلة أو اقتراح — على GitHub Issues',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onContact,
           ),
@@ -868,9 +977,13 @@ class SettingsPage extends StatelessWidget {
             key: const Key('settings-crash-log'),
             leading: const Icon(AppIcons.bug),
             title: const Text('سجل الأعطال'),
-            subtitle: Text('من غير أرقام حسابات ولا مبالغ ولا نص رسائل',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              'من غير أرقام حسابات ولا مبالغ ولا نص رسائل',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onCrashLog,
           ),
@@ -882,27 +995,37 @@ class SettingsPage extends StatelessWidget {
           const ListTile(
             key: Key('settings-app-name'),
             leading: Icon(AppIcons.wallet),
-            title: Text(kAppName,
-                style: TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(
+              kAppName,
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-version'),
             leading: const Icon(AppIcons.info),
             title: const Text('الإصدار'),
-            subtitle: Text(appVersion.label,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              appVersion.label,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
           ),
           const Divider(height: 1),
           ListTile(
             key: const Key('settings-whats-new'),
             leading: Icon(Icons.auto_awesome, color: AppColors.brand(context)),
             title: const Text('الجديد في هذا الإصدار'),
-            subtitle: Text('آخر اللي اتغيّر في ${appVersion.label}',
-                style: TextStyle(
-                    color: AppColors.secondaryText(context), fontSize: 11)),
+            subtitle: Text(
+              'آخر اللي اتغيّر في ${appVersion.label}',
+              style: TextStyle(
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
+            ),
             trailing: const Icon(AppIcons.caretLeft),
             onTap: onWhatsNew,
           ),
@@ -922,7 +1045,10 @@ class SettingsPage extends StatelessWidget {
           _card(context, <Widget>[
             ListTile(
               key: const Key('settings-test-list'),
-              leading: Icon(AppIcons.listChecks, color: AppColors.brand(context)),
+              leading: Icon(
+                AppIcons.listChecks,
+                color: AppColors.brand(context),
+              ),
               title: const Text('قائمة الاختبار اليدوي'),
               subtitle: const Text('السيناريوهات اللي بنجرّبها على الجهاز'),
               trailing: const Icon(AppIcons.caretLeft),
@@ -931,8 +1057,7 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 1),
             ListTile(
               key: const Key('settings-simulator'),
-              leading:
-                  const Icon(AppIcons.flask, color: Color(0xFF10B981)),
+              leading: const Icon(AppIcons.flask, color: Color(0xFF10B981)),
               title: const Text('مُحاكي الرسائل البنكية'),
               subtitle: const Text('رسالة تجريبية واحدة أو الـ14 سيناريو'),
               trailing: const Icon(AppIcons.caretLeft),
@@ -957,7 +1082,16 @@ class SettingsPage extends StatelessWidget {
 /// أرقام عربي للعرض: ١ ٢ ٣ ٤ بدل 1 2 3 4 وسط نص عربي.
 String _arabicDigits(int n) {
   const List<String> digits = <String>[
-    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
+    '٠',
+    '١',
+    '٢',
+    '٣',
+    '٤',
+    '٥',
+    '٦',
+    '٧',
+    '٨',
+    '٩',
   ];
   return '$n'.split('').map((String d) => digits[int.parse(d)]).join();
 }

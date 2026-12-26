@@ -17,53 +17,69 @@ void main() {
     });
 
     test('permanently denied is its own state', () {
-      expect(smsAccessFromStatus(PermissionStatus.permanentlyDenied),
-          SmsAccess.permanentlyDenied);
+      expect(
+        smsAccessFromStatus(PermissionStatus.permanentlyDenied),
+        SmsAccess.permanentlyDenied,
+      );
     });
 
     test('restricted takes the settings path too', () {
       // سياسة جهاز أو قيود أبوية: مفيش طلب بيظهر، فالطريق هو الإعدادات.
-      expect(smsAccessFromStatus(PermissionStatus.restricted),
-          SmsAccess.permanentlyDenied);
+      expect(
+        smsAccessFromStatus(PermissionStatus.restricted),
+        SmsAccess.permanentlyDenied,
+      );
     });
 
     test('limited and provisional count as granted', () {
       expect(smsAccessFromStatus(PermissionStatus.limited), SmsAccess.granted);
       expect(
-          smsAccessFromStatus(PermissionStatus.provisional), SmsAccess.granted);
+        smsAccessFromStatus(PermissionStatus.provisional),
+        SmsAccess.granted,
+      );
     });
   });
 
   group('SmsAccessPrompt', () {
     test('asks on launch when denied and never asked', () {
-      const SmsAccessPrompt prompt =
-          SmsAccessPrompt(access: SmsAccess.denied, askedBefore: false);
+      const SmsAccessPrompt prompt = SmsAccessPrompt(
+        access: SmsAccess.denied,
+        askedBefore: false,
+      );
       expect(prompt.askOnLaunch, isTrue);
     });
 
     test('does not ask a second time after being asked', () {
-      const SmsAccessPrompt prompt =
-          SmsAccessPrompt(access: SmsAccess.denied, askedBefore: true);
+      const SmsAccessPrompt prompt = SmsAccessPrompt(
+        access: SmsAccess.denied,
+        askedBefore: true,
+      );
       expect(prompt.askOnLaunch, isFalse);
     });
 
     test('never asks when the permission is already granted', () {
-      const SmsAccessPrompt prompt =
-          SmsAccessPrompt(access: SmsAccess.granted, askedBefore: false);
+      const SmsAccessPrompt prompt = SmsAccessPrompt(
+        access: SmsAccess.granted,
+        askedBefore: false,
+      );
       expect(prompt.askOnLaunch, isFalse);
     });
 
     test('never asks when the platform did not answer', () {
       // «مش عارف» مش دليل على رفض: مفيش حوار على شكّ.
-      const SmsAccessPrompt prompt =
-          SmsAccessPrompt(access: SmsAccess.unknown, askedBefore: false);
+      const SmsAccessPrompt prompt = SmsAccessPrompt(
+        access: SmsAccess.unknown,
+        askedBefore: false,
+      );
       expect(prompt.askOnLaunch, isFalse);
     });
 
     test('never asks when the permission is blocked for good', () {
       // الطلب مابيوصلش للنظام أصلاً؛ السؤال بيبقى حوار من غير أثر.
       const SmsAccessPrompt prompt = SmsAccessPrompt(
-          access: SmsAccess.permanentlyDenied, askedBefore: false);
+        access: SmsAccess.permanentlyDenied,
+        askedBefore: false,
+      );
       expect(prompt.askOnLaunch, isFalse);
     });
 
@@ -73,9 +89,10 @@ void main() {
         SmsAccess.permanentlyDenied,
       ]) {
         expect(
-            SmsAccessPrompt(access: access, askedBefore: true).showHomeRow,
-            isTrue,
-            reason: 'الصف لازم يفضل بعد «مش دلوقتي» وبعد الرفض النهائي');
+          SmsAccessPrompt(access: access, askedBefore: true).showHomeRow,
+          isTrue,
+          reason: 'الصف لازم يفضل بعد «مش دلوقتي» وبعد الرفض النهائي',
+        );
       }
     });
 
@@ -85,21 +102,27 @@ void main() {
         SmsAccess.unknown,
       ]) {
         expect(
-            SmsAccessPrompt(access: access, askedBefore: true).showHomeRow,
-            isFalse);
+          SmsAccessPrompt(access: access, askedBefore: true).showHomeRow,
+          isFalse,
+        );
       }
     });
 
     test('only the blocked state sends the tap to settings', () {
       expect(
-          const SmsAccessPrompt(
-                  access: SmsAccess.permanentlyDenied, askedBefore: true)
-              .tapOpensSettings,
-          isTrue);
+        const SmsAccessPrompt(
+          access: SmsAccess.permanentlyDenied,
+          askedBefore: true,
+        ).tapOpensSettings,
+        isTrue,
+      );
       expect(
-          const SmsAccessPrompt(access: SmsAccess.denied, askedBefore: true)
-              .tapOpensSettings,
-          isFalse);
+        const SmsAccessPrompt(
+          access: SmsAccess.denied,
+          askedBefore: true,
+        ).tapOpensSettings,
+        isFalse,
+      );
     });
   });
 
@@ -107,29 +130,31 @@ void main() {
     tearDown(SmsAccessGateway.reset);
 
     test('a platform that cannot answer is unknown, not denied', () async {
-      SmsAccessGateway.status =
-          () async => throw StateError('no platform channel');
+      SmsAccessGateway.status = () async =>
+          throw StateError('no platform channel');
       expect(await SmsAccessGateway.read(), SmsAccess.unknown);
     });
 
     test('a failing request is unknown too', () async {
       SmsAccessGateway.status = () async => PermissionStatus.denied;
-      SmsAccessGateway.request =
-          () async => throw StateError('no platform channel');
+      SmsAccessGateway.request = () async =>
+          throw StateError('no platform channel');
       expect(await SmsAccessGateway.ask(), SmsAccess.unknown);
     });
 
-    test('asking never re-requests when the permission is already there',
-        () async {
-      var requests = 0;
-      SmsAccessGateway.status = () async => PermissionStatus.granted;
-      SmsAccessGateway.request = () async {
-        requests++;
-        return PermissionStatus.granted;
-      };
-      expect(await SmsAccessGateway.ask(), SmsAccess.granted);
-      expect(requests, 0);
-    });
+    test(
+      'asking never re-requests when the permission is already there',
+      () async {
+        var requests = 0;
+        SmsAccessGateway.status = () async => PermissionStatus.granted;
+        SmsAccessGateway.request = () async {
+          requests++;
+          return PermissionStatus.granted;
+        };
+        expect(await SmsAccessGateway.ask(), SmsAccess.granted);
+        expect(requests, 0);
+      },
+    );
 
     test('asking returns what the system answered', () async {
       SmsAccessGateway.status = () async => PermissionStatus.denied;

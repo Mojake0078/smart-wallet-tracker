@@ -10,6 +10,7 @@ library;
 
 import '../../money_storage.dart';
 import '../../piastres.dart';
+
 import 'package:sqflite/sqflite.dart';
 
 import '../../main.dart' show DatabaseService;
@@ -48,17 +49,17 @@ class LedgerEntry {
   final String dedupeKey;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'title': title,
-        'type': type,
-        'amount_piastres': piastresFromPounds(amount),
-        'category': categoryId,
-        'date': date.toIso8601String(),
-        'accountId': accountId,
-        'accountTail': accountTail,
-        'rawText': rawText,
-        'source': sourceLabel,
-        'dedupeKey': dedupeKey,
-      };
+    'title': title,
+    'type': type,
+    'amount_piastres': piastresFromPounds(amount),
+    'category': categoryId,
+    'date': date.toIso8601String(),
+    'accountId': accountId,
+    'accountTail': accountTail,
+    'rawText': rawText,
+    'source': sourceLabel,
+    'dedupeKey': dedupeKey,
+  };
 
   static LedgerEntry? fromJson(Map<String, Object?> json) {
     final Object? title = json['title'];
@@ -142,7 +143,9 @@ class DatabaseLedger implements OraLedger {
         );
         if (existing.isNotEmpty) {
           return const LedgerResult(
-              duplicate: true, reason: kDuplicateMovementReason);
+            duplicate: true,
+            reason: kDuplicateMovementReason,
+          );
         }
       }
       final int id = await txn.insertPounds('transactions', <String, Object?>{
@@ -161,7 +164,9 @@ class DatabaseLedger implements OraLedger {
       final int? accountId = entry.accountId;
       if (accountId != null) {
         final int delta = DatabaseService.balanceEffectPiastres(
-            entry.type, piastresFromPounds(entry.amount));
+          entry.type,
+          piastresFromPounds(entry.amount),
+        );
         await DatabaseService.shiftBalancePiastres(txn, accountId, delta);
       }
       return LedgerResult(transactionId: id);
@@ -171,11 +176,7 @@ class DatabaseLedger implements OraLedger {
 
 /// حصيلة مزامنة الطابور مرة واحدة.
 class QueueSyncReport {
-  const QueueSyncReport({
-    this.saved = 0,
-    this.duplicates = 0,
-    this.failed = 0,
-  });
+  const QueueSyncReport({this.saved = 0, this.duplicates = 0, this.failed = 0});
 
   final int saved;
   final int duplicates;
@@ -217,9 +218,5 @@ Future<QueueSyncReport> syncQueuedEntries({
       failed++;
     }
   }
-  return QueueSyncReport(
-    saved: saved,
-    duplicates: duplicates,
-    failed: failed,
-  );
+  return QueueSyncReport(saved: saved, duplicates: duplicates, failed: failed);
 }

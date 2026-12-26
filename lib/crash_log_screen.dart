@@ -6,8 +6,10 @@ import 'app_colors.dart';
 import 'crash_log.dart';
 
 class CrashLogScreen extends StatefulWidget {
-  const CrashLogScreen(
-      {super.key, this.transport = const ShareSheetCrashLogTransport()});
+  const CrashLogScreen({
+    super.key,
+    this.transport = const ShareSheetCrashLogTransport(),
+  });
 
   final CrashLogTransport transport;
 
@@ -46,8 +48,8 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
     if (done) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-            content:
-                Text('${widget.transport.label}: تم. ابعت الملف في رسالة.')),
+          content: Text('${widget.transport.label}: تم. ابعت الملف في رسالة.'),
+        ),
       );
     }
   }
@@ -60,14 +62,17 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
         child: AlertDialog(
           title: const Text('مسح سجل الأعطال'),
           content: const Text(
-              'هيتشال كل اللي اتسجل. لو هتبعت السجل لفريق التطوير، خد نسخة منه الأول.'),
+            'هيتشال كل اللي اتسجل. لو هتبعت السجل لفريق التطوير، خد نسخة منه الأول.',
+          ),
           actions: <Widget>[
             TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('إلغاء')),
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء'),
+            ),
             TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('امسح')),
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('امسح'),
+            ),
           ],
         ),
       ),
@@ -82,8 +87,10 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
     final String log = (_log ?? '').trim();
     return Scaffold(
       appBar: AppBar(
-        title: const Text('سجل الأعطال',
-            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+        title: const Text(
+          'سجل الأعطال',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17),
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -97,15 +104,18 @@ class _CrashLogScreenState extends State<CrashLogScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                const Text('إيه اللي بيتسجل؟',
-                    style:
-                        TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                const Text(
+                  'إيه اللي بيتسجل؟',
+                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   'الشاشة اللي حصل فيها العطل والخطأ نفسه. مفيش أرقام حسابات، '
                   'ولا مبالغ، ولا نص رسائل، ولا إيميلات ولا أرقام تليفونات.',
                   style: TextStyle(
-                      color: AppColors.secondaryText(context), fontSize: 12),
+                    color: AppColors.secondaryText(context),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ),

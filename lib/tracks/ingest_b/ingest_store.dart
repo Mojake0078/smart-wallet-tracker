@@ -18,7 +18,7 @@ import 'voice_quota.dart';
 /// تخزين مفتاح/قيمة في قاعدة التطبيق نفسها (`app_meta`).
 class DatabaseMetaStore implements MetaStore {
   DatabaseMetaStore({DatabaseService? database})
-      : _database = database ?? DatabaseService.instance;
+    : _database = database ?? DatabaseService.instance;
 
   final DatabaseService _database;
 
@@ -57,7 +57,7 @@ abstract class IngestSink {
 /// التنفيذ الحقيقي على قاعدة التطبيق.
 class ReviewQueueSink implements IngestSink {
   ReviewQueueSink({DatabaseService? database})
-      : _database = database ?? DatabaseService.instance;
+    : _database = database ?? DatabaseService.instance;
 
   final DatabaseService _database;
 
@@ -65,12 +65,12 @@ class ReviewQueueSink implements IngestSink {
   /// هو. معرّف الصف (`message_key`) بيتولد من النص ووقته، فمحاولة الحفظ
   /// المكررة لنفس المدخل ما بتعملش صف تاني.
   InboxSms _row(IngestSource source, String body, DateTime at) => InboxSms(
-        sender: source.arabicLabel,
-        body: body,
-        receivedAt: at.toIso8601String(),
-        parts: 1,
-        source: 'ora_ingest_b',
-      );
+    sender: source.arabicLabel,
+    body: body,
+    receivedAt: at.toIso8601String(),
+    parts: 1,
+    source: 'ora_ingest_b',
+  );
 
   @override
   Future<int> queuePending({

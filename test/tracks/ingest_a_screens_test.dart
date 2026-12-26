@@ -75,7 +75,8 @@ class _FakeLedger implements OraLedger {
 const String kCibCardMessage =
     'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.';
 
-const String kStatementCsv = 'التاريخ,المبلغ,الوصف\n'
+const String kStatementCsv =
+    'التاريخ,المبلغ,الوصف\n'
     '2026-12-01,-250.00,CARREFOUR EGYPT\n'
     '02/12/2026,-80.00,قهوة\n'
     '03/12/2026,-120.00,بنزين\n'
@@ -87,7 +88,8 @@ const String kStatementCsv = 'التاريخ,المبلغ,الوصف\n'
 Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   for (int i = 0; i < frames; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+    );
     await tester.pump(const Duration(milliseconds: 40));
     drainPlatformExceptions(tester);
   }
@@ -102,15 +104,11 @@ void _sizeToDevice(WidgetTester tester) {
 /// نفس الهارنس، بس بحدّ رسم معروف عشان اللقطة تتقري من الشجرة نفسها.
 final GlobalKey _shotKey = GlobalKey();
 
-Widget _shotHarness(Widget child) => RepaintBoundary(
-      key: _shotKey,
-      child: _harness(child),
-    );
+Widget _shotHarness(Widget child) =>
+    RepaintBoundary(key: _shotKey, child: _harness(child));
 
-Widget _harness(Widget child) => MaterialApp(
-      theme: harnessTheme(Brightness.light),
-      home: child,
-    );
+Widget _harness(Widget child) =>
+    MaterialApp(theme: harnessTheme(Brightness.light), home: child);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -119,7 +117,8 @@ void main() {
     await loadAlexandria();
     // أيقونات مادة (زي سهم القايمة المنسدلة) وأيقونات النظام: من كاش فلاتر،
     // زي باقي هارنسات اللقطات في المشروع.
-    final String flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+    final String flutterRoot =
+        Platform.environment['FLUTTER_ROOT'] ??
         '${Platform.environment['HOME']}/flutter';
     for (final MapEntry<String, String> font in <String, String>{
       'MaterialIcons':
@@ -129,8 +128,11 @@ void main() {
       final File file = File(font.value);
       if (!file.existsSync()) continue;
       final FontLoader loader = FontLoader(font.key)
-        ..addFont(Future<ByteData>.value(ByteData.view(
-            Uint8List.fromList(file.readAsBytesSync()).buffer)));
+        ..addFont(
+          Future<ByteData>.value(
+            ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer),
+          ),
+        );
       await loader.load();
     }
     for (final String name in <String>[
@@ -141,23 +143,32 @@ void main() {
       'miguelruivo.flutter.plugins.filepicker',
     ]) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-          .setMockMethodCallHandler(MethodChannel(name), (MethodCall call) async => null);
+          .setMockMethodCallHandler(
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
   group('شاشة إضافة حركة', () {
-    testWidgets('الآلة الحاسبة بتحسب في الخانة قبل الحفظ', (WidgetTester tester) async {
+    testWidgets('الآلة الحاسبة بتحسب في الخانة قبل الحفظ', (
+      WidgetTester tester,
+    ) async {
       _sizeToDevice(tester);
       final Directory dir = Directory.systemTemp.createTempSync('ora_add_');
       addTearDown(() => dir.deleteSync(recursive: true));
       final _MemoryQueue queue = _MemoryQueue();
-      await tester.pumpWidget(_harness(OraAddEntryScreen(
-        ledger: _FakeLedger(),
-        queue: queue,
-        now: () => DateTime(2026, 12, 17, 15),
-        isOnline: () async => true,
-        loadAccounts: () async => <Map<String, dynamic>>[],
-      )));
+      await tester.pumpWidget(
+        _harness(
+          OraAddEntryScreen(
+            ledger: _FakeLedger(),
+            queue: queue,
+            now: () => DateTime(2026, 12, 17, 15),
+            isOnline: () async => true,
+            loadAccounts: () async => <Map<String, dynamic>>[],
+          ),
+        ),
+      );
       await _settle(tester);
 
       await tester.enterText(find.byKey(const Key('ora-add-amount')), '120+35');
@@ -166,44 +177,52 @@ void main() {
 
       await tester.tap(find.byKey(const Key('ora-add-apply')));
       await _settle(tester, frames: 2);
-      final TextField field = tester
-          .widget<TextField>(find.byKey(const Key('ora-add-amount')));
+      final TextField field = tester.widget<TextField>(
+        find.byKey(const Key('ora-add-amount')),
+      );
       expect(field.controller!.text, '155');
     });
 
-    testWidgets('الحفظ بيسجل الناتج ويسيب الطابور فاضي',
-        (WidgetTester tester) async {
+    testWidgets('الحفظ بيسجل الناتج ويسيب الطابور فاضي', (
+      WidgetTester tester,
+    ) async {
       _sizeToDevice(tester);
       final Directory dir = Directory.systemTemp.createTempSync('ora_add_');
       addTearDown(() => dir.deleteSync(recursive: true));
       final _MemoryQueue queue = _MemoryQueue();
       final _FakeLedger ledger = _FakeLedger();
-      await tester.pumpWidget(_harness(Scaffold(
-        body: Builder(
-          builder: (BuildContext context) => Center(
-            child: ElevatedButton(
-              onPressed: () => Navigator.of(context).push<bool>(
-                MaterialPageRoute<bool>(
-                  builder: (BuildContext _) => OraAddEntryScreen(
-                    ledger: ledger,
-                    queue: queue,
-                    now: () => DateTime(2026, 12, 17, 15),
-                    isOnline: () async => true,
-                    loadAccounts: () async => <Map<String, dynamic>>[],
+      await tester.pumpWidget(
+        _harness(
+          Scaffold(
+            body: Builder(
+              builder: (BuildContext context) => Center(
+                child: ElevatedButton(
+                  onPressed: () => Navigator.of(context).push<bool>(
+                    MaterialPageRoute<bool>(
+                      builder: (BuildContext _) => OraAddEntryScreen(
+                        ledger: ledger,
+                        queue: queue,
+                        now: () => DateTime(2026, 12, 17, 15),
+                        isOnline: () async => true,
+                        loadAccounts: () async => <Map<String, dynamic>>[],
+                      ),
+                    ),
                   ),
+                  child: const Text('افتح'),
                 ),
               ),
-              child: const Text('افتح'),
             ),
           ),
         ),
-      )));
+      );
       await tester.tap(find.text('افتح'));
       await _settle(tester, frames: 8);
 
       await tester.enterText(find.byKey(const Key('ora-add-amount')), '120+35');
       await tester.enterText(
-          find.byKey(const Key('ora-add-title')), 'CARREFOUR');
+        find.byKey(const Key('ora-add-title')),
+        'CARREFOUR',
+      );
       await _settle(tester, frames: 2);
       await tester.tap(find.byKey(const Key('ora-add-save')));
       await _settle(tester, frames: 8);
@@ -218,19 +237,25 @@ void main() {
       _sizeToDevice(tester);
       final Directory dir = Directory.systemTemp.createTempSync('ora_add_');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await tester.pumpWidget(_harness(OraAddEntryScreen(
-        ledger: _FakeLedger(),
-        queue: _MemoryQueue(),
-        now: () => DateTime(2026, 12, 17, 15),
-        isOnline: () async => true,
-        loadAccounts: () async => <Map<String, dynamic>>[],
-      )));
+      await tester.pumpWidget(
+        _harness(
+          OraAddEntryScreen(
+            ledger: _FakeLedger(),
+            queue: _MemoryQueue(),
+            now: () => DateTime(2026, 12, 17, 15),
+            isOnline: () async => true,
+            loadAccounts: () async => <Map<String, dynamic>>[],
+          ),
+        ),
+      );
       await _settle(tester);
 
       await tester.tap(find.byKey(const Key('ora-add-paste')));
       await _settle(tester, frames: 8);
       await tester.enterText(
-          find.byKey(const Key('ora-paste-input')), kCibCardMessage);
+        find.byKey(const Key('ora-paste-input')),
+        kCibCardMessage,
+      );
       await tester.tap(find.byKey(const Key('ora-paste-read')));
       await _settle(tester, frames: 4);
 
@@ -241,31 +266,41 @@ void main() {
       await tester.tap(find.byKey(const Key('ora-paste-use')));
       await _settle(tester, frames: 8);
 
-      final TextField amount = tester
-          .widget<TextField>(find.byKey(const Key('ora-add-amount')));
+      final TextField amount = tester.widget<TextField>(
+        find.byKey(const Key('ora-add-amount')),
+      );
       expect(amount.controller!.text, '1240.50');
-      final TextField title =
-          tester.widget<TextField>(find.byKey(const Key('ora-add-title')));
+      final TextField title = tester.widget<TextField>(
+        find.byKey(const Key('ora-add-title')),
+      );
       expect(title.controller!.text, 'CARREFOUR EGYPT');
     });
 
-    testWidgets('رسالة مش مفهومة بتقول السبب مش رقم', (WidgetTester tester) async {
+    testWidgets('رسالة مش مفهومة بتقول السبب مش رقم', (
+      WidgetTester tester,
+    ) async {
       _sizeToDevice(tester);
       final Directory dir = Directory.systemTemp.createTempSync('ora_add_');
       addTearDown(() => dir.deleteSync(recursive: true));
-      await tester.pumpWidget(_harness(OraAddEntryScreen(
-        ledger: _FakeLedger(),
-        queue: _MemoryQueue(),
-        now: () => DateTime(2026, 12, 17, 15),
-        isOnline: () async => true,
-        loadAccounts: () async => <Map<String, dynamic>>[],
-      )));
+      await tester.pumpWidget(
+        _harness(
+          OraAddEntryScreen(
+            ledger: _FakeLedger(),
+            queue: _MemoryQueue(),
+            now: () => DateTime(2026, 12, 17, 15),
+            isOnline: () async => true,
+            loadAccounts: () async => <Map<String, dynamic>>[],
+          ),
+        ),
+      );
       await _settle(tester);
 
       await tester.tap(find.byKey(const Key('ora-add-paste')));
       await _settle(tester, frames: 8);
-      await tester.enterText(find.byKey(const Key('ora-paste-input')),
-          'رمز التحقق الخاص بك هو 482913. لا تشارك الرمز مع أي شخص.');
+      await tester.enterText(
+        find.byKey(const Key('ora-paste-input')),
+        'رمز التحقق الخاص بك هو 482913. لا تشارك الرمز مع أي شخص.',
+      );
       await tester.tap(find.byKey(const Key('ora-paste-read')));
       await _settle(tester, frames: 4);
 
@@ -280,13 +315,17 @@ void main() {
       final Directory dir = Directory.systemTemp.createTempSync('ora_csv_');
       addTearDown(() => dir.deleteSync(recursive: true));
       final _FakeLedger ledger = _FakeLedger();
-      await tester.pumpWidget(_harness(OraStatementImportScreen(
-        pickFile: () async =>
-            const OraPickedFile(name: 'statement.csv', text: kStatementCsv),
-        ledger: ledger,
-        queue: _MemoryQueue(),
-        now: () => DateTime(2026, 12, 17, 15),
-      )));
+      await tester.pumpWidget(
+        _harness(
+          OraStatementImportScreen(
+            pickFile: () async =>
+                const OraPickedFile(name: 'statement.csv', text: kStatementCsv),
+            ledger: ledger,
+            queue: _MemoryQueue(),
+            now: () => DateTime(2026, 12, 17, 15),
+          ),
+        ),
+      );
       await _settle(tester);
 
       await tester.tap(find.byKey(const Key('ora-import-pick')));
@@ -312,10 +351,14 @@ void main() {
 
     testWidgets('PDF والصورة ليهم سبب مكتوب', (WidgetTester tester) async {
       _sizeToDevice(tester);
-      await tester.pumpWidget(_harness(OraStatementImportScreen(
-        pickFile: () async => null,
-        queue: _MemoryQueue(),
-      )));
+      await tester.pumpWidget(
+        _harness(
+          OraStatementImportScreen(
+            pickFile: () async => null,
+            queue: _MemoryQueue(),
+          ),
+        ),
+      );
       await _settle(tester);
       expect(find.text('PDF'), findsOneWidget);
       expect(find.text('صورة الكشف'), findsOneWidget);
@@ -331,22 +374,24 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final DateTime clock = DateTime(2026, 12, 17, 15);
       final _MemoryQueue queue = _MemoryQueue();
-      await queue.add(LedgerEntry(
-        title: 'CARREFOUR',
-        type: 'debit',
-        amount: 250,
-        categoryId: 'food',
-        date: DateTime(2026, 12, 17, 12),
-        sourceLabel: 'paste',
-        dedupeKey: 'k1',
-      ).toJson());
+      await queue.add(
+        LedgerEntry(
+          title: 'CARREFOUR',
+          type: 'debit',
+          amount: 250,
+          categoryId: 'food',
+          date: DateTime(2026, 12, 17, 12),
+          sourceLabel: 'paste',
+          dedupeKey: 'k1',
+        ).toJson(),
+      );
       final _FakeLedger ledger = _FakeLedger();
 
-      await tester.pumpWidget(_harness(OraQueueScreen(
-        queue: queue,
-        ledger: ledger,
-        now: () => clock,
-      )));
+      await tester.pumpWidget(
+        _harness(
+          OraQueueScreen(queue: queue, ledger: ledger, now: () => clock),
+        ),
+      );
       await _settle(tester, frames: 8);
 
       expect(find.text('CARREFOUR'), findsOneWidget);
@@ -381,20 +426,27 @@ void main() {
     Future<void> shoot(WidgetTester tester, String name) async {
       // المقاس بيتظبط قبل الرسم، والرسم بياخد دورة كاملة قبل القراية.
       await tester.pump();
-      final RenderRepaintBoundary boundary = tester.renderObject<RenderRepaintBoundary>(
-        find.byKey(_shotKey),
+      final RenderRepaintBoundary boundary = tester
+          .renderObject<RenderRepaintBoundary>(find.byKey(_shotKey));
+      expect(
+        boundary.debugNeedsPaint,
+        isFalse,
+        reason: 'الشجرة محتاجة رسم تاني قبل لقطة $name',
       );
-      expect(boundary.debugNeedsPaint, isFalse,
-          reason: 'الشجرة محتاجة رسم تاني قبل لقطة $name');
-      final ui.Image image =
-          (await tester.runAsync(() => boundary.toImage(pixelRatio: 2.625)))!;
+      final ui.Image image = (await tester.runAsync(
+        () => boundary.toImage(pixelRatio: 2.625),
+      ))!;
       final ByteData? bytes = await tester.runAsync<ByteData?>(
-          () => image.toByteData(format: ui.ImageByteFormat.png));
+        () => image.toByteData(format: ui.ImageByteFormat.png),
+      );
       final File written = File('docs/ora-ingest-a/$name.png');
       written.writeAsBytesSync(bytes!.buffer.asUint8List());
       expect(written.existsSync(), isTrue, reason: 'اللقطة $name ما اتكتبتش');
-      expect(written.lengthSync(), greaterThan(10000),
-          reason: 'اللقطة $name فاضية أو مش مرسومة');
+      expect(
+        written.lengthSync(),
+        greaterThan(10000),
+        reason: 'اللقطة $name فاضية أو مش مرسومة',
+      );
     }
 
     testWidgets('لقطة ١: استقبال المدخلات', (WidgetTester tester) async {
@@ -404,36 +456,51 @@ void main() {
       await shoot(tester, '01-hub');
     });
 
-    testWidgets('لقطة ٢: خانة المبلغ بالآلة الحاسبة', (WidgetTester tester) async {
+    testWidgets('لقطة ٢: خانة المبلغ بالآلة الحاسبة', (
+      WidgetTester tester,
+    ) async {
       _sizeToDevice(tester);
-      await tester.pumpWidget(_shotHarness(OraAddEntryScreen(
-        ledger: _FakeLedger(),
-        queue: _MemoryQueue(),
-        now: () => DateTime(2026, 12, 17, 15),
-        isOnline: () async => true,
-        loadAccounts: () async => <Map<String, dynamic>>[],
-      )));
+      await tester.pumpWidget(
+        _shotHarness(
+          OraAddEntryScreen(
+            ledger: _FakeLedger(),
+            queue: _MemoryQueue(),
+            now: () => DateTime(2026, 12, 17, 15),
+            isOnline: () async => true,
+            loadAccounts: () async => <Map<String, dynamic>>[],
+          ),
+        ),
+      );
       await _settle(tester);
       await tester.enterText(find.byKey(const Key('ora-add-amount')), '120+35');
-      await tester.enterText(find.byKey(const Key('ora-add-title')), 'CARREFOUR');
+      await tester.enterText(
+        find.byKey(const Key('ora-add-title')),
+        'CARREFOUR',
+      );
       await _settle(tester, frames: 3);
       await shoot(tester, '02-add-calculator');
     });
 
     testWidgets('لقطة ٣: قراية رسالة ملصوقة', (WidgetTester tester) async {
       _sizeToDevice(tester);
-      await tester.pumpWidget(_shotHarness(OraAddEntryScreen(
-        ledger: _FakeLedger(),
-        queue: _MemoryQueue(),
-        now: () => DateTime(2026, 12, 17, 15),
-        isOnline: () async => true,
-        loadAccounts: () async => <Map<String, dynamic>>[],
-      )));
+      await tester.pumpWidget(
+        _shotHarness(
+          OraAddEntryScreen(
+            ledger: _FakeLedger(),
+            queue: _MemoryQueue(),
+            now: () => DateTime(2026, 12, 17, 15),
+            isOnline: () async => true,
+            loadAccounts: () async => <Map<String, dynamic>>[],
+          ),
+        ),
+      );
       await _settle(tester);
       await tester.tap(find.byKey(const Key('ora-add-paste')));
       await _settle(tester, frames: 8);
       await tester.enterText(
-          find.byKey(const Key('ora-paste-input')), kCibCardMessage);
+        find.byKey(const Key('ora-paste-input')),
+        kCibCardMessage,
+      );
       await tester.tap(find.byKey(const Key('ora-paste-read')));
       await _settle(tester, frames: 6);
       await shoot(tester, '03-paste-reading');
@@ -441,13 +508,17 @@ void main() {
 
     testWidgets('لقطة ٤: معاينة كشف الحساب', (WidgetTester tester) async {
       _sizeToDevice(tester);
-      await tester.pumpWidget(_shotHarness(OraStatementImportScreen(
-        pickFile: () async =>
-            const OraPickedFile(name: 'statement.csv', text: kStatementCsv),
-        ledger: _FakeLedger(),
-        queue: _MemoryQueue(),
-        now: () => DateTime(2026, 12, 17, 15),
-      )));
+      await tester.pumpWidget(
+        _shotHarness(
+          OraStatementImportScreen(
+            pickFile: () async =>
+                const OraPickedFile(name: 'statement.csv', text: kStatementCsv),
+            ledger: _FakeLedger(),
+            queue: _MemoryQueue(),
+            now: () => DateTime(2026, 12, 17, 15),
+          ),
+        ),
+      );
       await _settle(tester);
       await tester.tap(find.byKey(const Key('ora-import-pick')));
       await _settle(tester, frames: 8);
@@ -460,29 +531,33 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final DateTime clock = DateTime(2026, 12, 17, 15);
       final _MemoryQueue queue = _MemoryQueue();
-      await queue.add(LedgerEntry(
-        title: 'CARREFOUR',
-        type: 'debit',
-        amount: 250,
-        categoryId: 'food',
-        date: DateTime(2026, 12, 17, 12),
-        sourceLabel: 'paste',
-        dedupeKey: 'k1',
-      ).toJson());
-      await queue.add(LedgerEntry(
-        title: 'مرتب شهر ديسمبر',
-        type: 'credit',
-        amount: 12000,
-        categoryId: 'income',
-        date: DateTime(2026, 12, 17, 12),
-        sourceLabel: 'csv',
-        dedupeKey: 'k2',
-      ).toJson());
-      await tester.pumpWidget(_shotHarness(OraQueueScreen(
-        queue: queue,
-        ledger: _FakeLedger(),
-        now: () => clock,
-      )));
+      await queue.add(
+        LedgerEntry(
+          title: 'CARREFOUR',
+          type: 'debit',
+          amount: 250,
+          categoryId: 'food',
+          date: DateTime(2026, 12, 17, 12),
+          sourceLabel: 'paste',
+          dedupeKey: 'k1',
+        ).toJson(),
+      );
+      await queue.add(
+        LedgerEntry(
+          title: 'مرتب شهر ديسمبر',
+          type: 'credit',
+          amount: 12000,
+          categoryId: 'income',
+          date: DateTime(2026, 12, 17, 12),
+          sourceLabel: 'csv',
+          dedupeKey: 'k2',
+        ).toJson(),
+      );
+      await tester.pumpWidget(
+        _shotHarness(
+          OraQueueScreen(queue: queue, ledger: _FakeLedger(), now: () => clock),
+        ),
+      );
       await _settle(tester, frames: 8);
       await shoot(tester, '05-queue');
     });

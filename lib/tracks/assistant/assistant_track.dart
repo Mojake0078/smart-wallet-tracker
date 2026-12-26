@@ -19,14 +19,12 @@ const OraTrack kOraAssistantTrack = OraTrack(
 
 /// صف الإعدادات اللي بيفتح شاشة المساعد.
 Widget buildAssistantSettingsRow(BuildContext context) => ListTile(
-      key: const Key('settings-ora-assistant'),
-      leading: const Icon(AppIcons.chatCircleText),
-      title: const Text('اسأل عن فلوسك'),
-      subtitle: const Text('أسئلة جاهزة بتتحسب من حركاتك'),
-      trailing: const Icon(AppIcons.caretLeft),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (BuildContext _) => const AssistantPage(),
-        ),
-      ),
-    );
+  key: const Key('settings-ora-assistant'),
+  leading: const Icon(AppIcons.chatCircleText),
+  title: const Text('اسأل عن فلوسك'),
+  subtitle: const Text('أسئلة جاهزة بتتحسب من حركاتك'),
+  trailing: const Icon(AppIcons.caretLeft),
+  onTap: () => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (BuildContext _) => const AssistantPage()),
+  ),
+);

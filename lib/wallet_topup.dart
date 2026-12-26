@@ -26,8 +26,8 @@ WalletTopUp? parseWalletTopUp(String text) {
   final bool arabic = RegExp(r'شحن\s+محفظت|شحن\s+المحفظ|تم\s+شحن\s+محفظت')
       .hasMatch(t);
   final bool english = RegExp(
-          r'wallet\s+top[-\s]?up|top[-\s]?up\s+to\s+your\s+wallet|added\s+to\s+your\s+wallet')
-      .hasMatch(t);
+    r'wallet\s+top[-\s]?up|top[-\s]?up\s+to\s+your\s+wallet|added\s+to\s+your\s+wallet',
+  ).hasMatch(t);
   if (!arabic && !english) return null;
 
   // المصدر: «من بطاقة ***7788» / «من حسابك 4512» / "from card ... 7788".

@@ -12,7 +12,6 @@ import 'inbox_backlog.dart';
 import 'money_format.dart';
 import 'sms_parser.dart';
 
-
 /// صندوق الرسائل في النظام كمصدر للاستيراد. اللف هنا بس: المنطق كله في
 /// inbox_backlog.dart عشان يتختبر من غير جهاز.
 class SystemInboxSource implements InboxMessageSource {
@@ -56,7 +55,10 @@ class CardPatternPainter extends CustomPainter {
         // 1.4dp كان بيطلع 1px في مكان و2px في مكان على 2x. 20 بتدي ≈14.1dp.
         for (double x = -size.height; x < size.width; x += 20) {
           canvas.drawLine(
-              Offset(x, size.height), Offset(x + size.height, 0), paint);
+            Offset(x, size.height),
+            Offset(x + size.height, 0),
+            paint,
+          );
         }
         break;
       case CardPattern.hexGrid:
@@ -83,7 +85,10 @@ class CardPatternPainter extends CustomPainter {
       case CardPattern.arcs:
         for (double r = 40; r < size.width * 1.4; r += 34) {
           canvas.drawCircle(
-              Offset(size.width * 0.86, size.height * 0.18), r, paint);
+            Offset(size.width * 0.86, size.height * 0.18),
+            r,
+            paint,
+          );
         }
         break;
       case CardPattern.dots:
@@ -164,8 +169,8 @@ class CreditAvailableLine extends StatelessWidget {
                   color: !ready
                       ? AppColors.secondaryText(context)
                       : (available < 0
-                          ? AppColors.debit(context)
-                          : AppColors.credit(context)),
+                            ? AppColors.debit(context)
+                            : AppColors.credit(context)),
                 ),
               ),
             ],
@@ -227,11 +232,7 @@ class AccountTypeChip extends StatelessWidget {
 /// شيب كتابة حساب: النص و× للمسح. الكتابات بتتسجل فوق مربع الإدخال، والمربع
 /// بيفضل سطر واحد.
 class TailChip extends StatelessWidget {
-  const TailChip({
-    super.key,
-    required this.label,
-    required this.onRemove,
-  });
+  const TailChip({super.key, required this.label, required this.onRemove});
 
   final String label;
   final VoidCallback onRemove;

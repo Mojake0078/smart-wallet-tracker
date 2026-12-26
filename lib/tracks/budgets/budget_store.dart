@@ -25,7 +25,7 @@ import 'budget_rules.dart';
 /// بتحط قاعدة في الذاكرة بنفس الشكل.
 class BudgetStore {
   BudgetStore({Future<Database> Function()? open})
-      : _open = open ?? (() => DatabaseService.instance.database);
+    : _open = open ?? (() => DatabaseService.instance.database);
 
   final Future<Database> Function() _open;
   bool _schemaReady = false;
@@ -120,8 +120,10 @@ class BudgetStore {
 
   Future<List<BudgetLimit>> limits() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('category_budgets', orderBy: 'category_id');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'category_budgets',
+      orderBy: 'category_id',
+    );
     return <BudgetLimit>[
       for (final Map<String, Object?> row in rows)
         BudgetLimit(
@@ -135,19 +137,18 @@ class BudgetStore {
   Future<void> setLimit(String categoryId, double monthlyLimit) async {
     final Database db = await _db();
     if (monthlyLimit <= 0) {
-      await db.delete('category_budgets',
-          where: 'category_id = ?', whereArgs: <Object?>[categoryId]);
+      await db.delete(
+        'category_budgets',
+        where: 'category_id = ?',
+        whereArgs: <Object?>[categoryId],
+      );
       return;
     }
-    await db.insertPounds(
-      'category_budgets',
-      <String, Object?>{
-        'category_id': categoryId,
-        'monthly_limit': monthlyLimit,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insertPounds('category_budgets', <String, Object?>{
+      'category_id': categoryId,
+      'monthly_limit': monthlyLimit,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ---- الأولويات ----
@@ -167,15 +168,11 @@ class BudgetStore {
 
   Future<void> setPriority(String categoryId, SpendingPriority priority) async {
     final Database db = await _db();
-    await db.insert(
-      'budget_priorities',
-      <String, Object?>{
-        'category_id': categoryId,
-        'priority': priority.name,
-        'updated_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('budget_priorities', <String, Object?>{
+      'category_id': categoryId,
+      'priority': priority.name,
+      'updated_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ---- إعدادات التنبيه ----
@@ -200,11 +197,10 @@ class BudgetStore {
 
   Future<void> setAlertSetting(String key, String value) async {
     final Database db = await _db();
-    await db.insert(
-      'budget_settings',
-      <String, Object?>{'key': key, 'value': value},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('budget_settings', <String, Object?>{
+      'key': key,
+      'value': value,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// التنبيهات اللي اتبعتت في شهر [month]، بمفاتيحها.
@@ -215,16 +211,17 @@ class BudgetStore {
       where: 'alert_key LIKE ?',
       whereArgs: <Object?>['%|${monthKey(month)}'],
     );
-    return <String>{for (final Map<String, Object?> row in rows) '${row['alert_key']}'};
+    return <String>{
+      for (final Map<String, Object?> row in rows) '${row['alert_key']}',
+    };
   }
 
   Future<void> markAlertSent(String alertKey, DateTime at) async {
     final Database db = await _db();
-    await db.insert(
-      'budget_alert_log',
-      <String, Object?>{'alert_key': alertKey, 'sent_at': at.toIso8601String()},
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('budget_alert_log', <String, Object?>{
+      'alert_key': alertKey,
+      'sent_at': at.toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   // ---- إسناد الفئة الفرعية ----
@@ -244,20 +241,19 @@ class BudgetStore {
 
   Future<void> setSubcategoryRule(String merchantKey, String categoryId) async {
     final Database db = await _db();
-    await db.insert(
-      'subcategory_rules',
-      <String, Object?>{
-        'merchant_key': merchantKey,
-        'category_id': categoryId,
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
+    await db.insert('subcategory_rules', <String, Object?>{
+      'merchant_key': merchantKey,
+      'category_id': categoryId,
+      'created_at': DateTime.now().toIso8601String(),
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   /// بيغيّر تصنيف معاملة واحدة. ده نفس اللي المستخدم بيعمله من ورقة
   /// المعاملة، وبيتحفظ بنفس العمود، فمفيش نسخة تانية للتصنيف.
-  Future<void> setTransactionCategory(int transactionId, String categoryId) async {
+  Future<void> setTransactionCategory(
+    int transactionId,
+    String categoryId,
+  ) async {
     final Database db = await _db();
     await db.update(
       'transactions',
@@ -311,21 +307,31 @@ class BudgetStore {
     if (goal.id == null) {
       return db.insertPounds('savings_goals', values);
     }
-    await db.updatePounds('savings_goals', values,
-        where: 'id = ?', whereArgs: <Object?>[goal.id]);
+    await db.updatePounds(
+      'savings_goals',
+      values,
+      where: 'id = ?',
+      whereArgs: <Object?>[goal.id],
+    );
     return goal.id!;
   }
 
   Future<void> archiveGoal(int id) async {
     final Database db = await _db();
-    await db.update('savings_goals', <String, Object?>{'archived': 1},
-        where: 'id = ?', whereArgs: <Object?>[id]);
+    await db.update(
+      'savings_goals',
+      <String, Object?>{'archived': 1},
+      where: 'id = ?',
+      whereArgs: <Object?>[id],
+    );
   }
 
   Future<List<GoalDeposit>> deposits() async {
     final Database db = await _db();
-    final List<Map<String, Object?>> rows =
-        await db.queryPounds('savings_deposits', orderBy: 'due_at ASC');
+    final List<Map<String, Object?>> rows = await db.queryPounds(
+      'savings_deposits',
+      orderBy: 'due_at ASC',
+    );
     return <GoalDeposit>[
       for (final Map<String, Object?> row in rows) _depositFromRow(row),
     ];
@@ -334,19 +340,15 @@ class BudgetStore {
   /// بيضيف إيداع مستحق. لو موجود بالفعل (نفس الهدف ونفس اليوم) مابيعملش حاجة.
   Future<void> addDeposit(GoalDeposit deposit) async {
     final Database db = await _db();
-    await db.insertPounds(
-      'savings_deposits',
-      <String, Object?>{
-        'goal_id': deposit.goalId,
-        'due_at': deposit.dueAt.toIso8601String(),
-        'amount': deposit.amount,
-        'status': deposit.status.name,
-        'matched_transaction_id': deposit.matchedTransactionId,
-        'matched_at': deposit.matchedAt?.toIso8601String(),
-        'note': deposit.note,
-      },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
-    );
+    await db.insertPounds('savings_deposits', <String, Object?>{
+      'goal_id': deposit.goalId,
+      'due_at': deposit.dueAt.toIso8601String(),
+      'amount': deposit.amount,
+      'status': deposit.status.name,
+      'matched_transaction_id': deposit.matchedTransactionId,
+      'matched_at': deposit.matchedAt?.toIso8601String(),
+      'note': deposit.note,
+    }, conflictAlgorithm: ConflictAlgorithm.ignore);
   }
 
   Future<void> updateDeposit(GoalDeposit deposit) async {

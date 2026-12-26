@@ -42,11 +42,13 @@ class IngestDraftPage extends StatefulWidget {
 
 class _IngestDraftPageState extends State<IngestDraftPage> {
   late final TextEditingController _amount = TextEditingController(
-      text: widget.draft.amount == null
-          ? ''
-          : formatMoney(widget.draft.amount!, withCurrency: false));
-  late final TextEditingController _title =
-      TextEditingController(text: widget.draft.title ?? '');
+    text: widget.draft.amount == null
+        ? ''
+        : formatMoney(widget.draft.amount!, withCurrency: false),
+  );
+  late final TextEditingController _title = TextEditingController(
+    text: widget.draft.title ?? '',
+  );
   late String _type = widget.draft.type;
   late String _categoryId =
       widget.draft.categoryId ?? _firstCategoryId(widget.draft.type);
@@ -82,8 +84,9 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
   /// تصنيفات النوع الحالي بمعرّفات فريدة: السجل فيه «أخرى» مرتين (مصروف
   /// ودخل)، والقايمة المكررة بتوقع المنتقي.
   List<AppCategory> _categories() {
-    final CategoryKind kind =
-        _type == 'credit' ? CategoryKind.income : CategoryKind.expense;
+    final CategoryKind kind = _type == 'credit'
+        ? CategoryKind.income
+        : CategoryKind.expense;
     final List<AppCategory> out = <AppCategory>[];
     final Set<String> seen = <String>{};
     for (final AppCategory category in kAllCategories) {
@@ -95,8 +98,9 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
   }
 
   String _firstCategoryId(String type) {
-    final CategoryKind kind =
-        type == 'credit' ? CategoryKind.income : CategoryKind.expense;
+    final CategoryKind kind = type == 'credit'
+        ? CategoryKind.income
+        : CategoryKind.expense;
     for (final AppCategory category in kAllCategories) {
       if (category.kind == kind) return category.id;
     }
@@ -112,15 +116,15 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
 
   /// المسودة اللي المستخدم أكدها بعد تعديله.
   IngestDraft get _edited => IngestDraft(
-        source: widget.draft.source,
-        rawText: widget.draft.rawText,
-        amount: _amountValue,
-        title: _title.text.trim(),
-        categoryId: _categoryId,
-        date: _date,
-        type: _type,
-        confidence: widget.draft.confidence,
-      );
+    source: widget.draft.source,
+    rawText: widget.draft.rawText,
+    amount: _amountValue,
+    title: _title.text.trim(),
+    categoryId: _categoryId,
+    date: _date,
+    type: _type,
+    confidence: widget.draft.confidence,
+  );
 
   void _notify(String message) {
     ScaffoldMessenger.of(context)
@@ -151,9 +155,11 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
       Navigator.of(context).pop(true);
     } catch (_) {
       if (!mounted) return;
-      _notify(reviewId == null
-          ? 'ما قدرناش نحفظ المدخل. جرّب تاني.'
-          : 'ما اتسجلتش. المدخل اتحفظ في قايمة المراجعة.');
+      _notify(
+        reviewId == null
+            ? 'ما قدرناش نحفظ المدخل. جرّب تاني.'
+            : 'ما اتسجلتش. المدخل اتحفظ في قايمة المراجعة.',
+      );
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -211,13 +217,19 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
           children: <Widget>[
             Row(
               children: <Widget>[
-                Icon(AppIcons.checkCircle,
-                    size: 18, color: AppColors.secondaryText(context)),
+                Icon(
+                  AppIcons.checkCircle,
+                  size: 18,
+                  color: AppColors.secondaryText(context),
+                ),
                 const SizedBox(width: 6),
-                Text(widget.draft.source.arabicLabel,
-                    style: TextStyle(
-                        fontSize: 12,
-                        color: AppColors.secondaryText(context))),
+                Text(
+                  widget.draft.source.arabicLabel,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -249,26 +261,31 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('التحليل مش واثق في المدخل ده',
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).colorScheme.onErrorContainer,
-                        )),
+                    Text(
+                      'التحليل مش واثق في المدخل ده',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                    ),
                     const SizedBox(height: 4),
                     for (final String problem in widget.draft.problems)
-                      Text('• $problem',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color:
-                                Theme.of(context).colorScheme.onErrorContainer,
-                          )),
-                    const SizedBox(height: 4),
-                    Text('راجعه قبل ما تسجّله، أو سيبه في المراجعة.',
+                      Text(
+                        '• $problem',
                         style: TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           color: Theme.of(context).colorScheme.onErrorContainer,
-                        )),
+                        ),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'راجعه قبل ما تسجّله، أو سيبه في المراجعة.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -277,7 +294,9 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
             TextField(
               key: const Key('ora-ingest-b-amount'),
               controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               decoration: const InputDecoration(
                 labelText: 'المبلغ',
                 suffixText: 'ج.م',
@@ -349,8 +368,10 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
                 for (final Map<String, dynamic> account in _accounts)
                   DropdownMenuItem<int?>(
                     value: account['id'] as int,
-                    child: Text(_accountLabel(account),
-                        overflow: TextOverflow.ellipsis),
+                    child: Text(
+                      _accountLabel(account),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
               ],
               onChanged: (int? value) => setState(() => _accountId = value),
@@ -361,8 +382,10 @@ class _IngestDraftPageState extends State<IngestDraftPage> {
               contentPadding: EdgeInsets.zero,
               leading: const Icon(AppIcons.calendarDots, size: 20),
               title: const Text('التاريخ'),
-              subtitle: Text(arabicDateText(_date),
-                  textDirection: TextDirection.ltr),
+              subtitle: Text(
+                arabicDateText(_date),
+                textDirection: TextDirection.ltr,
+              ),
               trailing: const Text('تغيير'),
               onTap: _pickDate,
             ),

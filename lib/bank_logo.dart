@@ -56,52 +56,241 @@ class BankLogoAsset {
 }
 
 const Map<int, BankLogoAsset> kBankLogos = <int, BankLogoAsset>{
-  1: BankLogoAsset(number: 1, domain: 'banquemisr.com', wideMark: true, lightPlate: true),
-  2: BankLogoAsset(number: 2, domain: 'nbe.com.eg', lightPlate: true, note: 'رمز البنك المربع من mini-logo.svg الرسمي على موقعهم (فيكتور) بدل القفل اللي كان بيدوب'),
-  3: BankLogoAsset(number: 3, domain: 'ealb.com', wideMark: true, darkPlate: true, note: 'حبر العلامة فاتح (ختم دهبي + نص رمادي) فبيقرا على بلاطة غامقة؛ موقع البنك نفسه واقف على صفحة parking فمفيش نسخة أحسن موثقة'),
-  4: BankLogoAsset(number: 4, domain: 'abe.gov.eg', wideMark: true, lightPlate: true),
-  5: BankLogoAsset(number: 5, domain: 'idb.com.eg', wideMark: true, lightPlate: true),
-  6: BankLogoAsset(number: 6, domain: 'bdc.com.eg', wideMark: true, darkPlate: true, note: 'شعار هيدر موقعهم نسخة حبر أبيض — على بلاطة غامقة في الثيمين'),
-  7: BankLogoAsset(number: 7, domain: 'theubeg.com', wideMark: true, lightPlate: true, note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة'),
-  8: BankLogoAsset(number: 8, domain: 'alexbank.com', wideMark: true, note: 'النسخة الرسمية الكاملة: الخضراء (بالقوس البرتقالي وسطر Intesa) على الفاتح، والبيضا على الغامق'),
-  9: BankLogoAsset(number: 9, domain: 'midbank.com.eg', wideMark: true, note: 'النسختين الرسميتين من هيدر موقع البنك'),
-  10: BankLogoAsset(number: 10, domain: 'cibeg.com', wideMark: true, lightPlate: true),
-  11: BankLogoAsset(number: 11, domain: 'attijariwafabank.com.eg', wideMark: true, lightPlate: true),
-  12: BankLogoAsset(number: 12, domain: 'saib.com.eg', wideMark: true, lightPlate: true),
-  13: BankLogoAsset(number: 13, domain: 'credit-agricole.com.eg', lightPlate: true),
+  1: BankLogoAsset(
+    number: 1,
+    domain: 'banquemisr.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  2: BankLogoAsset(
+    number: 2,
+    domain: 'nbe.com.eg',
+    lightPlate: true,
+    note: 'رمز البنك المربع من mini-logo.svg الرسمي على موقعهم (فيكتور) بدل القفل اللي كان بيدوب',
+  ),
+  3: BankLogoAsset(
+    number: 3,
+    domain: 'ealb.com',
+    wideMark: true,
+    darkPlate: true,
+    note: 'حبر العلامة فاتح (ختم دهبي + نص رمادي) فبيقرا على بلاطة غامقة؛ موقع البنك نفسه واقف على صفحة parking فمفيش نسخة أحسن موثقة',
+  ),
+  4: BankLogoAsset(
+    number: 4,
+    domain: 'abe.gov.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  5: BankLogoAsset(
+    number: 5,
+    domain: 'idb.com.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  6: BankLogoAsset(
+    number: 6,
+    domain: 'bdc.com.eg',
+    wideMark: true,
+    darkPlate: true,
+    note: 'شعار هيدر موقعهم نسخة حبر أبيض — على بلاطة غامقة في الثيمين',
+  ),
+  7: BankLogoAsset(
+    number: 7,
+    domain: 'theubeg.com',
+    wideMark: true,
+    lightPlate: true,
+    note: 'نص كحلي غامق على شفاف — بيختفي على الخلفية الغامقة',
+  ),
+  8: BankLogoAsset(
+    number: 8,
+    domain: 'alexbank.com',
+    wideMark: true,
+    note: 'النسخة الرسمية الكاملة: الخضراء (بالقوس البرتقالي وسطر Intesa) على الفاتح، والبيضا على الغامق',
+  ),
+  9: BankLogoAsset(
+    number: 9,
+    domain: 'midbank.com.eg',
+    wideMark: true,
+    note: 'النسختين الرسميتين من هيدر موقع البنك',
+  ),
+  10: BankLogoAsset(
+    number: 10,
+    domain: 'cibeg.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  11: BankLogoAsset(
+    number: 11,
+    domain: 'attijariwafabank.com.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  12: BankLogoAsset(
+    number: 12,
+    domain: 'saib.com.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  13: BankLogoAsset(
+    number: 13,
+    domain: 'credit-agricole.com.eg',
+    lightPlate: true,
+  ),
   14: BankLogoAsset(number: 14, domain: 'emiratesnbd.com.eg', wideMark: true),
-  15: BankLogoAsset(number: 15, domain: 'scbank.com.eg', wideMark: true, lightPlate: true),
-  16: BankLogoAsset(number: 16, domain: 'qnb.com.eg', wideMark: true, lightPlate: true),
-  17: BankLogoAsset(number: 17, domain: 'banknxt.com', wideMark: true, lightPlate: true),
-  18: BankLogoAsset(number: 18, domain: 'abkegypt.com', wideMark: true, darkPlate: true, note: 'أزرق على أبيض هو الشكل الرسمي؛ على بلاطة غامقة عشان الأزرق الفاتح يبان'),
+  15: BankLogoAsset(
+    number: 15,
+    domain: 'scbank.com.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  16: BankLogoAsset(
+    number: 16,
+    domain: 'qnb.com.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  17: BankLogoAsset(
+    number: 17,
+    domain: 'banknxt.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  18: BankLogoAsset(
+    number: 18,
+    domain: 'abkegypt.com',
+    wideMark: true,
+    darkPlate: true,
+    note: 'أزرق على أبيض هو الشكل الرسمي؛ على بلاطة غامقة عشان الأزرق الفاتح يبان',
+  ),
   19: BankLogoAsset(number: 19, domain: 'fabmisr.com', darkPlate: true),
-  20: BankLogoAsset(number: 20, domain: 'kfh.com.eg', wideMark: true, darkPlate: true),
-  21: BankLogoAsset(number: 21, domain: 'faisalbank.com.eg', darkPlate: true, note: 'العلامة دهبي فاتح (حبر ~0.60) وكانت على بلاطة فاتحة فمش باينة — نفس العلامة على بلاطة غامقة في الثيمين'),
-  22: BankLogoAsset(number: 22, domain: 'hdb-egy.com', darkPlate: true, note: 'مكعّب البنك مقصوص من ملفهم الرسمي 1920px — القفل العريض كان مش مقروء في حجم الصف'),
+  20: BankLogoAsset(
+    number: 20,
+    domain: 'kfh.com.eg',
+    wideMark: true,
+    darkPlate: true,
+  ),
+  21: BankLogoAsset(
+    number: 21,
+    domain: 'faisalbank.com.eg',
+    darkPlate: true,
+    note: 'العلامة دهبي فاتح (حبر ~0.60) وكانت على بلاطة فاتحة فمش باينة — نفس العلامة على بلاطة غامقة في الثيمين',
+  ),
+  22: BankLogoAsset(
+    number: 22,
+    domain: 'hdb-egy.com',
+    darkPlate: true,
+    note: 'مكعّب البنك مقصوص من ملفهم الرسمي 1920px — القفل العريض كان مش مقروء في حجم الصف',
+  ),
   23: BankLogoAsset(number: 23, domain: 'albaraka.com.eg', darkPlate: true),
   24: BankLogoAsset(number: 24, domain: 'nbk.com.eg', lightPlate: true),
-  25: BankLogoAsset(number: 25, domain: 'adib.eg', wideMark: true, lightPlate: true),
-  26: BankLogoAsset(number: 26, domain: 'adcb.com.eg', lightPlate: true, note: 'رمز البنك فقط (نجمة ADCB) من موقعه الرسمي — الموقع بيحط الاسم كنص جنبها'),
-  27: BankLogoAsset(number: 27, domain: 'egbank.com', wideMark: true, lightPlate: true),
-  28: BankLogoAsset(number: 28, domain: 'aaib.com', wideMark: true, lightPlate: true),
-  29: BankLogoAsset(number: 29, domain: 'hsbc.com.eg', wideMark: true, lightPlate: true),
-  30: BankLogoAsset(number: 30, domain: 'bank-abc.com', wideMark: true, lightPlate: true),
-  31: BankLogoAsset(number: 31, domain: 'edbe.com.eg', wideMark: true, darkPlate: true),
-  32: BankLogoAsset(number: 32, domain: 'aibegypt.com', wideMark: true, darkPlate: true),
+  25: BankLogoAsset(
+    number: 25,
+    domain: 'adib.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  26: BankLogoAsset(
+    number: 26,
+    domain: 'adcb.com.eg',
+    lightPlate: true,
+    note: 'رمز البنك فقط (نجمة ADCB) من موقعه الرسمي — الموقع بيحط الاسم كنص جنبها',
+  ),
+  27: BankLogoAsset(
+    number: 27,
+    domain: 'egbank.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  28: BankLogoAsset(
+    number: 28,
+    domain: 'aaib.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  29: BankLogoAsset(
+    number: 29,
+    domain: 'hsbc.com.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  30: BankLogoAsset(
+    number: 30,
+    domain: 'bank-abc.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  31: BankLogoAsset(
+    number: 31,
+    domain: 'edbe.com.eg',
+    wideMark: true,
+    darkPlate: true,
+  ),
+  32: BankLogoAsset(
+    number: 32,
+    domain: 'aibegypt.com',
+    wideMark: true,
+    darkPlate: true,
+  ),
   33: BankLogoAsset(number: 33, domain: 'citi.com', lightPlate: true),
-  34: BankLogoAsset(number: 34, domain: 'arabbank.com', wideMark: true, lightPlate: true),
+  34: BankLogoAsset(
+    number: 34,
+    domain: 'arabbank.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
   35: BankLogoAsset(number: 35, domain: 'mashreq.com', darkPlate: true),
-  36: BankLogoAsset(number: 36, domain: 'sc.com', wideMark: true, lightPlate: true),
-  37: BankLogoAsset(number: 37, domain: 'onebank.eg', wideMark: true, lightPlate: true),
+  36: BankLogoAsset(
+    number: 36,
+    domain: 'sc.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  37: BankLogoAsset(
+    number: 37,
+    domain: 'onebank.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
   // 101: الملف الجديد مربع ١٦٠×١٦٠ بخلفية بيضا من جواه (مش حبر أبيض على شفاف
   // زي القديم)، فـwideMark متسجّلة وبلاطة الغامق اتشالت. لو الملف اتغيّر،
   // راجع الاتنين: عرض البلاطة وحبر العلامة.
-  101: BankLogoAsset(number: 101, domain: 'vodafone.com.eg', wideMark: true, note: 'علامة فودافون الحمرا (الدائرة بالكومة البيضا) — النسخة البيضا القديمة كانت بتختفي على الفاتح'),
-  102: BankLogoAsset(number: 102, domain: 'etisalat.eg', wideMark: true, darkPlate: true),
-  103: BankLogoAsset(number: 103, domain: 'orange.eg', wideMark: true, darkPlate: true),
-  104: BankLogoAsset(number: 104, domain: 'te.eg', wideMark: true, lightPlate: true, note: 'شعار WE البنفسجي من te.eg؛ النسخة القديمة كانت حبر أبيض بتاع الفوتر'),
-  105: BankLogoAsset(number: 105, domain: 'instapay.eg', wideMark: true, lightPlate: true),
-  108: BankLogoAsset(number: 108, domain: 'fawry.com', wideMark: true, lightPlate: true),
+  101: BankLogoAsset(
+    number: 101,
+    domain: 'vodafone.com.eg',
+    wideMark: true,
+    note: 'علامة فودافون الحمرا (الدائرة بالكومة البيضا) — النسخة البيضا القديمة كانت بتختفي على الفاتح',
+  ),
+  102: BankLogoAsset(
+    number: 102,
+    domain: 'etisalat.eg',
+    wideMark: true,
+    darkPlate: true,
+  ),
+  103: BankLogoAsset(
+    number: 103,
+    domain: 'orange.eg',
+    wideMark: true,
+    darkPlate: true,
+  ),
+  104: BankLogoAsset(
+    number: 104,
+    domain: 'te.eg',
+    wideMark: true,
+    lightPlate: true,
+    note: 'شعار WE البنفسجي من te.eg؛ النسخة القديمة كانت حبر أبيض بتاع الفوتر',
+  ),
+  105: BankLogoAsset(
+    number: 105,
+    domain: 'instapay.eg',
+    wideMark: true,
+    lightPlate: true,
+  ),
+  108: BankLogoAsset(
+    number: 108,
+    domain: 'fawry.com',
+    wideMark: true,
+    lightPlate: true,
+  ),
 };
 
 /// هل العلامة دي عريضة؟ البلاطة بتتوسّع ليها بدل ما تتقص.
@@ -157,13 +346,17 @@ class BankLogo extends StatelessWidget {
         width: height * 1.45,
         alignment: Alignment.center,
         decoration: BoxDecoration(
-            color: fallbackColor,
-            borderRadius: BorderRadius.circular(height * 0.22)),
-        child: Text(fallbackLetters,
-            style: TextStyle(
-                color: Colors.white,
-                fontSize: height * 0.42,
-                fontWeight: FontWeight.bold)),
+          color: fallbackColor,
+          borderRadius: BorderRadius.circular(height * 0.22),
+        ),
+        child: Text(
+          fallbackLetters,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: height * 0.42,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
       );
     }
     final bool dark = _isDark(context);
@@ -172,7 +365,9 @@ class BankLogo extends StatelessWidget {
       width: height * 1.75,
       height: height,
       padding: EdgeInsets.symmetric(
-          horizontal: height * 0.30, vertical: height * 0.30),
+        horizontal: height * 0.30,
+        vertical: height * 0.30,
+      ),
       decoration: BoxDecoration(
         color: _plateFor(logo, dark),
         borderRadius: BorderRadius.circular(height * 0.22),
@@ -241,11 +436,16 @@ class BankLogoBadge extends StatelessWidget {
       key: Key('logo-$number'),
       fit: BoxFit.contain,
       filterQuality: FilterQuality.high,
-      frameBuilder: (BuildContext context, Widget child, int? frame,
-          bool wasSynchronouslyLoaded) {
-        if (wasSynchronouslyLoaded || frame != null) return child;
-        return _letters(plate);
-      },
+      frameBuilder:
+          (
+            BuildContext context,
+            Widget child,
+            int? frame,
+            bool wasSynchronouslyLoaded,
+          ) {
+            if (wasSynchronouslyLoaded || frame != null) return child;
+            return _letters(plate);
+          },
       errorBuilder: (BuildContext context, Object error, StackTrace? stack) =>
           _letters(plate),
     );

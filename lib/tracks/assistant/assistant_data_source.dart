@@ -11,11 +11,12 @@ import 'assistant_engine.dart';
 /// لقطة البيانات اللي المساعد بيحسب منها.
 Future<AssistantData> loadAssistantData({DateTime? now}) async {
   final DatabaseService service = DatabaseService.instance;
-  final List<Map<String, dynamic>> transactions = await service.getTransactions();
+  final List<Map<String, dynamic>> transactions = await service
+      .getTransactions();
   final List<BudgetLimit> budgets = await service.getCategoryBudgets();
   final List<InstalmentPlan> plans = await service.getInstalmentPlans();
-  final List<Map<String, dynamic>> subscriptions =
-      await service.savedSubscriptions();
+  final List<Map<String, dynamic>> subscriptions = await service
+      .savedSubscriptions();
   return AssistantData(
     transactions: transactions,
     budgets: budgets,

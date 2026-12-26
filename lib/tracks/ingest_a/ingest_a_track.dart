@@ -39,9 +39,11 @@ Widget oraIngestASettingsRow(BuildContext context) {
 }
 
 Future<void> openOraIngestHub(BuildContext context) => Navigator.of(context)
-    .push<void>(MaterialPageRoute<void>(
-      builder: (BuildContext _) => const OraIngestHubScreen(),
-    ));
+    .push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const OraIngestHubScreen(),
+      ),
+    );
 
 /// بيفتح شاشة إضافة حركة، وبيرجّع true لو المستخدم سجّل حركة (أو حطها في
 /// الطابور) — عشان الشاشة اللي فتحتها تحدّث اللي بيعرضه.
@@ -55,11 +57,15 @@ Future<bool> openOraAddEntry(BuildContext context) async {
 }
 
 Future<void> openOraStatementImport(BuildContext context) =>
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (BuildContext _) => const OraStatementImportScreen(),
-    ));
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const OraStatementImportScreen(),
+      ),
+    );
 
-Future<void> openOraQueue(BuildContext context) =>
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (BuildContext _) => const OraQueueScreen(),
-    ));
+Future<void> openOraQueue(BuildContext context) => Navigator.of(context)
+    .push<void>(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => const OraQueueScreen(),
+      ),
+    );

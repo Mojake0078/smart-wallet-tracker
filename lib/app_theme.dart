@@ -104,16 +104,16 @@ class AppTheme {
   static const List<String> fontFallback = <String>['Roboto'];
 
   static ThemeData light() => _theme(
-        brightness: Brightness.light,
-        background: lightBackground,
-        card: lightCard,
-      );
+    brightness: Brightness.light,
+    background: lightBackground,
+    card: lightCard,
+  );
 
   static ThemeData dark() => _theme(
-        brightness: Brightness.dark,
-        background: darkBackground,
-        card: darkCard,
-      );
+    brightness: Brightness.dark,
+    background: darkBackground,
+    card: darkCard,
+  );
 
   /// الثيم الفاتح البارد (2.1.0): نفس الفاتح الدافئ بالتوكنز والمسافات
   /// والزوايا، والخلفية والسطح بس باردين — #F5F7FA من ملف التصميم، وسطح
@@ -143,7 +143,9 @@ class AppTheme {
   /// [NavyPalette]. ثيم تالت، ومش بديل للاتنين اللي فوق.
   static ThemeData navy() {
     final ColorScheme seeded = ColorScheme.fromSeed(
-        seedColor: NavyPalette.accent, brightness: Brightness.dark);
+      seedColor: NavyPalette.accent,
+      brightness: Brightness.dark,
+    );
     final ColorScheme colors = seeded.copyWith(
       primary: NavyPalette.accent,
       onPrimary: NavyPalette.onAccent,
@@ -173,8 +175,10 @@ class AppTheme {
     required Color background,
     required Color card,
   }) {
-    final ColorScheme seeded =
-        ColorScheme.fromSeed(seedColor: kBrandGreen, brightness: brightness);
+    final ColorScheme seeded = ColorScheme.fromSeed(
+      seedColor: kBrandGreen,
+      brightness: brightness,
+    );
     final bool dark = brightness == Brightness.dark;
     return seeded.copyWith(
       // أخضر الهوية الفاتح للمساحات الزخرفية؛ النص والأيقونة في الفاتح
@@ -185,12 +189,16 @@ class AppTheme {
       onSecondary: dark ? const Color(0xFF121B2A) : Colors.white,
       surface: background,
       surfaceContainerLow: card,
-      surfaceContainer: dark ? const Color(0xFF132024) : const Color(0xFFF3EDE2),
-      surfaceContainerHigh:
-          dark ? const Color(0xFF1A2B2F) : const Color(0xFFEBE2D0),
+      surfaceContainer: dark
+          ? const Color(0xFF132024)
+          : const Color(0xFFF3EDE2),
+      surfaceContainerHigh: dark
+          ? const Color(0xFF1A2B2F)
+          : const Color(0xFFEBE2D0),
       onSurface: dark ? const Color(0xFFE8F1EE) : const Color(0xFF20312A),
-      onSurfaceVariant:
-          dark ? const Color(0xFF9AB3AC) : const Color(0xFF5F6F67),
+      onSurfaceVariant: dark
+          ? const Color(0xFF9AB3AC)
+          : const Color(0xFF5F6F67),
       outlineVariant: dark ? const Color(0xFF21413B) : const Color(0xFFE3DAC8),
       error: dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
     );
@@ -222,7 +230,10 @@ class AppTheme {
   /// مكونات موحدة للثيمات الثلاثة: نفس الزوايا والمسافات وأهداف اللمس،
   /// واللون بس اللي يتغير.
   static ThemeData _finish(
-      ThemeData base, ColorScheme colors, DesignTokens tokens) {
+    ThemeData base,
+    ColorScheme colors,
+    DesignTokens tokens,
+  ) {
     final RoundedRectangleBorder cardShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.card),
       side: BorderSide(color: colors.outlineVariant),
@@ -233,8 +244,9 @@ class AppTheme {
     return base.copyWith(
       extensions: <ThemeExtension<dynamic>>[tokens],
       textTheme: base.textTheme.apply(fontFamilyFallback: fontFallback),
-      primaryTextTheme:
-          base.primaryTextTheme.apply(fontFamilyFallback: fontFallback),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamilyFallback: fontFallback,
+      ),
       cardTheme: CardThemeData(
         color: colors.surfaceContainerLow,
         elevation: 0,
@@ -333,8 +345,9 @@ class AppTheme {
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: colors.surfaceContainerLow,
         shape: const RoundedRectangleBorder(
-          borderRadius:
-              BorderRadius.vertical(top: Radius.circular(AppRadius.hero)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.hero),
+          ),
         ),
         showDragHandle: true,
       ),

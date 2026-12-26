@@ -1,16 +1,21 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/spending.dart';
 
-Map<String, dynamic> tx(String title, String type, double amount,
-        String category, String when, {String? raw}) =>
-    <String, dynamic>{
-      'title': title,
-      'type': type,
-      'amount': amount,
-      'category': category,
-      'received_at': when,
-      if (raw != null) 'raw_sms': raw,
-    };
+Map<String, dynamic> tx(
+  String title,
+  String type,
+  double amount,
+  String category,
+  String when, {
+  String? raw,
+}) => <String, dynamic>{
+  'title': title,
+  'type': type,
+  'amount': amount,
+  'category': category,
+  'received_at': when,
+  if (raw != null) 'raw_sms': raw,
+};
 
 /// الرسالة اللي المحلّل بيعرف منها إن الطرفين حسابات المستخدم نفسه.
 const String kOwnMove =
@@ -28,42 +33,56 @@ void main() {
     // تحويل لرقم تاني: فلوس خرجت فعلًا، فمصروف حتى لو التصنيف «تحويلات».
     tx('تحويل لرقم', 'debit', 500, 'تحويلات', '2026-12-11T09:00:00'),
     // تحويل بين حساباته: محايد، مش مصروف.
-    tx('تحويل لحسابي التاني', 'transfer', 3000, 'تحويلات',
-        '2026-12-11T09:10:00'),
-    tx('تحويل بين حساباته', 'credit', 700, 'تحويلات', '2026-12-11T09:20:00',
-        raw: kOwnMove),
+    tx(
+      'تحويل لحسابي التاني',
+      'transfer',
+      3000,
+      'تحويلات',
+      '2026-12-11T09:10:00',
+    ),
+    tx(
+      'تحويل بين حساباته',
+      'credit',
+      700,
+      'تحويلات',
+      '2026-12-11T09:20:00',
+      raw: kOwnMove,
+    ),
     // الشهر اللي فات: بره تحليل الشهر
     tx('CARREFOUR', 'debit', 900, 'طعام وبقالة', '2026-11-20T12:00:00'),
   ];
 
-  test('a move to another person is spending, a move between his own is not',
-      () {
-    final List<Map<String, dynamic>> spending =
-        spendingTransactions(fixture, now: now);
-    expect(
+  test(
+    'a move to another person is spending, a move between his own is not',
+    () {
+      final List<Map<String, dynamic>> spending = spendingTransactions(
+        fixture,
+        now: now,
+      );
+      expect(
         spending.map((Map<String, dynamic> t) => t['title']).toList(),
-        <String>[
-          'CARREFOUR',
-          'TALABAT',
-          'ATM',
-          'UBER',
-          'كهرباء',
-          'تحويل لرقم',
-        ]);
-    // التحويل بين حساباته هو اللي بره، مش تصنيف التحويلات كله.
-    expect(isNeutralMovement(fixture[7]), isTrue);
-    expect(isNeutralMovement(fixture[6]), isTrue);
-    expect(isNeutralMovement(fixture[5]), isFalse);
-  });
+        <String>['CARREFOUR', 'TALABAT', 'ATM', 'UBER', 'كهرباء', 'تحويل لرقم'],
+      );
+      // التحويل بين حساباته هو اللي بره، مش تصنيف التحويلات كله.
+      expect(isNeutralMovement(fixture[7]), isTrue);
+      expect(isNeutralMovement(fixture[6]), isTrue);
+      expect(isNeutralMovement(fixture[5]), isFalse);
+    },
+  );
 
   test('the total is the month only, and the neutral moves move it', () {
-    final double total = spendingTransactions(fixture, now: now).fold(
-        0.0, (double s, Map<String, dynamic> t) => s + (t['amount'] as num));
+    final double total = spendingTransactions(
+      fixture,
+      now: now,
+    ).fold(0.0, (double s, Map<String, dynamic> t) => s + (t['amount'] as num));
     expect(total, closeTo(5380.50, 0.001));
     // اللي كان بيتحسب قبل التغيير: الحركات المحايدة والشهر اللي فات كمان
     final double withNeutral = fixture
         .where((Map<String, dynamic> t) => t['type'] != 'credit')
-        .fold(0.0, (double s, Map<String, dynamic> t) => s + (t['amount'] as num));
+        .fold(
+          0.0,
+          (double s, Map<String, dynamic> t) => s + (t['amount'] as num),
+        );
     expect(withNeutral, closeTo(9280.50, 0.001));
     expect(total - withNeutral, closeTo(-3900.00, 0.001));
   });
@@ -94,10 +113,18 @@ void main() {
     expect(monthIncome(withRefund, now: now), closeTo(3400.00, 0.001));
     expect(monthRefund(withRefund, now: now), closeTo(200.00, 0.001));
     // والصافي = دخل − مصروف + استرداد
-    expect(monthNet(withRefund, now: now), closeTo(3400.00 - 5380.50 + 200.00, 0.001));
+    expect(
+      monthNet(withRefund, now: now),
+      closeTo(3400.00 - 5380.50 + 200.00, 0.001),
+    );
     // الشهر اللي فات بره الاتنين
-    expect(monthSpending(fixture, now: DateTime(2026, 11, 15)),
-        closeTo(900.00, 0.001));
-    expect(monthIncome(fixture, now: DateTime(2026, 11, 15)), closeTo(0, 0.001));
+    expect(
+      monthSpending(fixture, now: DateTime(2026, 11, 15)),
+      closeTo(900.00, 0.001),
+    );
+    expect(
+      monthIncome(fixture, now: DateTime(2026, 11, 15)),
+      closeTo(0, 0.001),
+    );
   });
 }

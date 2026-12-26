@@ -103,7 +103,11 @@ class TransactionsPage extends StatefulWidget {
   });
 
   final Future<List<Map<String, dynamic>>> Function(
-      TransactionsFilter filter, int limit, int offset) load;
+    TransactionsFilter filter,
+    int limit,
+    int offset,
+  )
+  load;
   final Future<int> Function(TransactionsFilter filter) count;
   final Future<Map<String, double>> Function(TransactionsFilter filter) totals;
   final Future<List<DateTime>> Function() months;
@@ -203,7 +207,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final int id = _requestId;
     try {
       final List<Map<String, dynamic>> rows = await widget.load(
-          _filter, kTransactionsPageSize, _rows.length);
+        _filter,
+        kTransactionsPageSize,
+        _rows.length,
+      );
       if (!mounted || id != _requestId) return;
       setState(() {
         _rows = <Map<String, dynamic>>[..._rows, ...rows];
@@ -225,14 +232,16 @@ class _TransactionsPageState extends State<TransactionsPage> {
     _debounce?.cancel();
     _debounce = Timer(const Duration(milliseconds: 250), () {
       if (!mounted) return;
-      _applyFilter(TransactionsFilter(
-        query: value,
-        type: _filter.type,
-        month: _filter.month,
-        billsOnly: _filter.billsOnly,
-        unlinkedOnly: _filter.unlinkedOnly,
-        sort: _filter.sort,
-      ));
+      _applyFilter(
+        TransactionsFilter(
+          query: value,
+          type: _filter.type,
+          month: _filter.month,
+          billsOnly: _filter.billsOnly,
+          unlinkedOnly: _filter.unlinkedOnly,
+          sort: _filter.sort,
+        ),
+      );
     });
   }
 
@@ -242,8 +251,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
     if (id == null) return 'من غير حساب';
     for (final Map<String, dynamic> account in widget.accounts) {
       if (account['id'] == id) {
-        final String bank =
-            bankDisplayName('${account['bank_name'] ?? ''}');
+        final String bank = bankDisplayName('${account['bank_name'] ?? ''}');
         final String last4 = '${account['last4'] ?? ''}';
         return last4.isEmpty ? bank : '$bank • $last4';
       }
@@ -251,9 +259,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
     return 'حساب مش موجود';
   }
 
-  static DateTime? _at(Map<String, dynamic> row) => DateTime.tryParse(
-        '${row['received_at'] ?? row['created_at'] ?? ''}',
-      )?.toLocal();
+  static DateTime? _at(Map<String, dynamic> row) =>
+      DateTime.tryParse('${row['received_at'] ?? row['created_at'] ?? ''}')
+          ?.toLocal();
 
   String _dayLabel(DateTime day) =>
       '${_weekdaysAr[day.weekday - 1]} ${day.day} ${_monthsAr[day.month - 1]}';
@@ -272,8 +280,12 @@ class _TransactionsPageState extends State<TransactionsPage> {
       if (groups.isNotEmpty && groups.last.key == key) {
         groups.last.value.add(row);
       } else {
-        groups.add(MapEntry<String, List<Map<String, dynamic>>>(
-            key, <Map<String, dynamic>>[row]));
+        groups.add(
+          MapEntry<String, List<Map<String, dynamic>>>(
+            key,
+            <Map<String, dynamic>>[row],
+          ),
+        );
       }
     }
     return groups;
@@ -300,18 +312,23 @@ class _TransactionsPageState extends State<TransactionsPage> {
               key: const Key('tx-month-all'),
               title: const Text('كل الشهور'),
               trailing: _filter.month == null
-                  ? Icon(AppIcons.checkCircle,
-                      color: Theme.of(ctx).colorScheme.primary)
+                  ? Icon(
+                      AppIcons.checkCircle,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    )
                   : null,
               onTap: () => Navigator.of(ctx).pop(null),
             ),
             for (final DateTime month in months)
               ListTile(
                 title: Text('${_monthsAr[month.month - 1]} ${month.year}'),
-                trailing: _filter.month?.year == month.year &&
+                trailing:
+                    _filter.month?.year == month.year &&
                         _filter.month?.month == month.month
-                    ? Icon(AppIcons.checkCircle,
-                        color: Theme.of(ctx).colorScheme.primary)
+                    ? Icon(
+                        AppIcons.checkCircle,
+                        color: Theme.of(ctx).colorScheme.primary,
+                      )
                     : null,
                 onTap: () => Navigator.of(ctx).pop(month),
               ),
@@ -323,37 +340,41 @@ class _TransactionsPageState extends State<TransactionsPage> {
     // مابيغيّرش حاجة. عشان كده «كل الشهور» بيتمسح بالزرار بتاعه في الفلتر.
     if (picked == null) {
       if (_filter.month != null) {
-        _applyFilter(TransactionsFilter(
-          query: _filter.query,
-          type: _filter.type,
-          billsOnly: _filter.billsOnly,
-          unlinkedOnly: _filter.unlinkedOnly,
-          sort: _filter.sort,
-        ));
+        _applyFilter(
+          TransactionsFilter(
+            query: _filter.query,
+            type: _filter.type,
+            billsOnly: _filter.billsOnly,
+            unlinkedOnly: _filter.unlinkedOnly,
+            sort: _filter.sort,
+          ),
+        );
       }
       return;
     }
-    _applyFilter(TransactionsFilter(
-      query: _filter.query,
-      type: _filter.type,
-      month: picked,
-      billsOnly: _filter.billsOnly,
-      unlinkedOnly: _filter.unlinkedOnly,
-      sort: _filter.sort,
-    ));
+    _applyFilter(
+      TransactionsFilter(
+        query: _filter.query,
+        type: _filter.type,
+        month: picked,
+        billsOnly: _filter.billsOnly,
+        unlinkedOnly: _filter.unlinkedOnly,
+        sort: _filter.sort,
+      ),
+    );
   }
 
   String get _totalLabel => switch (_filter.type) {
-        'credit' => 'إجمالي الدخل',
-        'transfer' => 'إجمالي التحويلات',
-        _ => 'إجمالي المصروفات',
-      };
+    'credit' => 'إجمالي الدخل',
+    'transfer' => 'إجمالي التحويلات',
+    _ => 'إجمالي المصروفات',
+  };
 
   double get _totalValue => switch (_filter.type) {
-        'credit' => _sums['credit'] ?? 0,
-        'transfer' => _sums['transfer'] ?? 0,
-        _ => _sums['debit'] ?? 0,
-      };
+    'credit' => _sums['credit'] ?? 0,
+    'transfer' => _sums['transfer'] ?? 0,
+    _ => _sums['debit'] ?? 0,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -376,18 +397,29 @@ class _TransactionsPageState extends State<TransactionsPage> {
             tooltip: 'الترتيب',
             icon: const Icon(AppIcons.arrowsDownUp, size: 20),
             initialValue: _filter.sort,
-            onSelected: (String value) => _applyFilter(TransactionsFilter(
-              query: _filter.query,
-              type: _filter.type,
-              month: _filter.month,
-              billsOnly: _filter.billsOnly,
-              unlinkedOnly: _filter.unlinkedOnly,
-              sort: value,
-            )),
+            onSelected: (String value) => _applyFilter(
+              TransactionsFilter(
+                query: _filter.query,
+                type: _filter.type,
+                month: _filter.month,
+                billsOnly: _filter.billsOnly,
+                unlinkedOnly: _filter.unlinkedOnly,
+                sort: value,
+              ),
+            ),
             itemBuilder: (BuildContext ctx) => const <PopupMenuEntry<String>>[
-              PopupMenuItem<String>(value: 'newest', child: Text('الأحدث أولاً')),
-              PopupMenuItem<String>(value: 'oldest', child: Text('الأقدم أولاً')),
-              PopupMenuItem<String>(value: 'amount', child: Text('الأكبر مبلغاً')),
+              PopupMenuItem<String>(
+                value: 'newest',
+                child: Text('الأحدث أولاً'),
+              ),
+              PopupMenuItem<String>(
+                value: 'oldest',
+                child: Text('الأقدم أولاً'),
+              ),
+              PopupMenuItem<String>(
+                value: 'amount',
+                child: Text('الأكبر مبلغاً'),
+              ),
             ],
           ),
         ],
@@ -395,19 +427,39 @@ class _TransactionsPageState extends State<TransactionsPage> {
       body: Column(
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 8, AppSpace.screen, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              8,
+              AppSpace.screen,
+              0,
+            ),
             child: _searchField(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 12, AppSpace.screen, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              12,
+              AppSpace.screen,
+              0,
+            ),
             child: _segments(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 10, AppSpace.screen, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              10,
+              AppSpace.screen,
+              0,
+            ),
             child: _chips(),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(AppSpace.screen, 14, AppSpace.screen, 6),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              14,
+              AppSpace.screen,
+              6,
+            ),
             child: _totalLine(),
           ),
           const Divider(height: 1),
@@ -433,13 +485,15 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 icon: const Icon(AppIcons.x, size: 16),
                 onPressed: () {
                   _search.clear();
-                  _applyFilter(TransactionsFilter(
-                    type: _filter.type,
-                    month: _filter.month,
-                    billsOnly: _filter.billsOnly,
-                    unlinkedOnly: _filter.unlinkedOnly,
-                    sort: _filter.sort,
-                  ));
+                  _applyFilter(
+                    TransactionsFilter(
+                      type: _filter.type,
+                      month: _filter.month,
+                      billsOnly: _filter.billsOnly,
+                      unlinkedOnly: _filter.unlinkedOnly,
+                      sort: _filter.sort,
+                    ),
+                  );
                 },
               ),
         filled: true,
@@ -481,17 +535,21 @@ class _TransactionsPageState extends State<TransactionsPage> {
       // النص شوية بدل ما يكسر الكلمة، والكلمة تفضل مقروءة على أضيق عرض.
       segments: const <ButtonSegment<String>>[
         ButtonSegment<String>(
-            value: 'all',
-            label: FittedBox(fit: BoxFit.scaleDown, child: Text('الكل'))),
+          value: 'all',
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text('الكل')),
+        ),
         ButtonSegment<String>(
-            value: 'debit',
-            label: FittedBox(fit: BoxFit.scaleDown, child: Text('مصروفات'))),
+          value: 'debit',
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text('مصروفات')),
+        ),
         ButtonSegment<String>(
-            value: 'credit',
-            label: FittedBox(fit: BoxFit.scaleDown, child: Text('دخل'))),
+          value: 'credit',
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text('دخل')),
+        ),
         ButtonSegment<String>(
-            value: 'transfer',
-            label: FittedBox(fit: BoxFit.scaleDown, child: Text('تحويلات'))),
+          value: 'transfer',
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text('تحويلات')),
+        ),
       ],
       selected: <String>{_filter.type},
       onSelectionChanged: (Set<String> selection) => _applyFilter(
@@ -516,9 +574,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
             key: const Key('tx-chip-period'),
             showCheckmark: false,
             avatar: const Icon(AppIcons.calendarDots, size: 16),
-            label: Text(_filter.month == null
-                ? 'المدة'
-                : _monthLabel(_filter.month!)),
+            label: Text(
+              _filter.month == null ? 'المدة' : _monthLabel(_filter.month!),
+            ),
             selected: _filter.month != null,
             onSelected: (_) => unawaited(_pickMonth()),
           ),
@@ -529,14 +587,16 @@ class _TransactionsPageState extends State<TransactionsPage> {
             avatar: const Icon(AppIcons.receipt, size: 16),
             label: const Text('فواتير'),
             selected: _filter.billsOnly,
-            onSelected: (bool on) => _applyFilter(TransactionsFilter(
-              query: _filter.query,
-              type: _filter.type,
-              month: _filter.month,
-              billsOnly: on,
-              unlinkedOnly: _filter.unlinkedOnly,
-              sort: _filter.sort,
-            )),
+            onSelected: (bool on) => _applyFilter(
+              TransactionsFilter(
+                query: _filter.query,
+                type: _filter.type,
+                month: _filter.month,
+                billsOnly: on,
+                unlinkedOnly: _filter.unlinkedOnly,
+                sort: _filter.sort,
+              ),
+            ),
           ),
           const SizedBox(width: 8),
           FilterChip(
@@ -545,14 +605,16 @@ class _TransactionsPageState extends State<TransactionsPage> {
             avatar: const Icon(AppIcons.arrowsLeftRight, size: 16),
             label: const Text('تحويلات'),
             selected: _filter.type == 'transfer',
-            onSelected: (bool on) => _applyFilter(TransactionsFilter(
-              query: _filter.query,
-              type: on ? 'transfer' : 'all',
-              month: _filter.month,
-              billsOnly: _filter.billsOnly,
-              unlinkedOnly: _filter.unlinkedOnly,
-              sort: _filter.sort,
-            )),
+            onSelected: (bool on) => _applyFilter(
+              TransactionsFilter(
+                query: _filter.query,
+                type: on ? 'transfer' : 'all',
+                month: _filter.month,
+                billsOnly: _filter.billsOnly,
+                unlinkedOnly: _filter.unlinkedOnly,
+                sort: _filter.sort,
+              ),
+            ),
           ),
         ],
       ),
@@ -570,13 +632,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(_totalLabel,
-                  key: const Key('tx-total-label'),
-                  style: TextStyle(fontSize: 12, color: secondary)),
+              Text(
+                _totalLabel,
+                key: const Key('tx-total-label'),
+                style: TextStyle(fontSize: 12, color: secondary),
+              ),
               const SizedBox(height: 2),
-              Text(arabicTransactionsCount(_total),
-                  key: const Key('tx-total-count'),
-                  style: TextStyle(fontSize: 11, color: secondary)),
+              Text(
+                arabicTransactionsCount(_total),
+                key: const Key('tx-total-count'),
+                style: TextStyle(fontSize: 11, color: secondary),
+              ),
             ],
           ),
         ),
@@ -593,10 +659,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
   Widget _body() {
     if (_loading) {
       return const Center(
-          child: Padding(
-        padding: EdgeInsets.all(24),
-        child: CircularProgressIndicator(),
-      ));
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(),
+        ),
+      );
     }
     if (_error != null) {
       return Center(
@@ -622,9 +689,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Text(
-            _filter.isFiltering
-                ? 'مفيش معاملات تطابق البحث أو الفلتر ده.'
-                : 'لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.',
+            _filter.isFiltering ? 'مفيش معاملات تطابق البحث أو الفلتر ده.' : 'لا توجد معاملات مسجّلة بعد. ستظهر هنا معاملاتك بعد استيراد رسائل البنك.',
             key: const Key('tx-empty'),
             textAlign: TextAlign.center,
             style: TextStyle(color: AppColors.secondaryText(context)),
@@ -653,13 +718,21 @@ class _TransactionsPageState extends State<TransactionsPage> {
     final List<Object> items = <Object>[];
     for (final MapEntry<String, List<Map<String, dynamic>>> group in groups) {
       items.add(group.key);
-      items.addAll(group.value
-          .where((Map<String, dynamic> row) => !linkedFees.contains(row['id'])));
+      items.addAll(
+        group.value.where(
+          (Map<String, dynamic> row) => !linkedFees.contains(row['id']),
+        ),
+      );
     }
 
     return ListView.builder(
       key: const Key('tx-list'),
-      padding: const EdgeInsets.fromLTRB(AppSpace.screen, 8, AppSpace.screen, 24),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpace.screen,
+        8,
+        AppSpace.screen,
+        24,
+      ),
       itemCount: items.length + (_hasMore ? 1 : 0),
       itemBuilder: (BuildContext ctx, int index) {
         if (index == items.length) return _loadOlderButton();
@@ -676,30 +749,38 @@ class _TransactionsPageState extends State<TransactionsPage> {
             index == items.length - 1 || items[index + 1] is String;
         return fee == null
             ? _transactionTile(row, isFirst: isFirst, isLast: isLast)
-            : _transactionTileWithFee(row, fee,
-                isFirst: isFirst, isLast: isLast);
+            : _transactionTileWithFee(
+                row,
+                fee,
+                isFirst: isFirst,
+                isLast: isLast,
+              );
       },
     );
   }
 
   Widget _dayHeader(
-      String key, List<MapEntry<String, List<Map<String, dynamic>>>> groups) {
+    String key,
+    List<MapEntry<String, List<Map<String, dynamic>>>> groups,
+  ) {
     final DateTime? day = DateTime.tryParse(key);
     final String label = day == null ? 'تاريخ غير معروف' : _dayLabel(day);
     final double? dayTotal = day == null
         ? null
         : groups
-            .firstWhere((MapEntry<String, List<Map<String, dynamic>>> g) =>
-                g.key == key)
-            .value
-            .fold<double>(
-              0,
-              (double sum, Map<String, dynamic> row) =>
-                  sum +
-                  (row['type'] == 'debit'
-                      ? (row['amount'] as num).toDouble()
-                      : 0),
-            );
+              .firstWhere(
+                (MapEntry<String, List<Map<String, dynamic>>> g) =>
+                    g.key == key,
+              )
+              .value
+              .fold<double>(
+                0,
+                (double sum, Map<String, dynamic> row) =>
+                    sum +
+                    (row['type'] == 'debit'
+                        ? (row['amount'] as num).toDouble()
+                        : 0),
+              );
     return Padding(
       padding: const EdgeInsets.only(top: 14, bottom: 6),
       child: Row(
@@ -784,7 +865,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 ),
                 Expanded(
                   child: Container(
-                    key: Key(isLast ? 'tx-line-bottom-off' : 'tx-line-bottom-on'),
+                    key: Key(
+                      isLast ? 'tx-line-bottom-off' : 'tx-line-bottom-on',
+                    ),
                     width: 2,
                     color: isLast ? Colors.transparent : line,
                   ),
@@ -811,68 +894,73 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ? AppColors.secondaryText(context)
         : (isCredit ? AppColors.credit(context) : AppColors.debit(context));
     final String title = (row['title'] ?? '').toString();
-    final String subtitle =
-        isOperationTitle(title) ? _accountLabel(row['account_id'] as int?) : '${cat.label} • ${_accountLabel(row['account_id'] as int?)}';
+    final String subtitle = isOperationTitle(title)
+        ? _accountLabel(row['account_id'] as int?)
+        : '${cat.label} • ${_accountLabel(row['account_id'] as int?)}';
 
     return _timelineEntry(
       isFirst: isFirst,
       isLast: isLast,
       isIncome: isCredit,
       child: GestureDetector(
-      onTap: () => widget.onOpen(row),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(AppRadius.row),
-        ),
-        child: Row(
-          children: <Widget>[
-            _iconWithLuxuryBadge(row, cat),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    // اسم لاتيني بحت جوه سطر RTL بيتقص من أول الاسم
-                    // («...CARREFOUR»). بنخلي اتجاهه LTR وبنسنده على اليمين،
-                    // فالنقط تيجي في آخر الاسم زي أي اسم تاني.
-                    textDirection: textDirectionFor(title) ??
-                        TextDirection.rtl,
-                    textAlign: TextAlign.start,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 14),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: AppColors.secondaryText(context), fontSize: 11),
-                  ),
-                ],
+        onTap: () => widget.onOpen(row),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            borderRadius: BorderRadius.circular(AppRadius.row),
+          ),
+          child: Row(
+            children: <Widget>[
+              _iconWithLuxuryBadge(row, cat),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      // اسم لاتيني بحت جوه سطر RTL بيتقص من أول الاسم
+                      // («...CARREFOUR»). بنخلي اتجاهه LTR وبنسنده على اليمين،
+                      // فالنقط تيجي في آخر الاسم زي أي اسم تاني.
+                      textDirection:
+                          textDirectionFor(title) ?? TextDirection.rtl,
+                      textAlign: TextAlign.start,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.secondaryText(context),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            MoneyText(
-              '${isTransfer ? '' : (isCredit ? '+' : '-')}'
-              '${formatMoney(row['amount'] as num, withCurrency: false)}',
-              textDirection: TextDirection.ltr,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: amountColor,
+              const SizedBox(width: 8),
+              MoneyText(
+                '${isTransfer ? '' : (isCredit ? '+' : '-')}'
+                '${formatMoney(row['amount'] as num, withCurrency: false)}',
+                textDirection: TextDirection.ltr,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 15,
+                  color: amountColor,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -897,11 +985,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
       clipBehavior: Clip.none,
       children: <Widget>[
         icon,
-        PositionedDirectional(
-          top: -3,
-          start: -3,
-          child: const LuxuryBadge(),
-        ),
+        PositionedDirectional(top: -3, start: -3, child: const LuxuryBadge()),
       ],
     );
   }
@@ -912,8 +996,11 @@ class _TransactionsPageState extends State<TransactionsPage> {
   /// المبالغ زي ما هي: -X للتحويل و-Y للرسوم، ومجموعهم هو اللي الإجمالي
   /// فوق بيعدّه مرة واحدة لكل صف — مفيش صف بيتشال من الحساب هنا.
   Widget _transactionTileWithFee(
-      Map<String, dynamic> transfer, Map<String, dynamic> fee,
-      {bool isFirst = false, bool isLast = false}) {
+    Map<String, dynamic> transfer,
+    Map<String, dynamic> fee, {
+    bool isFirst = false,
+    bool isLast = false,
+  }) {
     // التحويل ورسومه حركة واحدة في التايم لاين: نقطة واحدة، والخط الداخلي
     // بين الصفين هو اللي بيقول إنهم مربوطين.
     return _timelineEntry(
@@ -921,51 +1008,51 @@ class _TransactionsPageState extends State<TransactionsPage> {
       isLast: isLast,
       isIncome: false,
       child: Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.row),
-      ),
-      child: Column(
-        children: <Widget>[
-          _pairRow(
-            transfer,
-            key: Key('tx-pair-transfer-${transfer['id']}'),
-            title: 'إنستاباي',
-            // عنوان الصف هو اسم الخدمة، فالسطر اللي تحته بيقول الطرف التاني
-            // (إيميل أو رقم) والحساب — من غير ما يكرر «إنستاباي» تاني.
-            subtitle: <String>[
-              if ('${transfer['title'] ?? ''}'.trim().isNotEmpty &&
-                  '${transfer['title']}'.trim() != 'إنستاباي')
-                '${transfer['title']}',
-              _accountLabel(transfer['account_id'] as int?),
-            ].join(' • '),
-            instapay: true,
-          ),
-          // الخط الرأسي بين الصفين، تحت خانة العلامة بالظبط.
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 12),
-            child: Row(
-              children: <Widget>[
-                Container(
-                  width: 2,
-                  height: 12,
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ],
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(AppRadius.row),
+        ),
+        child: Column(
+          children: <Widget>[
+            _pairRow(
+              transfer,
+              key: Key('tx-pair-transfer-${transfer['id']}'),
+              title: 'إنستاباي',
+              // عنوان الصف هو اسم الخدمة، فالسطر اللي تحته بيقول الطرف التاني
+              // (إيميل أو رقم) والحساب — من غير ما يكرر «إنستاباي» تاني.
+              subtitle: <String>[
+                if ('${transfer['title'] ?? ''}'.trim().isNotEmpty &&
+                    '${transfer['title']}'.trim() != 'إنستاباي')
+                  '${transfer['title']}',
+                _accountLabel(transfer['account_id'] as int?),
+              ].join(' • '),
+              instapay: true,
             ),
-          ),
-          _pairRow(
-            fee,
-            key: Key('tx-pair-fee-${fee['id']}'),
-            title: 'رسوم التحويل',
-            subtitle:
-                '${categoryFor(fee['category']?.toString()).label} • ${_accountLabel(fee['account_id'] as int?)}',
-            instapay: false,
-          ),
-        ],
-      ),
+            // الخط الرأسي بين الصفين، تحت خانة العلامة بالظبط.
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 12),
+              child: Row(
+                children: <Widget>[
+                  Container(
+                    width: 2,
+                    height: 12,
+                    color: Theme.of(context).colorScheme.outlineVariant,
+                  ),
+                ],
+              ),
+            ),
+            _pairRow(
+              fee,
+              key: Key('tx-pair-fee-${fee['id']}'),
+              title: 'رسوم التحويل',
+              subtitle:
+                  '${categoryFor(fee['category']?.toString()).label} • ${_accountLabel(fee['account_id'] as int?)}',
+              instapay: false,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -988,8 +1075,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: instapay
-                  ? bankLogoPlateColor(105,
-                      dark: Theme.of(context).brightness == Brightness.dark)
+                  ? bankLogoPlateColor(
+                      105,
+                      dark: Theme.of(context).brightness == Brightness.dark,
+                    )
                   : cat.color.withOpacity(0.15),
               borderRadius: BorderRadius.circular(AppRadius.iconTile),
             ),
@@ -997,7 +1086,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 // علامة الخدمة على الصف اللي جاي منها التحويل، زي ما البنك
                 // بياخد علامته في باقي الصفوف — مش ادعاء ارتباط بأي حد.
                 ? const BankLogo(
-                    number: 105, height: 16, fallbackLetters: 'IPN')
+                    number: 105,
+                    height: 16,
+                    fallbackLetters: 'IPN',
+                  )
                 : Icon(cat.icon, color: cat.color, size: 18),
           ),
           const SizedBox(width: 12),
@@ -1005,17 +1097,25 @@ class _TransactionsPageState extends State<TransactionsPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 13)),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
                 const SizedBox(height: 2),
-                Text(subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: AppColors.secondaryText(context), fontSize: 11)),
+                Text(
+                  subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.secondaryText(context),
+                    fontSize: 11,
+                  ),
+                ),
               ],
             ),
           ),
@@ -1043,7 +1143,9 @@ class _TransactionsPageState extends State<TransactionsPage> {
           key: const Key('tx-load-older'),
           onPressed: _loadingMore ? null : () => unawaited(_loadOlder()),
           icon: const Icon(AppIcons.timer, size: 18),
-          label: Text(_loadingMore ? 'بيحمّل معاملات أقدم…' : 'حمّل معاملات أقدم'),
+          label: Text(
+            _loadingMore ? 'بيحمّل معاملات أقدم…' : 'حمّل معاملات أقدم',
+          ),
         ),
       ),
     );

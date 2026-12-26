@@ -19,7 +19,14 @@ library;
 const int kWeekStartsOn = DateTime.saturday;
 
 /// الفترات اللي المستخدم بيختار منها، بنفس ترتيب القايمة.
-enum AnalyticsRange { today, yesterday, thisWeek, lastWeek, thisMonth, lastMonth }
+enum AnalyticsRange {
+  today,
+  yesterday,
+  thisWeek,
+  lastWeek,
+  thisMonth,
+  lastMonth,
+}
 
 extension AnalyticsRangeInfo on AnalyticsRange {
   /// الاسم اللي بيتعرض في شريط الفترة وفي القايمة.
@@ -84,11 +91,15 @@ DateRange resolveAnalyticsRange(AnalyticsRange range, DateTime now) {
       final DateTime weekStart = _addDays(_weekStart(today), -7);
       return DateRange(weekStart, _addDays(weekStart, 7));
     case AnalyticsRange.thisMonth:
-      return DateRange(DateTime(now.year, now.month, 1),
-          DateTime(now.year, now.month + 1, 1));
+      return DateRange(
+        DateTime(now.year, now.month, 1),
+        DateTime(now.year, now.month + 1, 1),
+      );
     case AnalyticsRange.lastMonth:
-      return DateRange(DateTime(now.year, now.month - 1, 1),
-          DateTime(now.year, now.month, 1));
+      return DateRange(
+        DateTime(now.year, now.month - 1, 1),
+        DateTime(now.year, now.month, 1),
+      );
   }
 }
 

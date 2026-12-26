@@ -48,8 +48,7 @@ String arabicCounted(
   required String two,
   required String few,
   required String many,
-}) =>
-    '$count ${arabicPlural(count, one: one, two: two, few: few, many: many)}';
+}) => '$count ${arabicPlural(count, one: one, two: two, few: few, many: many)}';
 
 /// «3 معاملات»، «1 معاملة»، «2 معاملتان»، «15 معاملة» — المعدود لوحده.
 String arabicTransactionsCount(int count) =>

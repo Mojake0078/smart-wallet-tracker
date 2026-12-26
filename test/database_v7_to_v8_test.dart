@@ -32,12 +32,15 @@ void main() {
   /// بعد الترقية (البيانات بتاعته اتشالت مع العمود نفسه في الملف، وده بالظبط
   /// اللي بيحصل في ملف 7 حقيقي). المقارنة لازم تكون على أعمدة 7.
   List<Map<String, Object?>> project(
-          List<Map<String, dynamic>> rows, List<String> columns) =>
-      rows
-          .map((Map<String, dynamic> row) => <String, Object?>{
-                for (final String column in columns) column: row[column],
-              })
-          .toList();
+    List<Map<String, dynamic>> rows,
+    List<String> columns,
+  ) => rows
+      .map(
+        (Map<String, dynamic> row) => <String, Object?>{
+          for (final String column in columns) column: row[column],
+        },
+      )
+      .toList();
 
   test('قاعدة 7 بتتفتح على الإصدار الحالي: الصفوف والأرصدة زي ما هي، والجدول الجديد فاضي', () async {
     final DatabaseService svc = DatabaseService.instance;
@@ -64,13 +67,17 @@ void main() {
       initialBalance: 18450.00,
     );
     expect(
-      await svc.processIncomingSms('CIB',
-          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.'),
+      await svc.processIncomingSms(
+        'CIB',
+        'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
+      ),
       isTrue,
     );
     expect(
-      await svc.processIncomingSms('NBE',
-          'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.'),
+      await svc.processIncomingSms(
+        'NBE',
+        'تم خصم مبلغ 2,500.00 جم من حسابك رقم ***4512 بتاريخ 10/12/2026 الساعة 14:30 سحب نقدي من ماكينة ATM فرع الهرم. رصيدك المتاح هو 18,450.00 جم.',
+      ),
       isTrue,
     );
 
@@ -127,16 +134,22 @@ void main() {
     await retypeAsPounds(db, 'accounts');
     await retypeAsPounds(db, 'transactions');
     await db.execute(
-        'CREATE UNIQUE INDEX IF NOT EXISTS transactions_dedupe_key '
-        'ON transactions(dedupe_key)');
+      'CREATE UNIQUE INDEX IF NOT EXISTS transactions_dedupe_key '
+      'ON transactions(dedupe_key)',
+    );
 
     await db.rawQuery('PRAGMA user_version = 7');
-    expect(await db.getVersion(), 7,
-        reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل');
-    final List<String> txColumnsBefore =
-        columnsOf(await db.rawQuery('PRAGMA table_info(transactions)'));
-    final List<String> accountColumnsBefore =
-        columnsOf(await db.rawQuery('PRAGMA table_info(accounts)'));
+    expect(
+      await db.getVersion(),
+      7,
+      reason: 'الملف لازم يقول 7 قبل ما نفتحه بالكود الجديد، وإلا الترقية مش بتشتغل',
+    );
+    final List<String> txColumnsBefore = columnsOf(
+      await db.rawQuery('PRAGMA table_info(transactions)'),
+    );
+    final List<String> accountColumnsBefore = columnsOf(
+      await db.rawQuery('PRAGMA table_info(accounts)'),
+    );
 
     // 5) نقفل الاتصال ونفتح نفس الملف بالكود الجديد.
     await svc.closeForTesting();
@@ -146,11 +159,16 @@ void main() {
     // جدول خصومات الاشتراكات وعمودين التذكير بيتولدوا في الترقية كمان، مش
     // في التثبيت الجديد بس.
     final List<Map<String, Object?>> chargeTable = await upgraded.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscription_charges'");
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'subscription_charges'",
+    );
     expect(chargeTable, hasLength(1));
     final List<String> subscriptionColumns = columnsOf(
-        await upgraded.rawQuery('PRAGMA table_info(subscriptions)'));
-    expect(subscriptionColumns, containsAll(<String>['reminder_enabled', 'reminder_days_before']));
+      await upgraded.rawQuery('PRAGMA table_info(subscriptions)'),
+    );
+    expect(
+      subscriptionColumns,
+      containsAll(<String>['reminder_enabled', 'reminder_days_before']),
+    );
 
     // الصفوف والأرصدة زي ما هي، صف صف.
     final List<Map<String, dynamic>> accountsAfter = await svc.getAccounts();
@@ -158,48 +176,76 @@ void main() {
     expect(accountsAfter, hasLength(2));
     expect(txsAfter, hasLength(2));
     for (final Map<String, dynamic> a in accountsAfter) {
-      expect(balancesBefore[a['id'] as int], (a['balance'] as num).toDouble(),
-          reason: 'رصيد الحساب ${a['last4']} اتغيّر في الترقية');
+      expect(
+        balancesBefore[a['id'] as int],
+        (a['balance'] as num).toDouble(),
+        reason: 'رصيد الحساب ${a['last4']} اتغيّر في الترقية',
+      );
     }
-    expect(project(txsAfter, txColumnsBefore), project(txsBefore, txColumnsBefore),
-        reason: 'صفوف المعاملات لازم تفضل بنفس القيم بعد الترقية');
-    final List<String> txColumnsAfter =
-        columnsOf(await upgraded.rawQuery('PRAGMA table_info(transactions)'));
-    expect(txColumnsAfter, containsAll(txColumnsBefore),
-        reason: 'الترقية مش بتشيل عمود كان في 7 من transactions');
-    expect(txColumnsAfter,
-        containsAll(<String>[
-          'category_rule',
-          'account_tail',
-          'counterparty',
-          'reference'
-        ]),
-        reason: 'أعمدة 10 و11 و12 لازم تتضاف على ملف 7');
-    final List<String> accountColumnsAfter =
-        columnsOf(await upgraded.rawQuery('PRAGMA table_info(accounts)'));
-    expect(accountColumnsAfter, containsAll(accountColumnsBefore),
-        reason: 'الترقية مش بتشيل عمود كان في 7 من accounts');
-    expect(accountColumnsAfter, contains('wallet_number'),
-        reason: 'رقم المحفظة اتضاف في 12');
+    expect(
+      project(txsAfter, txColumnsBefore),
+      project(txsBefore, txColumnsBefore),
+      reason: 'صفوف المعاملات لازم تفضل بنفس القيم بعد الترقية',
+    );
+    final List<String> txColumnsAfter = columnsOf(
+      await upgraded.rawQuery('PRAGMA table_info(transactions)'),
+    );
+    expect(
+      txColumnsAfter,
+      containsAll(txColumnsBefore),
+      reason: 'الترقية مش بتشيل عمود كان في 7 من transactions',
+    );
+    expect(
+      txColumnsAfter,
+      containsAll(<String>[
+        'category_rule',
+        'account_tail',
+        'counterparty',
+        'reference',
+      ]),
+      reason: 'أعمدة 10 و11 و12 لازم تتضاف على ملف 7',
+    );
+    final List<String> accountColumnsAfter = columnsOf(
+      await upgraded.rawQuery('PRAGMA table_info(accounts)'),
+    );
+    expect(
+      accountColumnsAfter,
+      containsAll(accountColumnsBefore),
+      reason: 'الترقية مش بتشيل عمود كان في 7 من accounts',
+    );
+    expect(
+      accountColumnsAfter,
+      contains('wallet_number'),
+      reason: 'رقم المحفظة اتضاف في 12',
+    );
 
     // الوحدة نفسها: العمود بقى `INTEGER` والقيمة المخزنة قرش، مش جنيه.
     // من غير السطرين دول الاختبار بيثبت إن الأرقام زي ما هي بس مش إن
     // التحويل حصل، وده الفرق بين اختبار بيمسك الوحدة واختبار بيمرّرها.
-    final List<Map<String, Object?>> balanceInfo =
-        await upgraded.rawQuery('PRAGMA table_info(accounts)');
+    final List<Map<String, Object?>> balanceInfo = await upgraded.rawQuery(
+      'PRAGMA table_info(accounts)',
+    );
     expect(
-        balanceInfo.firstWhere(
-            (Map<String, Object?> row) => row['name'] == 'balance')['type'],
-        'INTEGER',
-        reason: 'عمود الرصيد لازم يبقى قرش بعد الترقية');
+      balanceInfo.firstWhere(
+        (Map<String, Object?> row) => row['name'] == 'balance',
+      )['type'],
+      'INTEGER',
+      reason: 'عمود الرصيد لازم يبقى قرش بعد الترقية',
+    );
     final List<Map<String, Object?>> rawBalance = await upgraded.rawQuery(
-        'SELECT balance FROM accounts WHERE last4 = ?', <Object?>['4512']);
-    expect((rawBalance.single['balance'] as num).toInt(), 1595000,
-        reason: '15,950.00 جنيه = 1,595,000 قرش في العمود');
+      'SELECT balance FROM accounts WHERE last4 = ?',
+      <Object?>['4512'],
+    );
+    expect(
+      (rawBalance.single['balance'] as num).toInt(),
+      1595000,
+      reason: '15,950.00 جنيه = 1,595,000 قرش في العمود',
+    );
 
     // الجدول الجديد موجود، فاضي، وقابل للكتابة.
     final List<Map<String, Object?>> table = await upgraded.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sms_review_queue'");
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'sms_review_queue'",
+    );
     expect(table, hasLength(1), reason: 'جدول المراجعة مش موجود بعد الترقية');
     expect(await upgraded.query('sms_review_queue'), isEmpty);
     expect(await svc.pendingReviewCount(), 0);
@@ -212,8 +258,9 @@ void main() {
 /// بالجنيه زي ما كانت قبل تحويل القرش، والقيم مقسومة على ١٠٠ مرة واحدة.
 Future<void> retypeAsPounds(Database db, String table) async {
   const Set<String> money = <String>{'balance', 'credit_limit', 'amount'};
-  final List<Map<String, Object?>> info =
-      await db.rawQuery('PRAGMA table_info($table)');
+  final List<Map<String, Object?>> info = await db.rawQuery(
+    'PRAGMA table_info($table)',
+  );
   final List<String> names = <String>[
     for (final Map<String, Object?> row in info) row['name'] as String,
   ];
@@ -233,7 +280,8 @@ Future<void> retypeAsPounds(Database db, String table) async {
       .map((String name) => money.contains(name) ? '($name / 100.0)' : name)
       .join(', ');
   await db.execute(
-      'INSERT INTO $tmp (${names.join(', ')}) SELECT $select FROM $table');
+    'INSERT INTO $tmp (${names.join(', ')}) SELECT $select FROM $table',
+  );
   await db.execute('DROP TABLE $table');
   await db.execute('ALTER TABLE $tmp RENAME TO $table');
 }

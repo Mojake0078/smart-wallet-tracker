@@ -20,7 +20,10 @@ import 'bank_directory.dart';
 
 /// تطبيق واحد بيعمل إشعار معاملة، والبنك اللي الإشعار بيتحسب عليه.
 class BankNotificationSource {
-  const BankNotificationSource({required this.bankNumber, required this.appName});
+  const BankNotificationSource({
+    required this.bankNumber,
+    required this.appName,
+  });
 
   /// رقم البنك في سجل البنك المركزي (`kEgyptDirectory`). الرقم هو الهوية،
   /// مش الاسم: الاسم اللي بيتعرض بيتغيّر، والرقم بيفضل.
@@ -32,82 +35,147 @@ class BankNotificationSource {
 
 /// الحزمة ← البنك. مفتاح مكرر هنا غلطة وقت الترجمة (خريطة ثابتة)، مش صف
 /// بيتغطى على اللي قبله.
-const Map<String, BankNotificationSource> kBankNotificationSources =
-    <String, BankNotificationSource>{
+const Map<String, BankNotificationSource>
+kBankNotificationSources = <String, BankNotificationSource>{
   // البنوك على سجل البنك المركزي، بالترتيب.
-  'com.BanqueMisr.MobileBanking':
-      BankNotificationSource(bankNumber: 1, appName: 'BM Online'),
-  'com.ofss.obdx.and.nbe.com.eg':
-      BankNotificationSource(bankNumber: 2, appName: 'NBE Mobile'),
-  'com.pcnc.ealb.mobilebanking':
-      BankNotificationSource(bankNumber: 3, appName: 'EALB PAL'),
-  'paymob.abe.wallet':
-      BankNotificationSource(bankNumber: 4, appName: 'Agri-Wallet'),
+  'com.BanqueMisr.MobileBanking': BankNotificationSource(
+    bankNumber: 1,
+    appName: 'BM Online',
+  ),
+  'com.ofss.obdx.and.nbe.com.eg': BankNotificationSource(
+    bankNumber: 2,
+    appName: 'NBE Mobile',
+  ),
+  'com.pcnc.ealb.mobilebanking': BankNotificationSource(
+    bankNumber: 3,
+    appName: 'EALB PAL',
+  ),
+  'paymob.abe.wallet': BankNotificationSource(
+    bankNumber: 4,
+    appName: 'Agri-Wallet',
+  ),
   'com.icsfs.mobile.idb': BankNotificationSource(
-      bankNumber: 5, appName: 'IDB Egypt Mobile Banking'),
-  'com.bdc.eg.mobile':
-      BankNotificationSource(bankNumber: 6, appName: 'BDC Digital Banking'),
-  'eg.intercom.banknet.tub':
-      BankNotificationSource(bankNumber: 7, appName: 'UB Mobile Banking'),
+    bankNumber: 5,
+    appName: 'IDB Egypt Mobile Banking',
+  ),
+  'com.bdc.eg.mobile': BankNotificationSource(
+    bankNumber: 6,
+    appName: 'BDC Digital Banking',
+  ),
+  'eg.intercom.banknet.tub': BankNotificationSource(
+    bankNumber: 7,
+    appName: 'UB Mobile Banking',
+  ),
   'hr.asseco.android.intesa.isbd.mbanking.alex': BankNotificationSource(
-      bankNumber: 8, appName: 'ALEXBANK Mobile Banking'),
-  'com.midbank.internetbanking':
-      BankNotificationSource(bankNumber: 9, appName: 'MIDBANK Mobile Banking'),
-  'com.cibeg.ddc1.digitalbanking.live':
-      BankNotificationSource(bankNumber: 10, appName: 'CIB Mobile Banking App'),
-  'adria.com.awb.egypt.entreprises':
-      BankNotificationSource(bankNumber: 11, appName: 'Attijari Mobile Egypt'),
-  'com.mbanking.saib':
-      BankNotificationSource(bankNumber: 12, appName: 'saib Mobile Banking'),
-  'com.CA.Push':
-      BankNotificationSource(bankNumber: 13, appName: 'banki Mobile'),
-  'enbd.mobilebanking.egyptmobile':
-      BankNotificationSource(bankNumber: 14, appName: 'Emirates NBD Egypt'),
-  'com.SCP.Not':
-      BankNotificationSource(bankNumber: 15, appName: 'SCB Mobile'),
+    bankNumber: 8,
+    appName: 'ALEXBANK Mobile Banking',
+  ),
+  'com.midbank.internetbanking': BankNotificationSource(
+    bankNumber: 9,
+    appName: 'MIDBANK Mobile Banking',
+  ),
+  'com.cibeg.ddc1.digitalbanking.live': BankNotificationSource(
+    bankNumber: 10,
+    appName: 'CIB Mobile Banking App',
+  ),
+  'adria.com.awb.egypt.entreprises': BankNotificationSource(
+    bankNumber: 11,
+    appName: 'Attijari Mobile Egypt',
+  ),
+  'com.mbanking.saib': BankNotificationSource(
+    bankNumber: 12,
+    appName: 'saib Mobile Banking',
+  ),
+  'com.CA.Push': BankNotificationSource(
+    bankNumber: 13,
+    appName: 'banki Mobile',
+  ),
+  'enbd.mobilebanking.egyptmobile': BankNotificationSource(
+    bankNumber: 14,
+    appName: 'Emirates NBD Egypt',
+  ),
+  'com.SCP.Not': BankNotificationSource(bankNumber: 15, appName: 'SCB Mobile'),
   'eg.com.qnb.eazymobile': BankNotificationSource(
-      bankNumber: 16, appName: 'QNB Egypt Mobile Banking'),
-  'com.aiBank.RetailMobile':
-      BankNotificationSource(bankNumber: 17, appName: 'Bank NXT Mobile'),
-  'com.live.abke.direct':
-      BankNotificationSource(bankNumber: 18, appName: 'ABK-Egypt'),
-  'com.bankaudi.eg':
-      BankNotificationSource(bankNumber: 19, appName: 'FABMISR Mobile'),
+    bankNumber: 16,
+    appName: 'QNB Egypt Mobile Banking',
+  ),
+  'com.aiBank.RetailMobile': BankNotificationSource(
+    bankNumber: 17,
+    appName: 'Bank NXT Mobile',
+  ),
+  'com.live.abke.direct': BankNotificationSource(
+    bankNumber: 18,
+    appName: 'ABK-Egypt',
+  ),
+  'com.bankaudi.eg': BankNotificationSource(
+    bankNumber: 19,
+    appName: 'FABMISR Mobile',
+  ),
   'com.aub.mobilebanking.phone.eg': BankNotificationSource(
-      bankNumber: 20, appName: 'KFH Egypt Mobile Banking'),
-  'com.fibe.mobile':
-      BankNotificationSource(bankNumber: 21, appName: 'FIBE ONLINE'),
-  'com.hdb.mobilebanking':
-      BankNotificationSource(bankNumber: 22, appName: 'HDB Mobile Banking'),
+    bankNumber: 20,
+    appName: 'KFH Egypt Mobile Banking',
+  ),
+  'com.fibe.mobile': BankNotificationSource(
+    bankNumber: 21,
+    appName: 'FIBE ONLINE',
+  ),
+  'com.hdb.mobilebanking': BankNotificationSource(
+    bankNumber: 22,
+    appName: 'HDB Mobile Banking',
+  ),
   'com.albarakaeg.retNew': BankNotificationSource(
-      bankNumber: 23, appName: 'alBaraka Bank Egypt Mobile'),
+    bankNumber: 23,
+    appName: 'alBaraka Bank Egypt Mobile',
+  ),
   'com.nbk.mobilegateway.egy': BankNotificationSource(
-      bankNumber: 24, appName: 'NBK Egypt Mobile Banking'),
-  'com.ADIBEgyptPhone':
-      BankNotificationSource(bankNumber: 25, appName: 'ADIB Egypt Mobile Banking'),
-  'com.adcb.mobileapp':
-      BankNotificationSource(bankNumber: 26, appName: 'ADCB-Egypt Mobile'),
-  'com.egbank.mobile.banking':
-      BankNotificationSource(bankNumber: 27, appName: 'EGBANK Mobile Banking'),
+    bankNumber: 24,
+    appName: 'NBK Egypt Mobile Banking',
+  ),
+  'com.ADIBEgyptPhone': BankNotificationSource(
+    bankNumber: 25,
+    appName: 'ADIB Egypt Mobile Banking',
+  ),
+  'com.adcb.mobileapp': BankNotificationSource(
+    bankNumber: 26,
+    appName: 'ADCB-Egypt Mobile',
+  ),
+  'com.egbank.mobile.banking': BankNotificationSource(
+    bankNumber: 27,
+    appName: 'EGBANK Mobile Banking',
+  ),
   'com.aaib': BankNotificationSource(bankNumber: 28, appName: 'AAIB Mobile'),
-  'com.htsu.hsbcpersonalbanking':
-      BankNotificationSource(bankNumber: 29, appName: 'HSBC EG'),
-  'com.bankabc.egyapp':
-      BankNotificationSource(bankNumber: 30, appName: 'ABC Egypt Mobile Banking'),
-  'com.ebe.mobilebanking':
-      BankNotificationSource(bankNumber: 31, appName: 'EBank Mobile Banking'),
-  'eg.com.aib.mobilebanking':
-      BankNotificationSource(bankNumber: 32, appName: 'AIB Mobile App'),
-  'com.vipera.ts.starter.MashreqEG':
-      BankNotificationSource(bankNumber: 35, appName: 'Mashreq Egypt'),
+  'com.htsu.hsbcpersonalbanking': BankNotificationSource(
+    bankNumber: 29,
+    appName: 'HSBC EG',
+  ),
+  'com.bankabc.egyapp': BankNotificationSource(
+    bankNumber: 30,
+    appName: 'ABC Egypt Mobile Banking',
+  ),
+  'com.ebe.mobilebanking': BankNotificationSource(
+    bankNumber: 31,
+    appName: 'EBank Mobile Banking',
+  ),
+  'eg.com.aib.mobilebanking': BankNotificationSource(
+    bankNumber: 32,
+    appName: 'AIB Mobile App',
+  ),
+  'com.vipera.ts.starter.MashreqEG': BankNotificationSource(
+    bankNumber: 35,
+    appName: 'Mashreq Egypt',
+  ),
   // المحافظ اللي ليها تطبيق **لوحدها**: أرقامها فوق سجل البنك المركزي (101+).
   // فودافون كاش وأورنج كاش واتصالات كاش مش هنا: محفظتهم جوه تطبيق الشركة
   // اللي بيبعت فواتير وعروض وإعلانات كمان، مش تطبيق محفظة. قراءة إشعاراته
   // مش قراءة إشعارات بنك، وأي رقم في إعلان ممكن يتقري كمعاملة.
-  'com.TE.WEWallet':
-      BankNotificationSource(bankNumber: 104, appName: 'WE Pay EG'),
-  'com.emeint.android.mwallet':
-      BankNotificationSource(bankNumber: 107, appName: 'NBE-PhoneCash'),
+  'com.TE.WEWallet': BankNotificationSource(
+    bankNumber: 104,
+    appName: 'WE Pay EG',
+  ),
+  'com.emeint.android.mwallet': BankNotificationSource(
+    bankNumber: 107,
+    appName: 'NBE-PhoneCash',
+  ),
 };
 
 /// حزم بتتقرا، بس الحزمة مابتقولش بنك — النص هو اللي بيقول.

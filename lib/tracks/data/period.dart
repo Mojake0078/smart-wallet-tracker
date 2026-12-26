@@ -24,15 +24,15 @@ class OraPeriod {
 
   /// الفترة اللي بتغطي اليوم اللي فيه [day] كله.
   factory OraPeriod.day(DateTime day) => OraPeriod(
-        DateTime(day.year, day.month, day.day),
-        DateTime(day.year, day.month, day.day + 1),
-      );
+    DateTime(day.year, day.month, day.day),
+    DateTime(day.year, day.month, day.day + 1),
+  );
 
   /// من أول [start] لآخر [end]، والاتنين داخلين.
   factory OraPeriod.between(DateTime start, DateTime end) => OraPeriod(
-        DateTime(start.year, start.month, start.day),
-        DateTime(end.year, end.month, end.day + 1),
-      );
+    DateTime(start.year, start.month, start.day),
+    DateTime(end.year, end.month, end.day + 1),
+  );
 
   final DateTime start;
   final DateTime endExclusive;
@@ -47,8 +47,11 @@ class OraPeriod {
   /// عدد الأيام اللي الفترة بتغطيها.
   int get dayCount {
     final DateTime a = DateTime.utc(start.year, start.month, start.day);
-    final DateTime b =
-        DateTime.utc(endExclusive.year, endExclusive.month, endExclusive.day);
+    final DateTime b = DateTime.utc(
+      endExclusive.year,
+      endExclusive.month,
+      endExclusive.day,
+    );
     return b.difference(a).inDays;
   }
 
@@ -60,7 +63,14 @@ class OraPeriod {
 }
 
 /// الفترات الجاهزة اللي المستخدم بيختار منها قبل ما يكتب فترة بنفسه.
-enum OraPeriodPreset { thisMonth, lastMonth, last30Days, thisYear, lastYear, custom }
+enum OraPeriodPreset {
+  thisMonth,
+  lastMonth,
+  last30Days,
+  thisYear,
+  lastYear,
+  custom,
+}
 
 extension OraPeriodPresetInfo on OraPeriodPreset {
   String get labelAr {

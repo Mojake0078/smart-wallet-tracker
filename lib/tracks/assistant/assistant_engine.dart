@@ -148,15 +148,19 @@ AssistantAnswer answerFor(
 
 AssistantAnswer _spentToday(AssistantData data, String asked) {
   final DateTime today = dayStart(data.now);
-  final DateRange range =
-      DateRange(today, DateTime(today.year, today.month, today.day + 1));
-  final String period = 'الفترة: النهاردة ${_date(today)}، من 00:00 لـ ${_hm(data.now)}';
+  final DateRange range = DateRange(
+    today,
+    DateTime(today.year, today.month, today.day + 1),
+  );
+  final String period =
+      'الفترة: النهاردة ${_date(today)}، من 00:00 لـ ${_hm(data.now)}';
   if (data.transactions.isEmpty) {
     return _gapAnswer(
       asked: asked,
       title: 'المصروف النهاردة',
       basis: '$period.',
-      why: 'مفيش حركات مسجلة في التطبيق لسه، فمفيش رقم أطلع منه. '
+      why:
+          'مفيش حركات مسجلة في التطبيق لسه، فمفيش رقم أطلع منه. '
           'لما الرسايل تتدخل، السؤال ده هيتحسب من الحركات.',
       nearest: const <AssistantQuestionId>[
         AssistantQuestionId.spentThisMonth,
@@ -171,7 +175,9 @@ AssistantAnswer _spentToday(AssistantData data, String asked) {
     details.add('مفيش ولا حركة مصروف مسجلة النهاردة، فالمجموع صفر.');
   }
   if (totals.refund > 0) {
-    details.add('رجعت ${formatMoney(totals.refund)} استرداد وكاش باك النهاردة.');
+    details.add(
+      'رجعت ${formatMoney(totals.refund)} استرداد وكاش باك النهاردة.',
+    );
   }
   return AssistantAnswer(
     asked: asked,
@@ -185,8 +191,7 @@ AssistantAnswer _spentToday(AssistantData data, String asked) {
 AssistantAnswer _spentThisMonth(AssistantData data, String asked) {
   final DateRange range = monthDateRange(data.now);
   final DateTime today = dayStart(data.now);
-  final String period =
-      'الفترة: من ${_date(range.start)} لـ ${_date(today)}';
+  final String period = 'الفترة: من ${_date(range.start)} لـ ${_date(today)}';
   if (data.transactions.isEmpty) {
     return _gapAnswer(
       asked: asked,
@@ -206,7 +211,9 @@ AssistantAnswer _spentThisMonth(AssistantData data, String asked) {
     details.add('مفيش ولا حركة مصروف مسجلة الشهر ده، فالمجموع صفر.');
   }
   if (totals.refund > 0) {
-    details.add('رجعت ${formatMoney(totals.refund)} استرداد وكاش باك الشهر ده.');
+    details.add(
+      'رجعت ${formatMoney(totals.refund)} استرداد وكاش باك الشهر ده.',
+    );
   }
   return AssistantAnswer(
     asked: asked,
@@ -219,7 +226,8 @@ AssistantAnswer _spentThisMonth(AssistantData data, String asked) {
 
 AssistantAnswer _leftToSpend(AssistantData data, String asked) {
   final DateTime today = dayStart(data.now);
-  final String period = 'الفترة: الشهر ده، من ${_date(DateTime(today.year, today.month))} لـ ${_date(today)}';
+  final String period =
+      'الفترة: الشهر ده، من ${_date(DateTime(today.year, today.month))} لـ ${_date(today)}';
   // الحدود في التطبيق بقت `BudgetLimit` من مسار الميزانيات، والمصروف لكل
   // تصنيف من نفس دالة الشاشة (`budgetSpendingByCategory`)، فالرقم هنا هو
   // الرقم اللي على الشاشة بالحرف.
@@ -227,14 +235,17 @@ AssistantAnswer _leftToSpend(AssistantData data, String asked) {
     for (final BudgetLimit limit in data.budgets)
       if (limit.monthlyLimit > 0) limit,
   ];
-  final Map<String, double> spentByCategory =
-      budgetSpendingByCategory(data.transactions, now: data.now);
+  final Map<String, double> spentByCategory = budgetSpendingByCategory(
+    data.transactions,
+    now: data.now,
+  );
   if (limits.isEmpty) {
     return _gapAnswer(
       asked: asked,
       title: 'الفاضل من الميزانية',
       basis: '$period.',
-      why: 'مفيش ميزانيات متسجلة، فمفيش «فاضل» أطلعه. الميزانية بتتحدد '
+      why:
+          'مفيش ميزانيات متسجلة، فمفيش «فاضل» أطلعه. الميزانية بتتحدد '
           'لتصنيف واحد من صفحة «ميزانية الشهر».',
       nearest: const <AssistantQuestionId>[
         AssistantQuestionId.spentThisMonth,
@@ -246,16 +257,17 @@ AssistantAnswer _leftToSpend(AssistantData data, String asked) {
   double totalSpent = 0;
   int over = 0;
   final List<BudgetLimit> byRisk = <BudgetLimit>[...limits];
-  double spentOf(BudgetLimit limit) =>
-      spentByCategory[limit.categoryId] ?? 0;
+  double spentOf(BudgetLimit limit) => spentByCategory[limit.categoryId] ?? 0;
   for (final BudgetLimit limit in limits) {
     totalLimit += limit.monthlyLimit;
     final double spent = spentOf(limit);
     totalSpent += spent;
     if (spent > limit.monthlyLimit) over++;
   }
-  byRisk.sort((BudgetLimit a, BudgetLimit b) =>
-      (spentOf(b) - b.monthlyLimit).compareTo(spentOf(a) - a.monthlyLimit));
+  byRisk.sort(
+    (BudgetLimit a, BudgetLimit b) =>
+        (spentOf(b) - b.monthlyLimit).compareTo(spentOf(a) - a.monthlyLimit),
+  );
   final double remaining = totalLimit - totalSpent;
   final List<String> details = <String>[
     'الميزانيات المتسجلة: ${formatMoney(totalLimit)} على ${limits.length} تصنيف، '
@@ -289,8 +301,10 @@ AssistantAnswer _biggestCategory(AssistantData data, String asked) {
   final DateRange range = monthDateRange(data.now);
   final DateTime today = dayStart(data.now);
   final String period = 'الفترة: من ${_date(range.start)} لـ ${_date(today)}';
-  final Map<String, double> byCategory =
-      spendingByCategoryIn(data.transactions, range);
+  final Map<String, double> byCategory = spendingByCategoryIn(
+    data.transactions,
+    range,
+  );
   if (byCategory.isEmpty) {
     return _gapAnswer(
       asked: asked,
@@ -341,7 +355,8 @@ AssistantAnswer _dueBeforePayday(AssistantData data, String asked) {
       asked: asked,
       title: 'المستحق قبل الراتب',
       basis: 'الفترة: من ${_date(today)} لحد الراتب، والراتب مش معروف.',
-      why: 'مفيش راتب مسجل في التطبيق مرتين على الأقل، فمش عارف يوم الراتب '
+      why:
+          'مفيش راتب مسجل في التطبيق مرتين على الأقل، فمش عارف يوم الراتب '
           'ومش هقدر أحدد «قبل الراتب» إمتى. أول ما راتبين يتسجلوا، السؤال '
           'ده هيتحسب من تاريخهم.',
       nearest: const <AssistantQuestionId>[
@@ -360,25 +375,26 @@ AssistantAnswer _dueBeforePayday(AssistantData data, String asked) {
   final List<Commitment> upcoming = all
       .where((Commitment c) => !c.dueDate.isBefore(today))
       .toList();
-  final List<Commitment> overdue =
-      all.where((Commitment c) => c.dueDate.isBefore(today)).toList();
+  final List<Commitment> overdue = all
+      .where((Commitment c) => c.dueDate.isBefore(today))
+      .toList();
   double total = 0;
   for (final Commitment c in upcoming) {
     total += c.amount;
   }
   final List<String> details = <String>[];
   for (final Commitment c in upcoming.take(3)) {
-    details.add(
-      '${c.name}: ${formatMoney(c.amount)} يوم ${_date(c.dueDate)}.',
-    );
+    details.add('${c.name}: ${formatMoney(c.amount)} يوم ${_date(c.dueDate)}.');
   }
   if (upcoming.length > 3) {
     details.add('وفيه ${upcoming.length - 3} كمان في الفترة دي.');
   }
   if (upcoming.isEmpty) {
-    details.add(data.plans.isEmpty && data.subscriptions.isEmpty
-        ? 'مفيش أقساط ولا اشتراكات مثبتة في التطبيق.'
-        : 'مفيش قسط ولا اشتراك مستحق في الفترة دي، فالمجموع صفر.');
+    details.add(
+      data.plans.isEmpty && data.subscriptions.isEmpty
+          ? 'مفيش أقساط ولا اشتراكات مثبتة في التطبيق.'
+          : 'مفيش قسط ولا اشتراك مستحق في الفترة دي، فالمجموع صفر.',
+    );
   }
   if (overdue.isNotEmpty) {
     double overdueTotal = 0;
@@ -394,9 +410,11 @@ AssistantAnswer _dueBeforePayday(AssistantData data, String asked) {
     asked: asked,
     title: 'المستحق قبل الراتب',
     amount: total,
-    statement: 'الراتب المتوقع ${_date(next)}. '
+    statement:
+        'الراتب المتوقع ${_date(next)}. '
         'آخر ${payday.samples.length} رواتب نزلوا يوم ${payday.dayOfMonth}.',
-    basis: 'الفترة: من ${_date(today)} لـ ${_date(next)}، '
+    basis:
+        'الفترة: من ${_date(today)} لـ ${_date(next)}، '
         'والرقم مجموع ${upcoming.length} التزام من الأقساط والاشتراكات المثبتة.',
     details: details,
   );
@@ -429,7 +447,8 @@ AssistantAnswer _spentAtMerchant(
       asked: asked,
       title: 'الصرف عند تاجر',
       basis: '$period.',
-      why: 'السؤال ده محتاج اسم تاجر. اختار من التجار اللي في سجلك، أو اكتب '
+      why:
+          'السؤال ده محتاج اسم تاجر. اختار من التجار اللي في سجلك، أو اكتب '
           'الاسم في سؤالك (مثال: صرفت كام عند كارفور).',
       nearest: const <AssistantQuestionId>[
         AssistantQuestionId.biggestCategory,
@@ -452,7 +471,10 @@ AssistantAnswer _spentAtMerchant(
       merchantChoices: choices,
     );
   }
-  final DateRange range = DateRange(_daysAgo(data.now, 89), _tomorrow(data.now));
+  final DateRange range = DateRange(
+    _daysAgo(data.now, 89),
+    _tomorrow(data.now),
+  );
   final DateRange thisMonth = monthDateRange(data.now);
   double total = 0;
   double monthTotal = 0;
@@ -500,9 +522,9 @@ AssistantAnswer _categoryVsLastMonth(
 ) {
   final DateRange thisMonth = monthDateRange(data.now);
   final DateTime today = dayStart(data.now);
-  final DateTime lastMonthEnd =
-      DateTime(today.year, today.month, 0);
-  final String period = 'الفترة: من ${_date(thisMonth.start)} لـ ${_date(today)}، '
+  final DateTime lastMonthEnd = DateTime(today.year, today.month, 0);
+  final String period =
+      'الفترة: من ${_date(thisMonth.start)} لـ ${_date(today)}، '
       'مقابل ${_date(DateTime(today.year, today.month - 1))} لـ ${_date(lastMonthEnd)}';
   final String trimmed = (slot ?? '').trim();
   if (trimmed.isEmpty) {
@@ -510,7 +532,8 @@ AssistantAnswer _categoryVsLastMonth(
       asked: asked,
       title: 'مقارنة تصنيف بالشهر اللي فات',
       basis: '$period.',
-      why: 'السؤال ده محتاج اسم تصنيف. اختار من التصنيفات اللي صرفت فيها '
+      why:
+          'السؤال ده محتاج اسم تصنيف. اختار من التصنيفات اللي صرفت فيها '
           'الشهر ده، أو اكتب الاسم في سؤالك (مثال: قارن المطاعم بالشهر اللي فات).',
       nearest: const <AssistantQuestionId>[
         AssistantQuestionId.biggestCategory,
@@ -535,7 +558,8 @@ AssistantAnswer _categoryVsLastMonth(
   }
   final double current =
       spendingByCategoryIn(data.transactions, thisMonth)[category.id] ?? 0;
-  final double previous = spendingByCategoryIn(
+  final double previous =
+      spendingByCategoryIn(
         data.transactions,
         monthDateRange(DateTime(today.year, today.month - 1)),
       )[category.id] ??
@@ -545,7 +569,8 @@ AssistantAnswer _categoryVsLastMonth(
       asked: asked,
       title: '${category.label}: الشهر ده مقابل اللي فات',
       basis: '$period.',
-      why: 'مفيش مصاريف على «${category.label}» الشهر ده ولا الشهر اللي فات، '
+      why:
+          'مفيش مصاريف على «${category.label}» الشهر ده ولا الشهر اللي فات، '
           'فمفيش حاجة تتقارن.',
       nearest: const <AssistantQuestionId>[
         AssistantQuestionId.biggestCategory,
@@ -556,7 +581,8 @@ AssistantAnswer _categoryVsLastMonth(
   }
   final String comparison;
   if (previous <= 0) {
-    comparison = 'مفيش مصاريف على التصنيف ده الشهر اللي فات، '
+    comparison =
+        'مفيش مصاريف على التصنيف ده الشهر اللي فات، '
         'فمفيش نسبة مقارنة، الرقم ده كله جديد.';
   } else {
     final double diff = current - previous;
@@ -564,7 +590,7 @@ AssistantAnswer _categoryVsLastMonth(
     comparison = diff == 0
         ? 'زي الشهر اللي فات بالظبط.'
         : '${diff > 0 ? 'زيادة' : 'أقل'} ${formatMoney(diff.abs())} ($percent%) '
-            'عن الشهر اللي فات.';
+              'عن الشهر اللي فات.';
   }
   return AssistantAnswer(
     asked: asked,
@@ -581,9 +607,11 @@ AssistantAnswer _refusal(String asked, String norm) {
   return AssistantAnswer(
     asked: asked,
     title: 'مش بفهم السؤال ده',
-    statement: 'بجاوب بس على الأسئلة المكتوبة اللي فوق. مفيش تخمين: لو السؤال '
+    statement:
+        'بجاوب بس على الأسئلة المكتوبة اللي فوق. مفيش تخمين: لو السؤال '
         'مش في القايمة، مش هطلعلك رقم. دي أقرب سؤالين لسؤالك.',
-    basis: 'القايمة فيها ${kAssistantQuestions.length} أسئلة، وكلها بتتحسب من '
+    basis:
+        'القايمة فيها ${kAssistantQuestions.length} أسئلة، وكلها بتتحسب من '
         'حركاتك المسجلة في التطبيق.',
     refused: true,
     nearest: _nearestQuestions(norm),
@@ -601,8 +629,9 @@ List<AssistantQuestionId> _nearestQuestions(String norm) {
       .toList();
   final Map<AssistantQuestionId, int> score = <AssistantQuestionId, int>{};
   for (final AssistantQuestion question in kAssistantQuestions) {
-    final String hay =
-        normalizeArabic('${question.chip} ${question.keywords.join(' ')}');
+    final String hay = normalizeArabic(
+      '${question.chip} ${question.keywords.join(' ')}',
+    );
     int hits = 0;
     for (final String word in words) {
       if (hay.contains(word)) hits++;
@@ -673,8 +702,7 @@ AssistantQuestionId? _intentOf(String norm, AssistantData data) {
   if (hasAny(<String>['قارن', 'مقارنة', 'مقارنه'])) {
     return AssistantQuestionId.categoryVsLastMonth;
   }
-  if (hasAny(<String>['فات', 'الماضي', 'السابق']) &&
-      hasAny(<String>['شهر'])) {
+  if (hasAny(<String>['فات', 'الماضي', 'السابق']) && hasAny(<String>['شهر'])) {
     return AssistantQuestionId.categoryVsLastMonth;
   }
   if (hasAny(<String>['مستحق', 'مستحقات', 'الراتب', 'المرتب', 'قسط'])) {
@@ -692,8 +720,13 @@ AssistantQuestionId? _intentOf(String norm, AssistantData data) {
   }
   // سؤال المصروف محتاج كلمة صرف مع كلمة الوقت: «النهاردة» لوحدها في سؤال عن
   // الطقس مثلًا مش سؤال مصروف، ومش هنرد عليه برقم صرف.
-  final bool asksSpending =
-      hasAny(<String>['صرفت', 'مصروف', 'مصاريف', 'اتصرف', 'صرف']);
+  final bool asksSpending = hasAny(<String>[
+    'صرفت',
+    'مصروف',
+    'مصاريف',
+    'اتصرف',
+    'صرف',
+  ]);
   if (asksSpending && hasAny(<String>['النهارده', 'انهارده', 'اليوم'])) {
     return AssistantQuestionId.spentToday;
   }
@@ -710,11 +743,7 @@ AssistantQuestionId? _intentOf(String norm, AssistantData data) {
 }
 
 /// الاسم اللي السؤال محتاجه: تاجر أو تصنيف.
-String? _slotOf(
-  AssistantQuestionId id,
-  String norm,
-  AssistantData data,
-) {
+String? _slotOf(AssistantQuestionId id, String norm, AssistantData data) {
   switch (id) {
     case AssistantQuestionId.spentAtMerchant:
       return _merchantInText(norm, _merchantKeys(data)) ??
@@ -730,7 +759,10 @@ String? _slotOf(
 
 /// التجار اللي في سجله خلال آخر 90 يوم، بمفاتيح التطبيق نفسها.
 List<String> _merchantKeys(AssistantData data) {
-  final DateRange range = DateRange(_daysAgo(data.now, 89), _tomorrow(data.now));
+  final DateRange range = DateRange(
+    _daysAgo(data.now, 89),
+    _tomorrow(data.now),
+  );
   final Set<String> keys = <String>{};
   for (final Map<String, dynamic> tx in spendingTransactionsIn(
     data.transactions,
@@ -744,7 +776,10 @@ List<String> _merchantKeys(AssistantData data) {
 
 /// أعلى التجار صرفًا في آخر 90 يوم، للشرائح اللي بيختار منها.
 List<String> _topMerchants(AssistantData data, {int limit = 5}) {
-  final DateRange range = DateRange(_daysAgo(data.now, 89), _tomorrow(data.now));
+  final DateRange range = DateRange(
+    _daysAgo(data.now, 89),
+    _tomorrow(data.now),
+  );
   final Map<String, double> sums = <String, double>{};
   for (final Map<String, dynamic> tx in spendingTransactionsIn(
     data.transactions,
@@ -779,11 +814,12 @@ String? _merchantInText(String norm, List<String> keys) {
 /// مش في سجله بدل ما ياخده سؤال مصروف عام.
 String? _looseMerchantQuery(String norm) {
   final List<String> words = norm.split(' ');
-  final bool asksAboutMerchant = words.contains('صرفت') &&
-      (words.contains('عند') || words.contains('في'));
+  final bool asksAboutMerchant =
+      words.contains('صرفت') && (words.contains('عند') || words.contains('في'));
   if (!asksAboutMerchant) return null;
-  final List<String> left =
-      words.where((String w) => w.isNotEmpty && !_stopWords.contains(w)).toList();
+  final List<String> left = words
+      .where((String w) => w.isNotEmpty && !_stopWords.contains(w))
+      .toList();
   if (left.isEmpty) return null;
   return left.join(' ');
 }
@@ -799,7 +835,8 @@ String? _resolveMerchant(String query, List<String> keys) {
   for (final String key in keys) {
     final String clean = normalizeArabic(key);
     if (clean.isEmpty) continue;
-    final bool matches = (q.length >= 3 && clean.contains(q)) ||
+    final bool matches =
+        (q.length >= 3 && clean.contains(q)) ||
         (clean.length >= 3 && q.contains(clean));
     if (!matches) continue;
     if (best == null || key.length < best.length) best = key;
@@ -835,17 +872,16 @@ AppCategory? _categoryByLabel(String slot) {
 
 /// التصنيفات اللي عليها مصروف الشهر ده، الأعلى الأول، للشرائح.
 List<String> _topCategoryLabels(AssistantData data, {int limit = 6}) {
-  final Map<String, double> sums =
-      spendingByCategoryIn(data.transactions, monthDateRange(data.now));
+  final Map<String, double> sums = spendingByCategoryIn(
+    data.transactions,
+    monthDateRange(data.now),
+  );
   final List<String> ids = sums.keys.toList()
     ..sort((String a, String b) {
       final int byAmount = sums[b]!.compareTo(sums[a]!);
       return byAmount != 0 ? byAmount : a.compareTo(b);
     });
-  return ids
-      .take(limit)
-      .map((String id) => categoryById(id).label)
-      .toList();
+  return ids.take(limit).map((String id) => categoryById(id).label).toList();
 }
 
 // ------------------------------------------------------------- الراتب
@@ -934,8 +970,7 @@ AssistantAnswer _gapAnswer({
 DateTime _daysAgo(DateTime now, int days) =>
     DateTime(now.year, now.month, now.day - days);
 
-DateTime _tomorrow(DateTime now) =>
-    DateTime(now.year, now.month, now.day + 1);
+DateTime _tomorrow(DateTime now) => DateTime(now.year, now.month, now.day + 1);
 
 String _two(int value) => value.toString().padLeft(2, '0');
 

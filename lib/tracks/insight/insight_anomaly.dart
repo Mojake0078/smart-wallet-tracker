@@ -156,21 +156,27 @@ InsightAnomalyReport analyseAnomalies(
 }) {
   final DateTime today = insightDayStart(snapshot.now);
   final DateTime tomorrow = DateTime(today.year, today.month, today.day + 1);
-  final DateTime windowStart =
-      DateTime(today.year, today.month, today.day - (windowDays - 1));
+  final DateTime windowStart = DateTime(
+    today.year,
+    today.month,
+    today.day - (windowDays - 1),
+  );
 
   // نافذة الأساس بتنتهي قبل النهارده: اليوم اللي بنقيسه ماينفعش يبقى جزء من
   // الرقم اللي بنقيس بيه.
   final DateRange window = DateRange(windowStart, today);
-  final List<Map<String, dynamic>> windowRows =
-      insightSpendingRows(snapshot, window);
+  final List<Map<String, dynamic>> windowRows = insightSpendingRows(
+    snapshot,
+    window,
+  );
 
   final Map<String, List<Map<String, dynamic>>> byDay =
       <String, List<Map<String, dynamic>>>{};
   for (final Map<String, dynamic> row in windowRows) {
     final DateTime? when = insightWhen(row);
     if (when == null) continue;
-    byDay.putIfAbsent(insightDayKey(when), () => <Map<String, dynamic>>[])
+    byDay
+        .putIfAbsent(insightDayKey(when), () => <Map<String, dynamic>>[])
         .add(row);
   }
   final List<InsightDayTotal> days = <InsightDayTotal>[];
@@ -178,18 +184,25 @@ InsightAnomalyReport analyseAnomalies(
       in byDay.entries) {
     final List<Map<String, dynamic>> rows = entry.value;
     final DateTime day = insightDayStart(insightWhen(rows.first)!);
-    days.add(InsightDayTotal(
-      day: day,
-      total: rows.fold<double>(0, (double s, Map<String, dynamic> r) =>
-          s + insightAmount(r)),
-      count: rows.length,
-      rowIds: <int>[for (final Map<String, dynamic> r in rows) insightRowId(r)],
-    ));
+    days.add(
+      InsightDayTotal(
+        day: day,
+        total: rows.fold<double>(
+          0,
+          (double s, Map<String, dynamic> r) => s + insightAmount(r),
+        ),
+        count: rows.length,
+        rowIds: <int>[
+          for (final Map<String, dynamic> r in rows) insightRowId(r),
+        ],
+      ),
+    );
   }
   days.sort((InsightDayTotal a, InsightDayTotal b) => a.day.compareTo(b.day));
 
-  final double usualDay = insightMedian(
-      <double>[for (final InsightDayTotal d in days) d.total]);
+  final double usualDay = insightMedian(<double>[
+    for (final InsightDayTotal d in days) d.total,
+  ]);
 
   final InsightBaseline baseline = InsightBaseline(
     from: windowStart,
@@ -202,7 +215,8 @@ InsightAnomalyReport analyseAnomalies(
   if (days.length < minSpendingDays) {
     return InsightAnomalyReport(
       hasEnoughHistory: false,
-      reasonAr: 'المقارنة محتاجة $minSpendingDays يوم فيه مصروف على الأقل في '
+      reasonAr:
+          'المقارنة محتاجة $minSpendingDays يوم فيه مصروف على الأقل في '
           'آخر $windowDays يوم. عندك ${days.length} يوم لحد دلوقتي، فمفيش رقم '
           'نقارن بيه بدل ما نخترع واحد.',
       baseline: baseline,
@@ -215,31 +229,43 @@ InsightAnomalyReport analyseAnomalies(
   final List<InsightAnomaly> items = <InsightAnomaly>[];
 
   // ١) النهارده نفسه مقابل اليوم المعتاد.
-  final List<Map<String, dynamic>> todayRows =
-      insightSpendingRows(snapshot, DateRange(today, tomorrow));
+  final List<Map<String, dynamic>> todayRows = insightSpendingRows(
+    snapshot,
+    DateRange(today, tomorrow),
+  );
   final double todayTotal = todayRows.fold<double>(
-      0, (double s, Map<String, dynamic> r) => s + insightAmount(r));
+    0,
+    (double s, Map<String, dynamic> r) => s + insightAmount(r),
+  );
   if (todayTotal >= usualDay * 2 && todayTotal >= dayFloor) {
-    items.add(InsightAnomaly(
-      kind: InsightAnomalyKind.day,
-      titleAr: 'اليوم أعلى من المعتاد',
-      detailAr: 'صرفت النهارده ${formatMoney(todayTotal)}، واليوم المعتاد عندك '
-          '${formatMoney(usualDay)} — يعني ${(todayTotal / usualDay).toStringAsFixed(1)} '
-          'مرة. الحساب من ${days.length} يوم فيه مصروف.',
-      amount: todayTotal,
-      usual: usualDay,
-      baselineRowIds: <int>[
-        for (final InsightDayTotal d in days) ...d.rowIds,
-      ],
-      day: today,
-    ));
+    items.add(
+      InsightAnomaly(
+        kind: InsightAnomalyKind.day,
+        titleAr: 'اليوم أعلى من المعتاد',
+        detailAr:
+            'صرفت النهارده ${formatMoney(todayTotal)}، واليوم المعتاد عندك '
+            '${formatMoney(usualDay)} — يعني ${(todayTotal / usualDay).toStringAsFixed(1)} '
+            'مرة. الحساب من ${days.length} يوم فيه مصروف.',
+        amount: todayTotal,
+        usual: usualDay,
+        baselineRowIds: <int>[
+          for (final InsightDayTotal d in days) ...d.rowIds,
+        ],
+        day: today,
+      ),
+    );
   }
 
   // ٢) فواتير التاجر مقابل فواتيره هو.
   final DateTime billStart = DateTime(
-      today.year, today.month, today.day - (billLookbackDays - 1));
-  final List<Map<String, dynamic>> recentRows =
-      insightSpendingRows(snapshot, DateRange(billStart, tomorrow));
+    today.year,
+    today.month,
+    today.day - (billLookbackDays - 1),
+  );
+  final List<Map<String, dynamic>> recentRows = insightSpendingRows(
+    snapshot,
+    DateRange(billStart, tomorrow),
+  );
   for (final Map<String, dynamic> row in recentRows) {
     final DateTime? when = insightWhen(row);
     if (when == null) continue;
@@ -260,18 +286,21 @@ InsightAnomalyReport analyseAnomalies(
     if (usualBill <= 0) continue;
     final double amount = insightAmount(row);
     if (amount < usualBill * 1.5 || amount - usualBill < billFloor) continue;
-    items.add(InsightAnomaly(
-      kind: InsightAnomalyKind.bill,
-      titleAr: 'فاتورة $merchant أعلى من المعتاد',
-      detailAr: '${formatMoney(amount)} بدل ${formatMoney(usualBill)}، '
-          'والمعتاد محسوب من ${previous.length} فاتورة سابقة لنفس التاجر.',
-      amount: amount,
-      usual: usualBill,
-      baselineRowIds: <int>[
-        for (final Map<String, dynamic> p in previous) insightRowId(p),
-      ],
-      day: rowDay,
-    ));
+    items.add(
+      InsightAnomaly(
+        kind: InsightAnomalyKind.bill,
+        titleAr: 'فاتورة $merchant أعلى من المعتاد',
+        detailAr:
+            '${formatMoney(amount)} بدل ${formatMoney(usualBill)}، '
+            'والمعتاد محسوب من ${previous.length} فاتورة سابقة لنفس التاجر.',
+        amount: amount,
+        usual: usualBill,
+        baselineRowIds: <int>[
+          for (final Map<String, dynamic> p in previous) insightRowId(p),
+        ],
+        day: rowDay,
+      ),
+    );
   }
 
   // الفاتورة الأغلى في المقدمة بعد تنبيه اليوم.
@@ -297,14 +326,18 @@ InsightAnomalyReport analyseAnomalies(
   DateTime day,
 ) {
   final DateRange range = DateRange(
-      insightDayStart(day), DateTime(day.year, day.month, day.day + 1));
+    insightDayStart(day),
+    DateTime(day.year, day.month, day.day + 1),
+  );
   final List<Map<String, dynamic>> rows = spendingTransactionsIn(
     snapshot.transactions,
     range,
   );
   return (
     total: rows.fold<double>(
-        0, (double s, Map<String, dynamic> r) => s + insightAmount(r)),
+      0,
+      (double s, Map<String, dynamic> r) => s + insightAmount(r),
+    ),
     count: rows.length,
   );
 }

@@ -15,4 +15,5 @@ const OraTrack oraSurfaceTrack = OraTrack(
   buildSettingsRow: _buildSettingsRow,
 );
 
-Widget _buildSettingsRow(BuildContext context) => const OraSurfaceSettingsRows();
+Widget _buildSettingsRow(BuildContext context) =>
+    const OraSurfaceSettingsRows();

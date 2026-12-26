@@ -51,39 +51,49 @@ void main() {
       String package = instapay,
       String title = 'InstaPay',
       DateTime? at,
-    }) =>
-        NotificationTrackerService.handleNotification(
-          package,
-          title: title,
-          content: body,
-          capturedAt: at,
-          smsPermissionGranted: true,
-          save: (String sender, String message) =>
-              db.importSms(sender, message),
-          quarantine: db.quarantineRejectedMessages,
+    }) => NotificationTrackerService.handleNotification(
+      package,
+      title: title,
+      content: body,
+      capturedAt: at,
+      smsPermissionGranted: true,
+      save: (String sender, String message) => db.importSms(sender, message),
+      quarantine: db.quarantineRejectedMessages,
+    );
+
+    test(
+      'كلمة مانعة: الإشعار بيتحفظ «ignored» قبل ما المسار يرجّع false',
+      () async {
+        final DateTime at = DateTime(2026, 12, 18, 9, 30);
+        final bool saved = await deliver(otpWithAmount, at: at);
+
+        expect(saved, isFalse, reason: 'المحلّل رفضه، فمفيش معاملة');
+        expect(await db.getTransactions(), isEmpty);
+
+        final Database raw = await db.database;
+        final List<Map<String, Object?>> rows = await raw.query(
+          'sms_review_queue',
         );
-
-    test('كلمة مانعة: الإشعار بيتحفظ «ignored» قبل ما المسار يرجّع false',
-        () async {
-      final DateTime at = DateTime(2026, 12, 18, 9, 30);
-      final bool saved = await deliver(otpWithAmount, at: at);
-
-      expect(saved, isFalse, reason: 'المحلّل رفضه، فمفيش معاملة');
-      expect(await db.getTransactions(), isEmpty);
-
-      final Database raw = await db.database;
-      final List<Map<String, Object?>> rows =
-          await raw.query('sms_review_queue');
-      expect(rows, hasLength(1), reason: 'نسخة واحدة قبل ما الإشعار يتساب');
-      expect(rows.single['body'], otpWithAmount,
-          reason: 'النص زي ما وصل بالحرف');
-      expect(rows.single['status'], 'ignored',
-          reason: 'مش فلوس، بس نسخة موجودة ومابتزحمش قايمة المراجعة');
-      expect(rows.single['sender'], 'InstaPay');
-      expect(rows.single['received_at'], at.toIso8601String(),
-          reason: 'وقت الالتقاط بيتحفظ في صف المراجعة');
-      expect(await db.pendingReviewCount(), 0);
-    });
+        expect(rows, hasLength(1), reason: 'نسخة واحدة قبل ما الإشعار يتساب');
+        expect(
+          rows.single['body'],
+          otpWithAmount,
+          reason: 'النص زي ما وصل بالحرف',
+        );
+        expect(
+          rows.single['status'],
+          'ignored',
+          reason: 'مش فلوس، بس نسخة موجودة ومابتزحمش قايمة المراجعة',
+        );
+        expect(rows.single['sender'], 'InstaPay');
+        expect(
+          rows.single['received_at'],
+          at.toIso8601String(),
+          reason: 'وقت الالتقاط بيتحفظ في صف المراجعة',
+        );
+        expect(await db.pendingReviewCount(), 0);
+      },
+    );
 
     test('نص مش مقروء من غير كلمة مانعة: بيتحفظ «pending» للمراجعة', () async {
       final bool saved = await deliver(unreadable);
@@ -92,12 +102,16 @@ void main() {
       expect(await db.getTransactions(), isEmpty);
 
       final Database raw = await db.database;
-      final List<Map<String, Object?>> rows =
-          await raw.query('sms_review_queue');
+      final List<Map<String, Object?>> rows = await raw.query(
+        'sms_review_queue',
+      );
       expect(rows, hasLength(1));
       expect(rows.single['body'], unreadable);
-      expect(rows.single['status'], 'pending',
-          reason: 'لسه ممكن تكون فلوس، فبتظهر في المراجعة');
+      expect(
+        rows.single['status'],
+        'pending',
+        reason: 'لسه ممكن تكون فلوس، فبتظهر في المراجعة',
+      );
       expect(await db.pendingReviewCount(), 1);
     });
 
@@ -107,8 +121,11 @@ void main() {
       await deliver(otpWithAmount, at: at);
 
       final Database raw = await db.database;
-      expect(await raw.query('sms_review_queue'), hasLength(1),
-          reason: 'المفتاح واحد، فالنسخة واحدة');
+      expect(
+        await raw.query('sms_review_queue'),
+        hasLength(1),
+        reason: 'المفتاح واحد، فالنسخة واحدة',
+      );
     });
 
     test('إشعار اتسجل عادي مابيعملش صف مراجعة', () async {
@@ -117,30 +134,40 @@ void main() {
       expect(saved, isTrue);
       expect((await db.getTransactions()).length, 1);
       final Database raw = await db.database;
-      expect(await raw.query('sms_review_queue'), isEmpty,
-          reason: 'المراجعة للمرفوض بس');
+      expect(
+        await raw.query('sms_review_queue'),
+        isEmpty,
+        reason: 'المراجعة للمرفوض بس',
+      );
     });
 
-    test('إشعار متكرر (duplicate) مابيتحسبش مرفوض ومابيعملش صف مراجعة',
-        () async {
-      await deliver(bankNotificationBody(250));
-      final bool second = await deliver(bankNotificationBody(250));
+    test(
+      'إشعار متكرر (duplicate) مابيتحسبش مرفوض ومابيعملش صف مراجعة',
+      () async {
+        await deliver(bankNotificationBody(250));
+        final bool second = await deliver(bankNotificationBody(250));
 
-      expect(second, isFalse, reason: 'مفيش معاملة جديدة');
-      expect((await db.getTransactions()).length, 1);
-      final Database raw = await db.database;
-      expect(await raw.query('sms_review_queue'), isEmpty,
-          reason: 'التكرار مش رفض: نسخة الرسالة موجودة في المعاملة');
-    });
+        expect(second, isFalse, reason: 'مفيش معاملة جديدة');
+        expect((await db.getTransactions()).length, 1);
+        final Database raw = await db.database;
+        expect(
+          await raw.query('sms_review_queue'),
+          isEmpty,
+          reason: 'التكرار مش رفض: نسخة الرسالة موجودة في المعاملة',
+        );
+      },
+    );
 
     test('وقت الالتقاط مابيوصلش لتاريخ المعاملة', () async {
       // لو الوقت دخل importSms، كان غلب تاريخ النص وده تغيير في سلوك
       // المعاملة. المفروض يفضل في صف المراجعة بس.
-      await deliver(bankNotificationBody(300),
-          at: DateTime(2020, 1, 1, 0, 0));
+      await deliver(bankNotificationBody(300), at: DateTime(2020, 1, 1, 0, 0));
       final Map<String, dynamic> row = (await db.getTransactions()).single;
-      expect('${row['received_at']}', isNot(startsWith('2020-01-01')),
-          reason: 'تاريخ المعاملة زي ما كان قبل الإصلاح');
+      expect(
+        '${row['received_at']}',
+        isNot(startsWith('2020-01-01')),
+        reason: 'تاريخ المعاملة زي ما كان قبل الإصلاح',
+      );
     });
 
     test('المحفظة اللي إشعارها مالوش مبلغ مابتوصلش للمحلّل', () async {

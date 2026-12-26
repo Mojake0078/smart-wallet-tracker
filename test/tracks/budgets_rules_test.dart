@@ -18,14 +18,13 @@ Map<String, dynamic> tx(
   String type = 'debit',
   int day = 5,
   String title = 'متجر',
-}) =>
-    <String, dynamic>{
-      'title': title,
-      'type': type,
-      'amount': amount,
-      'category': category,
-      'received_at': '2026-12-${day.toString().padLeft(2, '0')}T20:00:00.000',
-    };
+}) => <String, dynamic>{
+  'title': title,
+  'type': type,
+  'amount': amount,
+  'category': category,
+  'received_at': '2026-12-${day.toString().padLeft(2, '0')}T20:00:00.000',
+};
 
 void main() {
   final DateTime now = DateTime(2026, 12, 15);
@@ -37,13 +36,13 @@ void main() {
       tx('other', 200),
     ];
     final List<BudgetRow> roots = budgetRows(
-      const <BudgetLimit>[
-        BudgetLimit(categoryId: 'food', monthlyLimit: 1000),
-      ],
+      const <BudgetLimit>[BudgetLimit(categoryId: 'food', monthlyLimit: 1000)],
       rows,
       now: now,
     );
-    final BudgetRow food = roots.firstWhere((BudgetRow r) => r.category.id == 'food');
+    final BudgetRow food = roots.firstWhere(
+      (BudgetRow r) => r.category.id == 'food',
+    );
     expect(food.limit, 1000);
     expect(food.spentOwn, 600);
     expect(food.spentTotal, 1500, reason: 'الأكل + المطاعم');
@@ -61,11 +60,9 @@ void main() {
     ];
     expect(uncategorizedRows(rows, now: now).length, 2);
 
-    final Map<String, double> spent =
-        budgetSpendingByCategory(rows, now: now);
+    final Map<String, double> spent = budgetSpendingByCategory(rows, now: now);
     expect(spent['food'], 100);
-    expect(spent['other'], isNull,
-        reason: 'الصف الفاضي مابيروحش لـ«أخرى»');
+    expect(spent['other'], isNull, reason: 'الصف الفاضي مابيروحش لـ«أخرى»');
 
     final List<BudgetRow> roots = budgetRows(
       const <BudgetLimit>[
@@ -116,8 +113,9 @@ void main() {
     );
     // «أخرى» بيظهر بس عشان عليه مصروف، ومفيش عليه حد: حد التصنيف المحذوف
     // ماتنقلش له.
-    final BudgetRow other =
-        roots.firstWhere((BudgetRow r) => r.category.id == 'other');
+    final BudgetRow other = roots.firstWhere(
+      (BudgetRow r) => r.category.id == 'other',
+    );
     expect(other.spentOwn, 400);
     expect(other.limit, 0);
     expect(other.effectiveLimit, 0);
@@ -140,9 +138,7 @@ void main() {
       tx('food', 100),
     ];
     final List<BudgetRow> roots = budgetRows(
-      const <BudgetLimit>[
-        BudgetLimit(categoryId: 'food', monthlyLimit: 1000),
-      ],
+      const <BudgetLimit>[BudgetLimit(categoryId: 'food', monthlyLimit: 1000)],
       rows,
       now: now,
     );
@@ -156,9 +152,7 @@ void main() {
       tx('food', 200),
     ];
     final List<BudgetRow> roots = budgetRows(
-      const <BudgetLimit>[
-        BudgetLimit(categoryId: 'food', monthlyLimit: 1000),
-      ],
+      const <BudgetLimit>[BudgetLimit(categoryId: 'food', monthlyLimit: 1000)],
       rows,
       now: now,
     );

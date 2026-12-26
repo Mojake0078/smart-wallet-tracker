@@ -14,6 +14,7 @@
 // المحايدة فوق التطبيق من غير ما يهدّ شجرة الويدجت، فالحالة والاستيراد عايشين.
 import 'package:flutter/material.dart';
 import 'package:local_auth/local_auth.dart';
+
 import 'app_name.dart';
 
 /// بعد قد إيه التطبيق يقفل لما المستخدم يسيب الشاشة.
@@ -94,8 +95,10 @@ class LockAvailability {
   /// بصمة أو وش مسجلين على الجهاز.
   final bool biometrics;
 
-  static const LockAvailability unknown =
-      LockAvailability(deviceCredential: false, biometrics: false);
+  static const LockAvailability unknown = LockAvailability(
+    deviceCredential: false,
+    biometrics: false,
+  );
 }
 
 /// التحقق نفسه، في واجهة صغيرة عشان الاختبار يشتغل من غير جهاز.
@@ -109,7 +112,7 @@ abstract class LockAuthenticator {
 /// النسخة الحقيقية: نافذة النظام، بالبصمة الأول ورقم سر الجهاز كبديل.
 class LocalAuthAuthenticator implements LockAuthenticator {
   LocalAuthAuthenticator([LocalAuthentication? auth])
-      : _auth = auth ?? LocalAuthentication();
+    : _auth = auth ?? LocalAuthentication();
 
   final LocalAuthentication _auth;
 
@@ -262,8 +265,7 @@ class AppLockController extends ChangeNotifier {
     notifyListeners();
     bool ok = false;
     try {
-      ok = await authenticator.authenticate(
-          reason: 'افتح $kAppName');
+      ok = await authenticator.authenticate(reason: 'افتح $kAppName');
     } catch (_) {
       ok = false;
     }
@@ -284,11 +286,7 @@ class AppLockController extends ChangeNotifier {
 /// التطبيق اللي تحت بيفضل مبني وشغال (فاستيراد الرسايل بيكمل)، بس مش بيتلمس
 /// ومش بيتقرا بقارئ الشاشة، ومفيش أرقام منه ظاهرة.
 class AppLockGate extends StatefulWidget {
-  const AppLockGate({
-    super.key,
-    required this.controller,
-    required this.child,
-  });
+  const AppLockGate({super.key, required this.controller, required this.child});
 
   final AppLockController controller;
   final Widget child;
@@ -354,9 +352,7 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
           if (controller.initializing)
             const Positioned.fill(child: _NeutralSplash())
           else if (controller.locked)
-            Positioned.fill(
-              child: LockScreen(controller: controller),
-            ),
+            Positioned.fill(child: LockScreen(controller: controller)),
         ],
       ),
     );
@@ -373,9 +369,12 @@ class LockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color background = dark ? const Color(0xFF0B1315) : Colors.white;
-    final Color primary = dark ? const Color(0xFF10B981) : const Color(0xFF065F46);
-    final Color secondary =
-        dark ? const Color(0xFF9CA3AF) : const Color(0xFF52606D);
+    final Color primary = dark
+        ? const Color(0xFF10B981)
+        : const Color(0xFF065F46);
+    final Color secondary = dark
+        ? const Color(0xFF9CA3AF)
+        : const Color(0xFF52606D);
     return Material(
       key: const Key('lock-screen'),
       color: background,
@@ -388,12 +387,15 @@ class LockScreen extends StatelessWidget {
               children: <Widget>[
                 Icon(Icons.lock_outline, size: 56, color: primary),
                 const SizedBox(height: 18),
-                const Text(kAppName,
-                    style:
-                        TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                const Text(
+                  kAppName,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                ),
                 const SizedBox(height: 8),
-                Text('التطبيق مقفول',
-                    style: TextStyle(fontSize: 14, color: secondary)),
+                Text(
+                  'التطبيق مقفول',
+                  style: TextStyle(fontSize: 14, color: secondary),
+                ),
                 const SizedBox(height: 6),
                 Text(
                   controller.biometricsAvailable
@@ -420,8 +422,7 @@ class LockScreen extends StatelessWidget {
                     backgroundColor: primary,
                     foregroundColor: Colors.white,
                   ),
-                  onPressed:
-                      controller.busy ? null : () => controller.unlock(),
+                  onPressed: controller.busy ? null : () => controller.unlock(),
                   icon: const Icon(Icons.fingerprint),
                   label: Text(controller.busy ? 'بيتفتح…' : 'افتح التطبيق'),
                 ),

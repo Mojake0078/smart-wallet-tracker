@@ -11,8 +11,8 @@ class OraData {
   const OraData({required this.transactions, required this.accounts});
 
   const OraData.empty()
-      : transactions = const <Map<String, dynamic>>[],
-        accounts = const <Map<String, dynamic>>[];
+    : transactions = const <Map<String, dynamic>>[],
+      accounts = const <Map<String, dynamic>>[];
 
   final List<Map<String, dynamic>> transactions;
   final List<Map<String, dynamic>> accounts;
@@ -28,8 +28,8 @@ class OraData {
 Future<OraData> loadOraData({DatabaseService? db}) async {
   final DatabaseService service = db ?? DatabaseService.instance;
   return service.serializedWrite(() async {
-    final List<Map<String, dynamic>> transactions =
-        await service.getTransactions();
+    final List<Map<String, dynamic>> transactions = await service
+        .getTransactions();
     final List<Map<String, dynamic>> accounts = await service.getAccounts();
     return OraData(transactions: transactions, accounts: accounts);
   });

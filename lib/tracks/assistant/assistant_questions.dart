@@ -86,10 +86,8 @@ const List<AssistantQuestion> kAssistantQuestions = <AssistantQuestion>[
 ];
 
 /// السؤال من معرّفه. المعرّفات دي ثابتة، فالاستثناء هنا مستحيل يحصل.
-AssistantQuestion questionById(AssistantQuestionId id) =>
-    kAssistantQuestions.firstWhere(
-      (AssistantQuestion question) => question.id == id,
-    );
+AssistantQuestion questionById(AssistantQuestionId id) => kAssistantQuestions
+    .firstWhere((AssistantQuestion question) => question.id == id);
 
 /// تطبيع نص عربي للمقارنة.
 ///

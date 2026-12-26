@@ -11,6 +11,7 @@
 // تفتح السؤال بنفسها.
 import 'package:flutter/foundation.dart';
 import 'package:permission_handler/permission_handler.dart';
+
 import 'app_name.dart';
 
 /// مفتاح في `app_meta`: اتسأل عن الإذن مرة واحدة خلاص.
@@ -146,8 +147,7 @@ class SmsAccessText {
   static const String rowBodyBlocked =
       'فعّله من: الإعدادات ← التطبيقات ← $kAppName ← الصلاحيات ← الرسائل.';
 
-  static const String grantedSnack =
-      'اتفعّل. الرسايل الجديدة بتتسجل دلوقتي.';
+  static const String grantedSnack = 'اتفعّل. الرسايل الجديدة بتتسجل دلوقتي.';
   static const String stillDenied = 'لسه الإذن مش متفعّل — الرسايل مش بتتقرا.';
   static const String settingsNotOpened =
       'مقدرتش أفتح الإعدادات. الطريق: الإعدادات ← التطبيقات ← $kAppName '

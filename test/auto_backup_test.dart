@@ -18,21 +18,31 @@ void main() {
   final DateTime saturdayMorning = DateTime(2026, 12, 5, 2);
 
   test('الموعد الأسبوعي: اللي فات واللي جاي', () {
-    expect(previousSlot(DateTime(2026, 12, 5, 4), DateTime.saturday, 3),
-        DateTime(2026, 12, 5, 3));
-    expect(previousSlot(saturdayMorning, DateTime.saturday, 3),
-        DateTime(2026, 11, 28, 3));
-    expect(nextSlot(saturdayMorning, DateTime.saturday, 3),
-        DateTime(2026, 12, 5, 3));
-    expect(nextSlot(DateTime(2026, 12, 5, 4), DateTime.saturday, 3),
-        DateTime(2026, 12, 12, 3));
+    expect(
+      previousSlot(DateTime(2026, 12, 5, 4), DateTime.saturday, 3),
+      DateTime(2026, 12, 5, 3),
+    );
+    expect(
+      previousSlot(saturdayMorning, DateTime.saturday, 3),
+      DateTime(2026, 11, 28, 3),
+    );
+    expect(
+      nextSlot(saturdayMorning, DateTime.saturday, 3),
+      DateTime(2026, 12, 5, 3),
+    );
+    expect(
+      nextSlot(DateTime(2026, 12, 5, 4), DateTime.saturday, 3),
+      DateTime(2026, 12, 12, 3),
+    );
   });
 
   test('متى تتنفذ: بعد أول موعد، وبعد آخر نسخة', () {
     const AutoBackupSettings off = AutoBackupSettings(enabled: false);
     expect(
-        isAutoBackupDue(now: DateTime(2026, 12, 5, 4), settings: off), isFalse,
-        reason: 'متوقفة');
+      isAutoBackupDue(now: DateTime(2026, 12, 5, 4), settings: off),
+      isFalse,
+      reason: 'متوقفة',
+    );
 
     // اتفعّلت ٣٠ نوفمبر ومفيش نسخة لسه: أول موعد بعدها هو ٥ ديسمبر ٣.
     final AutoBackupSettings fresh = AutoBackupSettings(
@@ -41,17 +51,29 @@ void main() {
       hour: 3,
       since: DateTime(2026, 11, 30, 10),
     );
-    expect(isAutoBackupDue(now: saturdayMorning, settings: fresh), isFalse,
-        reason: 'لسه قبل الموعد');
-    expect(isAutoBackupDue(now: DateTime(2026, 12, 5, 4), settings: fresh),
-        isTrue,
-        reason: 'عدّى الموعد ومفيش نسخة');
+    expect(
+      isAutoBackupDue(now: saturdayMorning, settings: fresh),
+      isFalse,
+      reason: 'لسه قبل الموعد',
+    );
+    expect(
+      isAutoBackupDue(now: DateTime(2026, 12, 5, 4), settings: fresh),
+      isTrue,
+      reason: 'عدّى الموعد ومفيش نسخة',
+    );
 
     // عملت نسخة ٥ ديسمبر ٣:٠٥ — مفيش تاني قبل الأسبوع اللي بعده.
-    final AutoBackupSettings ran = fresh.copyWith(lastAt: DateTime(2026, 12, 5, 3, 5));
-    expect(isAutoBackupDue(now: DateTime(2026, 12, 6, 12), settings: ran), isFalse);
-    expect(isAutoBackupDue(now: DateTime(2026, 12, 12, 3, 30), settings: ran),
-        isTrue);
+    final AutoBackupSettings ran = fresh.copyWith(
+      lastAt: DateTime(2026, 12, 5, 3, 5),
+    );
+    expect(
+      isAutoBackupDue(now: DateTime(2026, 12, 6, 12), settings: ran),
+      isFalse,
+    );
+    expect(
+      isAutoBackupDue(now: DateTime(2026, 12, 12, 3, 30), settings: ran),
+      isTrue,
+    );
   });
 
   test('المخزن بيرجّع ويكتب نفس الإعدادات', () async {
@@ -93,19 +115,25 @@ void main() {
     expect(automaticBackupAvailable(osVersion: 'Linux 6.1'), isTrue);
   });
 
-  testWidgets('تحت أندرويد ١٠: الصف بيقول إنها مش متاحة، ومفيش سويتش',
-      (WidgetTester tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: AutoBackupTile(
-          store: AutoBackupStore(_FakeMeta()),
-          onRunNow: () async => null,
-          available: false,
+  testWidgets('تحت أندرويد ١٠: الصف بيقول إنها مش متاحة، ومفيش سويتش', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AutoBackupTile(
+            store: AutoBackupStore(_FakeMeta()),
+            onRunNow: () async => null,
+            available: false,
+          ),
         ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
-    expect(find.text('النسخة التلقائية متاحة من أندرويد ١٠ وأحدث.'), findsOneWidget);
+    expect(
+      find.text('النسخة التلقائية متاحة من أندرويد ١٠ وأحدث.'),
+      findsOneWidget,
+    );
     expect(find.byType(SwitchListTile), findsNothing);
     expect(find.byKey(const Key('auto-backup-run-now')), findsNothing);
     expect(find.byKey(const Key('auto-backup-pick-time')), findsNothing);

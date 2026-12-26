@@ -48,9 +48,7 @@ bool _isSpendingRow(Map<String, dynamic> tx) =>
     tx['type'] == 'debit' && !isNeutralMovement(tx);
 
 bool _isIncomeRow(Map<String, dynamic> tx) =>
-    tx['type'] == 'credit' &&
-    !isNeutralMovement(tx) &&
-    !isRefundCredit(tx);
+    tx['type'] == 'credit' && !isNeutralMovement(tx) && !isRefundCredit(tx);
 
 bool _isRefundRow(Map<String, dynamic> tx) =>
     !isNeutralMovement(tx) && isRefundCredit(tx);
@@ -88,15 +86,13 @@ List<Map<String, dynamic>> spendingTransactions(
   List<Map<String, dynamic>> transactions, {
   DateTime? now,
 }) =>
-    spendingTransactionsIn(
-        transactions, monthDateRange(now ?? DateTime.now()));
+    spendingTransactionsIn(transactions, monthDateRange(now ?? DateTime.now()));
 
 /// إجمالي المصروف على كل تصنيف في الشهر، بالمعرّف الأساسي للتصنيف.
 Map<String, double> spendingByCategory(
   List<Map<String, dynamic>> transactions, {
   DateTime? now,
-}) =>
-    spendingByCategoryIn(transactions, monthDateRange(now ?? DateTime.now()));
+}) => spendingByCategoryIn(transactions, monthDateRange(now ?? DateTime.now()));
 
 /// دخل الشهر: الإيداعات اللي مش استرداد ومش حركة محايدة.
 ///
@@ -107,9 +103,13 @@ double monthIncome(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
 
 /// مصروف الشهر: إجمالي خصومات الشهر، من غير الحركات المحايدة، وقبل خصم
 /// الاسترداد. ده نفس الرقم اللي في الحلقة والترتيب تحته.
-double monthSpending(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
-    periodTotals(transactions, monthDateRange(now ?? DateTime.now()))
-        .expenseGross;
+double monthSpending(
+  List<Map<String, dynamic>> transactions, {
+  DateTime? now,
+}) => periodTotals(
+  transactions,
+  monthDateRange(now ?? DateTime.now()),
+).expenseGross;
 
 /// الاسترداد والكاش باك اللي رجع في الشهر. بيتخصم من المصروف في الصافي.
 double monthRefund(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
@@ -121,9 +121,9 @@ double monthNet(List<Map<String, dynamic>> transactions, {DateTime? now}) =>
 
 /// الشهر الكامل اللي فيه [month]: من أول يوم لآخر لحظة قبل الشهر اللي بعده.
 DateRange monthDateRange(DateTime month) => DateRange(
-      DateTime(month.year, month.month, 1),
-      DateTime(month.year, month.month + 1, 1),
-    );
+  DateTime(month.year, month.month, 1),
+  DateTime(month.year, month.month + 1, 1),
+);
 
 /// إجمالي فترة واحدة: الدخل، والمصروف قبل الاسترداد، والاسترداد.
 class PeriodTotals {
@@ -133,10 +133,7 @@ class PeriodTotals {
     required this.refund,
   });
 
-  const PeriodTotals.empty()
-      : income = 0,
-        expenseGross = 0,
-        refund = 0;
+  const PeriodTotals.empty() : income = 0, expenseGross = 0, refund = 0;
 
   /// الوارد اللي مش استرداد ومش حركة محايدة.
   final double income;
@@ -148,8 +145,11 @@ class PeriodTotals {
   final double refund;
 
   /// الصافي = الدخل − المصروف + الاسترداد. الاسترداد مش دخل، هو مصروف رجع.
-  double get net => poundsFromPiastres(piastresFromPounds(income) -
-      piastresFromPounds(expenseGross) + piastresFromPounds(refund));
+  double get net => poundsFromPiastres(
+    piastresFromPounds(income) -
+        piastresFromPounds(expenseGross) +
+        piastresFromPounds(refund),
+  );
 
   /// فترة مفيهاش أي رقم. دي مش زي «صافي صفر»: صفر هنا معناه مفيش دخل ولا
   /// مصروف ولا استرداد، والشاشة بتقول كده بدل ما تسيب أصفار من غير تفسير.
@@ -178,29 +178,29 @@ PeriodTotals periodTotals(
       refund += amount;
     }
   }
-  return PeriodTotals(income: poundsFromPiastres(income),
-      expenseGross: poundsFromPiastres(expense), refund: poundsFromPiastres(refund));
+  return PeriodTotals(
+    income: poundsFromPiastres(income),
+    expenseGross: poundsFromPiastres(expense),
+    refund: poundsFromPiastres(refund),
+  );
 }
 
 /// عدد الحركات اللي في الفترة، بأي نوع.
 ///
 /// بيفرّق بين حاجتين الشاشة بتخلطهم لو سابتهم للصفر: فترة مفيهاش ولا حركة،
 /// وفترة فيها حركات بس كلها تحويلات بين حساباتك فملهاش أثر على الأرقام.
-int countInRange(
-  List<Map<String, dynamic>> transactions,
-  DateRange range,
-) =>
+int countInRange(List<Map<String, dynamic>> transactions, DateRange range) =>
     transactions.where((Map<String, dynamic> tx) => _inRange(tx, range)).length;
 
 /// حركات المصروف في الفترة، بنفس ترتيب القايمة.
 List<Map<String, dynamic>> spendingTransactionsIn(
   List<Map<String, dynamic>> transactions,
   DateRange range,
-) =>
-    transactions
-        .where((Map<String, dynamic> tx) =>
-            _isSpendingRow(tx) && _inRange(tx, range))
-        .toList();
+) => transactions
+    .where(
+      (Map<String, dynamic> tx) => _isSpendingRow(tx) && _inRange(tx, range),
+    )
+    .toList();
 
 /// إجمالي المصروف على كل تصنيف في الفترة، بمعرّف التصنيف الأساسي.
 Map<String, double> spendingByCategoryIn(
@@ -208,7 +208,10 @@ Map<String, double> spendingByCategoryIn(
   DateRange range,
 ) {
   final Map<String, int> totals = <String, int>{};
-  for (final Map<String, dynamic> tx in spendingTransactionsIn(transactions, range)) {
+  for (final Map<String, dynamic> tx in spendingTransactionsIn(
+    transactions,
+    range,
+  )) {
     final String id = categoryFor(tx['category']?.toString()).id;
     totals[id] = (totals[id] ?? 0) + rowPoundsToPiastres(tx['amount']);
   }
@@ -283,7 +286,5 @@ List<int> roundedShares(List<double> exact) {
 List<int> roundedPercents(List<double> exact) {
   final double total = exact.fold(0.0, (double s, double v) => s + v);
   if (total <= 0) return List<int>.filled(exact.length, 0);
-  return roundedShares(<double>[
-    for (final double v in exact) v / total * 100,
-  ]);
+  return roundedShares(<double>[for (final double v in exact) v / total * 100]);
 }

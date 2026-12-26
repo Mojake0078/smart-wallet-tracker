@@ -47,7 +47,8 @@ class SubscriptionChargeMatch {
 
   /// الفرق أكبر من السماحية: بيتسجل، بس بيتعلم عشان يبان.
   bool get amountChanged =>
-      (actualAmount - expectedAmount).abs() > subscriptionAmountTolerance(expectedAmount);
+      (actualAmount - expectedAmount).abs() >
+      subscriptionAmountTolerance(expectedAmount);
 }
 
 bool _isEnabled(Map<String, dynamic> subscription) {
@@ -61,7 +62,8 @@ SubscriptionChargeMatch? matchChargeToSubscription(
   Iterable<Map<String, dynamic>> subscriptions,
 ) {
   if (transaction['type'] != 'debit') return null;
-  if (isNeutralMovement(transaction) || isRefundCredit(transaction)) return null;
+  if (isNeutralMovement(transaction) || isRefundCredit(transaction))
+    return null;
   final String title = '${transaction['title'] ?? ''}';
   // عنوان عملية عام («خصم من الحساب») مش اسم خدمة، فمينفعش يبقى اشتراك.
   if (title.isEmpty || isOperationTitle(title)) return null;

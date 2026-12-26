@@ -27,7 +27,9 @@ double _contrast(Color a, Color b) {
 
 /// الكبسولة ولون الهوية زي ما الشريط بيرسمهم: الخلفية من ثيم الشريط.
 Future<(ActivePill, Color)> _pillAndBrand(
-    WidgetTester tester, ThemeData theme) async {
+  WidgetTester tester,
+  ThemeData theme,
+) async {
   late ActivePill pill;
   late Color brand;
   await tester.pumpWidget(
@@ -66,11 +68,15 @@ void main() {
       expect(cool.colorScheme.primary, warm.colorScheme.primary);
       expect(cool.colorScheme.onSurface, warm.colorScheme.onSurface);
       expect(
-          cool.colorScheme.onSurfaceVariant, warm.colorScheme.onSurfaceVariant);
+        cool.colorScheme.onSurfaceVariant,
+        warm.colorScheme.onSurfaceVariant,
+      );
       expect(cool.colorScheme.error, warm.colorScheme.error);
       expect(cool.textTheme.bodyMedium?.fontFamily, AppTheme.fontFamily);
-      expect(cool.textTheme.bodyMedium?.fontSize,
-          warm.textTheme.bodyMedium?.fontSize);
+      expect(
+        cool.textTheme.bodyMedium?.fontSize,
+        warm.textTheme.bodyMedium?.fontSize,
+      );
     });
 
     test('سطوحه باردة مش بيج دافي', () {
@@ -79,69 +85,91 @@ void main() {
       // في الدافئ السطح ده بيج (#EBE2D0): أحمره أعلى من أزرق. في البارد
       // اللون بارد: أزرق أعلى من أحمر.
       expect(high.b, greaterThan(high.r));
-      expect(cool.colorScheme.surfaceContainerHigh,
-          isNot(AppTheme.light().colorScheme.surfaceContainerHigh));
+      expect(
+        cool.colorScheme.surfaceContainerHigh,
+        isNot(AppTheme.light().colorScheme.surfaceContainerHigh),
+      );
     });
   });
 
   group('كبسولة التاب النشط', () {
-    testWidgets('في الفاتح الدافئ تباينها مع الشريط ٣:١ على الأقل',
-        (WidgetTester tester) async {
+    testWidgets('في الفاتح الدافئ تباينها مع الشريط ٣:١ على الأقل', (
+      WidgetTester tester,
+    ) async {
       final ThemeData theme = AppTheme.light();
       final (ActivePill pill, Color _) = await _pillAndBrand(tester, theme);
       final Color bar = _barColor(theme);
       final double ratio = _contrast(pill.fill, bar);
-      expect(ratio, greaterThanOrEqualTo(3.0),
-          reason: 'الكبسولة ${pill.fill.toString()} على الشريط '
-              '${bar.toString()} = ${ratio.toStringAsFixed(2)}:1');
+      expect(
+        ratio,
+        greaterThanOrEqualTo(3.0),
+        reason:
+            'الكبسولة ${pill.fill.toString()} على الشريط '
+            '${bar.toString()} = ${ratio.toStringAsFixed(2)}:1',
+      );
       // والأيقونة فوقها لازم تقرا كمان (الحد 3:1 لغير النص).
       expect(_contrast(pill.ink, pill.fill), greaterThanOrEqualTo(3.0));
       expect(pill.ink, Colors.white);
     });
 
-    testWidgets('في الفاتح البارد كمان ٣:١ مع الشريط',
-        (WidgetTester tester) async {
+    testWidgets('في الفاتح البارد كمان ٣:١ مع الشريط', (
+      WidgetTester tester,
+    ) async {
       final ThemeData theme = AppTheme.cool();
       final (ActivePill pill, Color _) = await _pillAndBrand(tester, theme);
       final double ratio = _contrast(pill.fill, _barColor(theme));
-      expect(ratio, greaterThanOrEqualTo(3.0),
-          reason: 'البارد: ${ratio.toStringAsFixed(2)}:1');
+      expect(
+        ratio,
+        greaterThanOrEqualTo(3.0),
+        reason: 'البارد: ${ratio.toStringAsFixed(2)}:1',
+      );
       expect(_contrast(pill.ink, pill.fill), greaterThanOrEqualTo(3.0));
     });
 
-    testWidgets('تينت 2.0.1 (١٤٪) كان أقل من ٣:١ — ده اللي اتصلّح',
-        (WidgetTester tester) async {
+    testWidgets('تينت 2.0.1 (١٤٪) كان أقل من ٣:١ — ده اللي اتصلّح', (
+      WidgetTester tester,
+    ) async {
       final ThemeData theme = AppTheme.light();
       final Color bar = _barColor(theme);
       final (ActivePill _, Color brand) = await _pillAndBrand(tester, theme);
-      final Color old =
-          Color.alphaBlend(brand.withValues(alpha: 0.14), bar);
+      final Color old = Color.alphaBlend(brand.withValues(alpha: 0.14), bar);
       expect(_contrast(old, bar), lessThan(3.0));
     });
 
     for (final String name in <String>['dark', 'navy']) {
-      testWidgets('الغامق والكحلي زي 2.0.1: تينت ١٤٪ وأيقونة بلون الهوية ($name)',
-          (WidgetTester tester) async {
-        final ThemeData theme =
-            name == 'navy' ? AppTheme.navy() : AppTheme.dark();
-        final (ActivePill pill, Color brand) =
-            await _pillAndBrand(tester, theme);
-        expect(pill.ink, brand);
-        expect(pill.fill.a, closeTo(0.14, 0.001));
-        expect(pill.fill.r, closeTo(brand.r, 0.001));
-      });
+      testWidgets(
+        'الغامق والكحلي زي 2.0.1: تينت ١٤٪ وأيقونة بلون الهوية ($name)',
+        (WidgetTester tester) async {
+          final ThemeData theme = name == 'navy'
+              ? AppTheme.navy()
+              : AppTheme.dark();
+          final (ActivePill pill, Color brand) = await _pillAndBrand(
+            tester,
+            theme,
+          );
+          expect(pill.ink, brand);
+          expect(pill.fill.a, closeTo(0.14, 0.001));
+          expect(pill.fill.r, closeTo(brand.r, 0.001));
+        },
+      );
     }
   });
 
   group('MoneyText.smallUnit', () {
-    testWidgets('الوحدة بتتصغّر ٥٥٪ والرقم ما بيتغيّرش',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(
-          body: MoneyText('1,234.00 ج.م',
-              smallUnit: true, style: TextStyle(fontSize: 20)),
+    testWidgets('الوحدة بتتصغّر ٥٥٪ والرقم ما بيتغيّرش', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: MoneyText(
+              '1,234.00 ج.م',
+              smallUnit: true,
+              style: TextStyle(fontSize: 20),
+            ),
+          ),
         ),
-      ));
+      );
       final Text text = tester.widget<Text>(find.byType(Text));
       final TextSpan span = text.textSpan! as TextSpan;
       final List<InlineSpan> parts = span.children!;
@@ -155,9 +183,9 @@ void main() {
     });
 
     testWidgets('من غير smallUnit النص زي ما هو', (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: MoneyText('1,234.00 ج.م')),
-      ));
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: MoneyText('1,234.00 ج.م'))),
+      );
       final Text text = tester.widget<Text>(find.byType(Text));
       expect(text.data, '1,234.00 ج.م');
       expect(text.textSpan, isNull);
@@ -174,9 +202,11 @@ void main() {
     });
 
     testWidgets('نص من غير وحدة ما بيتقسمش', (WidgetTester tester) async {
-      await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: MoneyText('1,234.00', smallUnit: true)),
-      ));
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(body: MoneyText('1,234.00', smallUnit: true)),
+        ),
+      );
       final Text text = tester.widget<Text>(find.byType(Text));
       expect(text.data, '1,234.00');
     });

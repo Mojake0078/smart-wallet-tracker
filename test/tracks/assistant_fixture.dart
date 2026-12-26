@@ -34,63 +34,63 @@ Map<String, dynamic> tx({
 }
 
 List<Map<String, dynamic>> fixtureTransactions() => <Map<String, dynamic>>[
-      tx(
-        type: 'debit',
-        amount: 120.5,
-        when: DateTime(2026, 12, 17, 10),
-        title: 'كارفور',
-        category: 'food',
-      ),
-      tx(
-        type: 'debit',
-        amount: 60,
-        when: DateTime(2026, 12, 17, 12),
-        title: 'ستاربكس',
-        category: 'coffee',
-      ),
-      tx(
-        type: 'debit',
-        amount: 500,
-        when: DateTime(2026, 12, 5, 20),
-        title: 'مطعم',
-        category: 'restaurants',
-      ),
-      tx(
-        type: 'debit',
-        amount: 300,
-        when: DateTime(2026, 12, 3, 9),
-        title: 'سوق',
-        category: 'food',
-      ),
-      tx(
-        type: 'debit',
-        amount: 200,
-        when: DateTime(2026, 12, 2, 11),
-        title: 'نون',
-        category: 'shopping',
-      ),
-      tx(
-        type: 'debit',
-        amount: 900,
-        when: DateTime(2026, 11, 10, 19),
-        title: 'مطعم',
-        category: 'restaurants',
-      ),
-      tx(
-        type: 'credit',
-        amount: 9000,
-        when: DateTime(2026, 10, 25, 9),
-        title: 'راتب',
-        category: 'salary',
-      ),
-      tx(
-        type: 'credit',
-        amount: 9000,
-        when: DateTime(2026, 11, 25, 9),
-        title: 'راتب',
-        category: 'salary',
-      ),
-    ];
+  tx(
+    type: 'debit',
+    amount: 120.5,
+    when: DateTime(2026, 12, 17, 10),
+    title: 'كارفور',
+    category: 'food',
+  ),
+  tx(
+    type: 'debit',
+    amount: 60,
+    when: DateTime(2026, 12, 17, 12),
+    title: 'ستاربكس',
+    category: 'coffee',
+  ),
+  tx(
+    type: 'debit',
+    amount: 500,
+    when: DateTime(2026, 12, 5, 20),
+    title: 'مطعم',
+    category: 'restaurants',
+  ),
+  tx(
+    type: 'debit',
+    amount: 300,
+    when: DateTime(2026, 12, 3, 9),
+    title: 'سوق',
+    category: 'food',
+  ),
+  tx(
+    type: 'debit',
+    amount: 200,
+    when: DateTime(2026, 12, 2, 11),
+    title: 'نون',
+    category: 'shopping',
+  ),
+  tx(
+    type: 'debit',
+    amount: 900,
+    when: DateTime(2026, 11, 10, 19),
+    title: 'مطعم',
+    category: 'restaurants',
+  ),
+  tx(
+    type: 'credit',
+    amount: 9000,
+    when: DateTime(2026, 10, 25, 9),
+    title: 'راتب',
+    category: 'salary',
+  ),
+  tx(
+    type: 'credit',
+    amount: 9000,
+    when: DateTime(2026, 11, 25, 9),
+    title: 'راتب',
+    category: 'salary',
+  ),
+];
 
 AssistantData fixture({
   List<Map<String, dynamic>>? transactions,
@@ -100,12 +100,14 @@ AssistantData fixture({
 }) {
   return AssistantData(
     transactions: transactions ?? fixtureTransactions(),
-    budgets: budgets ??
+    budgets:
+        budgets ??
         const <BudgetLimit>[
           BudgetLimit(categoryId: 'food', monthlyLimit: 1000),
           BudgetLimit(categoryId: 'restaurants', monthlyLimit: 800),
         ],
-    plans: plans ??
+    plans:
+        plans ??
         <InstalmentPlan>[
           InstalmentPlan(
             id: 1,
@@ -117,7 +119,8 @@ AssistantData fixture({
             startDate: DateTime(2026, 12, 20),
           ),
         ],
-    subscriptions: subscriptions ??
+    subscriptions:
+        subscriptions ??
         <Map<String, dynamic>>[
           <String, dynamic>{
             'id': 1,
@@ -135,9 +138,9 @@ AssistantData fixture({
 
 /// بيانات فاضية: تطبيق لسه مفيهوش ولا صف.
 AssistantData emptyFixture() => AssistantData(
-      transactions: <Map<String, dynamic>>[],
-      budgets: const <BudgetLimit>[],
-      plans: <InstalmentPlan>[],
-      subscriptions: <Map<String, dynamic>>[],
-      now: kNow,
-    );
+  transactions: <Map<String, dynamic>>[],
+  budgets: const <BudgetLimit>[],
+  plans: <InstalmentPlan>[],
+  subscriptions: <Map<String, dynamic>>[],
+  now: kNow,
+);

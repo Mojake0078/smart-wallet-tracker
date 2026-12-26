@@ -12,7 +12,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('digits, amounts, emails and phone numbers never reach the log', () {
-    final String dirty = 'تم خصم 2,500.00 جم من بطاقتك 6520 لدى CARREFOUR. '
+    final String dirty =
+        'تم خصم 2,500.00 جم من بطاقتك 6520 لدى CARREFOUR. '
         'الرصيد 18450.00 EGP. راسل support@bank.example أو 01012345678. '
         'رقم العملية 610948990';
     final String clean = sanitizeForLog(dirty);
@@ -86,20 +87,27 @@ void main() {
 
     for (var i = 0; i < 40; i++) {
       await logger.record(
-          kind: 'platform',
-          detail: 'خطأ رقم $i مع أرقام 1234567890 في السطر',
-          stack: '#0 frame');
+        kind: 'platform',
+        detail: 'خطأ رقم $i مع أرقام 1234567890 في السطر',
+        stack: '#0 frame',
+      );
     }
 
     final File file = File(path);
     expect(await file.exists(), isTrue);
     final int size = await file.length();
-    expect(size, lessThanOrEqualTo(4000 + 4000),
-        reason: 'الملف لازم يتقصّر بدل ما يكبر من غير حد');
+    expect(
+      size,
+      lessThanOrEqualTo(4000 + 4000),
+      reason: 'الملف لازم يتقصّر بدل ما يكبر من غير حد',
+    );
 
     final String content = await logger.read();
-    expect(content, contains('تم قصير السجل'.replaceAll('قصير', 'تقصير')),
-        reason: 'علامة التقصير بتتكتب');
+    expect(
+      content,
+      contains('تم قصير السجل'.replaceAll('قصير', 'تقصير')),
+      reason: 'علامة التقصير بتتكتب',
+    );
     expect(content, isNot(contains('1234567890')));
     // آخر خطأ لازم يكون موجود، والأقدم اتشال.
     expect(content, contains('خطأ رقم 39'));
@@ -115,24 +123,29 @@ void main() {
     expect(await logger.read(), isEmpty);
   });
 
-  test('the file transport writes the log through the injected saver', () async {
-    String? savedName;
-    Uint8List? savedBytes;
-    final FileSaveCrashLogTransport transport = FileSaveCrashLogTransport(
-      saver: ({required String fileName, required Uint8List bytes}) async {
-        savedName = fileName;
-        savedBytes = bytes;
-        return '/tmp/$fileName';
-      },
-    );
+  test(
+    'the file transport writes the log through the injected saver',
+    () async {
+      String? savedName;
+      Uint8List? savedBytes;
+      final FileSaveCrashLogTransport transport = FileSaveCrashLogTransport(
+        saver: ({required String fileName, required Uint8List bytes}) async {
+          savedName = fileName;
+          savedBytes = bytes;
+          return '/tmp/$fileName';
+        },
+      );
 
-    final bool ok = await transport.deliver(
+      final bool ok = await transport.deliver(
         // ignore: unnecessary_cast
-        _FakeContext() as BuildContext, 'سطر سجل');
-    expect(ok, isTrue);
-    expect(savedName, endsWith('.txt'));
-    expect(utf8.decode(savedBytes!), 'سطر سجل');
-  });
+        _FakeContext() as BuildContext,
+        'سطر سجل',
+      );
+      expect(ok, isTrue);
+      expect(savedName, endsWith('.txt'));
+      expect(utf8.decode(savedBytes!), 'سطر سجل');
+    },
+  );
 }
 
 /// سياق وهمي: النقل ده مش بيستخدم context فعلياً.

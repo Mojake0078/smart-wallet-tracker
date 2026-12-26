@@ -42,6 +42,7 @@ class ParsedSmsResult {
   final String bankCode;
   final String type;
   final double amount;
+
   /// آخر أربع خانات زي ما الرسالة كتبتها. أول خانة ممكن تكون مقنّعة فتبقى
   /// «X675» مش «675»: المقنّع معلومة، ورميه بيخلّي الرقم يبان كامل وهو مش كامل.
   final String? last4Digits;
@@ -67,9 +68,11 @@ class ParsedSmsResult {
   final String? reference;
   final double? newBalance;
   final double? newAvailableCredit;
+
   /// رقم الطرف التاني في تحويل محفظة (فودافون كاش وأخواتها). الرقم ده مش رقم
   /// حسابه، فمابيتطابقش بيه حساب ومابيتحسبش عليه رصيد: بيتعرض بس.
   final String? counterparty;
+
   /// عنوان الصف: اسم تاجر سمّته الرسالة، أو نوع العملية لما الرسالة ما تسمّي حد.
   final String merchant;
   final String category;
@@ -108,7 +111,7 @@ class ParsedSmsResult {
 String? walletTailFromRow(Map<String, dynamic> row) {
   final String digits =
       RegExp(r'\d{7,}').firstMatch('${row['counterparty'] ?? ''}')?.group(0) ??
-          '';
+      '';
   return digits.length >= 4 ? digits.substring(digits.length - 4) : null;
 }
 
@@ -173,15 +176,15 @@ class EgyptSmsParser {
     if (sms.isEmpty) return null;
 
     if (RegExp(
-          r'(رمز التحقق|كود التفعيل|الرقم السري المتغير|لا تشارك|OTP|verification code|statement is generated|تم إصدار كشف حساب)',
-          caseSensitive: false,
-        ).hasMatch(sms)) {
+      r'(رمز التحقق|كود التفعيل|الرقم السري المتغير|لا تشارك|OTP|verification code|statement is generated|تم إصدار كشف حساب)',
+      caseSensitive: false,
+    ).hasMatch(sms)) {
       return null;
     }
     if (RegExp(
-          r'(تم رفض|مرفوضة|فشل|Declined|Rejected|Failed)',
-          caseSensitive: false,
-        ).hasMatch(sms)) {
+      r'(تم رفض|مرفوضة|فشل|Declined|Rejected|Failed)',
+      caseSensitive: false,
+    ).hasMatch(sms)) {
       return null;
     }
 
@@ -192,8 +195,11 @@ class EgyptSmsParser {
 
     String type = 'debit';
     if (ownAccountTransfer) {
-      final toIndex = sms.indexOf(RegExp(r'إلى حساب|الى حساب|إلي حساب|to your'));
-      final tailIndex = RegExp(r'\*{2,}\s*(\d{4})|(\d{4})').firstMatch(sms)?.start ?? -1;
+      final toIndex = sms.indexOf(
+        RegExp(r'إلى حساب|الى حساب|إلي حساب|to your'),
+      );
+      final tailIndex =
+          RegExp(r'\*{2,}\s*(\d{4})|(\d{4})').firstMatch(sms)?.start ?? -1;
       // The tail after "إلى حسابك" is the destination, so that one is money in.
       type = (toIndex >= 0 && tailIndex > toIndex) ? 'credit' : 'debit';
     } else if (_creditRe.hasMatch(sms)) {
@@ -206,9 +212,16 @@ class EgyptSmsParser {
     ).firstMatch(sms);
 
     // currency-first and currency-last layouts ("EGP450.00", "250.00 جم")
-    final amountText = amountMatch?.group(2) ??
-        RegExp(r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false).firstMatch(sms)?.group(1) ??
-        RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|ج\.م|EGP)', caseSensitive: false).firstMatch(sms)?.group(1);
+    final amountText =
+        amountMatch?.group(2) ??
+        RegExp(
+          r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)',
+          caseSensitive: false,
+        ).firstMatch(sms)?.group(1) ??
+        RegExp(
+          r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|ج\.م|EGP)',
+          caseSensitive: false,
+        ).firstMatch(sms)?.group(1);
 
     if (amountText == null) return null;
     final double? amount = parseMoneyInput(amountText);
@@ -216,7 +229,9 @@ class EgyptSmsParser {
 
     // رسالة بتقول الرصيد وبس مش حركة: من غير الحارس ده «رصيدك الحالي 125.50»
     // بتتسجّل عملية بـ125.50.
-    if (_balanceRe.hasMatch(sms) && !_creditRe.hasMatch(sms) && !_debitRe.hasMatch(sms)) {
+    if (_balanceRe.hasMatch(sms) &&
+        !_creditRe.hasMatch(sms) &&
+        !_debitRe.hasMatch(sms)) {
       return null;
     }
 
@@ -235,35 +250,39 @@ class EgyptSmsParser {
     // في مطابقة الحساب.
     // المحفظة بتتعرف من نص الرسالة ومن المرسل: رسالة فودافون كاش ممكن تكون
     // كتبت «لرقم» بس من غير كلمة محفظة.
-    final bool walletMessage = RegExp(
-      r'(محفظة|فودافون كاش|اتصالات كاش|اورنج كاش|we\s*pay|فوري|vodafone\s*cash|etisalat\s*cash|orange\s*cash)',
-      caseSensitive: false,
-    ).hasMatch(sms) ||
-        RegExp(r'(vodafone|vf-?cash|etisalat|orange\s*cash|we\s*pay|فودافون|اتصالات|اورنج)',
-                caseSensitive: false)
-            .hasMatch(sender);
+    final bool walletMessage =
+        RegExp(
+          r'(محفظة|فودافون كاش|اتصالات كاش|اورنج كاش|we\s*pay|فوري|vodafone\s*cash|etisalat\s*cash|orange\s*cash)',
+          caseSensitive: false,
+        ).hasMatch(sms) ||
+        RegExp(
+          r'(vodafone|vf-?cash|etisalat|orange\s*cash|we\s*pay|فودافون|اتصالات|اورنج)',
+          caseSensitive: false,
+        ).hasMatch(sender);
     final RegExpMatch? walletNumberMatch = walletMessage
-        ? (RegExp(r'(?:لرقم|إلى|الى|من|to|from)\s*(?:ال)?رقم\s*:?\s*(01[0125]\d{8})',
-                caseSensitive: false).firstMatch(sms) ??
-            RegExp(r'(01[0125]\d{8})').firstMatch(sms))
+        ? (RegExp(
+                r'(?:لرقم|إلى|الى|من|to|from)\s*(?:ال)?رقم\s*:?\s*(01[0125]\d{8})',
+                caseSensitive: false,
+              ).firstMatch(sms) ??
+              RegExp(r'(01[0125]\d{8})').firstMatch(sms))
         : null;
     final String? walletNumber = walletNumberMatch == null
         ? null
         : (walletNumberMatch.groupCount >= 1
-            ? (walletNumberMatch.group(1) ?? walletNumberMatch.group(0))
-            : walletNumberMatch.group(0));
+              ? (walletNumberMatch.group(1) ?? walletNumberMatch.group(0))
+              : walletNumberMatch.group(0));
 
     final bool masked = hasMaskedTail(sms);
     final RegExpMatch? cardMatch = masked
         ? null
         : RegExp(
-              r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
-              caseSensitive: false,
-            ).firstMatch(sms) ??
-            RegExp(
-              r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
-              caseSensitive: false,
-            ).firstMatch(sms);
+                r'(?:\*{2,}|بـ\s*#?\s*|ending\s*(?:with\s*)?|المنتهي(?:ة|ه)?\s*|ينتهي\s*|A/C\s*\*{2,4}|رقم\s*|card\s*(?:X{2,}[- ]?)?|account\s*|01[0125]\*{4})(?:\*+)?(\d{4})(?!\d)',
+                caseSensitive: false,
+              ).firstMatch(sms) ??
+              RegExp(
+                r'(?:المنتهي|المنتهية|المنتهى|ينتهي|تنتهي|ending|على|من|إلى|لحسابكم|لحسابك)[^\d]{0,12}(\d{4})(?!\d)',
+                caseSensitive: false,
+              ).firstMatch(sms);
     final String? last4 = masked ? maskedTailLast4(sms) : cardMatch?.group(1);
 
     final cashBalanceMatch = RegExp(
@@ -292,20 +311,24 @@ class EgyptSmsParser {
 
     // اسم لاتيني بين قوسين هو الخدمة اللي الخصم عليها: «اشتراك شهري (NETFLIX)».
     // الحروف والمسافات بس: لو سمحنا بالأرقام «(total EGP 505.00)» بقت اسم تاجر.
-    final RegExpMatch? parenMatch =
-        RegExp(r'\(([A-Za-z][A-Za-z ]{1,30})\)').firstMatch(sms);
+    final RegExpMatch? parenMatch = RegExp(r'\(([A-Za-z][A-Za-z ]{1,30})\)')
+        .firstMatch(sms);
     // «debited EGP 199.00 for your NETFLIX subscription» بتسمّي الخدمة صريح.
-    final RegExpMatch? subMatch =
-        RegExp(r'for your ([A-Za-z][A-Za-z0-9 .&-]{1,30}?) subscription',
-                caseSensitive: false)
-            .firstMatch(sms);
+    final RegExpMatch? subMatch = RegExp(
+      r'for your ([A-Za-z][A-Za-z0-9 .&-]{1,30}?) subscription',
+      caseSensitive: false,
+    ).firstMatch(sms);
 
     if (subMatch != null) {
       namedParty = subMatch.group(1)!.trim();
     } else if (ipaMatch != null) {
       namedParty = ipaMatch.group(1)!;
-    } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
-      namedParty = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
+    } else if (merchantMatch != null &&
+        merchantMatch.group(1)!.trim().length > 1) {
+      namedParty = merchantMatch
+          .group(1)!
+          .trim()
+          .replaceAll(RegExp(r'[.,،؛]+$'), '');
     } else if (parenMatch != null) {
       namedParty = parenMatch.group(1)!.trim();
     }
@@ -333,8 +356,13 @@ class EgyptSmsParser {
     );
     final String merchant = label.title;
 
-    final String category =
-        categoryForLabel(label, merchant, sms, type, ownAccountTransfer);
+    final String category = categoryForLabel(
+      label,
+      merchant,
+      sms,
+      type,
+      ownAccountTransfer,
+    );
 
     // وقت العملية من نص الرسالة: «18-1-2026 10:48» (من غير صفر بادي)،
     // «18/01/2026»، و«2026-01-18». الوقت اللي بعد التاريخ بيتقرا لوحده.
@@ -343,9 +371,15 @@ class EgyptSmsParser {
       r'(?:(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}))|(?:(\d{4})-(\d{2})-(\d{2}))',
     ).firstMatch(sms);
     if (dateMatch != null) {
-      final int? year = int.tryParse(dateMatch.group(3) ?? dateMatch.group(4) ?? '');
-      final int? month = int.tryParse(dateMatch.group(2) ?? dateMatch.group(5) ?? '');
-      final int? day = int.tryParse(dateMatch.group(1) ?? dateMatch.group(6) ?? '');
+      final int? year = int.tryParse(
+        dateMatch.group(3) ?? dateMatch.group(4) ?? '',
+      );
+      final int? month = int.tryParse(
+        dateMatch.group(2) ?? dateMatch.group(5) ?? '',
+      );
+      final int? day = int.tryParse(
+        dateMatch.group(1) ?? dateMatch.group(6) ?? '',
+      );
       if (year != null &&
           month != null &&
           day != null &&
@@ -357,13 +391,18 @@ class EgyptSmsParser {
           day <= 31) {
         final DateTime dayOnly = DateTime(year, month, day);
         if (dayOnly.day == day && dayOnly.month == month) {
-          final RegExpMatch? timeMatch = RegExp(r'\b(\d{1,2}):(\d{2})(?::\d{2})?\b')
-              .firstMatch(sms.substring(dateMatch.end));
+          final RegExpMatch? timeMatch = RegExp(
+            r'\b(\d{1,2}):(\d{2})(?::\d{2})?\b',
+          ).firstMatch(sms.substring(dateMatch.end));
           final int hour = int.tryParse(timeMatch?.group(1) ?? '') ?? 0;
           final int minute = int.tryParse(timeMatch?.group(2) ?? '') ?? 0;
-          eventAt = DateTime(year, month, day,
-              hour >= 0 && hour <= 23 ? hour : 0,
-              minute >= 0 && minute <= 59 ? minute : 0);
+          eventAt = DateTime(
+            year,
+            month,
+            day,
+            hour >= 0 && hour <= 23 ? hour : 0,
+            minute >= 0 && minute <= 59 ? minute : 0,
+          );
         }
       }
     }
@@ -388,7 +427,8 @@ class EgyptSmsParser {
       category: category,
       operation: label.kind,
       normalizedRawSms: sms,
-      isInternal: _cardInRe.hasMatch(sms) ||
+      isInternal:
+          _cardInRe.hasMatch(sms) ||
           (type != 'credit' && _internalRe.hasMatch(sms)),
     );
   }
@@ -404,7 +444,8 @@ class EgyptSmsParser {
     bool ownAccountTransfer,
   ) {
     if (ownAccountTransfer) return 'تحويلات';
-    if (label.kind == OperationKind.atmWithdrawal) return kAtmWithdrawalCategory;
+    if (label.kind == OperationKind.atmWithdrawal)
+      return kAtmWithdrawalCategory;
     if (label.kind == OperationKind.salary) return kSalaryCategory;
     return _classifyCategory(merchant, sms, type);
   }
@@ -437,27 +478,34 @@ class EgyptSmsParser {
       return 'فواتير واتصالات';
     }
     if (!transfersToRecipient &&
-        RegExp(r'(رسوم|عمولة|مصاريف الخدمة|مصاريف إدارية|service fee|bank fee|transfer fee|\bfees?\b)')
-            .hasMatch(text)) {
+        RegExp(
+          r'(رسوم|عمولة|مصاريف الخدمة|مصاريف إدارية|service fee|bank fee|transfer fee|\bfees?\b)',
+        ).hasMatch(text)) {
       return 'رسوم بنكية';
     }
-    if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) {
+    if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)')
+        .hasMatch(text)) {
       return 'تحويلات';
     }
     if (type == 'credit') return 'دخل واسترداد';
-    if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
+    if (RegExp(
+      r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)',
+    ).hasMatch(text)) {
       return 'طعام وبقالة';
     }
-    if (RegExp(r'(vodafone|orange|etisalat|we|fawry|electricity|كهرباء|مياه|غاز|فاتورة|شحن)').hasMatch(text)) {
+    if (RegExp(
+      r'(vodafone|orange|etisalat|we|fawry|electricity|كهرباء|مياه|غاز|فاتورة|شحن)',
+    ).hasMatch(text)) {
       return 'فواتير واتصالات';
     }
-    if (RegExp(r'(uber|careem|indrive|total|mobil|chillout|بنزين)').hasMatch(text)) {
+    if (RegExp(r'(uber|careem|indrive|total|mobil|chillout|بنزين)')
+        .hasMatch(text)) {
       return 'مواصلات ووقود';
     }
-    if (RegExp(r'(amazon|noon|jumia|zara|b\.tech|ikea|netflix|spotify)').hasMatch(text)) {
+    if (RegExp(r'(amazon|noon|jumia|zara|b\.tech|ikea|netflix|spotify)')
+        .hasMatch(text)) {
       return 'تسوق واشتراكات';
     }
     return 'مصاريف عامة';
   }
 }
-

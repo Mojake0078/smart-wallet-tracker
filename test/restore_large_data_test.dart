@@ -26,8 +26,7 @@ void main() {
 
   final db = DatabaseService.instance;
 
-  test('restore of $kRows rows keeps every row and every account total',
-      () async {
+  test('restore of $kRows rows keeps every row and every account total', () async {
     await db.clearAllForTesting();
     final Database database = await db.database;
 
@@ -57,8 +56,11 @@ void main() {
           'category': 'مصاريف عامة',
           'raw_sms': 'رسالة رقم $i بمبلغ ${(i % 500) + 1} جم',
           'source_sender': 'nbe',
-          'received_at':
-              DateTime.utc(2026, 1, 1).add(Duration(minutes: i)).toIso8601String(),
+          'received_at': DateTime.utc(
+            2026,
+            1,
+            1,
+          ).add(Duration(minutes: i)).toIso8601String(),
           'dedupe_key': 'bulk|$i',
           'created_at': DateTime.utc(2026, 12, 19).toIso8601String(),
           'manual_account_choice': 0,
@@ -101,7 +103,9 @@ void main() {
     final Stopwatch exportClock = Stopwatch()..start();
     final String backup = await db.exportBackupJson();
     exportClock.stop();
-    final File file = File('${Directory.systemTemp.path}/swt-large-backup.json');
+    final File file = File(
+      '${Directory.systemTemp.path}/swt-large-backup.json',
+    );
     await file.writeAsString(backup);
     addTearDown(() async {
       if (file.existsSync()) await file.delete();
@@ -144,11 +148,14 @@ void main() {
     // الرصيد مابيتلمسش في الاستعادة.
     final List<Map<String, dynamic>> balancesAfter = await db.getAccounts();
     for (final Map<String, dynamic> account in balancesBefore) {
-      final Map<String, dynamic> same =
-          balancesAfter.singleWhere((a) => a['id'] == account['id']);
-      expect(piastresFromPounds((same['balance'] as num).toDouble()),
-          piastresFromPounds((account['balance'] as num).toDouble()),
-          reason: 'الاستعادة حرّكت رصيد ${account['id']}');
+      final Map<String, dynamic> same = balancesAfter.singleWhere(
+        (a) => a['id'] == account['id'],
+      );
+      expect(
+        piastresFromPounds((same['balance'] as num).toDouble()),
+        piastresFromPounds((account['balance'] as num).toDouble()),
+        reason: 'الاستعادة حرّكت رصيد ${account['id']}',
+      );
     }
 
     // مفيش تكرار ومفيش صف يتيم بعد الاستعادة.
@@ -164,10 +171,12 @@ void main() {
     expect(orphans.first['n'], 0, reason: 'صف يتيم بعد الاستعادة');
 
     // ignore: avoid_print
-    print('LARGE rows=$kRows accounts=$kAccounts '
-        'seed_ms=${seeding.elapsedMilliseconds} '
-        'backup_bytes=${file.lengthSync()} '
-        'export_ms=${exportClock.elapsedMilliseconds} '
-        'restore_ms=${restoreClock.elapsedMilliseconds} restored=$restored');
+    print(
+      'LARGE rows=$kRows accounts=$kAccounts '
+      'seed_ms=${seeding.elapsedMilliseconds} '
+      'backup_bytes=${file.lengthSync()} '
+      'export_ms=${exportClock.elapsedMilliseconds} '
+      'restore_ms=${restoreClock.elapsedMilliseconds} restored=$restored',
+    );
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

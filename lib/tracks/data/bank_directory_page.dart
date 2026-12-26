@@ -50,7 +50,9 @@ class _OraBankDirectoryPageState extends State<OraBankDirectoryPage> {
               : _NeutralMark(letters: oraNeutralMark(entry.nameAr)),
           neutralMark: !hasLogo,
           registerNumber: entry.number,
-          searchText: oraFoldArabic('${entry.nameAr} ${entry.codes.join(' ')} مصر'),
+          searchText: oraFoldArabic(
+            '${entry.nameAr} ${entry.codes.join(' ')} مصر',
+          ),
         );
         if (needle.isEmpty || row.searchText.contains(needle)) rows.add(row);
       }
@@ -93,7 +95,9 @@ class _OraBankDirectoryPageState extends State<OraBankDirectoryPage> {
     final Color muted = AppColors.secondaryText(context);
     final List<_DirectoryRow> rows = _rows;
     final int totalBanks = kEgyptDirectory.length + kOraBanksAbroad.length;
-    final int logoCount = kEgyptDirectory.where((BankEntry e) => kBankLogos.containsKey(e.number)).length;
+    final int logoCount = kEgyptDirectory
+        .where((BankEntry e) => kBankLogos.containsKey(e.number))
+        .length;
     final int neutralCount = totalBanks - logoCount;
 
     return Directionality(
@@ -118,7 +122,10 @@ class _OraBankDirectoryPageState extends State<OraBankDirectoryPage> {
                     controller: _search,
                     onChanged: (String value) => setState(() => _query = value),
                     decoration: InputDecoration(
-                      prefixIcon: const Icon(AppIcons.magnifyingGlass, size: 20),
+                      prefixIcon: const Icon(
+                        AppIcons.magnifyingGlass,
+                        size: 20,
+                      ),
                       hintText: 'دوّر باسم البنك أو الدولة',
                       isDense: true,
                       suffixIcon: _query.isEmpty
@@ -175,10 +182,12 @@ class _OraBankDirectoryPageState extends State<OraBankDirectoryPage> {
             if (rows.isEmpty)
               Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text('مفيش بنك بالاسم ده في الدليل.',
-                    key: const Key('ora-banks-empty'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: muted)),
+                child: Text(
+                  'مفيش بنك بالاسم ده في الدليل.',
+                  key: const Key('ora-banks-empty'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 13, color: muted),
+                ),
               )
             else
               for (final _DirectoryRow row in rows)
@@ -199,9 +208,13 @@ class _OraBankDirectoryPageState extends State<OraBankDirectoryPage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: <Widget>[
-                              Text(row.nameAr,
-                                  style: const TextStyle(
-                                      fontSize: 13, fontWeight: FontWeight.w600)),
+                              Text(
+                                row.nameAr,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
                               const SizedBox(height: 2),
                               Text(
                                 '${row.countryAr} • ${row.subtitle}'

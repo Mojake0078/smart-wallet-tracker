@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 
 void main() {
@@ -19,9 +20,11 @@ void main() {
     final String path = p.join(dir.path, 'old.db');
 
     // ملف نسخة 3 مبني بالإيد: نفس الجداول اللي التطبيق كان بيعملها.
-    final Database old = await openDatabase(path, version: 3,
-        onCreate: (Database db, int version) async {
-      await db.execute('''
+    final Database old = await openDatabase(
+      path,
+      version: 3,
+      onCreate: (Database db, int version) async {
+        await db.execute('''
         CREATE TABLE accounts (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           bank_name TEXT NOT NULL,
@@ -31,7 +34,7 @@ void main() {
           closed_at TEXT
         )
       ''');
-      await db.execute('''
+        await db.execute('''
         CREATE TABLE transactions (
           id INTEGER PRIMARY KEY AUTOINCREMENT,
           account_id INTEGER,
@@ -46,7 +49,8 @@ void main() {
           created_at TEXT NOT NULL
         )
       ''');
-    });
+      },
+    );
     await old.insert('accounts', <String, Object?>{
       'bank_name': 'CIB',
       'account_type': 'credit_card',
@@ -63,8 +67,9 @@ void main() {
     });
     await old.close();
 
-    final app.DatabaseService svc =
-        await app.DatabaseService.openForTesting(path: path);
+    final app.DatabaseService svc = await app.DatabaseService.openForTesting(
+      path: path,
+    );
     addTearDown(svc.closeForTesting);
 
     final List<Map<String, dynamic>> accounts = await svc.getAccounts();
@@ -85,8 +90,9 @@ void main() {
 
     // وبعد إعادة الفتح لسه هناك.
     await svc.closeForTesting();
-    final app.DatabaseService again =
-        await app.DatabaseService.openForTesting(path: path);
+    final app.DatabaseService again = await app.DatabaseService.openForTesting(
+      path: path,
+    );
     addTearDown(again.closeForTesting);
     final List<Map<String, dynamic>> after = await again.customCategories();
     expect(after.length, 1);

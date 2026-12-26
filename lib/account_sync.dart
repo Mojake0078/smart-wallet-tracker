@@ -68,16 +68,16 @@ class AccountSyncAccount {
 
   double get proposedBalance => balance + delta;
   List<Object> get snapshot => [
-        id,
-        name,
-        last4,
-        isCreditCard,
-        balance,
-        delta,
-        transactionNet,
-        links,
-        tails,
-      ];
+    id,
+    name,
+    last4,
+    isCreditCard,
+    balance,
+    delta,
+    transactionNet,
+    links,
+    tails,
+  ];
 }
 
 class AccountSyncPreview {
@@ -88,10 +88,10 @@ class AccountSyncPreview {
     this.linkedMessages = 0,
     Map<AccountSyncSkip, int> skipped = const <AccountSyncSkip, int>{},
     List<AccountSyncUnmatched> unmatched = const <AccountSyncUnmatched>[],
-  })  : links = Map.unmodifiable(links),
-        accounts = List.unmodifiable(accounts),
-        skipped = Map.unmodifiable(skipped),
-        unmatched = List.unmodifiable(unmatched);
+  }) : links = Map.unmodifiable(links),
+       accounts = List.unmodifiable(accounts),
+       skipped = Map.unmodifiable(skipped),
+       unmatched = List.unmodifiable(unmatched);
 
   final Map<int, int> links;
   final List<AccountSyncAccount> accounts;

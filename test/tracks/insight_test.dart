@@ -30,18 +30,17 @@ Map<String, dynamic> tx({
   required DateTime at,
   String? sender,
   String? tail,
-}) =>
-    <String, dynamic>{
-      'id': _nextId++,
-      'title': title,
-      'type': type,
-      'amount': amount,
-      'category': category,
-      'source_sender': sender,
-      'account_tail': tail,
-      'received_at': at.toIso8601String(),
-      'created_at': at.toIso8601String(),
-    };
+}) => <String, dynamic>{
+  'id': _nextId++,
+  'title': title,
+  'type': type,
+  'amount': amount,
+  'category': category,
+  'source_sender': sender,
+  'account_tail': tail,
+  'received_at': at.toIso8601String(),
+  'created_at': at.toIso8601String(),
+};
 
 InsightSnapshot snapshotOf(
   List<Map<String, dynamic>> rows, {
@@ -50,18 +49,18 @@ InsightSnapshot snapshotOf(
   List<BudgetLimit> budgets = const <BudgetLimit>[],
   double commitments = 0,
   List<ReviewMessage> pending = const <ReviewMessage>[],
-}) =>
-    InsightSnapshot(
-      now: now ?? DateTime(2026, 12, 17, 20),
-      transactions: rows,
-      accounts: accounts,
-      budgets: budgets,
-      monthlyCommitments: commitments,
-      pendingMessages: pending,
-    );
+}) => InsightSnapshot(
+  now: now ?? DateTime(2026, 12, 17, 20),
+  transactions: rows,
+  accounts: accounts,
+  budgets: budgets,
+  monthlyCommitments: commitments,
+  pendingMessages: pending,
+);
 
 /// عشرين يوم فيهم مصروف 100 ج.م، ويوم واحد فيهم 200: الوسيط 100.
-List<Map<String, dynamic>> _historyDays({double usual = 100}) => <Map<String, dynamic>>[
+List<Map<String, dynamic>> _historyDays({double usual = 100}) =>
+    <Map<String, dynamic>>[
       for (int day = 1; day <= 20; day++)
         tx(
           title: 'متجر',
@@ -76,15 +75,14 @@ ReviewMessage pendingMessage({
   required String body,
   DateTime? at,
   ReviewStatus status = ReviewStatus.pending,
-}) =>
-    ReviewMessage(
-      id: id,
-      messageKey: 'key-$id',
-      sender: sender,
-      body: body,
-      receivedAt: at ?? DateTime(2026, 12, 16, 21, 5),
-      status: status,
-    );
+}) => ReviewMessage(
+  id: id,
+  messageKey: 'key-$id',
+  sender: sender,
+  body: body,
+  receivedAt: at ?? DateTime(2026, 12, 16, 21, 5),
+  status: status,
+);
 
 Future<void> _pump(WidgetTester tester, Widget screen) async {
   await tester.pumpWidget(MaterialApp(home: screen));
@@ -131,8 +129,10 @@ void main() {
       expect(report.baseline.basisAr, contains('20 يوم'));
       expect(report.baseline.basisAr, contains('20 عملية'));
       // وكل رقم بيرجع لصفوفه.
-      expect(report.baseline.days.every((InsightDayTotal d) => d.rowIds.isNotEmpty),
-          isTrue);
+      expect(
+        report.baseline.days.every((InsightDayTotal d) => d.rowIds.isNotEmpty),
+        isTrue,
+      );
     });
 
     test('فاتورة التاجر بتتقاس على فواتيره هو', () {
@@ -164,7 +164,9 @@ void main() {
       ];
       final InsightAnomalyReport report = analyseAnomalies(snapshotOf(rows));
       expect(
-        report.items.where((InsightAnomaly a) => a.kind == InsightAnomalyKind.bill),
+        report.items.where(
+          (InsightAnomaly a) => a.kind == InsightAnomalyKind.bill,
+        ),
         isEmpty,
       );
     });
@@ -185,7 +187,11 @@ void main() {
         tx(amount: 900, at: DateTime(2026, 12, 17, 13)),
       ]);
       final InsightAnomalyReport report = analyseAnomalies(snapshot);
-      expect(report.baseline.rows, 20, reason: 'اليوم اللي بنقيسه مش جزء من الأساس');
+      expect(
+        report.baseline.rows,
+        20,
+        reason: 'اليوم اللي بنقيسه مش جزء من الأساس',
+      );
       expect(report.baseline.daysWithSpending, 20);
     });
 
@@ -208,10 +214,7 @@ void main() {
         ..._historyDays(),
         tx(title: 'CARREFOUR', amount: 900, at: DateTime(2026, 12, 17, 13)),
       ]);
-      await _pump(
-        tester,
-        InsightAnomalyScreen(load: () async => snapshot),
-      );
+      await _pump(tester, InsightAnomalyScreen(load: () async => snapshot));
       expect(find.text('أعلى من المعتاد'), findsOneWidget);
       expect(find.byKey(const Key('insight-anomaly-basis')), findsOneWidget);
       expect(find.byKey(const Key('insight-anomaly-item-0')), findsOneWidget);
@@ -221,14 +224,13 @@ void main() {
       expect(find.byKey(const Key('insight-anomaly-days')), findsOneWidget);
     });
 
-    testWidgets('الشاشة بتقول السبب لما التاريخ ما يكفيش', (WidgetTester tester) async {
+    testWidgets('الشاشة بتقول السبب لما التاريخ ما يكفيش', (
+      WidgetTester tester,
+    ) async {
       final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
         tx(at: DateTime(2026, 12, 1, 10)),
       ]);
-      await _pump(
-        tester,
-        InsightAnomalyScreen(load: () async => snapshot),
-      );
+      await _pump(tester, InsightAnomalyScreen(load: () async => snapshot));
       expect(find.byKey(const Key('insight-anomaly-reason')), findsOneWidget);
       expect(find.byKey(const Key('insight-anomaly-usual')), findsNothing);
     });
@@ -242,20 +244,25 @@ void main() {
         final DateRange current = resolveAnalyticsRange(range, now);
         final DateRange previous = previousRangeOf(range, now);
         expect(previous.endExclusive, current.start, reason: 'فترة $range');
-        expect(previous.start.isBefore(previous.endExclusive), isTrue,
-            reason: 'فترة $range فاضية');
+        expect(
+          previous.start.isBefore(previous.endExclusive),
+          isTrue,
+          reason: 'فترة $range فاضية',
+        );
       }
     });
 
     test('مقارنة الشهر الحالي بالشهر اللي فات', () {
-      final DateRange previous =
-          previousRangeOf(AnalyticsRange.thisMonth, now);
+      final DateRange previous = previousRangeOf(AnalyticsRange.thisMonth, now);
       expect(previous.start, DateTime(2026, 11, 1));
       expect(previous.endExclusive, DateTime(2026, 12, 1));
     });
 
     test('الفترة السابقة بنفس طول الأسبوع', () {
-      final DateRange current = resolveAnalyticsRange(AnalyticsRange.thisWeek, now);
+      final DateRange current = resolveAnalyticsRange(
+        AnalyticsRange.thisWeek,
+        now,
+      );
       final DateRange previous = previousRangeOf(AnalyticsRange.thisWeek, now);
       expect(
         previous.endExclusive.difference(previous.start).inDays,
@@ -264,48 +271,51 @@ void main() {
     });
 
     test('كل صف بيقول مقارنته بالفترة السابقة', () {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[
-          tx(title: 'CARREFOUR', amount: 100, at: DateTime(2026, 12, 3, 12)),
-          tx(title: 'CARREFOUR', amount: 300, at: DateTime(2026, 11, 3, 12)),
-          tx(title: 'جدید', amount: 50, at: DateTime(2026, 12, 4, 12)),
-          tx(title: 'قديم', amount: 70, at: DateTime(2026, 11, 4, 12)),
-        ],
-        now: now,
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(title: 'CARREFOUR', amount: 100, at: DateTime(2026, 12, 3, 12)),
+        tx(title: 'CARREFOUR', amount: 300, at: DateTime(2026, 11, 3, 12)),
+        tx(title: 'جدید', amount: 50, at: DateTime(2026, 12, 4, 12)),
+        tx(title: 'قديم', amount: 70, at: DateTime(2026, 11, 4, 12)),
+      ], now: now);
+      final InsightPeriodReport report = buildPeriodReport(
+        snapshot,
+        AnalyticsRange.thisMonth,
       );
-      final InsightPeriodReport report =
-          buildPeriodReport(snapshot, AnalyticsRange.thisMonth);
 
       expect(report.hasData, isTrue);
-      final InsightPeriodRow carrefour = report.byMerchant
-          .firstWhere((InsightPeriodRow r) => r.label == 'كارفور');
+      final InsightPeriodRow carrefour = report.byMerchant.firstWhere(
+        (InsightPeriodRow r) => r.label == 'كارفور',
+      );
       expect(carrefour.amount, 100);
       expect(carrefour.previousAmount, 300);
       expect(carrefour.comparisonAr, contains('أقل بـ'));
       expect(carrefour.comparisonAr, contains('200.00'));
 
-      final InsightPeriodRow gone = report.byMerchant
-          .firstWhere((InsightPeriodRow r) => r.label == 'قديم');
+      final InsightPeriodRow gone = report.byMerchant.firstWhere(
+        (InsightPeriodRow r) => r.label == 'قديم',
+      );
       expect(gone.disappeared, isTrue);
       expect(gone.comparisonAr, contains('مكانش في الفترة دي'));
     });
 
     test('اسم التاجر بيتوحّد، والفئة بتتحسب مرة واحدة', () {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[
-          tx(title: 'Carrefour', amount: 100, at: DateTime(2026, 12, 3, 12)),
-          tx(title: 'CARREFOUR', amount: 50, at: DateTime(2026, 12, 4, 12)),
-          tx(title: 'كارفور', amount: 25, at: DateTime(2026, 12, 5, 12)),
-        ],
-        now: now,
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(title: 'Carrefour', amount: 100, at: DateTime(2026, 12, 3, 12)),
+        tx(title: 'CARREFOUR', amount: 50, at: DateTime(2026, 12, 4, 12)),
+        tx(title: 'كارفور', amount: 25, at: DateTime(2026, 12, 5, 12)),
+      ], now: now);
+      final InsightPeriodReport report = buildPeriodReport(
+        snapshot,
+        AnalyticsRange.thisMonth,
       );
-      final InsightPeriodReport report =
-          buildPeriodReport(snapshot, AnalyticsRange.thisMonth);
       final List<InsightPeriodRow> carrefourRows = report.byMerchant
           .where((InsightPeriodRow r) => r.label == 'كارفور')
           .toList();
-      expect(carrefourRows, hasLength(1),
-          reason: 'تلات صيغ لنفس المحل بيبقوا صف واحد');
+      expect(
+        carrefourRows,
+        hasLength(1),
+        reason: 'تلات صيغ لنفس المحل بيبقوا صف واحد',
+      );
       expect(carrefourRows.single.amount, 175);
       expect(carrefourRows.single.count, 3);
 
@@ -315,41 +325,41 @@ void main() {
     });
 
     test('الفترتين فاضيين: سبب مكتوب بدل أرقام', () {
-      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[], now: now);
-      final InsightPeriodReport report =
-          buildPeriodReport(snapshot, AnalyticsRange.thisMonth);
+      final InsightSnapshot snapshot = snapshotOf(
+        <Map<String, dynamic>>[],
+        now: now,
+      );
+      final InsightPeriodReport report = buildPeriodReport(
+        snapshot,
+        AnalyticsRange.thisMonth,
+      );
       expect(report.hasData, isFalse);
       expect(report.reasonAr, contains('مفيش حركات'));
     });
 
     test('مقارنة الإجمالي مكتوبة، مش محسوبة على الشاشة', () {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[
-          tx(amount: 100, at: DateTime(2026, 12, 3, 12)),
-          tx(amount: 400, at: DateTime(2026, 11, 3, 12)),
-        ],
-        now: now,
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(amount: 100, at: DateTime(2026, 12, 3, 12)),
+        tx(amount: 400, at: DateTime(2026, 11, 3, 12)),
+      ], now: now);
+      final InsightPeriodReport report = buildPeriodReport(
+        snapshot,
+        AnalyticsRange.thisMonth,
       );
-      final InsightPeriodReport report =
-          buildPeriodReport(snapshot, AnalyticsRange.thisMonth);
       expect(report.expenseComparisonAr, contains('أقل بـ'));
       expect(report.expenseComparisonAr, contains('300.00'));
       expect(report.incomeComparisonAr, contains('مفيش دخل'));
       expect(report.previousLabelAr, 'الشهر الماضي');
     });
 
-    testWidgets('الشاشة بتعرض الإجمالي وبتقلب على التاجر', (WidgetTester tester) async {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[
-          tx(title: 'CARREFOUR', amount: 100, at: DateTime(2026, 12, 3, 12)),
-          tx(title: 'CARREFOUR', amount: 300, at: DateTime(2026, 11, 3, 12)),
-        ],
-        now: now,
-      );
-      await _pump(
-        tester,
-        InsightPeriodScreen(load: () async => snapshot),
-      );
+    testWidgets('الشاشة بتعرض الإجمالي وبتقلب على التاجر', (
+      WidgetTester tester,
+    ) async {
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(title: 'CARREFOUR', amount: 100, at: DateTime(2026, 12, 3, 12)),
+        tx(title: 'CARREFOUR', amount: 300, at: DateTime(2026, 11, 3, 12)),
+      ], now: now);
+      await _pump(tester, InsightPeriodScreen(load: () async => snapshot));
       expect(find.byKey(const Key('insight-period-totals')), findsOneWidget);
       expect(find.textContaining('أقل بـ'), findsWidgets);
 
@@ -364,15 +374,12 @@ void main() {
     final DateTime now = DateTime(2026, 12, 17, 20);
 
     test('القفل بياخد أرقام اليوم من صفوفه هو', () {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[
-          tx(amount: 120, at: DateTime(2026, 12, 17, 10)),
-          tx(amount: 80, at: DateTime(2026, 12, 17, 12)),
-          tx(amount: 5000, type: 'credit', at: DateTime(2026, 12, 17, 9)),
-          tx(amount: 999, at: DateTime(2026, 12, 16, 12)),
-        ],
-        now: now,
-      );
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(amount: 120, at: DateTime(2026, 12, 17, 10)),
+        tx(amount: 80, at: DateTime(2026, 12, 17, 12)),
+        tx(amount: 5000, type: 'credit', at: DateTime(2026, 12, 17, 9)),
+        tx(amount: 999, at: DateTime(2026, 12, 16, 12)),
+      ], now: now);
       final DayClose close = closeDayFrom(snapshot);
       expect(close.day, '2026-12-17');
       expect(close.spent, 200);
@@ -382,14 +389,16 @@ void main() {
     });
 
     test('الكتاب بيتحفظ وبيتقرا، والنص الغريب بيرجع فاضي', () {
-      final DayCloseBook book = const DayCloseBook.empty().withClose(DayClose(
-        day: '2026-12-17',
-        closedAt: now,
-        spent: 200,
-        income: 0,
-        refund: 0,
-        count: 3,
-      ));
+      final DayCloseBook book = const DayCloseBook.empty().withClose(
+        DayClose(
+          day: '2026-12-17',
+          closedAt: now,
+          spent: 200,
+          income: 0,
+          refund: 0,
+          count: 3,
+        ),
+      );
       final DayCloseBook again = DayCloseBook.decode(book.encode());
       expect(again.isClosed(now), isTrue);
       expect(again.of(now)!.spent, 200);
@@ -401,7 +410,16 @@ void main() {
     test('السلسلة بتعد لحد أمس والنهارده لسه مفتوح', () {
       DayCloseBook book = const DayCloseBook.empty();
       for (int day = 15; day <= 16; day++) {
-        book = book.withClose(DayClose(day: '2026-12-$day', closedAt: now, spent: 0, income: 0, refund: 0, count: 0));
+        book = book.withClose(
+          DayClose(
+            day: '2026-12-$day',
+            closedAt: now,
+            spent: 0,
+            income: 0,
+            refund: 0,
+            count: 0,
+          ),
+        );
       }
       final DayStreak streak = streakOf(book, now);
       expect(streak.days, 2);
@@ -411,8 +429,26 @@ void main() {
 
     test('اليوم اللي في النص مفتوح بيقف السلسلة', () {
       DayCloseBook book = const DayCloseBook.empty()
-          .withClose(DayClose(day: '2026-12-15', closedAt: now, spent: 0, income: 0, refund: 0, count: 0))
-          .withClose(DayClose(day: '2026-12-17', closedAt: now, spent: 0, income: 0, refund: 0, count: 0));
+          .withClose(
+            DayClose(
+              day: '2026-12-15',
+              closedAt: now,
+              spent: 0,
+              income: 0,
+              refund: 0,
+              count: 0,
+            ),
+          )
+          .withClose(
+            DayClose(
+              day: '2026-12-17',
+              closedAt: now,
+              spent: 0,
+              income: 0,
+              refund: 0,
+              count: 0,
+            ),
+          );
       final DayStreak streak = streakOf(book, now);
       expect(streak.days, 1);
       expect(streak.todayClosed, isTrue);
@@ -427,10 +463,9 @@ void main() {
     });
 
     test('من غير دخل مفيش درجة، والسبب مكتوب', () {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[tx(amount: 100, at: DateTime(2026, 12, 16, 10))],
-        now: now,
-      );
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(amount: 100, at: DateTime(2026, 12, 16, 10)),
+      ], now: now);
       final HealthScore health = moneyHealth(snapshot);
       expect(health.hasScore, isFalse);
       expect(health.reasonAr, contains('مفيش دخل'));
@@ -444,7 +479,12 @@ void main() {
 
     test('الدرجة من ١٠٠، وكل محور بيقول جاله منين', () {
       final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[
-        tx(amount: 10000, type: 'credit', category: 'income', at: DateTime(2026, 12, 1, 10)),
+        tx(
+          amount: 10000,
+          type: 'credit',
+          category: 'income',
+          at: DateTime(2026, 12, 1, 10),
+        ),
         for (int day = 2; day <= 14; day++)
           tx(amount: 300, at: DateTime(2026, 12, day, 18)),
       ];
@@ -473,15 +513,21 @@ void main() {
         expect(axis.percent, inInclusiveRange(0, 100));
       }
       // المحور بيقول الأرقام اللي جاله منها، مش وصف عام.
-      final HealthAxis saving =
-          health.axes.firstWhere((HealthAxis a) => a.id == 'saving');
+      final HealthAxis saving = health.axes.firstWhere(
+        (HealthAxis a) => a.id == 'saving',
+      );
       expect(saving.detailAr, contains('10,000.00'));
       expect(health.readingAr, isNotEmpty);
     });
 
     test('الالتزامات التقيلة بتنزّل محورها، والراحة بترفعه', () {
       final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[
-        tx(amount: 10000, type: 'credit', category: 'income', at: DateTime(2026, 12, 1, 10)),
+        tx(
+          amount: 10000,
+          type: 'credit',
+          category: 'income',
+          at: DateTime(2026, 12, 1, 10),
+        ),
         for (int day = 2; day <= 14; day++)
           tx(amount: 300, at: DateTime(2026, 12, day, 18)),
       ];
@@ -496,11 +542,12 @@ void main() {
       expect(heavy.detailAr, contains('90%'));
     });
 
-    testWidgets('الشاشة: القفل بيحفظ، والسلسلة بتزيد', (WidgetTester tester) async {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[tx(amount: 150, at: DateTime(2026, 12, 17, 10))],
-        now: now,
-      );
+    testWidgets('الشاشة: القفل بيحفظ، والسلسلة بتزيد', (
+      WidgetTester tester,
+    ) async {
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(amount: 150, at: DateTime(2026, 12, 17, 10)),
+      ], now: now);
       final MemoryDayCloseStore store = MemoryDayCloseStore();
       await _pump(
         tester,
@@ -519,11 +566,12 @@ void main() {
       expect(saved.of(now)!.spent, 150);
     });
 
-    testWidgets('الشاشة: درجة أو سبب، ومفيش رقم من غير أساس', (WidgetTester tester) async {
-      final InsightSnapshot snapshot = snapshotOf(
-        <Map<String, dynamic>>[tx(amount: 100, at: DateTime(2026, 12, 16, 10))],
-        now: now,
-      );
+    testWidgets('الشاشة: درجة أو سبب، ومفيش رقم من غير أساس', (
+      WidgetTester tester,
+    ) async {
+      final InsightSnapshot snapshot = snapshotOf(<Map<String, dynamic>>[
+        tx(amount: 100, at: DateTime(2026, 12, 16, 10)),
+      ], now: now);
       await _pump(
         tester,
         InsightDayCloseScreen(
@@ -588,21 +636,20 @@ void main() {
     });
 
     test('الرسالة المعلّقة بتظهر بسببها، والمبلغ من نصها', () {
-      final List<InsightPendingItem> items = pendingFromUnknownSources(
-        <ReviewMessage>[
-          pendingMessage(
-            id: 1,
-            sender: '01099998888',
-            body: 'تم خصم مبلغ 250.00 جم من بطاقة تنتهي بـ 9999 بتاريخ 16/12/2026',
-          ),
-          pendingMessage(
-            id: 2,
-            sender: 'CIB',
-            body: 'تم خصم مبلغ 100.00 جم من بطاقة تنتهي بـ 1234',
-          ),
-        ],
-        known,
-      );
+      final List<InsightPendingItem>
+      items = pendingFromUnknownSources(<ReviewMessage>[
+        pendingMessage(
+          id: 1,
+          sender: '01099998888',
+          body:
+              'تم خصم مبلغ 250.00 جم من بطاقة تنتهي بـ 9999 بتاريخ 16/12/2026',
+        ),
+        pendingMessage(
+          id: 2,
+          sender: 'CIB',
+          body: 'تم خصم مبلغ 100.00 جم من بطاقة تنتهي بـ 1234',
+        ),
+      ], known);
       expect(items, hasLength(1));
       expect(items.single.message.id, 1);
       expect(items.single.amount, 250);
@@ -644,7 +691,9 @@ void main() {
       expect(sources.senders, contains('NBE'));
     });
 
-    testWidgets('الشاشة بتعرض السبب، والتأكيد بيشيل الرسالة', (WidgetTester tester) async {
+    testWidgets('الشاشة بتعرض السبب، والتأكيد بيشيل الرسالة', (
+      WidgetTester tester,
+    ) async {
       final InsightSnapshot snapshot = snapshotOf(
         <Map<String, dynamic>>[],
         pending: <ReviewMessage>[
@@ -701,10 +750,14 @@ void main() {
       expect(unknown.reason, InsightPendingReason.unknownSenderAndCard);
     });
 
-    testWidgets('الشاشة: مفيش رسايل معلّقة من مصدر مجهول', (WidgetTester tester) async {
+    testWidgets('الشاشة: مفيش رسايل معلّقة من مصدر مجهول', (
+      WidgetTester tester,
+    ) async {
       await _pump(
         tester,
-        InsightPendingScreen(load: () async => snapshotOf(<Map<String, dynamic>>[])),
+        InsightPendingScreen(
+          load: () async => snapshotOf(<Map<String, dynamic>>[]),
+        ),
       );
       expect(find.byKey(const Key('insight-pending-empty')), findsOneWidget);
     });
@@ -717,7 +770,9 @@ void main() {
       expect(insightTrack.buildSettingsRow, isNotNull);
     });
 
-    testWidgets('الشاشة الجامعة بتعرض الأربع شاشات', (WidgetTester tester) async {
+    testWidgets('الشاشة الجامعة بتعرض الأربع شاشات', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(const MaterialApp(home: InsightHubScreen()));
       await tester.pump();
       expect(find.byKey(const Key('insight-hub-anomaly')), findsOneWidget);
@@ -728,15 +783,17 @@ void main() {
       expect(find.textContaining('insight'), findsNothing);
     });
 
-    testWidgets('صف الإعدادات بيفتح الشاشة الجامعة',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        home: Builder(
-          builder: (BuildContext context) => Scaffold(
-            body: insightSettingsRow(context),
+    testWidgets('صف الإعدادات بيفتح الشاشة الجامعة', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (BuildContext context) =>
+                Scaffold(body: insightSettingsRow(context)),
           ),
         ),
-      ));
+      );
       await tester.pump();
       expect(find.byKey(const Key('insight-settings-row')), findsOneWidget);
       expect(find.text('الفهم والتحليل'), findsOneWidget);

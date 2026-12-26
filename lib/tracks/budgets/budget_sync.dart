@@ -17,10 +17,10 @@ class BudgetAlertResult {
   });
 
   const BudgetAlertResult.disabled()
-      : planned = const <BudgetAlert>[],
-        sent = const <BudgetAlert>[],
-        needsPermission = false,
-        enabled = false;
+    : planned = const <BudgetAlert>[],
+      sent = const <BudgetAlert>[],
+      needsPermission = false,
+      enabled = false;
 
   /// كل التنبيهات اللي الحساب طلعها، حتى اللي اتبعت قبل كده في الشهر.
   final List<BudgetAlert> planned;
@@ -49,7 +49,8 @@ Future<BudgetAlertResult> refreshBudgetAlerts({
   bool askPermission = false,
 }) async {
   final DateTime clock = now ?? DateTime.now();
-  final ({double threshold, bool enabled}) settings = await store.alertSettings();
+  final ({double threshold, bool enabled}) settings = await store
+      .alertSettings();
   if (!settings.enabled) return const BudgetAlertResult.disabled();
   final List<BudgetLimit> limits = await store.limits();
   if (limits.isEmpty) {
@@ -160,11 +161,9 @@ Future<GoalSyncResult> syncGoalDeposits({
   for (final SavingsGoal goal in goals) {
     if (goal.id == null) continue;
     for (final DateTime due in depositDueDates(goal, now: clock)) {
-      await store.addDeposit(GoalDeposit(
-        goalId: goal.id!,
-        dueAt: due,
-        amount: goal.monthlyDeposit,
-      ));
+      await store.addDeposit(
+        GoalDeposit(goalId: goal.id!, dueAt: due, amount: goal.monthlyDeposit),
+      );
     }
   }
   List<GoalDeposit> deposits = await store.deposits();

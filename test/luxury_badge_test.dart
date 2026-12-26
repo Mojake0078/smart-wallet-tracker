@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'shot_helper.dart';
+
 import 'package:smart_bank_tracker_egypt/luxury_badge.dart';
 import 'package:smart_bank_tracker_egypt/money_format.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
@@ -41,7 +42,8 @@ Future<void> _loadFont(String path, String family) async {
 Future<void> _settle(WidgetTester tester, {int rounds = 5}) async {
   for (var i = 0; i < rounds; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 300)));
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -55,15 +57,15 @@ Widget _harness(app.DatabaseService db, {LuxuryLookup? isLuxury}) {
       child: TransactionsPage(
         load: (TransactionsFilter filter, int limit, int offset) =>
             db.transactionsSearch(
-          query: filter.query,
-          type: filter.type,
-          month: filter.month,
-          billsOnly: filter.billsOnly,
-          unlinkedOnly: filter.unlinkedOnly,
-          sort: filter.sort,
-          limit: limit,
-          offset: offset,
-        ),
+              query: filter.query,
+              type: filter.type,
+              month: filter.month,
+              billsOnly: filter.billsOnly,
+              unlinkedOnly: filter.unlinkedOnly,
+              sort: filter.sort,
+              limit: limit,
+              offset: offset,
+            ),
         count: (TransactionsFilter filter) => db.transactionsSearchCount(
           query: filter.query,
           type: filter.type,
@@ -98,20 +100,30 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
-    final String flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+    final String flutterRoot =
+        Platform.environment['FLUTTER_ROOT'] ??
         '${Platform.environment['HOME']}/flutter';
-    await _loadFont('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 'Roboto');
     await _loadFont(
-        '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 'Roboto');
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+      'Roboto',
+    );
     await _loadFont(
-        '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-        'MaterialIcons');
+      '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',
+      'Roboto',
+    );
+    await _loadFont(
+      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      'MaterialIcons',
+    );
   });
 
-  testWidgets('الشارة بتظهر للمعلّم بس، ومابتحركش الكارت',
-      (WidgetTester tester) async {
+  testWidgets('الشارة بتظهر للمعلّم بس، ومابتحركش الكارت', (
+    WidgetTester tester,
+  ) async {
     // ٣٢٠: أضيق عرض، وأصعب حالة للشارة.
     tester.view.physicalSize = const Size(640, 1136);
     tester.view.devicePixelRatio = 2.0;
@@ -121,14 +133,20 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'debit_card',
-          last4: '5207',
-          initialBalance: 40000);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'debit_card',
+        last4: '5207',
+        initialBalance: 40000,
+      );
       final int cib = ((await db.getAccounts()).first['id']) as int;
       final Database raw = await db.database;
       for (final List<Object?> row in <List<Object?>>[
-        <Object?>['CARREFOUR EGYPT', 1240.50, 'food', '2026-12-17T09:20:00.000'],
+        <Object?>[
+          'CARREFOUR EGYPT',
+          1240.50,
+          'food',
+          '2026-12-17T09:20:00.000',
+        ],
         <Object?>['UBER EGYPT', 62.0, 'transport', '2026-12-16T20:05:00.000'],
       ]) {
         await raw.insert('transactions', <String, Object?>{
@@ -150,8 +168,11 @@ void main() {
     // القيمة المخزّنة نفسها بالقرش، مش مشتقة من الضرب بس: 1,240.50 جنيه = 124050.
     final List<Map<String, Object?>>? stored = await tester.runAsync(() async {
       final Database raw = await db.database;
-      return raw.query('transactions',
-          columns: <String>['amount'], where: "title = 'CARREFOUR EGYPT'");
+      return raw.query(
+        'transactions',
+        columns: <String>['amount'],
+        where: "title = 'CARREFOUR EGYPT'",
+      );
     });
     expect(stored!.single['amount'], 124050);
     expect(stored.single['amount'], isA<int>());
@@ -160,17 +181,23 @@ void main() {
     await tester.pumpWidget(_harness(db));
     await _settle(tester);
     expect(find.byType(LuxuryBadge), findsNothing);
-    final double plainCardTop =
-        tester.getRect(find.text('CARREFOUR EGYPT')).top;
-    final Finder amount = find.byWidgetPredicate((Widget w) =>
-        w is MoneyText && w.data.contains('1,240.50'));
+    final double plainCardTop = tester
+        .getRect(find.text('CARREFOUR EGYPT'))
+        .top;
+    final Finder amount = find.byWidgetPredicate(
+      (Widget w) => w is MoneyText && w.data.contains('1,240.50'),
+    );
     final Rect plainAmount = tester.getRect(amount.first);
     final Rect plainTitle = tester.getRect(find.text('CARREFOUR EGYPT'));
 
     // (٢) نفس الشاشة بدالة فخامة: شارة واحدة بس، على الصف المعلّم.
-    await tester.pumpWidget(_harness(db,
+    await tester.pumpWidget(
+      _harness(
+        db,
         isLuxury: (Map<String, dynamic> row) =>
-            row['title'] == 'CARREFOUR EGYPT'));
+            row['title'] == 'CARREFOUR EGYPT',
+      ),
+    );
     await _settle(tester);
     expect(find.byType(LuxuryBadge), findsOneWidget);
     expect(
@@ -178,10 +205,15 @@ void main() {
       plainCardTop,
       reason: 'الشارة مابتحركش عنوان المتجر لتحت',
     );
-    expect(tester.getRect(find.text('CARREFOUR EGYPT')), plainTitle,
-        reason: 'اسم المتجر في نفس المكان بالحرف');
-    expect(tester.getRect(amount.first), plainAmount,
-        reason: 'المبلغ في نفس المكان بالحرف');
-
+    expect(
+      tester.getRect(find.text('CARREFOUR EGYPT')),
+      plainTitle,
+      reason: 'اسم المتجر في نفس المكان بالحرف',
+    );
+    expect(
+      tester.getRect(amount.first),
+      plainAmount,
+      reason: 'المبلغ في نفس المكان بالحرف',
+    );
   });
 }

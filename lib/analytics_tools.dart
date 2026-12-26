@@ -18,8 +18,8 @@ import 'money_format.dart';
 /// لون «قريب»: كهرماني مقروء على الفاتح والغامق.
 Color _soonColor(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark
-        ? const Color(0xFFFBBF24)
-        : const Color(0xFF92400E);
+    ? const Color(0xFFFBBF24)
+    : const Color(0xFF92400E);
 
 /// لون الالتزام حسب حالته.
 Color _dueColor(BuildContext context, Commitment c, DateTime today) {
@@ -83,13 +83,13 @@ class _ToolCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.all(padding),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: child,
-      );
+    padding: EdgeInsets.all(padding),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: child,
+  );
 }
 
 /// صف التزام واحد: علامة، اسم، تفصيلة، ومبلغ مع حالته.
@@ -126,7 +126,10 @@ class CommitmentRow extends StatelessWidget {
             child: Text(
               commitment.mark,
               style: TextStyle(
-                  fontSize: 11, fontWeight: FontWeight.bold, color: due),
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                color: due,
+              ),
             ),
           ),
           const SizedBox(width: 10),
@@ -134,16 +137,18 @@ class CommitmentRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Text(commitment.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 13, fontWeight: FontWeight.w600)),
+                Text(
+                  commitment.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
-                  showDue
-                      ? '$detail · ${dueLabel(commitment, today)}'
-                      : detail,
+                  showDue ? '$detail · ${dueLabel(commitment, today)}' : detail,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 10.5, color: due),
@@ -205,50 +210,64 @@ class CommitmentsSection extends StatelessWidget {
     final String billsLine = upcoming.isEmpty
         ? 'مفيش استحقاق خلال $kCommitmentHorizonDays يوم.'
         : 'خلال $kCommitmentHorizonDays يوم: '
-            '${arabicCount(upcoming.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} '
-            'بإجمالي ${formatMoney(forecast.committedTotal, decimals: false)}';
+              '${arabicCount(upcoming.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} '
+              'بإجمالي ${formatMoney(forecast.committedTotal, decimals: false)}';
     final String forecastLine = forecast.openAccounts == 0
         ? 'محتاج حساب مسجّل الأول عشان يبقى فيه رصيد نبدأ منه.'
         : 'بعد $kCommitmentHorizonDays يوم: '
-            '${formatMoney(forecast.projected, decimals: false)}';
+              '${formatMoney(forecast.projected, decimals: false)}';
     final String calendarLine = upcoming.isEmpty
         ? 'الشهر فاضي من الالتزامات.'
         : 'أقرب استحقاق: ${upcoming.first.name}، '
-            '${shortDate(upcoming.first.dueDate)}';
+              '${shortDate(upcoming.first.dueDate)}';
 
-    Widget row(Key key, IconData icon, String title, String subtitle,
-            VoidCallback onTap) =>
-        InkWell(
-          key: key,
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: <Widget>[
-                Icon(icon, size: 20, color: AppColors.secondaryText(context)),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(title,
-                          style: const TextStyle(
-                              fontSize: 13, fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 2),
-                      Text(subtitle,
-                          style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.secondaryText(context))),
-                    ],
+    Widget row(
+      Key key,
+      IconData icon,
+      String title,
+      String subtitle,
+      VoidCallback onTap,
+    ) => InkWell(
+      key: key,
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: <Widget>[
+            Icon(icon, size: 20, color: AppColors.secondaryText(context)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-                Icon(AppIcons.caretLeft,
-                    size: 18, color: AppColors.secondaryText(context)),
-              ],
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        );
+            Icon(
+              AppIcons.caretLeft,
+              size: 18,
+              color: AppColors.secondaryText(context),
+            ),
+          ],
+        ),
+      ),
+    );
 
     return _ToolCard(
       padding: 14,
@@ -256,20 +275,39 @@ class CommitmentsSection extends StatelessWidget {
         key: const Key('commitments-section'),
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text('الالتزامات والرصيد',
-              style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text(
+            'الالتزامات والرصيد',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 2),
           Text(
             'أرقام قدام، من خطط الأقساط والاشتراكات المثبتة عندك.',
             style: TextStyle(
-                fontSize: 11, color: AppColors.secondaryText(context)),
+              fontSize: 11,
+              color: AppColors.secondaryText(context),
+            ),
           ),
-          row(const Key('open-bills'), Icons.receipt_long_outlined,
-              'الفواتير والاشتراكات', billsLine, onOpenBills),
-          row(const Key('open-forecast'), Icons.trending_down_outlined,
-              'توقع رصيدك', forecastLine, onOpenForecast),
-          row(const Key('open-calendar'), Icons.calendar_month_outlined,
-              'تقويم الالتزامات', calendarLine, onOpenCalendar),
+          row(
+            const Key('open-bills'),
+            Icons.receipt_long_outlined,
+            'الفواتير والاشتراكات',
+            billsLine,
+            onOpenBills,
+          ),
+          row(
+            const Key('open-forecast'),
+            Icons.trending_down_outlined,
+            'توقع رصيدك',
+            forecastLine,
+            onOpenForecast,
+          ),
+          row(
+            const Key('open-calendar'),
+            Icons.calendar_month_outlined,
+            'تقويم الالتزامات',
+            calendarLine,
+            onOpenCalendar,
+          ),
         ],
       ),
     );
@@ -306,10 +344,14 @@ class BillsPage extends StatelessWidget {
       from: today,
       to: today.add(Duration(days: horizonDays)),
     );
-    final double monthly =
-        monthlyCommitments(plans: plans, subscriptions: subscriptions);
-    final double horizonTotal =
-        upcoming.fold<double>(0, (double s, Commitment c) => s + c.amount);
+    final double monthly = monthlyCommitments(
+      plans: plans,
+      subscriptions: subscriptions,
+    );
+    final double horizonTotal = upcoming.fold<double>(
+      0,
+      (double s, Commitment c) => s + c.amount,
+    );
     final int late = upcoming.where((Commitment c) => c.isLate(today)).length;
     final int subsCount = upcoming
         .where((Commitment c) => c.kind == CommitmentKind.subscription)
@@ -329,32 +371,39 @@ class BillsPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('التزامك الشهري',
-                      style: TextStyle(
-                          fontSize: 11,
-                          color: AppColors.secondaryText(context))),
+                  Text(
+                    'التزامك الشهري',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
                   const SizedBox(height: 4),
                   MoneyText(
                     formatMoney(monthly, decimals: false),
                     key: const Key('bills-monthly-total'),
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.bold),
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
                     'أقساط الخطط النشطة + الاشتراكات المفعّلة، كل شهر.',
                     style: TextStyle(
-                        fontSize: 11, color: AppColors.secondaryText(context)),
+                      fontSize: 11,
+                      color: AppColors.secondaryText(context),
+                    ),
                   ),
                   const Divider(height: 20),
                   Text(
                     upcoming.isEmpty
                         ? 'مفيش استحقاق خلال $horizonDays يوم.'
                         : 'مستحقة خلال $horizonDays يوم: '
-                            '${formatMoney(horizonTotal, decimals: false)} — '
-                            '${arabicCount(planCount, one: 'قسط واحد', two: 'قسطين', few: 'أقساط', many: 'قسط')} '
-                            'و${arabicCount(subsCount, one: 'اشتراك واحد', two: 'اشتراكين', few: 'اشتراكات', many: 'اشتراك')}',
+                              '${formatMoney(horizonTotal, decimals: false)} — '
+                              '${arabicCount(planCount, one: 'قسط واحد', two: 'قسطين', few: 'أقساط', many: 'قسط')} '
+                              'و${arabicCount(subsCount, one: 'اشتراك واحد', two: 'اشتراكين', few: 'اشتراكات', many: 'اشتراك')}',
                     key: const Key('bills-horizon-summary'),
                     style: TextStyle(fontSize: 11.5, color: secondary),
                   ),
@@ -364,7 +413,9 @@ class BillsPage extends StatelessWidget {
                       'منهم ${arabicCount(late, one: 'واحد متأخر', two: 'اتنين متأخرين', few: 'متأخرين', many: 'متأخر')} — تحت بعلامة حمراء.',
                       key: const Key('bills-late-note'),
                       style: TextStyle(
-                          fontSize: 11, color: AppColors.debit(context)),
+                        fontSize: 11,
+                        color: AppColors.debit(context),
+                      ),
                     ),
                   ],
                 ],
@@ -374,9 +425,10 @@ class BillsPage extends StatelessWidget {
             Row(
               children: <Widget>[
                 const Expanded(
-                  child: Text('جاي في المدى',
-                      style: TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    'جاي في المدى',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
                 ),
                 TextButton(
                   key: const Key('bills-manage-subscriptions'),
@@ -393,7 +445,9 @@ class BillsPage extends StatelessWidget {
                   'والقسط بيتضاف من «الأقساط».',
                   key: const Key('bills-empty'),
                   style: TextStyle(
-                      fontSize: 12, color: AppColors.secondaryText(context)),
+                    fontSize: 12,
+                    color: AppColors.secondaryText(context),
+                  ),
                 ),
               )
             else
@@ -412,7 +466,9 @@ class BillsPage extends StatelessWidget {
               'الاقتراحات اللي لسه محتاجة تأكيد مش هنا: دي بتظهر في صفحة '
               '«الاشتراكات» بس، ومابتدخلش في أي مجموع فوق لحد ما تثبّتها.',
               style: TextStyle(
-                  fontSize: 11, color: AppColors.secondaryText(context)),
+                fontSize: 11,
+                color: AppColors.secondaryText(context),
+              ),
             ),
           ],
         ),
@@ -452,36 +508,41 @@ class BalanceForecastPage extends StatelessWidget {
     );
     final Color secondary = AppColors.secondaryText(context);
 
-    Widget basis(Key key, String label, String amount, String note,
-        {Color? amountColor}) =>
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(label, style: const TextStyle(fontSize: 12.5)),
-                    const SizedBox(height: 2),
-                    Text(note, style: TextStyle(fontSize: 10.5, color: secondary)),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              MoneyText(
-                amount,
-                key: key,
-                textDirection: TextDirection.ltr,
-                style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
-                    color: amountColor),
-              ),
-            ],
+    Widget basis(
+      Key key,
+      String label,
+      String amount,
+      String note, {
+      Color? amountColor,
+    }) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(label, style: const TextStyle(fontSize: 12.5)),
+                const SizedBox(height: 2),
+                Text(note, style: TextStyle(fontSize: 10.5, color: secondary)),
+              ],
+            ),
           ),
-        );
+          const SizedBox(width: 10),
+          MoneyText(
+            amount,
+            key: key,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.bold,
+              color: amountColor,
+            ),
+          ),
+        ],
+      ),
+    );
 
     final String projectedText = f.openAccounts == 0
         ? '—'
@@ -498,8 +559,10 @@ class BalanceForecastPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('الرصيد المتوقع في ${shortDate(f.to)}',
-                      style: TextStyle(fontSize: 11, color: secondary)),
+                  Text(
+                    'الرصيد المتوقع في ${shortDate(f.to)}',
+                    style: TextStyle(fontSize: 11, color: secondary),
+                  ),
                   const SizedBox(height: 4),
                   MoneyText(
                     projectedText,
@@ -532,8 +595,10 @@ class BalanceForecastPage extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const Text('الأساس',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const Text(
+              'الأساس',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
             const SizedBox(height: 8),
             _ToolCard(
               child: Column(
@@ -553,7 +618,7 @@ class BalanceForecastPage extends StatelessWidget {
                     f.commitments.isEmpty
                         ? 'مفيش أقساط ولا اشتراكات مستحقة'
                         : '${arabicCount(f.commitments.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} '
-                            'بمواعيدها',
+                              'بمواعيدها',
                     amountColor: AppColors.debit(context),
                   ),
                   basis(
@@ -562,10 +627,10 @@ class BalanceForecastPage extends StatelessWidget {
                     '-${formatMoney(f.variableSpend, decimals: false)}',
                     f.hasSpendingHistory
                         ? '${formatMoney(f.averageDailySpend, decimals: false)} '
-                            'في اليوم × ${daysCount(f.horizonDays)}، من متوسط آخر '
-                            '${daysCount(f.sampleDays)}'
+                              'في اليوم × ${daysCount(f.horizonDays)}، من متوسط آخر '
+                              '${daysCount(f.sampleDays)}'
                         : 'مفيش صرف مسجّل في آخر $kForecastSampleDays يوم، '
-                            'فالمتوسط صفر',
+                              'فالمتوسط صفر',
                     amountColor: AppColors.debit(context),
                   ),
                   basis(
@@ -597,9 +662,10 @@ class BalanceForecastPage extends StatelessWidget {
             ),
             if (f.commitments.isNotEmpty) ...<Widget>[
               const SizedBox(height: 18),
-              const Text('اللي اتحسب في الالتزامات',
-                  style:
-                      TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+              const Text(
+                'اللي اتحسب في الالتزامات',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 6),
               _ToolCard(
                 padding: 8,
@@ -645,11 +711,11 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
   /// التقويم بيلفّ على كل الالتزامات، مش على المدى: الشهر اللي بعد الجاي
   /// ليه استحقاقه برضه. المدى الطويل هنا مابيضرّش لأنه عرض بس.
   List<Commitment> get _all => upcomingCommitments(
-        plans: widget.plans,
-        subscriptions: widget.subscriptions,
-        from: _today,
-        to: DateTime(_today.year + 3, _today.month, _today.day),
-      );
+    plans: widget.plans,
+    subscriptions: widget.subscriptions,
+    from: _today,
+    to: DateTime(_today.year + 3, _today.month, _today.day),
+  );
 
   void _shiftMonth(int delta) {
     setState(() {
@@ -666,8 +732,10 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
     final Map<DateTime, List<Commitment>> byDay = <DateTime, List<Commitment>>{
       for (final CommitmentDay d in commitmentsByDay(inMonth)) d.day: d.items,
     };
-    final double monthTotal =
-        inMonth.fold<double>(0, (double s, Commitment c) => s + c.amount);
+    final double monthTotal = inMonth.fold<double>(
+      0,
+      (double s, Commitment c) => s + c.amount,
+    );
     // المتأخر اللي لسه ما اتدفعش بيفضل ظاهر في أي شهر: علامة على خلية
     // النهاردة، وسطر أحمر تحت التقويم. المتأخر اللي بيختفي من التقويم أسوأ من
     // مفيش تقويم.
@@ -675,8 +743,10 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
       for (final Commitment c in all)
         if (c.isLate(_today)) c,
     ];
-    final double lateTotal =
-        lateUnpaid.fold<double>(0, (double s, Commitment c) => s + c.amount);
+    final double lateTotal = lateUnpaid.fold<double>(
+      0,
+      (double s, Commitment c) => s + c.amount,
+    );
     final List<Commitment> shown = _selected == null
         ? inMonth
         : <Commitment>[
@@ -712,18 +782,24 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                       Expanded(
                         child: Column(
                           children: <Widget>[
-                            Text(monthLabel(_month),
-                                key: const Key('calendar-month-label'),
-                                style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold)),
+                            Text(
+                              monthLabel(_month),
+                              key: const Key('calendar-month-label'),
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                             Text(
                               inMonth.isEmpty
                                   ? 'مفيش استحقاق في الشهر ده'
                                   : '${arabicCount(inMonth.length, one: 'استحقاق واحد', two: 'استحقاقين', few: 'استحقاقات', many: 'استحقاق')} · '
-                                      '${formatMoney(monthTotal, decimals: false)}',
+                                        '${formatMoney(monthTotal, decimals: false)}',
                               key: const Key('calendar-month-summary'),
-                              style: TextStyle(fontSize: 10.5, color: secondary),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                color: secondary,
+                              ),
                             ),
                           ],
                         ),
@@ -742,9 +818,10 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                       for (final String label in kWeekdayLabelsAr)
                         Expanded(
                           child: Center(
-                            child: Text(label,
-                                style: TextStyle(
-                                    fontSize: 10, color: secondary)),
+                            child: Text(
+                              label,
+                              style: TextStyle(fontSize: 10, color: secondary),
+                            ),
                           ),
                         ),
                     ],
@@ -787,7 +864,9 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                       key: const Key('calendar-late-note'),
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                          fontSize: 10.5, color: AppColors.debit(context)),
+                        fontSize: 10.5,
+                        color: AppColors.debit(context),
+                      ),
                     ),
                   ],
                 ],
@@ -803,7 +882,9 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                         : 'استحقاقات ${shortDate(_selected!)}',
                     key: const Key('calendar-list-title'),
                     style: const TextStyle(
-                        fontSize: 15, fontWeight: FontWeight.bold),
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 if (_selected != null)
@@ -820,7 +901,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                 child: Text(
                   _selected == null
                       ? 'مفيش أقساط ولا اشتراكات مستحقة في الشهر ده. '
-                          'ده صفر حقيقي، مش تحميل.'
+                            'ده صفر حقيقي، مش تحميل.'
                       : 'اليوم ده مفيهوش استحقاق.',
                   key: const Key('calendar-empty'),
                   style: TextStyle(fontSize: 12, color: secondary),
@@ -842,7 +923,7 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
               next30.isEmpty
                   ? 'مفيش استحقاق خلال $kCommitmentHorizonDays يوم.'
                   : 'إجمالي $kCommitmentHorizonDays يوم الجاية: '
-                      '${formatMoney(next30.fold<double>(0, (double s, Commitment c) => s + c.amount), decimals: false)}',
+                        '${formatMoney(next30.fold<double>(0, (double s, Commitment c) => s + c.amount), decimals: false)}',
               key: const Key('calendar-next30'),
               style: TextStyle(fontSize: 11.5, color: secondary),
             ),
@@ -852,8 +933,12 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
     );
   }
 
-  Widget _dayCell(DateTime? day, Map<DateTime, List<Commitment>> byDay,
-      List<Commitment> lateUnpaid, Color secondary) {
+  Widget _dayCell(
+    DateTime? day,
+    Map<DateTime, List<Commitment>> byDay,
+    List<Commitment> lateUnpaid,
+    Color secondary,
+  ) {
     if (day == null) return const SizedBox(height: 44);
     final List<Commitment> items = <Commitment>[
       ...?byDay[day],
@@ -883,12 +968,14 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: <Widget>[
-            Text('${day.day}',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
-                  color: isToday ? accent : (items.isEmpty ? secondary : null),
-                )),
+            Text(
+              '${day.day}',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: isToday ? FontWeight.bold : FontWeight.normal,
+                color: isToday ? accent : (items.isEmpty ? secondary : null),
+              ),
+            ),
             const SizedBox(height: 3),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -902,8 +989,8 @@ class _CommitmentsCalendarPageState extends State<CommitmentsCalendarPage> {
                       color: c.isLate(_today)
                           ? AppColors.debit(context)
                           : (c.isDueSoon(_today)
-                              ? _soonColor(context)
-                              : accent),
+                                ? _soonColor(context)
+                                : accent),
                       shape: BoxShape.circle,
                     ),
                   ),

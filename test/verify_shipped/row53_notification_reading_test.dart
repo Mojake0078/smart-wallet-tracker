@@ -39,19 +39,28 @@ void main() {
     final int accountId = (await db.getAccounts()).first['id'] as int;
 
     // نفس الطريق اللي مستمع الإشعارات بيمشي فيه.
-    final bool first = await db.processIncomingSms('CIB', _bankNotification,
-        receivedAt: DateTime(2026, 12, 10, 18, 20));
+    final bool first = await db.processIncomingSms(
+      'CIB',
+      _bankNotification,
+      receivedAt: DateTime(2026, 12, 10, 18, 20),
+    );
     expect(first, isTrue, reason: 'إشعار بنك لازم يتسجل');
 
     List<Map<String, dynamic>> rows = await db.getTransactions();
     expect(rows.length, 1);
     expect(rows.single['amount'], closeTo(1240.50, 0.001));
-    expect(rows.single['account_id'], accountId,
-        reason: 'الحركة اتعلقت بالكارت اللي رقمه في نص الإشعار');
+    expect(
+      rows.single['account_id'],
+      accountId,
+      reason: 'الحركة اتعلقت بالكارت اللي رقمه في نص الإشعار',
+    );
 
     // نفس الإشعار تاني (إعادة توصيل أو إشعار مكرر).
-    final bool second = await db.processIncomingSms('CIB', _bankNotification,
-        receivedAt: DateTime(2026, 12, 10, 18, 20));
+    final bool second = await db.processIncomingSms(
+      'CIB',
+      _bankNotification,
+      receivedAt: DateTime(2026, 12, 10, 18, 20),
+    );
     expect(second, isFalse, reason: 'المكرر مابيتسجلش');
     rows = await db.getTransactions();
     expect(rows.length, 1, reason: 'صف واحد للإشعار الواحد');
@@ -61,14 +70,16 @@ void main() {
     // إنستاباي: مصدره الوحيد إشعاره.
     expect(
       app.NotificationTrackerService.shouldReadNotification(
-          'com.egyptianbanks.instapay',
-          smsPermissionGranted: true),
+        'com.egyptianbanks.instapay',
+        smsPermissionGranted: true,
+      ),
       isTrue,
     );
     expect(
       app.NotificationTrackerService.shouldReadNotification(
-          'com.egyptianbanks.instapay',
-          smsPermissionGranted: false),
+        'com.egyptianbanks.instapay',
+        smsPermissionGranted: false,
+      ),
       isTrue,
     );
 
@@ -79,14 +90,18 @@ void main() {
       'com.android.mms',
     ]) {
       expect(
-        app.NotificationTrackerService.shouldReadNotification(pkg,
-            smsPermissionGranted: true),
+        app.NotificationTrackerService.shouldReadNotification(
+          pkg,
+          smsPermissionGranted: true,
+        ),
         isFalse,
         reason: '$pkg: الرسالة واصلة من الصندوق، فالإشعار نسخة تانية',
       );
       expect(
-        app.NotificationTrackerService.shouldReadNotification(pkg,
-            smsPermissionGranted: false),
+        app.NotificationTrackerService.shouldReadNotification(
+          pkg,
+          smsPermissionGranted: false,
+        ),
         isTrue,
         reason: '$pkg: من غير صلاحية الرسايل، الإشعار هو المصدر الوحيد',
       );
@@ -101,8 +116,10 @@ void main() {
       'com.banquemisr.mobile',
     ]) {
       expect(
-        app.NotificationTrackerService.shouldReadNotification(pkg,
-            smsPermissionGranted: false),
+        app.NotificationTrackerService.shouldReadNotification(
+          pkg,
+          smsPermissionGranted: false,
+        ),
         isFalse,
         reason: '$pkg مش في قايمة الحزم المسموحة',
       );

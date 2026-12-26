@@ -43,17 +43,25 @@ void main() {
     );
 
     final Map<String, dynamic> card = accounts.firstWhere(
-        (Map<String, dynamic> a) => a['account_type'] == 'credit_card');
+      (Map<String, dynamic> a) => a['account_type'] == 'credit_card',
+    );
     expect(card['credit_limit'], closeTo(5000, 0.001));
     expect(isCreditCard('${card['account_type']}'), isTrue);
-    expect(needsCreditLimit(card), isFalse,
-        reason: 'الكارت له حد مسجّل، فمش محتاج حد');
+    expect(
+      needsCreditLimit(card),
+      isFalse,
+      reason: 'الكارت له حد مسجّل، فمش محتاج حد',
+    );
 
     final Map<String, dynamic> current = accounts.firstWhere(
-        (Map<String, dynamic> a) => a['account_type'] == 'bank_current');
+      (Map<String, dynamic> a) => a['account_type'] == 'bank_current',
+    );
     expect(isCreditCard('${current['account_type']}'), isFalse);
-    expect(needsCreditLimit(current), isFalse,
-        reason: 'الحساب الجاري مش كارت، فمش محتاج حد');
+    expect(
+      needsCreditLimit(current),
+      isFalse,
+      reason: 'الحساب الجاري مش كارت، فمش محتاج حد',
+    );
 
     // كارت من غير حد: الشاشة بتطلب الحد بدل ما تحسب متاح غلط.
     expect(

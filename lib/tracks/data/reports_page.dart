@@ -106,10 +106,23 @@ class _OraReportsPageState extends State<OraReportsPage> {
     setState(() {
       _preset = OraPeriodPreset.custom;
       _period = start
-          ? OraPeriod(DateTime(picked.year, picked.month, picked.day), _period.endExclusive)
-          : OraPeriod(_period.start, DateTime(picked.year, picked.month, picked.day + 1));
+          ? OraPeriod(
+              DateTime(picked.year, picked.month, picked.day),
+              _period.endExclusive,
+            )
+          : OraPeriod(
+              _period.start,
+              DateTime(picked.year, picked.month, picked.day + 1),
+            );
       if (!_period.endExclusive.isAfter(_period.start)) {
-        _period = OraPeriod(_period.start, DateTime(_period.start.year, _period.start.month, _period.start.day + 1));
+        _period = OraPeriod(
+          _period.start,
+          DateTime(
+            _period.start.year,
+            _period.start.month,
+            _period.start.day + 1,
+          ),
+        );
       }
     });
   }
@@ -124,11 +137,11 @@ class _OraReportsPageState extends State<OraReportsPage> {
     try {
       final Future<Uint8List> Function(OraPeriodReport) build =
           widget.buildPdf ??
-              (OraPeriodReport value) => buildOraReportPdf(
-                    value,
-                    appVersion: appVersion.label,
-                    generatedAt: DateTime.now(),
-                  );
+          (OraPeriodReport value) => buildOraReportPdf(
+            value,
+            appVersion: appVersion.label,
+            generatedAt: DateTime.now(),
+          );
       final Uint8List bytes = await build(report);
       if (bytes.isEmpty) {
         _snack('الملف طلع فاضي، فمش هيتحفظ.');
@@ -146,7 +159,12 @@ class _OraReportsPageState extends State<OraReportsPage> {
           dialogTitle: 'احفظ تقرير الفترة',
           shareSubject: 'تقرير ${report.period.labelAr}',
         ),
-        countText: oraCountLabel(report.transactionCount, 'حركة', 'حركتين', 'حركات'),
+        countText: oraCountLabel(
+          report.transactionCount,
+          'حركة',
+          'حركتين',
+          'حركات',
+        ),
       );
     } catch (error) {
       _snack('تعذّر تجهيز ملف PDF. جرّب تاني.');
@@ -186,7 +204,12 @@ class _OraReportsPageState extends State<OraReportsPage> {
           dialogTitle: 'احفظ تقرير الفترة',
           shareSubject: 'تقرير ${report.period.labelAr}',
         ),
-        countText: oraCountLabel(report.transactionCount, 'حركة', 'حركتين', 'حركات'),
+        countText: oraCountLabel(
+          report.transactionCount,
+          'حركة',
+          'حركتين',
+          'حركات',
+        ),
       );
     } catch (error) {
       _snack('تعذّر تجهيز ملف إكسل. جرّب تاني.');
@@ -195,7 +218,10 @@ class _OraReportsPageState extends State<OraReportsPage> {
     }
   }
 
-  Future<void> _deliver(OraFileRequest request, {required String countText}) async {
+  Future<void> _deliver(
+    OraFileRequest request, {
+    required String countText,
+  }) async {
     final OraFileSaver saver = widget.saveFile ?? saveOraFile;
     final OraSaveResult result = await saver(request);
     if (!mounted) return;
@@ -213,7 +239,8 @@ class _OraReportsPageState extends State<OraReportsPage> {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -244,7 +271,10 @@ class _OraReportsPageState extends State<OraReportsPage> {
   Widget _periodCard(BuildContext context) {
     final Color muted = AppColors.secondaryText(context);
     return _card(context, <Widget>[
-      const Text('الفترة', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+      const Text(
+        'الفترة',
+        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+      ),
       const SizedBox(height: 8),
       Wrap(
         spacing: 8,
@@ -292,9 +322,11 @@ class _OraReportsPageState extends State<OraReportsPage> {
     final Color muted = AppColors.secondaryText(context);
     if (report.isEmpty) {
       return _card(context, <Widget>[
-        Text('مفيش حركات في الفترة دي',
-            key: const Key('ora-reports-empty'),
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        Text(
+          'مفيش حركات في الفترة دي',
+          key: const Key('ora-reports-empty'),
+          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+        ),
         const SizedBox(height: 6),
         Text(
           'التقرير بيتولّد من الحركات المسجّلة. اختار فترة فيها حركات، أو '
@@ -307,10 +339,15 @@ class _OraReportsPageState extends State<OraReportsPage> {
       Row(
         children: <Widget>[
           const Expanded(
-            child: Text('الأرقام', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+            child: Text(
+              'الأرقام',
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+            ),
           ),
-          Text(oraCountLabel(report.transactionCount, 'حركة', 'حركتين', 'حركات'),
-              style: TextStyle(fontSize: 11, color: muted)),
+          Text(
+            oraCountLabel(report.transactionCount, 'حركة', 'حركتين', 'حركات'),
+            style: TextStyle(fontSize: 11, color: muted),
+          ),
         ],
       ),
       const SizedBox(height: 10),
@@ -329,41 +366,61 @@ class _OraReportsPageState extends State<OraReportsPage> {
             child: Row(
               children: <Widget>[
                 Expanded(
-                  child: Text(line.label,
-                      style: const TextStyle(fontSize: 12),
-                      overflow: TextOverflow.ellipsis),
+                  child: Text(
+                    line.label,
+                    style: const TextStyle(fontSize: 12),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
-                Text('${line.sharePercent}%',
-                    style: TextStyle(fontSize: 11, color: muted)),
+                Text(
+                  '${line.sharePercent}%',
+                  style: TextStyle(fontSize: 11, color: muted),
+                ),
                 const SizedBox(width: 10),
-                MoneyText(oraMoney(line.amount, withCurrency: false),
-                    style: const TextStyle(fontSize: 12)),
+                MoneyText(
+                  oraMoney(line.amount, withCurrency: false),
+                  style: const TextStyle(fontSize: 12),
+                ),
               ],
             ),
           ),
       ],
       if (report.hasNoMoney) ...<Widget>[
         const SizedBox(height: 6),
-        Text('الفترة فيها حركات بس كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.',
-            key: const Key('ora-reports-no-money'),
-            style: TextStyle(fontSize: 11, color: muted)),
+        Text(
+          'الفترة فيها حركات بس كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.',
+          key: const Key('ora-reports-no-money'),
+          style: TextStyle(fontSize: 11, color: muted),
+        ),
       ],
     ]);
   }
 
-  Widget _totalRow(BuildContext context, String label, double value, {bool bold = false}) {
+  Widget _totalRow(
+    BuildContext context,
+    String label,
+    double value, {
+    bool bold = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Text(label,
-                style: TextStyle(
-                    fontSize: 13, fontWeight: bold ? FontWeight.bold : FontWeight.w400)),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: bold ? FontWeight.bold : FontWeight.w400,
+              ),
+            ),
           ),
           MoneyText(
             oraMoney(value),
-            style: TextStyle(fontSize: 13, fontWeight: bold ? FontWeight.bold : FontWeight.w400),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: bold ? FontWeight.bold : FontWeight.w400,
+            ),
           ),
         ],
       ),
@@ -397,7 +454,9 @@ class _OraReportsPageState extends State<OraReportsPage> {
       ),
       const SizedBox(height: 8),
       Text(
-        _busy ? 'بيتجهّز الملف…' : 'الملف بيتحفظ على جهازك، والتطبيق مابيرفعهوش.',
+        _busy
+            ? 'بيتجهّز الملف…'
+            : 'الملف بيتحفظ على جهازك، والتطبيق مابيرفعهوش.',
         style: TextStyle(fontSize: 11, color: muted),
       ),
     ]);
@@ -406,13 +465,18 @@ class _OraReportsPageState extends State<OraReportsPage> {
   Widget _notesCard(BuildContext context, OraPeriodReport report) {
     final Color muted = AppColors.secondaryText(context);
     return _card(context, <Widget>[
-      const Text('قبل ما تبعت التقرير',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
+      const Text(
+        'قبل ما تبعت التقرير',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+      ),
       const SizedBox(height: 6),
       for (final String unknown in report.unknowns)
         Padding(
           padding: const EdgeInsets.only(bottom: 4),
-          child: Text('• $unknown', style: TextStyle(fontSize: 11, color: muted)),
+          child: Text(
+            '• $unknown',
+            style: TextStyle(fontSize: 11, color: muted),
+          ),
         ),
       const SizedBox(height: 4),
       Text(
@@ -425,12 +489,17 @@ class _OraReportsPageState extends State<OraReportsPage> {
   }
 
   Widget _card(BuildContext context, List<Widget> children) => Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppColors.secondaryText(context).withValues(alpha: 0.18)),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
-      );
+    padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+    decoration: BoxDecoration(
+      color: Theme.of(context).cardColor,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(
+        color: AppColors.secondaryText(context).withValues(alpha: 0.18),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    ),
+  );
 }

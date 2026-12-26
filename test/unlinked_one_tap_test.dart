@@ -28,8 +28,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 8}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -44,12 +45,14 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
     240,
     scrollable: find
         .descendant(
-            of: find.byType(ListView).first,
-            matching: find.byType(Scrollable))
+          of: find.byType(ListView).first,
+          matching: find.byType(Scrollable),
+        )
         .first,
   );
   await tester.pump(const Duration(milliseconds: 200));
 }
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(isolateTestDatabases);
@@ -60,12 +63,15 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('صف من غير حساب بيتربط بلمسة من الورقة وبيفضل مربوط',
-      (WidgetTester tester) async {
+  testWidgets('صف من غير حساب بيتربط بلمسة من الورقة وبيفضل مربوط', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -74,10 +80,11 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'NBE',
-          accountType: 'debit_card',
-          last4: '4512',
-          initialBalance: 10000);
+        bankName: 'NBE',
+        accountType: 'debit_card',
+        last4: '4512',
+        initialBalance: 10000,
+      );
       // المرسل مش معروف للتطبيق، فالربط التلقائي ما بيحصلش — وده المقصود.
       await db.importSms('QNB', _incoming);
       final Map<String, dynamic> row = (await db.getTransactions()).single;
@@ -99,23 +106,34 @@ void main() {
     await tester.pumpAndSettle();
 
     final Map<String, dynamic> linked = (await tester.runAsync(
-        () => db.getTransactions()))!.single;
-    final Map<String, dynamic> account =
-        (await tester.runAsync(() => db.getAccounts()))!.single;
+      () => db.getTransactions(),
+    ))!.single;
+    final Map<String, dynamic> account = (await tester.runAsync(
+      () => db.getAccounts(),
+    ))!.single;
     expect(linked['account_id'], account['id']);
-    expect(linked['manual_account_choice'], 1,
-        reason: 'ربط بإيد المستخدم، فمزامنة الحسابات ما بتمسحهوش');
-    expect((account['balance'] as num).toDouble(), 13000,
-        reason: 'الرصيد اتحرك مع الربط');
+    expect(
+      linked['manual_account_choice'],
+      1,
+      reason: 'ربط بإيد المستخدم، فمزامنة الحسابات ما بتمسحهوش',
+    );
+    expect(
+      (account['balance'] as num).toDouble(),
+      13000,
+      reason: 'الرصيد اتحرك مع الربط',
+    );
 
     // نفس الرسالة لو اتقرت تاني (إعادة استيراد) الربط بيفضل زي ما هو.
     await tester.runAsync(() => db.importSms('QNB', _incoming));
-    final List<Map<String, dynamic>> after =
-        (await tester.runAsync(() => db.getTransactions()))!;
+    final List<Map<String, dynamic>> after = (await tester.runAsync(
+      () => db.getTransactions(),
+    ))!;
     expect(after.single['account_id'], account['id']);
     expect(after.single['manual_account_choice'], 1);
-    expect((await tester.runAsync(() => db.getAccounts()))!.single['balance'],
-        13000);
+    expect(
+      (await tester.runAsync(() => db.getAccounts()))!.single['balance'],
+      13000,
+    );
     await tester.pump(const Duration(seconds: 5));
   });
 }

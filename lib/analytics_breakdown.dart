@@ -60,30 +60,37 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
       }
     }
     final double total = sums.values.fold(0.0, (double s, double v) => s + v);
-    final List<_BreakdownRow> rows = sums.entries
-        .map((MapEntry<String, double> e) => _BreakdownRow(
-              label: e.key,
-              amount: e.value,
-              share: total <= 0 ? 0 : e.value / total,
-              icon: cats[e.key]?.icon,
-              color: cats[e.key]?.color,
-            ))
-        .toList()
-      ..sort((_BreakdownRow a, _BreakdownRow b) => b.amount.compareTo(a.amount));
+    final List<_BreakdownRow> rows =
+        sums.entries
+            .map(
+              (MapEntry<String, double> e) => _BreakdownRow(
+                label: e.key,
+                amount: e.value,
+                share: total <= 0 ? 0 : e.value / total,
+                icon: cats[e.key]?.icon,
+                color: cats[e.key]?.color,
+              ),
+            )
+            .toList()
+          ..sort(
+            (_BreakdownRow a, _BreakdownRow b) => b.amount.compareTo(a.amount),
+          );
     return rows;
   }
 
   List<Map<String, dynamic>> _topTransactions() {
     final List<Map<String, dynamic>> sorted =
-        List<Map<String, dynamic>>.from(_expenses)
-          ..sort((Map<String, dynamic> a, Map<String, dynamic> b) =>
-              (b['amount'] as num).compareTo(a['amount'] as num));
+        List<Map<String, dynamic>>.from(_expenses)..sort(
+          (Map<String, dynamic> a, Map<String, dynamic> b) =>
+              (b['amount'] as num).compareTo(a['amount'] as num),
+        );
     return sorted.take(3).toList();
   }
 
   String _dateOf(Map<String, dynamic> tx) {
     final DateTime? when = DateTime.tryParse(
-        (tx['received_at'] ?? tx['created_at'] ?? '').toString());
+      (tx['received_at'] ?? tx['created_at'] ?? '').toString(),
+    );
     if (when == null) return '';
     String two(int v) => v.toString().padLeft(2, '0');
     return '${two(when.day)}/${two(when.month)}';
@@ -142,10 +149,12 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
     // المعروض في كل صف والنسبة والإجمالي كلهم من تقريب واحد: الصفوف بتجمع
     // للإجمالي اللي تحتها، والإجمالي هو نفسه رقم المصروف في هيدر الفترة فوق.
     // قبل كده كل رقم كان بيتقرب لوحده، فالهيدر كان يقول 1,604 والصفوف 1,605.
-    final List<int> shownAmounts = roundedShares(
-        <double>[for (final _BreakdownRow r in rows) r.amount]);
-    final List<int> shownPercents = roundedPercents(
-        <double>[for (final _BreakdownRow r in rows) r.amount]);
+    final List<int> shownAmounts = roundedShares(<double>[
+      for (final _BreakdownRow r in rows) r.amount,
+    ]);
+    final List<int> shownPercents = roundedPercents(<double>[
+      for (final _BreakdownRow r in rows) r.amount,
+    ]);
     final int total = shownAmounts.fold(0, (int s, int v) => s + v);
     final List<Map<String, dynamic>> top = _topTransactions();
 
@@ -162,9 +171,13 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
           _modeSwitch(context),
           const SizedBox(height: 14),
           if (rows.isEmpty)
-            Text('مفيش مصاريف متسجلة بعد، فمفيش ترتيب يتعرض.',
-                style: TextStyle(
-                    fontSize: 12, color: AppColors.secondaryText(context)))
+            Text(
+              'مفيش مصاريف متسجلة بعد، فمفيش ترتيب يتعرض.',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.secondaryText(context),
+              ),
+            )
           else
             for (final _BreakdownRow row in rows) ...<Widget>[
               Row(
@@ -174,28 +187,41 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                     const SizedBox(width: 8),
                   ],
                   Expanded(
-                    child: Text(row.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 13, fontWeight: FontWeight.w600)),
+                    child: Text(
+                      row.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   MoneyText(
-                      formatMoney(shownAmounts[rows.indexOf(row)], decimals: false),
-                      textDirection: TextDirection.ltr,
-                      smallUnit: true,
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700)),
+                    formatMoney(
+                      shownAmounts[rows.indexOf(row)],
+                      decimals: false,
+                    ),
+                    textDirection: TextDirection.ltr,
+                    smallUnit: true,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(width: 8),
                   SizedBox(
                     width: 40,
-                    child: Text('${shownPercents[rows.indexOf(row)]}%',
-                        textDirection: TextDirection.ltr,
-                        textAlign: TextAlign.end,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.secondaryText(context))),
+                    child: Text(
+                      '${shownPercents[rows.indexOf(row)]}%',
+                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -205,10 +231,11 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                 child: LinearProgressIndicator(
                   value: row.share.clamp(0.0, 1.0),
                   minHeight: 6,
-                  backgroundColor:
-                      AppColors.secondaryText(context).withOpacity(0.15),
+                  backgroundColor: AppColors.secondaryText(context)
+                      .withOpacity(0.15),
                   valueColor: AlwaysStoppedAnimation<Color>(
-                      row.color ?? DesignTokens.of(context).chartIncome),
+                    row.color ?? DesignTokens.of(context).chartIncome,
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -217,21 +244,31 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
-              Text('الإجمالي',
-                  style: TextStyle(
-                      fontSize: 12, color: AppColors.secondaryText(context))),
+              Text(
+                'الإجمالي',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.secondaryText(context),
+                ),
+              ),
               const Spacer(),
-              MoneyText(formatMoney(total, decimals: false),
-                  textDirection: TextDirection.ltr,
-                  smallUnit: true,
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w800)),
+              MoneyText(
+                formatMoney(total, decimals: false),
+                textDirection: TextDirection.ltr,
+                smallUnit: true,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ],
           ),
           if (top.isNotEmpty) ...<Widget>[
             const SizedBox(height: 18),
-            const Text('أكبر 3 معاملات',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+            const Text(
+              'أكبر 3 معاملات',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+            ),
             const SizedBox(height: 8),
             for (final Map<String, dynamic> tx in top)
               Padding(
@@ -239,24 +276,32 @@ class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
                 child: Row(
                   children: <Widget>[
                     Expanded(
-                      child: Text((tx['title'] ?? '').toString(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 12.5)),
+                      child: Text(
+                        (tx['title'] ?? '').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
                     ),
                     const SizedBox(width: 8),
-                    Text(_dateOf(tx),
-                        textDirection: TextDirection.ltr,
-                        style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.secondaryText(context))),
+                    Text(
+                      _dateOf(tx),
+                      textDirection: TextDirection.ltr,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: AppColors.secondaryText(context),
+                      ),
+                    ),
                     const SizedBox(width: 10),
                     MoneyText(
-                        formatMoney(tx['amount'] as num, withCurrency: false),
-                        textDirection: TextDirection.ltr,
-                        smallUnit: true,
-                        style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      formatMoney(tx['amount'] as num, withCurrency: false),
+                      textDirection: TextDirection.ltr,
+                      smallUnit: true,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),

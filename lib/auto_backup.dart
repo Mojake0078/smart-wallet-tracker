@@ -68,15 +68,14 @@ class AutoBackupSettings {
     DateTime? since,
     DateTime? lastAt,
     String? lastPath,
-  }) =>
-      AutoBackupSettings(
-        enabled: enabled ?? this.enabled,
-        weekday: weekday ?? this.weekday,
-        hour: hour ?? this.hour,
-        since: since ?? this.since,
-        lastAt: lastAt ?? this.lastAt,
-        lastPath: lastPath ?? this.lastPath,
-      );
+  }) => AutoBackupSettings(
+    enabled: enabled ?? this.enabled,
+    weekday: weekday ?? this.weekday,
+    hour: hour ?? this.hour,
+    since: since ?? this.since,
+    lastAt: lastAt ?? this.lastAt,
+    lastPath: lastPath ?? this.lastPath,
+  );
 }
 
 class AutoBackupStore {
@@ -114,11 +113,15 @@ class AutoBackupStore {
     await store.writeMeta(hourKey, '${settings.hour}');
     if (settings.since != null) {
       await store.writeMeta(
-          sinceKey, settings.since!.toUtc().toIso8601String());
+        sinceKey,
+        settings.since!.toUtc().toIso8601String(),
+      );
     }
     if (settings.lastAt != null) {
       await store.writeMeta(
-          lastAtKey, settings.lastAt!.toUtc().toIso8601String());
+        lastAtKey,
+        settings.lastAt!.toUtc().toIso8601String(),
+      );
     }
     if (settings.lastPath != null) {
       await store.writeMeta(lastPathKey, settings.lastPath!);
@@ -224,11 +227,16 @@ String autoBackupFileName(DateTime at) {
 }
 
 const List<String> _weekdayNames = <String>[
-  'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد',
+  'الاثنين',
+  'الثلاثاء',
+  'الأربعاء',
+  'الخميس',
+  'الجمعة',
+  'السبت',
+  'الأحد',
 ];
 
-String weekdayLabel(int weekday) =>
-    _weekdayNames[(weekday - 1).clamp(0, 6)];
+String weekdayLabel(int weekday) => _weekdayNames[(weekday - 1).clamp(0, 6)];
 
 String hourLabel(int hour) {
   if (hour == 0) return '١٢ ص';
@@ -240,8 +248,18 @@ String hourLabel(int hour) {
 /// «السبت ٥ ديسمبر، ٣ ص» — التاريخ اللي بيتعرض في الصف.
 String backupWhenLabel(DateTime at) {
   final List<String> months = <String>[
-    'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-    'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
   ];
   return '${weekdayLabel(at.weekday)} ${at.day} '
       '${months[at.month - 1]}، ${hourLabel(at.hour)}';
@@ -304,8 +322,10 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
     );
     await widget.store.write(next);
     if (enabled) {
-      await widget.scheduler
-          ?.ensureWeekly(weekday: next.weekday, hour: next.hour);
+      await widget.scheduler?.ensureWeekly(
+        weekday: next.weekday,
+        hour: next.hour,
+      );
     } else {
       await widget.scheduler?.cancel();
     }
@@ -322,9 +342,11 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         key: const Key('auto-backup-result'),
-        content: Text(path == null
-            ? 'النسخة ماعملتش. جرّب تاني.'
-            : 'اتحفظت نسخة احتياطية في تليفونك.'),
+        content: Text(
+          path == null
+              ? 'النسخة ماعملتش. جرّب تاني.'
+              : 'اتحفظت نسخة احتياطية في تليفونك.',
+        ),
       ),
     );
   }
@@ -344,10 +366,13 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Text('اليوم',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.secondaryText(context))),
+                  Text(
+                    'اليوم',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -358,16 +383,18 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
                           key: Key('auto-backup-day-$d'),
                           label: Text(weekdayLabel(d)),
                           selected: weekday == d,
-                          onSelected: (_) =>
-                              setDialogState(() => weekday = d),
+                          onSelected: (_) => setDialogState(() => weekday = d),
                         ),
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text('الساعة',
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.secondaryText(context))),
+                  Text(
+                    'الساعة',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: AppColors.secondaryText(context),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   Wrap(
                     spacing: 6,
@@ -400,12 +427,16 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
       ),
     );
     if (ok != true) return;
-    final AutoBackupSettings next =
-        _settings.copyWith(weekday: weekday, hour: hour);
+    final AutoBackupSettings next = _settings.copyWith(
+      weekday: weekday,
+      hour: hour,
+    );
     await widget.store.write(next);
     if (next.enabled) {
-      await widget.scheduler
-          ?.ensureWeekly(weekday: next.weekday, hour: next.hour);
+      await widget.scheduler?.ensureWeekly(
+        weekday: next.weekday,
+        hour: next.hour,
+      );
     }
     if (!mounted) return;
     setState(() => _settings = next);
@@ -418,14 +449,16 @@ class _AutoBackupTileState extends State<AutoBackupTile> {
     if (_loading) {
       subtitle = 'بيتحمّل…';
     } else if (!_settings.enabled) {
-      subtitle = 'متوقفة — نسخة أسبوعية في «التنزيلات/SmartWallet» على '
+      subtitle =
+          'متوقفة — نسخة أسبوعية في «التنزيلات/SmartWallet» على '
           'تليفونك، بتفضل بعد إلغاء التثبيت';
     } else {
       final DateTime next = nextSlot(_now, _settings.weekday, _settings.hour);
       final String last = _settings.lastAt == null
           ? 'لسه ماعملتش نسخة'
           : 'آخر نسخة: ${backupWhenLabel(_settings.lastAt!.toLocal())}';
-      subtitle = 'كل ${weekdayLabel(_settings.weekday)} '
+      subtitle =
+          'كل ${weekdayLabel(_settings.weekday)} '
           '${hourLabel(_settings.hour)} — $last\n'
           'الجاية: ${backupWhenLabel(next)}';
     }

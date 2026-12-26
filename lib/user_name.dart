@@ -35,9 +35,7 @@ String homeGreeting(String? raw) {
   if (name.isEmpty) return UserNameText.greetingOnly;
   // بتتبني من جزئين: التحية لوحدها، وبعدها الفاصلة والاسم. النص الجاهز في
   // المصدر فضل «مرحباً» لوحده زي ما اختبار الأسماء بيتوقع.
-  return UserNameText.greetingOnly +
-      UserNameText.greetingSeparator +
-      name;
+  return UserNameText.greetingOnly + UserNameText.greetingSeparator + name;
 }
 
 /// الاسم المحفوظ، أو نص فاضي لو مفيش. قاعدة مش قادرة تتقرأ مش سبب لمنع
@@ -95,7 +93,8 @@ class UserNameText {
 
   static const String dialogTitleFirstRun = 'اسمك إيه؟';
   static const String dialogTitle = 'اسمك';
-  static const String dialogBody = 'بيظهر في التحية على الشاشة الرئيسية. '
+  static const String dialogBody =
+      'بيظهر في التحية على الشاشة الرئيسية. '
       'بيتخزن على تليفونك بس، ومش بيتبعت لأي حد.';
   static const String fieldLabel = 'الاسم';
   static const String fieldHint = 'اكتب اسمك';
@@ -128,8 +127,9 @@ class UserNameDialog extends StatefulWidget {
 }
 
 class _UserNameDialogState extends State<UserNameDialog> {
-  late final TextEditingController _controller =
-      TextEditingController(text: widget.initialName);
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialName,
+  );
 
   @override
   void dispose() {
@@ -147,15 +147,17 @@ class _UserNameDialogState extends State<UserNameDialog> {
     final Color primary = Theme.of(context).primaryColor;
     final Color onPrimary =
         ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
-            ? Colors.white
-            : Colors.black87;
+        ? Colors.white
+        : Colors.black87;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AlertDialog(
         key: const Key('user-name-dialog'),
-        title: Text(widget.firstRun
-            ? UserNameText.dialogTitleFirstRun
-            : UserNameText.dialogTitle),
+        title: Text(
+          widget.firstRun
+              ? UserNameText.dialogTitleFirstRun
+              : UserNameText.dialogTitle,
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -163,7 +165,9 @@ class _UserNameDialogState extends State<UserNameDialog> {
             Text(
               UserNameText.dialogBody,
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 12),
+                color: AppColors.secondaryText(context),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(

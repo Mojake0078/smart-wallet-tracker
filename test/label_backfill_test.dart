@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/legacy_title.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 
 const String _nbeAtm =
@@ -33,9 +34,11 @@ Future<String> _newDbPath() async {
 /// v5 = v4 + app_meta. نفس الأعمدة اللي التطبيق بيفتحها، مكتوبة هنا بالإيد
 /// عشان الاختبار يبدأ من قاعدة قديمة حقيقية مش من الـschema الحالي.
 Future<void> _createV5(String path) async {
-  final Database db = await openDatabase(path, version: 5,
-      onCreate: (Database db, int version) async {
-    await db.execute('''
+  final Database db = await openDatabase(
+    path,
+    version: 5,
+    onCreate: (Database db, int version) async {
+      await db.execute('''
       CREATE TABLE accounts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         bank_name TEXT NOT NULL,
@@ -45,7 +48,7 @@ Future<void> _createV5(String path) async {
         closed_at TEXT
       )
     ''');
-    await db.execute('''
+      await db.execute('''
       CREATE TABLE transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         account_id INTEGER,
@@ -60,7 +63,7 @@ Future<void> _createV5(String path) async {
         created_at TEXT NOT NULL
       )
     ''');
-    await db.execute('''
+      await db.execute('''
       CREATE TABLE custom_categories (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
@@ -69,18 +72,21 @@ Future<void> _createV5(String path) async {
         created_at TEXT NOT NULL
       )
     ''');
-    await db.execute('''
+      await db.execute('''
       CREATE TABLE app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)
     ''');
-  });
+    },
+  );
   await db.close();
 }
 
 /// v4: نفس الحاجة من غير app_meta — الطريق اللي حد جاي من إصدار قديم بيمشي فيه.
 Future<void> _createV4(String path) async {
-  final Database db = await openDatabase(path, version: 4,
-      onCreate: (Database db, int version) async {
-    await db.execute('''
+  final Database db = await openDatabase(
+    path,
+    version: 4,
+    onCreate: (Database db, int version) async {
+      await db.execute('''
       CREATE TABLE accounts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         bank_name TEXT NOT NULL,
@@ -90,7 +96,7 @@ Future<void> _createV4(String path) async {
         closed_at TEXT
       )
     ''');
-    await db.execute('''
+      await db.execute('''
       CREATE TABLE transactions (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         account_id INTEGER,
@@ -105,7 +111,7 @@ Future<void> _createV4(String path) async {
         created_at TEXT NOT NULL
       )
     ''');
-    await db.execute('''
+      await db.execute('''
       CREATE TABLE custom_categories (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE,
@@ -114,7 +120,8 @@ Future<void> _createV4(String path) async {
         created_at TEXT NOT NULL
       )
     ''');
-  });
+    },
+  );
   await db.close();
 }
 
@@ -139,8 +146,11 @@ Future<int> _insertOldRow(
 
 Future<Map<String, Object?>?> _row(String path, int id) async {
   final Database db = await openDatabase(path);
-  final List<Map<String, Object?>> rows =
-      await db.query('transactions', where: 'id = ?', whereArgs: <Object?>[id]);
+  final List<Map<String, Object?>> rows = await db.query(
+    'transactions',
+    where: 'id = ?',
+    whereArgs: <Object?>[id],
+  );
   await db.close();
   return rows.isEmpty ? null : rows.first;
 }
@@ -163,8 +173,10 @@ void main() {
       // القاعدة القديمة كانت بتاخد «فودافون كاش هو 2699.00 جنيه» كاسم تاجر من
       // آخر الرسالة. ده بالظبط اللي العنوان الجديد بيتصلحه، والاختبار بيثبّته
       // عشان يفضل معروف إن ده كان السلوك.
-      expect(legacyTitleFor(_vfcashToPhone, 'vf-cash')!.title,
-          'فودافون كاش هو 2699.00 جنيه');
+      expect(
+        legacyTitleFor(_vfcashToPhone, 'vf-cash')!.title,
+        'فودافون كاش هو 2699.00 جنيه',
+      );
     });
 
     test('a row with no stored sender has no answer, so it is skipped', () {
@@ -175,70 +187,116 @@ void main() {
     test('the number is not handed back as a merchant name', () {
       // رسالة مفيهاش اسم تاجر: القاعدة القديمة كانت بتحط الرقم كعنوان،
       // والعنوان الجديد بيقول «تحويل إلى الرقم» بنفسه، فالرقم مش اسم تاجر.
-      const String onlyNumber = 'تم تحويل مبلغ 500.00 جنيه لرقم 01012345678 بنجاح.';
+      const String onlyNumber =
+          'تم تحويل مبلغ 500.00 جنيه لرقم 01012345678 بنجاح.';
       final LegacyTitle legacy = legacyTitleFor(onlyNumber, 'vf-cash')!;
       expect(legacy.title, '01012345678');
       expect(legacy.namedParty, isNull);
     });
   });
 
-  test('a v5 database gets its old rows relabelled, and only the untouched ones',
-      () async {
-    final String path = await _newDbPath();
-    await _createV5(path);
-    final Database db = await openDatabase(path);
-    final int autoAtm = await _insertOldRow(db,
-        title: 'ماكينة ATM فرع الهرم', body: _nbeAtm, sender: 'nbe');
-    final int edited = await _insertOldRow(db,
-        title: 'سحب من الماكينة', body: _nbeAtm, sender: 'nbe');
-    final int noSender =
-        await _insertOldRow(db, title: 'NBE', body: _mashreqNoName);
-    final int blank = await _insertOldRow(db,
-        title: '', body: _nbeAtm, sender: 'nbe');
-    final int merchant = await _insertOldRow(db,
-        title: 'CARREFOUR', body: _carrefour, sender: 'cib', category: 'طعام وبقالة');
-    final int deposit = await _insertOldRow(db,
+  test(
+    'a v5 database gets its old rows relabelled, and only the untouched ones',
+    () async {
+      final String path = await _newDbPath();
+      await _createV5(path);
+      final Database db = await openDatabase(path);
+      final int autoAtm = await _insertOldRow(
+        db,
+        title: 'ماكينة ATM فرع الهرم',
+        body: _nbeAtm,
+        sender: 'nbe',
+      );
+      final int edited = await _insertOldRow(
+        db,
+        title: 'سحب من الماكينة',
+        body: _nbeAtm,
+        sender: 'nbe',
+      );
+      final int noSender = await _insertOldRow(
+        db,
+        title: 'NBE',
+        body: _mashreqNoName,
+      );
+      final int blank = await _insertOldRow(
+        db,
+        title: '',
+        body: _nbeAtm,
+        sender: 'nbe',
+      );
+      final int merchant = await _insertOldRow(
+        db,
+        title: 'CARREFOUR',
+        body: _carrefour,
+        sender: 'cib',
+        category: 'طعام وبقالة',
+      );
+      final int deposit = await _insertOldRow(
+        db,
         title: '01098765432',
         body: _depositFromPhone,
         sender: 'nbe',
         type: 'credit',
-        category: 'دخل واسترداد');
-    await db.close();
+        category: 'دخل واسترداد',
+      );
+      await db.close();
 
-    final app.DatabaseService service =
-        await app.DatabaseService.openForTesting(path: path);
-    await service.closeForTesting();
+      final app.DatabaseService service =
+          await app.DatabaseService.openForTesting(path: path);
+      await service.closeForTesting();
 
-    expect((await _row(path, autoAtm))!['title'], 'سحب ATM');
-    expect((await _row(path, autoAtm))!['category'], 'سحب ATM');
-    expect((await _row(path, edited))!['title'], 'سحب من الماكينة',
-        reason: 'عنوان كتبه بإيده، مينفعش يتغيّر');
-    expect((await _row(path, noSender))!['title'], 'NBE',
-        reason: 'مفيش مرسل محفوظ، فمفيش دليل نغيّر بيه');
-    expect((await _row(path, blank))!['title'], '',
-        reason: 'عنوان فاضي معناه واحد فضّاه، ويفضل فاضي');
-    expect((await _row(path, merchant))!['title'], 'CARREFOUR');
-    expect((await _row(path, deposit))!['title'], 'إيداع من 01098765432');
-    // الإيداع من رقم بيتصنّف «تحويلات» زي أي رسالة فيها رقم، وده نفس اللي
-    // الصفوف الجديدة بتاخده.
-    expect((await _row(path, deposit))!['category'], 'تحويلات');
-  });
+      expect((await _row(path, autoAtm))!['title'], 'سحب ATM');
+      expect((await _row(path, autoAtm))!['category'], 'سحب ATM');
+      expect(
+        (await _row(path, edited))!['title'],
+        'سحب من الماكينة',
+        reason: 'عنوان كتبه بإيده، مينفعش يتغيّر',
+      );
+      expect(
+        (await _row(path, noSender))!['title'],
+        'NBE',
+        reason: 'مفيش مرسل محفوظ، فمفيش دليل نغيّر بيه',
+      );
+      expect(
+        (await _row(path, blank))!['title'],
+        '',
+        reason: 'عنوان فاضي معناه واحد فضّاه، ويفضل فاضي',
+      );
+      expect((await _row(path, merchant))!['title'], 'CARREFOUR');
+      expect((await _row(path, deposit))!['title'], 'إيداع من 01098765432');
+      // الإيداع من رقم بيتصنّف «تحويلات» زي أي رسالة فيها رقم، وده نفس اللي
+      // الصفوف الجديدة بتاخده.
+      expect((await _row(path, deposit))!['category'], 'تحويلات');
+    },
+  );
 
   test('the counts land in app_meta, and a second run does nothing', () async {
     final String path = await _newDbPath();
     await _createV5(path);
     final Database db = await openDatabase(path);
-    await _insertOldRow(db, title: 'ماكينة ATM فرع الهرم', body: _nbeAtm, sender: 'nbe');
-    await _insertOldRow(db, title: 'سحب من الماكينة', body: _nbeAtm, sender: 'nbe');
+    await _insertOldRow(
+      db,
+      title: 'ماكينة ATM فرع الهرم',
+      body: _nbeAtm,
+      sender: 'nbe',
+    );
+    await _insertOldRow(
+      db,
+      title: 'سحب من الماكينة',
+      body: _nbeAtm,
+      sender: 'nbe',
+    );
     await _insertOldRow(db, title: 'NBE', body: _mashreqNoName);
     await db.close();
 
     final app.DatabaseService service =
         await app.DatabaseService.openForTesting(path: path);
     final Database opened = await service.database;
-    final List<Map<String, Object?>> marker = await opened.query('app_meta',
-        where: 'key = ?',
-        whereArgs: <Object?>[app.DatabaseService.labelsBackfillKey]);
+    final List<Map<String, Object?>> marker = await opened.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: <Object?>[app.DatabaseService.labelsBackfillKey],
+    );
     expect(marker, hasLength(1));
     expect(marker.first['value'].toString(), contains('changed=1'));
     expect(marker.first['value'].toString(), contains('kept=1'));
@@ -255,7 +313,12 @@ void main() {
     final String path = await _newDbPath();
     await _createV4(path);
     final Database db = await openDatabase(path);
-    await _insertOldRow(db, title: 'ماكينة ATM فرع الهرم', body: _nbeAtm, sender: 'nbe');
+    await _insertOldRow(
+      db,
+      title: 'ماكينة ATM فرع الهرم',
+      body: _nbeAtm,
+      sender: 'nbe',
+    );
     await db.close();
 
     final app.DatabaseService service =
@@ -264,16 +327,21 @@ void main() {
 
     // 4 -> 5: app_meta اتعمل.
     final List<Map<String, Object?>> meta = await opened.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'");
+      "SELECT name FROM sqlite_master WHERE type='table' AND name='app_meta'",
+    );
     expect(meta, hasLength(1));
 
     // 5 -> 6: الصف القديم اتغيّر، والعلامة اتكتبت.
-    final List<Map<String, Object?>> rows =
-        await opened.query('transactions', columns: <String>['title']);
+    final List<Map<String, Object?>> rows = await opened.query(
+      'transactions',
+      columns: <String>['title'],
+    );
     expect(rows.single['title'], 'سحب ATM');
-    final List<Map<String, Object?>> marker = await opened.query('app_meta',
-        where: 'key = ?',
-        whereArgs: <Object?>[app.DatabaseService.labelsBackfillKey]);
+    final List<Map<String, Object?>> marker = await opened.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: <Object?>[app.DatabaseService.labelsBackfillKey],
+    );
     expect(marker, hasLength(1));
     await service.closeForTesting();
   });

@@ -59,34 +59,43 @@ ThemeData _themeAt(WidgetTester tester, Finder f) =>
 /// Material تانية جوه الصفوف، فبندوّر على اللون في المجموعة بدل ما نفترض
 /// إن أول واحد هو الكارت.
 List<Color?> _ancestorColors(WidgetTester tester) => tester
-    .widgetList<Material>(find.ancestor(
-      of: find.byKey(const Key('settings-dark-mode')),
-      matching: find.byType(Material),
-    ))
+    .widgetList<Material>(
+      find.ancestor(
+        of: find.byKey(const Key('settings-dark-mode')),
+        matching: find.byType(Material),
+      ),
+    )
     .map((Material m) => m.color)
     .toList();
 
 void main() {
-  testWidgets('السويتش بيغيّر ThemeMode وbrightness فعلًا',
-      (WidgetTester tester) async {
+  testWidgets('السويتش بيغيّر ThemeMode وbrightness فعلًا', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
     expect(_app(tester).themeMode, ThemeMode.light);
-    expect(_themeAt(tester, find.byType(SettingsPage)).brightness,
-        Brightness.light);
+    expect(
+      _themeAt(tester, find.byType(SettingsPage)).brightness,
+      Brightness.light,
+    );
 
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
 
-    expect(_app(tester).themeMode, ThemeMode.dark,
-        reason: 'الضغط على السويتش لازم يغيّر الوضع نفسه');
-    expect(_themeAt(tester, find.byType(SettingsPage)).brightness,
-        Brightness.dark);
+    expect(
+      _app(tester).themeMode,
+      ThemeMode.dark,
+      reason: 'الضغط على السويتش لازم يغيّر الوضع نفسه',
+    );
+    expect(
+      _themeAt(tester, find.byType(SettingsPage)).brightness,
+      Brightness.dark,
+    );
   });
 
-  testWidgets('والرجوع: الضغط تاني بيرجّع الفاتح',
-      (WidgetTester tester) async {
+  testWidgets('والرجوع: الضغط تاني بيرجّع الفاتح', (WidgetTester tester) async {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
@@ -98,49 +107,64 @@ void main() {
     expect(_app(tester).themeMode, ThemeMode.light);
   });
 
-  testWidgets('ألوان الكارت من ColorScheme مش من ثابت',
-      (WidgetTester tester) async {
+  testWidgets('ألوان الكارت من ColorScheme مش من ثابت', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
-    final Color lightScheme = _themeAt(tester, find.byType(SettingsPage))
-        .colorScheme
-        .surfaceContainerLow;
-    expect(_ancestorColors(tester), contains(lightScheme),
-        reason: 'كارت الإعدادات بياخد لونه من الثيم، مش رقم مكتوب');
+    final Color lightScheme = _themeAt(
+      tester,
+      find.byType(SettingsPage),
+    ).colorScheme.surfaceContainerLow;
+    expect(
+      _ancestorColors(tester),
+      contains(lightScheme),
+      reason: 'كارت الإعدادات بياخد لونه من الثيم، مش رقم مكتوب',
+    );
 
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
 
-    final Color darkScheme = _themeAt(tester, find.byType(SettingsPage))
-        .colorScheme
-        .surfaceContainerLow;
+    final Color darkScheme = _themeAt(
+      tester,
+      find.byType(SettingsPage),
+    ).colorScheme.surfaceContainerLow;
     expect(_ancestorColors(tester), contains(darkScheme));
-    expect(darkScheme, isNot(lightScheme),
-        reason: 'نفس الكارت لازم ياخد لون مختلف في الوضع التاني');
+    expect(
+      darkScheme,
+      isNot(lightScheme),
+      reason: 'نفس الكارت لازم ياخد لون مختلف في الوضع التاني',
+    );
   });
 
-  testWidgets('شاشتين بيتغيّروا مع السويتش، مش شاشة واحدة',
-      (WidgetTester tester) async {
+  testWidgets('شاشتين بيتغيّروا مع السويتش، مش شاشة واحدة', (
+    WidgetTester tester,
+  ) async {
     await tester.pumpWidget(const _Host());
     await tester.pumpAndSettle();
 
     // الشاشة التانية: كشف حساب حقيقي بمحمّل مزيّف.
     final NavigatorState navigator = tester.state<NavigatorState>(
-        find.byType(Navigator).first);
-    navigator.push(MaterialPageRoute<void>(
-      builder: (BuildContext _) => StatementPage(
-        accountId: 1,
-        accountName: 'CIB',
-        bankName: 'CIB',
-        loader: (int id, DateTime from, DateTime to) async =>
-            const StatementSlice(rows: <Map<String, dynamic>>[], total: 0),
+      find.byType(Navigator).first,
+    );
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => StatementPage(
+          accountId: 1,
+          accountName: 'CIB',
+          bankName: 'CIB',
+          loader: (int id, DateTime from, DateTime to) async =>
+              const StatementSlice(rows: <Map<String, dynamic>>[], total: 0),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
-    final Color statementLight =
-        _themeAt(tester, find.byType(StatementPage)).colorScheme.surface;
+    final Color statementLight = _themeAt(
+      tester,
+      find.byType(StatementPage),
+    ).colorScheme.surface;
     expect(statementLight, AppTheme.light().colorScheme.surface);
 
     await tester.pageBack();
@@ -148,21 +172,28 @@ void main() {
     await tester.tap(find.byKey(const Key('settings-dark-mode')));
     await tester.pumpAndSettle();
 
-    navigator.push(MaterialPageRoute<void>(
-      builder: (BuildContext _) => StatementPage(
-        accountId: 1,
-        accountName: 'CIB',
-        bankName: 'CIB',
-        loader: (int id, DateTime from, DateTime to) async =>
-            const StatementSlice(rows: <Map<String, dynamic>>[], total: 0),
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (BuildContext _) => StatementPage(
+          accountId: 1,
+          accountName: 'CIB',
+          bankName: 'CIB',
+          loader: (int id, DateTime from, DateTime to) async =>
+              const StatementSlice(rows: <Map<String, dynamic>>[], total: 0),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
 
-    final Color statementDark =
-        _themeAt(tester, find.byType(StatementPage)).colorScheme.surface;
+    final Color statementDark = _themeAt(
+      tester,
+      find.byType(StatementPage),
+    ).colorScheme.surface;
     expect(statementDark, AppTheme.dark().colorScheme.surface);
-    expect(statementDark, isNot(statementLight),
-        reason: 'الشاشة التانية كمان لازم تتغيّر مع السويتش');
+    expect(
+      statementDark,
+      isNot(statementLight),
+      reason: 'الشاشة التانية كمان لازم تتغيّر مع السويتش',
+    );
   });
 }

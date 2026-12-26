@@ -25,22 +25,26 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  testWidgets('رقم كامل في خانة الأرقام بيتحفظ بآخر أربع خانات منه',
-      (WidgetTester tester) async {
+  testWidgets('رقم كامل في خانة الأرقام بيتحفظ بآخر أربع خانات منه', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     final app.DatabaseService db = app.DatabaseService.instance;
     await tester.runAsync(() => db.clearAllForTesting());
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 9; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
       await tester.pump(const Duration(milliseconds: 150));
       drainPlatformExceptions(tester);
     }
@@ -53,12 +57,19 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
     await tester.enterText(tailInput, '01012345678');
     await tester.pump();
-    expect(tester.widget<TextField>(tailInput).controller!.text, '01012345678',
-        reason: 'الخانة مابقتش بتقص عند أربع خانات');
+    expect(
+      tester.widget<TextField>(tailInput).controller!.text,
+      '01012345678',
+      reason: 'الخانة مابقتش بتقص عند أربع خانات',
+    );
 
     await tester.tap(find.byKey(const Key('account-tail-add')));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('5678'), findsWidgets, reason: 'الكتابة المحفوظة آخر أربع');
+    expect(
+      find.text('5678'),
+      findsWidgets,
+      reason: 'الكتابة المحفوظة آخر أربع',
+    );
 
     final Finder save = find.text('حفظ وتفعيل الربط التلقائي');
     await tester.ensureVisible(save);
@@ -69,8 +80,9 @@ void main() {
     // والاختبار بيفشل بعد ما الشجرة بتتقفل.
     await pumpRealTime(tester, rounds: 10, stepMs: 250);
 
-    final List<Map<String, dynamic>> accounts =
-        (await tester.runAsync(() => db.getAccounts()))!;
+    final List<Map<String, dynamic>> accounts = (await tester.runAsync(
+      () => db.getAccounts(),
+    ))!;
     expect(accounts.length, 1);
     expect(accounts.single['last4'], '5678');
   });

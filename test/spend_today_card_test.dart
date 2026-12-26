@@ -17,15 +17,14 @@ Map<String, dynamic> _account({
   int id = 1,
   String type = 'bank_current',
   double balance = 10000,
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'bank_name': 'CIB',
-      'account_type': type,
-      'last4': '1234',
-      'balance': balance,
-      'closed_at': null,
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'bank_name': 'CIB',
+  'account_type': type,
+  'last4': '1234',
+  'balance': balance,
+  'closed_at': null,
+};
 
 Map<String, dynamic> _tx({double amount = 30, required String at}) =>
     <String, dynamic>{
@@ -39,96 +38,104 @@ Map<String, dynamic> _tx({double amount = 30, required String at}) =>
 
 /// نفس داتا الاختبارات: ١٢٬٠٠٠ كاش، ٣٠ جنيه صرف في اليوم، والتزامات ٧٥٠.
 SpendToday _fullData() => spendToday(
-      accounts: <Map<String, dynamic>>[
-        _account(balance: 10000),
-        _account(id: 2, type: 'wallet', balance: 2000),
-      ],
-      transactions: <Map<String, dynamic>>[
-        for (int i = 29; i >= 0; i--)
-          _tx(
-            at: DateTime(2026, 12, 17)
-                .subtract(Duration(days: i))
-                .toIso8601String(),
-          ),
-      ],
-      plans: <InstalmentPlan>[
-        InstalmentPlan(
-          id: 1,
-          providerName: 'فاليو',
-          providerMark: 'V',
-          monthlyAmount: 500,
-          instalmentCount: 12,
-          paidCount: 11,
-          startDate: DateTime(2026, 1, 20),
-        ),
-      ],
-      subscriptions: <Map<String, dynamic>>[
-        <String, dynamic>{
-          'id': 1,
-          'label': 'NETFLIX',
-          'amount': 250,
-          'next_due_at': null,
-          'billing_day': 20,
-          'cadence_days': 30,
-          'enabled': 1,
-          'merchant_key': 'netflix',
-        },
-      ],
-      paydayDay: 25,
-      now: DateTime(2026, 12, 17),
-    );
+  accounts: <Map<String, dynamic>>[
+    _account(balance: 10000),
+    _account(id: 2, type: 'wallet', balance: 2000),
+  ],
+  transactions: <Map<String, dynamic>>[
+    for (int i = 29; i >= 0; i--)
+      _tx(
+        at: DateTime(
+          2026,
+          12,
+          17,
+        ).subtract(Duration(days: i)).toIso8601String(),
+      ),
+  ],
+  plans: <InstalmentPlan>[
+    InstalmentPlan(
+      id: 1,
+      providerName: 'فاليو',
+      providerMark: 'V',
+      monthlyAmount: 500,
+      instalmentCount: 12,
+      paidCount: 11,
+      startDate: DateTime(2026, 1, 20),
+    ),
+  ],
+  subscriptions: <Map<String, dynamic>>[
+    <String, dynamic>{
+      'id': 1,
+      'label': 'NETFLIX',
+      'amount': 250,
+      'next_due_at': null,
+      'billing_day': 20,
+      'cadence_days': 30,
+      'enabled': 1,
+      'merchant_key': 'netflix',
+    },
+  ],
+  paydayDay: 25,
+  now: DateTime(2026, 12, 17),
+);
 
 Widget _host(Widget child, {bool dark = false}) => MaterialApp(
-      theme: dark ? AppTheme.dark() : AppTheme.light(),
-      home: Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(body: SingleChildScrollView(child: child)),
-      ),
-    );
+  theme: dark ? AppTheme.dark() : AppTheme.light(),
+  home: Directionality(
+    textDirection: TextDirection.rtl,
+    child: Scaffold(body: SingleChildScrollView(child: child)),
+  ),
+);
 
 void main() {
   group('بلوك الرئيسية', () {
-    testWidgets('بيعرض الرقم، وباقي الأيام، واللي اتصرف من المعتاد',
-        (WidgetTester tester) async {
+    testWidgets('بيعرض الرقم، وباقي الأيام، واللي اتصرف من المعتاد', (
+      WidgetTester tester,
+    ) async {
       final SpendToday data = _fullData();
-      await tester.pumpWidget(_host(SpendTodayCard(
-        data: data,
-        onExplain: () {},
-      )));
+      await tester.pumpWidget(
+        _host(SpendTodayCard(data: data, onExplain: () {})),
+      );
 
       expect(find.text('تقدر تصرف النهاردة'), findsOneWidget);
       expect(find.text('1,380.00 ج.م'), findsOneWidget);
       expect(find.text('باقي 8 أيام'), findsOneWidget);
       expect(find.byKey(const Key('spend-today-bar')), findsOneWidget);
-      expect(find.textContaining('اتصرف 690 ج.م من 900 ج.م معتاد'), findsOneWidget);
+      expect(
+        find.textContaining('اتصرف 690 ج.م من 900 ج.م معتاد'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('spend-today-gap')), findsNothing);
     });
 
-    testWidgets('من غير يوم مرتب: العدّاد بيقول «لآخر الشهر»',
-        (WidgetTester tester) async {
+    testWidgets('من غير يوم مرتب: العدّاد بيقول «لآخر الشهر»', (
+      WidgetTester tester,
+    ) async {
       final SpendToday data = spendToday(
         accounts: <Map<String, dynamic>>[_account()],
         transactions: <Map<String, dynamic>>[
           for (int i = 29; i >= 0; i--)
             _tx(
-              at: DateTime(2026, 12, 17)
-                  .subtract(Duration(days: i))
-                  .toIso8601String(),
+              at: DateTime(
+                2026,
+                12,
+                17,
+              ).subtract(Duration(days: i)).toIso8601String(),
             ),
         ],
         plans: const <InstalmentPlan>[],
         subscriptions: const <Map<String, dynamic>>[],
         now: DateTime(2026, 12, 17),
       );
-      await tester.pumpWidget(_host(SpendTodayCard(
-        data: data,
-        onExplain: () {},
-      )));
+      await tester.pumpWidget(
+        _host(SpendTodayCard(data: data, onExplain: () {})),
+      );
       expect(find.text('باقي 15 يوم لآخر الشهر'), findsOneWidget);
     });
 
-    testWidgets('داتا ناقصة: مفيش رقم، والسبب مكتوب',
-        (WidgetTester tester) async {
+    testWidgets('داتا ناقصة: مفيش رقم، والسبب مكتوب', (
+      WidgetTester tester,
+    ) async {
       final SpendToday data = spendToday(
         accounts: const <Map<String, dynamic>>[],
         transactions: const <Map<String, dynamic>>[],
@@ -136,10 +143,9 @@ void main() {
         subscriptions: const <Map<String, dynamic>>[],
         now: DateTime(2026, 12, 17),
       );
-      await tester.pumpWidget(_host(SpendTodayCard(
-        data: data,
-        onExplain: () {},
-      )));
+      await tester.pumpWidget(
+        _host(SpendTodayCard(data: data, onExplain: () {})),
+      );
       expect(find.byKey(const Key('spend-today-amount')), findsNothing);
       expect(find.byKey(const Key('spend-today-gap')), findsOneWidget);
       expect(find.textContaining('مفيش حساب مفتوح'), findsOneWidget);
@@ -148,40 +154,42 @@ void main() {
 
     testWidgets('الدوسة بتفتح الشيت', (WidgetTester tester) async {
       final SpendToday data = _fullData();
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Scaffold(
-            body: Builder(
-              builder: (BuildContext context) => SpendTodayCard(
-                data: data,
-                monthEnd: monthEndProjection(
-                  accounts: <Map<String, dynamic>>[_account()],
-                  transactions: const <Map<String, dynamic>>[],
-                  plans: const <InstalmentPlan>[],
-                  subscriptions: const <Map<String, dynamic>>[],
-                  now: DateTime(2026, 12, 17),
-                ),
-                onExplain: () => showSpendTodaySheet(
-                  context,
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(
+              body: Builder(
+                builder: (BuildContext context) => SpendTodayCard(
                   data: data,
                   monthEnd: monthEndProjection(
-                    accounts: <Map<String, dynamic>>[
-                      _account(balance: 10000),
-                      _account(id: 2, type: 'wallet', balance: 2000),
-                    ],
+                    accounts: <Map<String, dynamic>>[_account()],
                     transactions: const <Map<String, dynamic>>[],
                     plans: const <InstalmentPlan>[],
                     subscriptions: const <Map<String, dynamic>>[],
                     now: DateTime(2026, 12, 17),
+                  ),
+                  onExplain: () => showSpendTodaySheet(
+                    context,
+                    data: data,
+                    monthEnd: monthEndProjection(
+                      accounts: <Map<String, dynamic>>[
+                        _account(balance: 10000),
+                        _account(id: 2, type: 'wallet', balance: 2000),
+                      ],
+                      transactions: const <Map<String, dynamic>>[],
+                      plans: const <InstalmentPlan>[],
+                      subscriptions: const <Map<String, dynamic>>[],
+                      now: DateTime(2026, 12, 17),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.byKey(const Key('spend-today-card')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('spend-sheet')), findsOneWidget);
@@ -210,16 +218,19 @@ void main() {
       expect(find.textContaining('NETFLIX'), findsOneWidget);
     });
 
-    testWidgets('لما الفاضي سالب: بيقول كده، والرقم صفر',
-        (WidgetTester tester) async {
+    testWidgets('لما الفاضي سالب: بيقول كده، والرقم صفر', (
+      WidgetTester tester,
+    ) async {
       final SpendToday data = spendToday(
         accounts: <Map<String, dynamic>>[_account(balance: 500)],
         transactions: <Map<String, dynamic>>[
           for (int i = 29; i >= 0; i--)
             _tx(
-              at: DateTime(2026, 12, 17)
-                  .subtract(Duration(days: i))
-                  .toIso8601String(),
+              at: DateTime(
+                2026,
+                12,
+                17,
+              ).subtract(Duration(days: i)).toIso8601String(),
             ),
         ],
         plans: <InstalmentPlan>[
@@ -247,27 +258,29 @@ void main() {
   group('حوار يوم المرتب', () {
     Future<int?> open(WidgetTester tester, {int? initial}) async {
       int? result;
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Builder(
-            builder: (BuildContext context) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    result = await showDialog<int>(
-                      context: context,
-                      builder: (_) => PaydayDialog(initialDay: initial),
-                    );
-                  },
-                  child: const Text('افتح'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (BuildContext context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      result = await showDialog<int>(
+                        context: context,
+                        builder: (_) => PaydayDialog(initialDay: initial),
+                      );
+                    },
+                    child: const Text('افتح'),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('افتح'));
       await tester.pumpAndSettle();
       return result;
@@ -275,27 +288,29 @@ void main() {
 
     testWidgets('بيحفظ يوم من ١ لـ٣١', (WidgetTester tester) async {
       int? result;
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Builder(
-            builder: (BuildContext context) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    result = await showDialog<int>(
-                      context: context,
-                      builder: (_) => const PaydayDialog(initialDay: null),
-                    );
-                  },
-                  child: const Text('افتح'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (BuildContext context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      result = await showDialog<int>(
+                        context: context,
+                        builder: (_) => const PaydayDialog(initialDay: null),
+                      );
+                    },
+                    child: const Text('افتح'),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('افتح'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('payday-dialog')), findsOneWidget);
@@ -305,27 +320,30 @@ void main() {
       expect(result, 25);
     });
 
-    testWidgets('رقم برّه المدى ما بيتحفظش، والحوار بيقول ليه',
-        (WidgetTester tester) async {
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Builder(
-            builder: (BuildContext context) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () => showDialog<int>(
-                    context: context,
-                    builder: (_) => const PaydayDialog(initialDay: null),
+    testWidgets('رقم برّه المدى ما بيتحفظش، والحوار بيقول ليه', (
+      WidgetTester tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (BuildContext context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => showDialog<int>(
+                      context: context,
+                      builder: (_) => const PaydayDialog(initialDay: null),
+                    ),
+                    child: const Text('افتح'),
                   ),
-                  child: const Text('افتح'),
                 ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('افتح'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byKey(const Key('payday-field')), '40');
@@ -337,27 +355,29 @@ void main() {
 
     testWidgets('مسح بيرجّع صفر = مفيش يوم محدد', (WidgetTester tester) async {
       int? result;
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light(),
-        home: Directionality(
-          textDirection: TextDirection.rtl,
-          child: Builder(
-            builder: (BuildContext context) => Scaffold(
-              body: Center(
-                child: ElevatedButton(
-                  onPressed: () async {
-                    result = await showDialog<int>(
-                      context: context,
-                      builder: (_) => const PaydayDialog(initialDay: 25),
-                    );
-                  },
-                  child: const Text('افتح'),
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (BuildContext context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      result = await showDialog<int>(
+                        context: context,
+                        builder: (_) => const PaydayDialog(initialDay: 25),
+                      );
+                    },
+                    child: const Text('افتح'),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ));
+      );
       await tester.tap(find.text('افتح'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('payday-clear')));
@@ -368,33 +388,31 @@ void main() {
 
   group('صف الإعدادات', () {
     Widget settings({int? paydayDay}) => MaterialApp(
-          theme: AppTheme.light(),
-          home: Directionality(
-            textDirection: TextDirection.rtl,
-            child: SettingsPage(
-              isDarkMode: false,
-              onToggleTheme: () {},
-              onBackupRestore: () {},
-              onImportOldSms: () {},
-              onSyncAccounts: () {},
-              onContact: () {},
-              onCrashLog: () {},
-              paydayDay: paydayDay,
-              onEditPayday: () {},
-            ),
-          ),
-        );
+      theme: AppTheme.light(),
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: SettingsPage(
+          isDarkMode: false,
+          onToggleTheme: () {},
+          onBackupRestore: () {},
+          onImportOldSms: () {},
+          onSyncAccounts: () {},
+          onContact: () {},
+          onCrashLog: () {},
+          paydayDay: paydayDay,
+          onEditPayday: () {},
+        ),
+      ),
+    );
 
-    testWidgets('من غير يوم مرتب: الصف بيقول «مش محدد»',
-        (WidgetTester tester) async {
+    testWidgets('من غير يوم مرتب: الصف بيقول «مش محدد»', (
+      WidgetTester tester,
+    ) async {
       await tester.pumpWidget(settings());
       await tester.pumpAndSettle();
       final Finder row = find.byKey(const Key('settings-payday'));
       expect(row, findsOneWidget);
-      expect(
-        find.text('مش محدد — الرقم بيتحسب على الشهر'),
-        findsOneWidget,
-      );
+      expect(find.text('مش محدد — الرقم بيتحسب على الشهر'), findsOneWidget);
     });
 
     testWidgets('بيوم مرتب: الصف بيعرضه', (WidgetTester tester) async {

@@ -44,7 +44,9 @@ void main() {
     });
 
     test('اللي بيتكتب بيتقرا زي ما هو', () async {
-      await files.writeSettings(const SurfaceSettings(confirmBeforeSave: false));
+      await files.writeSettings(
+        const SurfaceSettings(confirmBeforeSave: false),
+      );
       expect((await files.readSettings()).confirmBeforeSave, isFalse);
       await files.writeSettings(const SurfaceSettings(confirmBeforeSave: true));
       expect((await files.readSettings()).confirmBeforeSave, isTrue);
@@ -59,24 +61,29 @@ void main() {
 
   group('الصف في الإعدادات', () {
     /// بتبني الصفوف وتستنى قراءة الملف من القرص قبل ما تحكم على الشاشة.
-    Future<_FakeBridge> pumpRows(WidgetTester tester,
-        {bool pinOpens = true}) async {
+    Future<_FakeBridge> pumpRows(
+      WidgetTester tester, {
+      bool pinOpens = true,
+    }) async {
       final _FakeBridge bridge = _FakeBridge(pinOpens: pinOpens);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: ListView(
-            children: <Widget>[
-              OraSurfaceSettingsRows(files: files, bridge: bridge),
-            ],
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ListView(
+              children: <Widget>[
+                OraSurfaceSettingsRows(files: files, bridge: bridge),
+              ],
+            ),
           ),
         ),
-      ));
+      );
       await settleDiskWork(tester);
       return bridge;
     }
 
-    testWidgets('بيعرض الصفين بالعربي من غير أي اسم داخلي',
-        (WidgetTester tester) async {
+    testWidgets('بيعرض الصفين بالعربي من غير أي اسم داخلي', (
+      WidgetTester tester,
+    ) async {
       await pumpRows(tester);
 
       expect(find.text('تأكيد البصمة قبل الحفظ السريع'), findsOneWidget);
@@ -93,7 +100,9 @@ void main() {
       }
     });
 
-    testWidgets('قفل التأكيد بيتحفظ في ملف الإعداد', (WidgetTester tester) async {
+    testWidgets('قفل التأكيد بيتحفظ في ملف الإعداد', (
+      WidgetTester tester,
+    ) async {
       final _FakeBridge bridge = await pumpRows(tester);
       expect(await confirmOnDisk(tester, files), isTrue);
 
@@ -109,22 +118,30 @@ void main() {
       // الكتابة بتاخد أكتر من كده: في الرن 50507890740 وصل هنا و
       // `refreshes` لسه صفر، ونفس الكوميت عدّى في الرن 50504794330.
       // فبنستنى الشرط بحد أقصى بدل ما نفترض إن الوقت الثابت كفاية.
-      await waitForDisk(tester, () => bridge.refreshes > 0,
-          what: 'the widget refresh after saving the setting');
+      await waitForDisk(
+        tester,
+        () => bridge.refreshes > 0,
+        what: 'the widget refresh after saving the setting',
+      );
     });
 
-    testWidgets('سطر الإضافة بيطلب تثبيت الودجت، ولو مش متاح بيقول السبب',
-        (WidgetTester tester) async {
+    testWidgets('سطر الإضافة بيطلب تثبيت الودجت، ولو مش متاح بيقول السبب', (
+      WidgetTester tester,
+    ) async {
       final _FakeBridge bridge = await pumpRows(tester, pinOpens: false);
 
       await tester.tap(find.byKey(const Key('ora-surface-pin')));
       await settleDiskWork(tester);
-      await waitForDisk(tester, () => bridge.pins > 0,
-          what: 'the pin request after saving the setting');
+      await waitForDisk(
+        tester,
+        () => bridge.pins > 0,
+        what: 'the pin request after saving the setting',
+      );
 
       expect(bridge.pins, 1);
-      final Text notice =
-          tester.widget<Text>(find.byKey(const Key('ora-surface-notice')));
+      final Text notice = tester.widget<Text>(
+        find.byKey(const Key('ora-surface-notice')),
+      );
       expect(notice.data, contains('الشاشة الرئيسية'));
       expect(RegExp('[A-Za-z]').hasMatch(notice.data!), isFalse);
     });
@@ -134,8 +151,9 @@ void main() {
 /// قراءة الملف من القرص جوه اختبار ويدجت لازم تعدي على `runAsync`:
 /// برّاه حلقة الأحداث بتاعة الاختبار مابتوصّلش إشعارات القرص الحقيقية.
 Future<bool> confirmOnDisk(WidgetTester tester, SurfaceFiles files) async {
-  final SurfaceSettings settings =
-      (await tester.runAsync(() => files.readSettings()))!;
+  final SurfaceSettings settings = (await tester.runAsync(
+    () => files.readSettings(),
+  ))!;
   return settings.confirmBeforeSave;
 }
 
@@ -148,14 +166,18 @@ Future<bool> confirmOnDisk(WidgetTester tester, SurfaceFiles files) async {
 ///
 /// نفس فكرة `settleDiskWork` بس بتخرج أول ما الشرط يتحقق، فاختبار مش بيفشل
 /// لأن الجهاز كان مشغول.
-Future<void> waitForDisk(WidgetTester tester, bool Function() condition,
-    {required String what,
-    Duration timeout = const Duration(seconds: 5)}) async {
+Future<void> waitForDisk(
+  WidgetTester tester,
+  bool Function() condition, {
+  required String what,
+  Duration timeout = const Duration(seconds: 5),
+}) async {
   final Stopwatch watch = Stopwatch()..start();
   while (watch.elapsed < timeout) {
     if (condition()) return;
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
   fail('timed out after ${timeout.inSeconds}s waiting for $what');
@@ -164,7 +186,8 @@ Future<void> waitForDisk(WidgetTester tester, bool Function() condition,
 Future<void> settleDiskWork(WidgetTester tester) async {
   for (int i = 0; i < 6; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 10)));
+      () => Future<void>.delayed(const Duration(milliseconds: 10)),
+    );
     await tester.pump(const Duration(milliseconds: 50));
   }
 }

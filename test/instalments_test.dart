@@ -18,18 +18,17 @@ InstalmentPlan _plan({
   DateTime? start,
   PlanStatus status = PlanStatus.active,
   int colorIndex = 0,
-}) =>
-    InstalmentPlan(
-      id: id,
-      providerName: name,
-      providerMark: 'V',
-      monthlyAmount: monthly,
-      instalmentCount: count,
-      paidCount: paid,
-      startDate: start ?? DateTime(2026, 6, 10),
-      status: status,
-      colorIndex: colorIndex,
-    );
+}) => InstalmentPlan(
+  id: id,
+  providerName: name,
+  providerMark: 'V',
+  monthlyAmount: monthly,
+  instalmentCount: count,
+  paidCount: paid,
+  startDate: start ?? DateTime(2026, 6, 10),
+  status: status,
+  colorIndex: colorIndex,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,8 +50,7 @@ void main() {
     expect(p.lastInstalmentDate, DateTime(2027, 11, 10));
   });
 
-  test('the first instalment date is the start date, and the last is n-1 months on',
-      () {
+  test('the first instalment date is the start date, and the last is n-1 months on', () {
     final InstalmentPlan fresh = _plan(paid: 0, start: DateTime(2026, 6, 10));
     expect(fresh.nextDueDate, DateTime(2026, 6, 10));
     expect(fresh.lastInstalmentDate, DateTime(2027, 11, 10));
@@ -69,7 +67,13 @@ void main() {
       _plan(id: 1, monthly: 1250, count: 18, paid: 7),
       _plan(id: 2, monthly: 2000, count: 12, paid: 3, colorIndex: 1),
       _plan(id: 3, monthly: 1200, count: 6, paid: 3, colorIndex: 2),
-      _plan(id: 4, monthly: 900, count: 3, paid: 0, status: PlanStatus.finished),
+      _plan(
+        id: 4,
+        monthly: 900,
+        count: 3,
+        paid: 0,
+        status: PlanStatus.finished,
+      ),
     ]);
     expect(t.activeCount, 3);
     expect(t.monthlySum, 4450.0);
@@ -171,10 +175,14 @@ void main() {
       downPayment: 2500,
       categoryId: 'home',
     );
-    expect(await db.recordInstalmentPayment(id, paidAt: DateTime(2026, 6, 10)),
-        isTrue);
-    expect(await db.recordInstalmentPayment(id, paidAt: DateTime(2026, 7, 10)),
-        isTrue);
+    expect(
+      await db.recordInstalmentPayment(id, paidAt: DateTime(2026, 6, 10)),
+      isTrue,
+    );
+    expect(
+      await db.recordInstalmentPayment(id, paidAt: DateTime(2026, 7, 10)),
+      isTrue,
+    );
 
     final InstalmentPlan plan = (await db.getInstalmentPlans()).single;
     expect(plan.paidCount, 2);

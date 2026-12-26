@@ -16,8 +16,9 @@ void main() {
 
   test('مفيش ملف في lib بيكتب الاسم بنفسه', () {
     final List<String> offenders = <String>[];
-    for (final FileSystemEntity entity
-        in Directory('lib').listSync(recursive: true)) {
+    for (final FileSystemEntity entity in Directory(
+      'lib',
+    ).listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       if (entity.path.endsWith('app_name.dart')) continue;
       final String text = entity.readAsStringSync();
@@ -25,19 +26,21 @@ void main() {
         offenders.add(entity.path);
       }
     }
-    expect(offenders, isEmpty,
-        reason: 'الاسم لازم ييجي من kAppName، مش مكتوب في الشاشة');
+    expect(
+      offenders,
+      isEmpty,
+      reason: 'الاسم لازم ييجي من kAppName، مش مكتوب في الشاشة',
+    );
   });
 
   test('اسم أندرويد هو نفس الاسم', () {
-    final File strings =
-        File('android/app/src/main/res/values/strings.xml');
+    final File strings = File('android/app/src/main/res/values/strings.xml');
     expect(strings.existsSync(), isTrue);
     final String xml = strings.readAsStringSync();
     expect(xml, contains('<string name="app_name">$kAppName</string>'));
     // اللانشر وخدمة الإشعارات بيقروا نفس المورد.
-    final String manifest =
-        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final String manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
     expect('@string/app_name'.allMatches(manifest).length, 2);
     expect(manifest.contains('android:label="Smart Bank Tracker"'), isFalse);
   });

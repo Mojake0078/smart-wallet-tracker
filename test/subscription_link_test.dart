@@ -12,50 +12,54 @@ Map<String, dynamic> sub({
   int cadence = 30,
   int enabled = 1,
   String? nextDue = '2026-12-12T00:00:00.000',
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'merchant_key': key,
-      'label': key,
-      'amount': amount,
-      'cadence_days': cadence,
-      'enabled': enabled,
-      'next_due_at': nextDue,
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'merchant_key': key,
+  'label': key,
+  'amount': amount,
+  'cadence_days': cadence,
+  'enabled': enabled,
+  'next_due_at': nextDue,
+};
 
 Map<String, dynamic> tx({
   String title = 'NETFLIX',
   double amount = 165,
   String type = 'debit',
   String? receivedAt = '2026-12-12T20:00:00.000',
-}) =>
-    <String, dynamic>{
-      'title': title,
-      'type': type,
-      'amount': amount,
-      'category': 'تسوق واشتراكات',
-      'received_at': receivedAt,
-    };
+}) => <String, dynamic>{
+  'title': title,
+  'type': type,
+  'amount': amount,
+  'category': 'تسوق واشتراكات',
+  'received_at': receivedAt,
+};
 
 void main() {
   test('نفس المتجر ونفس المبلغ: تطابق', () {
-    final SubscriptionChargeMatch? match =
-        matchChargeToSubscription(tx(), <Map<String, dynamic>>[sub()]);
+    final SubscriptionChargeMatch? match = matchChargeToSubscription(
+      tx(),
+      <Map<String, dynamic>>[sub()],
+    );
     expect(match, isNotNull);
     expect(match!.subscriptionId, 1);
     expect(match.amountChanged, isFalse);
   });
 
   test('فرق ٢٪ مقبول، مش تغيير في المبلغ', () {
-    final SubscriptionChargeMatch? match =
-        matchChargeToSubscription(tx(amount: 168), <Map<String, dynamic>>[sub()]);
+    final SubscriptionChargeMatch? match = matchChargeToSubscription(
+      tx(amount: 168),
+      <Map<String, dynamic>>[sub()],
+    );
     expect(match, isNotNull);
     expect(match!.amountChanged, isFalse);
   });
 
   test('المبلغ زاد: بيتطابق بس بيتعلم «اتغيّر»', () {
-    final SubscriptionChargeMatch? match =
-        matchChargeToSubscription(tx(amount: 199), <Map<String, dynamic>>[sub()]);
+    final SubscriptionChargeMatch? match = matchChargeToSubscription(
+      tx(amount: 199),
+      <Map<String, dynamic>>[sub()],
+    );
     expect(match, isNotNull, reason: 'الخصم من نفس المتجر، فهو خصم الاشتراك');
     expect(match!.amountChanged, isTrue);
     expect(match.expectedAmount, 165);
@@ -64,37 +68,41 @@ void main() {
 
   test('متجر تاني: مفيش تطابق', () {
     expect(
-      matchChargeToSubscription(tx(title: 'SPOTIFY'),
-          <Map<String, dynamic>>[sub()]),
+      matchChargeToSubscription(tx(title: 'SPOTIFY'), <Map<String, dynamic>>[
+        sub(),
+      ]),
       isNull,
     );
   });
 
   test('دخل أو استرداد أو تحويل: مفيش تطابق', () {
     expect(
-      matchChargeToSubscription(tx(type: 'credit'),
-          <Map<String, dynamic>>[sub()]),
+      matchChargeToSubscription(tx(type: 'credit'), <Map<String, dynamic>>[
+        sub(),
+      ]),
       isNull,
     );
     expect(
-      matchChargeToSubscription(tx(type: 'transfer'),
-          <Map<String, dynamic>>[sub()]),
+      matchChargeToSubscription(tx(type: 'transfer'), <Map<String, dynamic>>[
+        sub(),
+      ]),
       isNull,
     );
   });
 
   test('اشتراك موقوف: مفيش تطابق', () {
     expect(
-      matchChargeToSubscription(
-          tx(), <Map<String, dynamic>>[sub(enabled: 0)]),
+      matchChargeToSubscription(tx(), <Map<String, dynamic>>[sub(enabled: 0)]),
       isNull,
     );
   });
 
   test('عنوان عملية عام مش اسم متجر: مفيش تطابق', () {
     expect(
-      matchChargeToSubscription(tx(title: 'خصم من الحساب'),
-          <Map<String, dynamic>>[sub(key: 'خصم من الحساب')]),
+      matchChargeToSubscription(
+        tx(title: 'خصم من الحساب'),
+        <Map<String, dynamic>>[sub(key: 'خصم من الحساب')],
+      ),
       isNull,
     );
   });

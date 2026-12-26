@@ -13,15 +13,17 @@ const String minus = '\u2212';
 void main() {
   group('formatMoney — الإشارة', () {
     test('موجب مع showPlus: + قدام الرقم، والكل جوه عزل LTR', () {
-      expect(formatMoney(15000, showPlus: true),
-          '$lri+15,000.00$pdi ج.م');
+      expect(formatMoney(15000, showPlus: true), '$lri+15,000.00$pdi ج.م');
     });
 
     test('سالب: U+2212 مش hyphen، وقدام الرقم جوه العزل', () {
       final String text = formatMoney(-4851);
       expect(text, '$lri${minus}4,851.00$pdi ج.م');
-      expect(text.contains('-'), isFalse,
-          reason: 'hyphen (U+002D) ممنوع في المبالغ');
+      expect(
+        text.contains('-'),
+        isFalse,
+        reason: 'hyphen (U+002D) ممنوع في المبالغ',
+      );
     });
 
     test('صفر: مفيش إشارة حتى مع showPlus', () {
@@ -52,8 +54,10 @@ void main() {
     });
 
     test('موجب بلا كسور', () {
-      expect(formatPiastres(1500000, decimals: false, showPlus: true),
-          '$lri+15,000$pdi ج.م');
+      expect(
+        formatPiastres(1500000, decimals: false, showPlus: true),
+        '$lri+15,000$pdi ج.م',
+      );
     });
   });
 

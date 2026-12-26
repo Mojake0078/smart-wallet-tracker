@@ -31,14 +31,13 @@ InstalmentPlan _plan({
   );
 }
 
-Map<String, dynamic> _account(String type, double balance) =>
-    <String, dynamic>{
-      'id': 1,
-      'bank_name': 'بنك',
-      'account_type': type,
-      'balance': balance,
-      'closed_at': null,
-    };
+Map<String, dynamic> _account(String type, double balance) => <String, dynamic>{
+  'id': 1,
+  'bank_name': 'بنك',
+  'account_type': type,
+  'balance': balance,
+  'closed_at': null,
+};
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -46,8 +45,7 @@ void main() {
   databaseFactory = databaseFactoryFfi;
 
   group('حساب الثروة', () {
-    test('الفلوس في الحسابات بتستثني كروت الائتمان، والكروت بتبقى التزام',
-        () {
+    test('الفلوس في الحسابات بتستثني كروت الائتمان، والكروت بتبقى التزام', () {
       final WealthBreakdown breakdown = computeWealth(
         accounts: <Map<String, dynamic>>[
           _account('bank_current', 18619),
@@ -103,9 +101,7 @@ void main() {
         accounts: const <Map<String, dynamic>>[],
         plans: const <InstalmentPlan>[],
         manualAssets: const <ManualAsset>[],
-        gold: const <GoldHolding>[
-          GoldHolding(id: 1, karat: 21, grams: 12),
-        ],
+        gold: const <GoldHolding>[GoldHolding(id: 1, karat: 21, grams: 12)],
         rate: null,
       );
       expect(breakdown.incomplete, isTrue);
@@ -117,14 +113,15 @@ void main() {
         accounts: <Map<String, dynamic>>[_account('bank_current', 50000)],
         plans: const <InstalmentPlan>[],
         manualAssets: const <ManualAsset>[
-          ManualAsset(
-              id: 7, kind: 'real_estate', name: 'شقة', valueEgp: 50000),
+          ManualAsset(id: 7, kind: 'real_estate', name: 'شقة', valueEgp: 50000),
         ],
         gold: const <GoldHolding>[],
         rate: null,
       );
-      final double sum = breakdown.allocation
-          .fold<double>(0, (double total, AllocationSlice s) => total + s.share);
+      final double sum = breakdown.allocation.fold<double>(
+        0,
+        (double total, AllocationSlice s) => total + s.share,
+      );
       expect(sum, closeTo(1, 0.0001));
       expect(breakdown.allocation.first.share, closeTo(0.5, 0.0001));
     });
@@ -134,17 +131,27 @@ void main() {
       expect(
         trendFrom(<WealthSnapshot>[
           const WealthSnapshot(
-              day: '2026-12-17', netEgp: 100, assetsEgp: 100, debtsEgp: 0),
+            day: '2026-12-17',
+            netEgp: 100,
+            assetsEgp: 100,
+            debtsEgp: 0,
+          ),
         ]),
         isNull,
       );
       final WealthTrend? trend = trendFrom(<WealthSnapshot>[
         const WealthSnapshot(
-            day: '2026-12-17', netEgp: 120000,
-            assetsEgp: 150000, debtsEgp: 30000),
+          day: '2026-12-17',
+          netEgp: 120000,
+          assetsEgp: 150000,
+          debtsEgp: 30000,
+        ),
         const WealthSnapshot(
-            day: '2026-12-03', netEgp: 100000,
-            assetsEgp: 130000, debtsEgp: 30000),
+          day: '2026-12-03',
+          netEgp: 100000,
+          assetsEgp: 130000,
+          debtsEgp: 30000,
+        ),
       ]);
       expect(trend, isNotNull);
       expect(trend!.change, 20000);
@@ -161,7 +168,9 @@ void main() {
     // كل اختبار بيبدأ بجداول المسار فاضية: الملف الواحد بيشارك قاعدة واحدة.
     setUp(() => WealthStore().clearAllForTesting());
 
-    testWidgets('بتعرض الصافي وتكتب اللقطة اليومية', (WidgetTester tester) async {
+    testWidgets('بتعرض الصافي وتكتب اللقطة اليومية', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
@@ -170,35 +179,41 @@ void main() {
       final DateTime now = DateTime(2026, 12, 17, 12);
       await tester.runAsync(() async {
         await store.addAsset(
-            kind: 'certificates', name: 'شهادة', valueEgp: 100000, now: now);
+          kind: 'certificates',
+          name: 'شهادة',
+          valueEgp: 100000,
+          now: now,
+        );
       });
 
-      await tester.pumpWidget(MaterialApp(
-        theme: harnessTheme(Brightness.dark),
-        home: WealthPage(
-          store: store,
-          now: () => now,
-          loadAccounts: () async => <Map<String, dynamic>>[
-            _account('bank_current', 18619.44),
-          ],
-          loadPlans: () async => <InstalmentPlan>[
-            _plan(id: 1, monthly: 1000, count: 10, paid: 4),
-          ],
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: WealthPage(
+            store: store,
+            now: () => now,
+            loadAccounts: () async => <Map<String, dynamic>>[
+              _account('bank_current', 18619.44),
+            ],
+            loadPlans: () async => <InstalmentPlan>[
+              _plan(id: 1, monthly: 1000, count: 10, paid: 4),
+            ],
+          ),
         ),
-      ));
+      );
       await pumpUntilFound(tester, find.byKey(const Key('wealth-net')));
 
       // 18,619.44 + 100,000 − 6,000 = 112,619.44
       expect(
-          tester.widget<MoneyText>(find.byKey(const Key('wealth-net'))).data,
-          '112,619.44 ج.م');
+        tester.widget<MoneyText>(find.byKey(const Key('wealth-net'))).data,
+        '112,619.44 ج.م',
+      );
       // الصف بيتلاقى باسمه مش بمعرّفه: المعرّف بيزيد بين الاختبارات.
       expect(find.text('شهادة'), findsOneWidget);
       expect(find.byKey(const Key('wealth-debt-instalments')), findsOneWidget);
 
       final List<WealthSnapshot> snapshots =
-          await tester.runAsync(() => store.snapshots()) ??
-              <WealthSnapshot>[];
+          await tester.runAsync(() => store.snapshots()) ?? <WealthSnapshot>[];
       expect(snapshots.length, 1);
       expect(snapshots.single.day, '2026-12-17');
       expect(snapshots.single.netEgp, closeTo(112619.44, 0.01));
@@ -211,21 +226,24 @@ void main() {
 
       final WealthStore store = WealthStore();
       final DateTime now = DateTime(2026, 12, 17, 12);
-      await tester.pumpWidget(MaterialApp(
-        theme: harnessTheme(Brightness.dark),
-        home: WealthPage(
-          store: store,
-          now: () => now,
-          loadAccounts: () async => <Map<String, dynamic>>[
-            _account('bank_current', 1000),
-          ],
-          loadPlans: () async => <InstalmentPlan>[],
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: WealthPage(
+            store: store,
+            now: () => now,
+            loadAccounts: () async => <Map<String, dynamic>>[
+              _account('bank_current', 1000),
+            ],
+            loadPlans: () async => <InstalmentPlan>[],
+          ),
         ),
-      ));
+      );
       await pumpUntilFound(tester, find.byKey(const Key('wealth-net')));
       expect(
-          tester.widget<MoneyText>(find.byKey(const Key('wealth-net'))).data,
-          '1,000.00 ج.م');
+        tester.widget<MoneyText>(find.byKey(const Key('wealth-net'))).data,
+        '1,000.00 ج.م',
+      );
 
       await tester.tap(find.byKey(const Key('wealth-add-asset')));
       await tester.pumpAndSettle();

@@ -31,31 +31,30 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
 
   @override
   Widget build(BuildContext context) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(
-          appBar: AppBar(title: const Text('أعلى من المعتاد')),
-          body: FutureBuilder<InsightSnapshot>(
-            future: _snapshot,
-            builder: (BuildContext context,
-                AsyncSnapshot<InsightSnapshot> async) {
-              if (async.connectionState != ConnectionState.done) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              final InsightSnapshot? snapshot = async.data;
-              if (snapshot == null) {
-                return const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: InsightEmptyState(
-                    title: 'مقدرناش نقرا بياناتك',
-                    note: 'جرّب تفتح الشاشة تاني.',
-                  ),
-                );
-              }
-              return _body(context, analyseAnomalies(snapshot));
-            },
-          ),
-        ),
-      );
+    textDirection: TextDirection.rtl,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('أعلى من المعتاد')),
+      body: FutureBuilder<InsightSnapshot>(
+        future: _snapshot,
+        builder: (BuildContext context, AsyncSnapshot<InsightSnapshot> async) {
+          if (async.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final InsightSnapshot? snapshot = async.data;
+          if (snapshot == null) {
+            return const Padding(
+              padding: EdgeInsets.all(16),
+              child: InsightEmptyState(
+                title: 'مقدرناش نقرا بياناتك',
+                note: 'جرّب تفتح الشاشة تاني.',
+              ),
+            );
+          }
+          return _body(context, analyseAnomalies(snapshot));
+        },
+      ),
+    ),
+  );
 
   Widget _body(BuildContext context, InsightAnomalyReport report) {
     final Color muted = AppColors.secondaryText(context);
@@ -76,7 +75,9 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
                       child: Text(
                         'لسه مفيش تاريخ كفاية للمقارنة',
                         style: TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w700),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -102,8 +103,11 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
               key: const Key('insight-anomaly-clear'),
               child: Row(
                 children: <Widget>[
-                  Icon(AppIcons.checkCircle,
-                      size: 20, color: AppColors.credit(context)),
+                  Icon(
+                    AppIcons.checkCircle,
+                    size: 20,
+                    color: AppColors.credit(context),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -154,7 +158,9 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
                   formatMoney(report.baseline.usualDay),
                   key: const Key('insight-anomaly-usual'),
                   style: const TextStyle(
-                      fontSize: 22, fontWeight: FontWeight.w700),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 6),
                 Text(
@@ -173,8 +179,7 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
     );
   }
 
-  Widget _anomalyCard(
-      BuildContext context, InsightAnomaly anomaly, int index) {
+  Widget _anomalyCard(BuildContext context, InsightAnomaly anomaly, int index) {
     final bool isDay = anomaly.kind == InsightAnomalyKind.day;
     // لون واحد للتنبيهين: التنبيه معناه «شوف الرقم ده»، مش حكم على اليوم.
     final Color accent = AppColors.debit(context);
@@ -185,20 +190,22 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
         children: <Widget>[
           Row(
             children: <Widget>[
-              Icon(isDay ? AppIcons.gauge : AppIcons.receipt,
-                  size: 18, color: accent),
+              Icon(
+                isDay ? AppIcons.gauge : AppIcons.receipt,
+                size: 18,
+                color: accent,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   anomaly.titleAr,
                   style: const TextStyle(
-                      fontSize: 13.5, fontWeight: FontWeight.w700),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
-              InsightChip(
-                text: isDay ? 'اليوم' : 'فاتورة',
-                color: accent,
-              ),
+              InsightChip(text: isDay ? 'اليوم' : 'فاتورة', color: accent),
             ],
           ),
           const SizedBox(height: 8),
@@ -216,14 +223,18 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
               MoneyText(
                 formatMoney(anomaly.amount),
                 style: TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w700, color: accent),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: accent,
+                ),
               ),
               const SizedBox(width: 8),
               Text(
                 'المعتاد ${formatMoney(anomaly.usual, decimals: false)}',
                 style: TextStyle(
-                    fontSize: 11.5,
-                    color: AppColors.secondaryText(context)),
+                  fontSize: 11.5,
+                  color: AppColors.secondaryText(context),
+                ),
               ),
             ],
           ),
@@ -233,7 +244,9 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
   }
 
   Future<void> _showDays(
-      BuildContext context, InsightAnomalyReport report) async {
+    BuildContext context,
+    InsightAnomalyReport report,
+  ) async {
     final List<InsightDayTotal> days = report.baseline.days.reversed.toList();
     await showModalBottomSheet<void>(
       context: context,
@@ -285,7 +298,9 @@ class _InsightAnomalyScreenState extends State<InsightAnomalyScreen> {
                           MoneyText(
                             formatMoney(day.total),
                             style: const TextStyle(
-                                fontSize: 12.5, fontWeight: FontWeight.w600),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ],
                       );

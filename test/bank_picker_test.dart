@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/bank_directory.dart';
 import 'package:smart_bank_tracker_egypt/bank_logo.dart';
 import 'package:smart_bank_tracker_egypt/bank_picker.dart';
+
 import 'shot_helper.dart';
 
 void main() {
@@ -17,8 +18,11 @@ void main() {
       expect(numbers.add(b.number), isTrue, reason: 'رقم مكرر: ${b.number}');
       expect(b.nameAr.trim(), isNotEmpty, reason: '${b.number} بلا اسم');
       expect(b.monogram.trim(), isNotEmpty, reason: '${b.number} بلا كود');
-      expect(b.monogram.length, lessThanOrEqualTo(3),
-          reason: '${b.number} كوده أطول من 3 حروف');
+      expect(
+        b.monogram.length,
+        lessThanOrEqualTo(3),
+        reason: '${b.number} كوده أطول من 3 حروف',
+      );
       expect(b.codes, isNotEmpty, reason: '${b.number} بلا كود لاتيني');
     }
   });
@@ -28,8 +32,11 @@ void main() {
     for (final BankEntry b in kEgyptBanks) {
       final bool hasLogo = kBankLogos.containsKey(b.number);
       final bool hasFallback = b.monogram.isNotEmpty || b.nameAr.isNotEmpty;
-      expect(hasLogo || hasFallback, isTrue,
-          reason: '${b.number} ${b.nameAr} مالوش لوجو ولا بديل');
+      expect(
+        hasLogo || hasFallback,
+        isTrue,
+        reason: '${b.number} ${b.nameAr} مالوش لوجو ولا بديل',
+      );
     }
     // كل مدخل في الريجستر لازم يشاور على ملفين بالأسماء بالدومين: نسخة
     // للبلاطة الفاتحة وأخرى للغامقة، مش على رقم زي bank-10.
@@ -57,26 +64,29 @@ void main() {
     expect(filterBanks(kEgyptBanks, 'مفيش بنك كده'), isEmpty);
   });
 
-  testWidgets('the picker scrolls inside a bounded height and returns a bank',
-      (tester) async {
+  testWidgets('the picker scrolls inside a bounded height and returns a bank', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(720, 1400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
     BankEntry? picked;
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: Scaffold(
-        body: Builder(
-          builder: (BuildContext context) => TextButton(
-            onPressed: () async {
-              picked = await showBankPicker(context);
-            },
-            child: const Text('افتح'),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) => TextButton(
+              onPressed: () async {
+                picked = await showBankPicker(context);
+              },
+              child: const Text('افتح'),
+            ),
           ),
         ),
       ),
-    ));
+    );
 
     await tester.tap(find.text('افتح'));
     await tester.pumpAndSettle();
@@ -101,26 +111,29 @@ void main() {
     expect(filterBanks(kEgyptWallets, 'مفيش محفظة كده').isEmpty, isTrue);
   });
 
-  testWidgets('the picker lists the wallets in their own section',
-      (tester) async {
+  testWidgets('the picker lists the wallets in their own section', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(720, 1400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
     BankEntry? picked;
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.light),
-      home: Scaffold(
-        body: Builder(
-          builder: (BuildContext context) => TextButton(
-            onPressed: () async {
-              picked = await showBankPicker(context);
-            },
-            child: const Text('افتح'),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.light),
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) => TextButton(
+              onPressed: () async {
+                picked = await showBankPicker(context);
+              },
+              child: const Text('افتح'),
+            ),
           ),
         ),
       ),
-    ));
+    );
 
     await tester.tap(find.text('افتح'));
     await tester.pumpAndSettle();

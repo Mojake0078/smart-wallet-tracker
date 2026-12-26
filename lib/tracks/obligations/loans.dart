@@ -24,8 +24,7 @@ enum LoanEventKind { increase, repayment }
 extension LoanEventKindText on LoanEventKind {
   String get id => this == LoanEventKind.increase ? 'increase' : 'repayment';
 
-  String get arabicLabel =>
-      this == LoanEventKind.increase ? 'زيادة' : 'سداد';
+  String get arabicLabel => this == LoanEventKind.increase ? 'زيادة' : 'سداد';
 
   static LoanEventKind? fromId(String? value) {
     switch (value) {

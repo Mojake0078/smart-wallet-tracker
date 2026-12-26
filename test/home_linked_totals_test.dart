@@ -16,15 +16,17 @@ void main() {
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  testWidgets('home chips count linked credits and debits only',
-      (tester) async {
+  testWidgets('home chips count linked credits and debits only', (
+    tester,
+  ) async {
     final phase = Platform.environment['HOME_HEADER_CAPTURE'];
     final before = phase == 'before';
     await loadAlexandria();
     final flutterRoot = Platform.environment['FLUTTER_ROOT'];
     if (phase != null && flutterRoot != null) {
       final font = File(
-          '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+        '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+      );
       final loader = FontLoader('MaterialIcons')
         ..addFont(Future.value(ByteData.sublistView(font.readAsBytesSync())));
       await loader.load();
@@ -32,7 +34,8 @@ void main() {
       if (fallback.existsSync()) {
         final fallbackLoader = FontLoader('Roboto')
           ..addFont(
-              Future.value(ByteData.sublistView(fallback.readAsBytesSync())));
+            Future.value(ByteData.sublistView(fallback.readAsBytesSync())),
+          );
         await fallbackLoader.load();
       }
     }
@@ -43,10 +46,12 @@ void main() {
       'dev.fluttercommunity.plus/connectivity',
       'dev.fluttercommunity.plus/connectivity_status',
       'dev.fluttercommunity.plus/connectivity_plus',
-      'flutter_sms_inbox'
+      'flutter_sms_inbox',
     ]) {
-      tester.binding.defaultBinaryMessenger
-          .setMockMethodCallHandler(MethodChannel(channel), (_) async => null);
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        MethodChannel(channel),
+        (_) async => null,
+      );
     }
     tester.view.physicalSize = const Size(640, 1440);
     tester.view.devicePixelRatio = 2;
@@ -55,10 +60,11 @@ void main() {
     await tester.runAsync(() async {
       await DatabaseService.useInMemoryDatabaseForTesting();
       await db.createAccount(
-          bankName: 'NBE',
-          last4: '4512',
-          accountType: 'bank_account',
-          initialBalance: 12500);
+        bankName: 'NBE',
+        last4: '4512',
+        accountType: 'bank_account',
+        initialBalance: 12500,
+      );
       final cases = [
         ('NBE', 'تم خصم مبلغ 275 جم من حسابك ***4512 لدى SHOP.'),
         ('NBE', 'تم إضافة مبلغ 650 جم إلى حسابك ***4512.'),
@@ -68,33 +74,42 @@ void main() {
       for (final (sender, sms) in cases) {
         expect(await db.processIncomingSms(sender, sms), isTrue);
       }
-      expect((await db.getTransactions()).where((r) => r['account_id'] == null),
-          hasLength(2));
+      expect(
+        (await db.getTransactions()).where((r) => r['account_id'] == null),
+        hasLength(2),
+      );
     });
 
     final root = GlobalKey();
     await tester.pumpWidget(
-        RepaintBoundary(key: root, child: const SmartBankTrackerApp()));
+      RepaintBoundary(key: root, child: const SmartBankTrackerApp()),
+    );
     final label = find.text('إجمالي الرصيد المتاح');
     for (var walk = 0; walk < 20 && label.evaluate().isEmpty; walk++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
       drainPlatformExceptions(tester);
     }
     expect(label, findsOneWidget);
     Finder money(String text) => find.byWidgetPredicate(
-        (widget) => widget is MoneyText && widget.data == text);
+      (widget) => widget is MoneyText && widget.data == text,
+    );
     void assertHeader() {
       expect(
-          money('إضافة: +${formatMoney(before ? 6650 : 650, decimals: false)}'),
-          findsOneWidget);
+        money('إضافة: +${formatMoney(before ? 6650 : 650, decimals: false)}'),
+        findsOneWidget,
+      );
       expect(
-          money('خصم: -${formatMoney(before ? 9275 : 275, decimals: false)}'),
-          findsOneWidget);
+        money('خصم: -${formatMoney(before ? 9275 : 275, decimals: false)}'),
+        findsOneWidget,
+      );
       expect(money(formatMoney(12875)), findsWidgets);
-      expect(find.text('من الحسابات المربوطة فقط'),
-          before ? findsNothing : findsOneWidget);
+      expect(
+        find.text('من الحسابات المربوطة فقط'),
+        before ? findsNothing : findsOneWidget,
+      );
     }
 
     Future<void> capture(String theme) async {

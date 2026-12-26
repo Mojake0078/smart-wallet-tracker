@@ -86,7 +86,8 @@ class InboxImportSummary {
   final bool firstRun;
 
   @override
-  String toString() => 'InboxImportSummary(scanned: $scanned, saved: $saved, '
+  String toString() =>
+      'InboxImportSummary(scanned: $scanned, saved: $saved, '
       'duplicates: $duplicates, notBank: $notBank, skippedOld: $skippedOld, '
       'firstRun: $firstRun)';
 }
@@ -127,8 +128,9 @@ class InboxBacklogImporter {
       await store.setLastInboxImportAt(since);
     }
 
-    final List<InboxMessage> messages =
-        await source.recent(limit: kStartupInboxScanLimit);
+    final List<InboxMessage> messages = await source.recent(
+      limit: kStartupInboxScanLimit,
+    );
     int saved = 0;
     int duplicates = 0;
     int notBank = 0;
@@ -176,8 +178,9 @@ class InboxBacklogImporter {
   /// مابيغيّرش علامة آخر استيراد: العلامة ملك الفتح العادي، والاستيراد
   /// اليدوي مش عايز يخلي رسالة وصلت في نصه تتخطى بعدين.
   Future<InboxImportSummary> importBacklog() async {
-    final List<InboxMessage> messages =
-        await source.recent(limit: kBacklogInboxScanLimit);
+    final List<InboxMessage> messages = await source.recent(
+      limit: kBacklogInboxScanLimit,
+    );
     int saved = 0;
     int duplicates = 0;
     int notBank = 0;

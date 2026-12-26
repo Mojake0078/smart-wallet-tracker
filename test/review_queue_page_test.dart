@@ -14,15 +14,14 @@ ReviewMessage _message({
   String body = 'رسالة مش مفهومة',
   DateTime? at,
   ReviewStatus status = ReviewStatus.pending,
-}) =>
-    ReviewMessage(
-      id: id,
-      messageKey: 'key-$id',
-      sender: sender,
-      body: body,
-      receivedAt: at ?? DateTime(2026, 12, 10, 18, 20),
-      status: status,
-    );
+}) => ReviewMessage(
+  id: id,
+  messageKey: 'key-$id',
+  sender: sender,
+  body: body,
+  receivedAt: at ?? DateTime(2026, 12, 10, 18, 20),
+  status: status,
+);
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -34,30 +33,34 @@ Future<void> _pump(
   tester.view.physicalSize = const Size(1080, 2400);
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(
-    locale: const Locale('ar'),
-    home: ReviewQueuePage(
-      load: () async => messages,
-      dismiss: dismiss,
-      createTransaction: create,
-      createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
-      loadAccounts: () async => accounts,
-      matchAccounts: (String sender, String body) async =>
-          <Map<String, dynamic>>[],
+  await tester.pumpWidget(
+    MaterialApp(
+      locale: const Locale('ar'),
+      home: ReviewQueuePage(
+        load: () async => messages,
+        dismiss: dismiss,
+        createTransaction: create,
+        createTransactionOnAccounts: (ReviewTransactionDraft draft) async => 0,
+        loadAccounts: () async => accounts,
+        matchAccounts: (String sender, String body) async =>
+            <Map<String, dynamic>>[],
+      ),
     ),
-  ));
+  );
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('الرسالة بتظهر بالمرسل والوقت ونصها الكامل',
-      (WidgetTester tester) async {
-    const String body =
-        'عزيزنا العميل، تم تحديث شروط الحساب. للاستفسار 19666.';
-    await _pump(tester,
-        messages: <ReviewMessage>[_message(body: body)],
-        dismiss: (int id, String reason) async {},
-        create: (ReviewTransactionDraft draft) async => 1);
+  testWidgets('الرسالة بتظهر بالمرسل والوقت ونصها الكامل', (
+    WidgetTester tester,
+  ) async {
+    const String body = 'عزيزنا العميل، تم تحديث شروط الحساب. للاستفسار 19666.';
+    await _pump(
+      tester,
+      messages: <ReviewMessage>[_message(body: body)],
+      dismiss: (int id, String reason) async {},
+      create: (ReviewTransactionDraft draft) async => 1,
+    );
 
     expect(find.text('CIB'), findsOneWidget);
     expect(find.text('10/12/2026 · 18:20'), findsOneWidget);
@@ -66,15 +69,18 @@ void main() {
     expect(find.byKey(const Key('review-dismiss-1')), findsOneWidget);
   });
 
-  testWidgets('الرسالة اللي اتشالت ما بتظهرش، والقايمة الفاضية بتقول كده',
-      (WidgetTester tester) async {
-    await _pump(tester,
-        messages: <ReviewMessage>[
-          _message(id: 1, status: ReviewStatus.dismissed),
-          _message(id: 2, status: ReviewStatus.created),
-        ],
-        dismiss: (int id, String reason) async {},
-        create: (ReviewTransactionDraft draft) async => 1);
+  testWidgets('الرسالة اللي اتشالت ما بتظهرش، والقايمة الفاضية بتقول كده', (
+    WidgetTester tester,
+  ) async {
+    await _pump(
+      tester,
+      messages: <ReviewMessage>[
+        _message(id: 1, status: ReviewStatus.dismissed),
+        _message(id: 2, status: ReviewStatus.created),
+      ],
+      dismiss: (int id, String reason) async {},
+      create: (ReviewTransactionDraft draft) async => 1,
+    );
 
     expect(find.byKey(const Key('review-row-1')), findsNothing);
     expect(find.text('مفيش رسايل محتاجة مراجعة.'), findsOneWidget);
@@ -83,13 +89,15 @@ void main() {
   testWidgets('«تجاهل» بيسأل عن السبب وبيسجّله', (WidgetTester tester) async {
     String? reason;
     int? dismissed;
-    await _pump(tester,
-        messages: <ReviewMessage>[_message()],
-        dismiss: (int id, String value) async {
-          dismissed = id;
-          reason = value;
-        },
-        create: (ReviewTransactionDraft draft) async => 1);
+    await _pump(
+      tester,
+      messages: <ReviewMessage>[_message()],
+      dismiss: (int id, String value) async {
+        dismissed = id;
+        reason = value;
+      },
+      create: (ReviewTransactionDraft draft) async => 1,
+    );
 
     await tester.tap(find.byKey(const Key('review-dismiss-1')));
     await tester.pumpAndSettle();
@@ -102,46 +110,51 @@ void main() {
     expect(reason, 'مش رسالة بنكية');
   });
 
-  testWidgets('«سجّل معاملة» بيفتح النموذج مليان من نص الرسالة',
-      (WidgetTester tester) async {
+  testWidgets('«سجّل معاملة» بيفتح النموذج مليان من نص الرسالة', (
+    WidgetTester tester,
+  ) async {
     ReviewTransactionDraft? draft;
-    await _pump(tester,
-        messages: <ReviewMessage>[
-          _message(
-              body:
-                  'Your card ending with 6520 was charged EGP 1,240.50 at CARREFOUR on 10/12/2026.'),
-        ],
-        dismiss: (int id, String reason) async {},
-        create: (ReviewTransactionDraft value) async {
-          draft = value;
-          return 7;
+    await _pump(
+      tester,
+      messages: <ReviewMessage>[
+        _message(
+          body: 'Your card ending with 6520 was charged EGP 1,240.50 at CARREFOUR on 10/12/2026.',
+        ),
+      ],
+      dismiss: (int id, String reason) async {},
+      create: (ReviewTransactionDraft value) async {
+        draft = value;
+        return 7;
+      },
+      accounts: <Map<String, dynamic>>[
+        <String, dynamic>{
+          'id': 3,
+          'bank_name': 'CIB',
+          'account_type': 'credit_card',
+          'last4': '6520',
+          'balance': 5000.0,
         },
-        accounts: <Map<String, dynamic>>[
-          <String, dynamic>{
-            'id': 3,
-            'bank_name': 'CIB',
-            'account_type': 'credit_card',
-            'last4': '6520',
-            'balance': 5000.0,
-          },
-          <String, dynamic>{
-            'id': 4,
-            'bank_name': 'NBE',
-            'account_type': 'bank',
-            'last4': '4512',
-            'balance': 9000.0,
-          },
-        ]);
+        <String, dynamic>{
+          'id': 4,
+          'bank_name': 'NBE',
+          'account_type': 'bank',
+          'last4': '4512',
+          'balance': 9000.0,
+        },
+      ],
+    );
 
     await tester.tap(find.byKey(const Key('review-create-1')));
     await tester.pumpAndSettle();
 
     expect(find.text('تسجيل معاملة من الرسالة'), findsOneWidget);
-    final TextField amount =
-        tester.widget<TextField>(find.byKey(const Key('review-amount')));
+    final TextField amount = tester.widget<TextField>(
+      find.byKey(const Key('review-amount')),
+    );
     expect(amount.controller!.text, '1,240.50');
-    final TextField title =
-        tester.widget<TextField>(find.byKey(const Key('review-title')));
+    final TextField title = tester.widget<TextField>(
+      find.byKey(const Key('review-title')),
+    );
     expect(title.controller!.text, 'CARREFOUR');
 
     await tester.tap(find.byKey(const Key('review-save')));
@@ -155,18 +168,21 @@ void main() {
     expect(draft!.date, DateTime(2026, 12, 10));
   });
 
-  testWidgets('رسالة استلام: النوع دخل والتصنيف تصنيف دخل',
-      (WidgetTester tester) async {
+  testWidgets('رسالة استلام: النوع دخل والتصنيف تصنيف دخل', (
+    WidgetTester tester,
+  ) async {
     ReviewTransactionDraft? draft;
-    await _pump(tester,
-        messages: <ReviewMessage>[
-          _message(body: 'تم استلام مبلغ 1,200 جنيه من رقم 01098765432'),
-        ],
-        dismiss: (int id, String reason) async {},
-        create: (ReviewTransactionDraft value) async {
-          draft = value;
-          return 7;
-        });
+    await _pump(
+      tester,
+      messages: <ReviewMessage>[
+        _message(body: 'تم استلام مبلغ 1,200 جنيه من رقم 01098765432'),
+      ],
+      dismiss: (int id, String reason) async {},
+      create: (ReviewTransactionDraft value) async {
+        draft = value;
+        return 7;
+      },
+    );
 
     await tester.tap(find.byKey(const Key('review-create-1')));
     await tester.pumpAndSettle();
@@ -178,18 +194,19 @@ void main() {
     expect(draft!.accountId, isNull, reason: 'مفيش حساب مطابق');
   });
 
-  testWidgets('مبلغ فاضي: الحفظ بيوقف ويقول السبب',
-      (WidgetTester tester) async {
+  testWidgets('مبلغ فاضي: الحفظ بيوقف ويقول السبب', (
+    WidgetTester tester,
+  ) async {
     ReviewTransactionDraft? draft;
-    await _pump(tester,
-        messages: <ReviewMessage>[
-          _message(body: 'رسالة من غير أي مبلغ خالص'),
-        ],
-        dismiss: (int id, String reason) async {},
-        create: (ReviewTransactionDraft value) async {
-          draft = value;
-          return 7;
-        });
+    await _pump(
+      tester,
+      messages: <ReviewMessage>[_message(body: 'رسالة من غير أي مبلغ خالص')],
+      dismiss: (int id, String reason) async {},
+      create: (ReviewTransactionDraft value) async {
+        draft = value;
+        return 7;
+      },
+    );
 
     await tester.tap(find.byKey(const Key('review-create-1')));
     await tester.pumpAndSettle();

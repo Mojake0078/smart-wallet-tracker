@@ -11,20 +11,62 @@ import 'draft.dart';
 
 /// أفعال المصروف. مكتوبة بعد التوحيد (أ→ا، ة→ه).
 const List<String> _spendVerbs = <String>[
-  'صرفت', 'صرفنا', 'صرف', 'دفعت', 'دفعنا', 'دفع', 'اشتريت', 'اشتري', 'شريت',
-  'سددت', 'حولت', 'حولنا', 'كلفني', 'خدت', 'اخدت', 'طلعت',
+  'صرفت',
+  'صرفنا',
+  'صرف',
+  'دفعت',
+  'دفعنا',
+  'دفع',
+  'اشتريت',
+  'اشتري',
+  'شريت',
+  'سددت',
+  'حولت',
+  'حولنا',
+  'كلفني',
+  'خدت',
+  'اخدت',
+  'طلعت',
 ];
 
 /// أفعال الدخل.
 const List<String> _incomeVerbs = <String>[
-  'قبضت', 'استلمت', 'وصلني', 'جالي', 'جاتلي', 'دخل', 'اودعت', 'ايدعت',
-  'حولولي', 'رجعولي', 'استرددت', 'كسبت', 'ربحت', 'اخدت راتب', 'نزل',
+  'قبضت',
+  'استلمت',
+  'وصلني',
+  'جالي',
+  'جاتلي',
+  'دخل',
+  'اودعت',
+  'ايدعت',
+  'حولولي',
+  'رجعولي',
+  'استرددت',
+  'كسبت',
+  'ربحت',
+  'اخدت راتب',
+  'نزل',
 ];
 
 /// كلمات بتوقف اسم المتجر: اللي بعدها مش جزء من الاسم.
 const List<String> _stopWords = <String>[
-  'امبارح', 'النهارده', 'دلوقتي', 'اليوم', 'يوم', 'تاريخ', 'بكذا', 'كمان',
-  'و', 'ثم', 'عشان', 'علشان', 'من', 'في', 'علي', 'على', 'بس',
+  'امبارح',
+  'النهارده',
+  'دلوقتي',
+  'اليوم',
+  'يوم',
+  'تاريخ',
+  'بكذا',
+  'كمان',
+  'و',
+  'ثم',
+  'عشان',
+  'علشان',
+  'من',
+  'في',
+  'علي',
+  'على',
+  'بس',
 ];
 
 /// رقم في نص: آلاف وعشرية، زي `1,240.50` و`٥٠`.
@@ -121,21 +163,20 @@ double? _amountIn(String text, List<String> verbs) {
 /// الاسم بيتاخد من النص اللي زي ما المستخدم كتبه (أو اللي التعرف سمعه) مش من
 /// النسخة الموحّدة، عشان «القهوة» تتحفظ «القهوة».
 String? _titleIn(String display) {
-  final RegExpMatch? match = RegExp(
-    r'(?:^|\s)(?:على|علي|فى|في|عند)\s+(.+)$',
-  ).firstMatch(display);
+  final RegExpMatch? match = RegExp(r'(?:^|\s)(?:على|علي|فى|في|عند)\s+(.+)$')
+      .firstMatch(display);
   if (match != null) {
     final List<String> kept = <String>[];
     for (final String rawWord in match.group(1)!.split(RegExp(r'\s+'))) {
-      final String word =
-          rawWord.replaceAll(RegExp(r'[.،,؛!?؟:]+$'), '').trim();
+      final String word = rawWord
+          .replaceAll(RegExp(r'[.،,؛!?؟:]+$'), '')
+          .trim();
       if (word.isEmpty) continue;
       final String normalized = normalizeForMatch(word);
       if (normalized.isEmpty) continue;
-      final String bare =
-          normalized.startsWith('ال') && normalized.length > 3
-              ? normalized.substring(2)
-              : normalized;
+      final String bare = normalized.startsWith('ال') && normalized.length > 3
+          ? normalized.substring(2)
+          : normalized;
       if (_stopWords.contains(normalized) || _stopWords.contains(bare)) break;
       if (RegExp(r'^\d').hasMatch(normalized)) break;
       kept.add(word);

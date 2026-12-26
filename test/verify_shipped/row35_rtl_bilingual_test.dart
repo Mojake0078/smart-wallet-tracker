@@ -18,7 +18,11 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../db_isolation.dart';
 import '../shot_helper.dart';
 
-Future<void> _insert(app.DatabaseService db, {required double amount, required String category}) async {
+Future<void> _insert(
+  app.DatabaseService db, {
+  required double amount,
+  required String category,
+}) async {
   final Database raw = await db.database;
   await raw.insert('transactions', <String, Object?>{
     'account_id': null,
@@ -38,7 +42,8 @@ Future<void> _insert(app.DatabaseService db, {required double amount, required S
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 16; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
     await tester.pump(const Duration(milliseconds: 60));
   }
 }
@@ -57,7 +62,9 @@ void main() {
     expect(theme.textTheme.bodyMedium?.fontFamily, AppTheme.fontFamily);
   });
 
-  testWidgets('شاشة عربية: اتجاه RTL وأرقام لاتينية', (WidgetTester tester) async {
+  testWidgets('شاشة عربية: اتجاه RTL وأرقام لاتينية', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 4000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -67,31 +74,43 @@ void main() {
     });
 
     // شاشة الميزانيات الوحيدة (tracks/budgets): بتفتح على قاعدة التطبيق نفسها.
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: BudgetHomePage(
-        store: BudgetStore(open: () => db.database),
-        now: DateTime(2026, 12, 20),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: BudgetHomePage(
+          store: BudgetStore(open: () => db.database),
+          now: DateTime(2026, 12, 20),
+        ),
       ),
-    ));
+    );
     await settle(tester);
 
     // الاتجاه جوه الشاشة نفسها: الشاشة بتلف نفسها بـDirectionality(rtl).
-    final BuildContext ctx =
-        tester.element(find.byKey(const Key('budgets-home')));
+    final BuildContext ctx = tester.element(
+      find.byKey(const Key('budgets-home')),
+    );
     expect(Directionality.of(ctx), TextDirection.rtl);
 
-    final String amountText =
-        tester.widget<MoneyText>(find.byKey(const Key('budget-amount-food'))).data;
-    expect(RegExp(r'[0-9]').hasMatch(amountText), isTrue,
-        reason: 'الأرقام لاتينية: $amountText');
-    expect(RegExp(r'[٠-٩]').hasMatch(amountText), isFalse,
-        reason: 'مفيش أرقام هندية-عربية: $amountText');
+    final String amountText = tester
+        .widget<MoneyText>(find.byKey(const Key('budget-amount-food')))
+        .data;
+    expect(
+      RegExp(r'[0-9]').hasMatch(amountText),
+      isTrue,
+      reason: 'الأرقام لاتينية: $amountText',
+    );
+    expect(
+      RegExp(r'[٠-٩]').hasMatch(amountText),
+      isFalse,
+      reason: 'مفيش أرقام هندية-عربية: $amountText',
+    );
     // والعنوان عربي جنب الأرقام اللاتينية.
     expect(find.text('أكل'), findsOneWidget);
   });
 
-  testWidgets('التقرير بيتنقل بين العربي والإنجليزي', (WidgetTester tester) async {
+  testWidgets('التقرير بيتنقل بين العربي والإنجليزي', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -101,17 +120,20 @@ void main() {
       await _insert(db, amount: 600, category: 'food');
     });
 
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: MonthlyReportPage(
-        load: () => db.getTransactions(),
-        now: DateTime(2026, 12, 20),
-        share: (List<dynamic> files, String subject) async {},
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: MonthlyReportPage(
+          load: () => db.getTransactions(),
+          now: DateTime(2026, 12, 20),
+          share: (List<dynamic> files, String subject) async {},
+        ),
       ),
-    ));
+    );
     for (var i = 0; i < 6; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
 
@@ -123,8 +145,9 @@ void main() {
 
     await tester.tap(find.byKey(const Key('report-language-en')));
     await tester.pump();
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 150)),
+    );
     await tester.pump(const Duration(milliseconds: 100));
 
     expect(

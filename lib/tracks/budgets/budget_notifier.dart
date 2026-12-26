@@ -27,7 +27,7 @@ abstract class BudgetNotifier {
 /// التنفيذ الحقيقي.
 class LocalBudgetNotifier implements BudgetNotifier {
   LocalBudgetNotifier({FlutterLocalNotificationsPlugin? plugin})
-      : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
+    : _plugin = plugin ?? FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _ready = false;

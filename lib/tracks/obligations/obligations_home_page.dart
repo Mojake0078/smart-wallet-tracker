@@ -43,11 +43,8 @@ class ObligationsHomePage extends StatelessWidget {
         title: 'مواعيد سداد الكروت',
         subtitle: 'موعد السداد والحد الأدنى والتذكير قبل الموعد',
         icon: AppIcons.creditCard,
-        builder: (BuildContext context) => CardDuePage(
-          repository: repository,
-          now: now,
-          scheduler: scheduler,
-        ),
+        builder: (BuildContext context) =>
+            CardDuePage(repository: repository, now: now, scheduler: scheduler),
       ),
       _Entry(
         title: 'الجمعية',
@@ -91,23 +88,22 @@ class ObligationsHomePage extends StatelessWidget {
               child: Material(
                 color: Colors.transparent,
                 child: ListTile(
-                key: Key('obligations-entry-${entry.title}'),
-                leading: Icon(entry.icon, color: const Color(0xFF10B981)),
-                title: Text(entry.title),
-                subtitle: Text(
-                  entry.subtitle,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  key: Key('obligations-entry-${entry.title}'),
+                  leading: Icon(entry.icon, color: const Color(0xFF10B981)),
+                  title: Text(entry.title),
+                  subtitle: Text(
+                    entry.subtitle,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
-                trailing: const Icon(AppIcons.caretLeft),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(kOraCardRadius),
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(builder: entry.builder),
-                ),
+                  trailing: const Icon(AppIcons.caretLeft),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(kOraCardRadius),
+                  ),
+                  onTap: () => Navigator.of(context)
+                      .push(MaterialPageRoute<void>(builder: entry.builder)),
                 ),
               ),
             ),

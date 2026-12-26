@@ -32,10 +32,13 @@ Future<void> createKeywordsTable(DatabaseExecutor db) async {
 /// عمود على المعاملات: الكلمة اللي قررت الصف ده، أو NULL لو اتقرر من غير
 /// كلمة (مبلغ من غير كلمة، أو كلمة جاهزة زي «خصم»).
 Future<void> addKeywordWordColumn(DatabaseExecutor db) async {
-  final List<Map<String, Object?>> columns =
-      await db.rawQuery('PRAGMA table_info(transactions)');
-  final bool exists = columns.any((Map<String, Object?> column) =>
-      (column['name'] ?? '').toString() == 'keyword_word');
+  final List<Map<String, Object?>> columns = await db.rawQuery(
+    'PRAGMA table_info(transactions)',
+  );
+  final bool exists = columns.any(
+    (Map<String, Object?> column) =>
+        (column['name'] ?? '').toString() == 'keyword_word',
+  );
   if (exists) return;
   await db.execute('ALTER TABLE transactions ADD COLUMN keyword_word TEXT');
 }
@@ -50,15 +53,21 @@ class KeywordsStore {
   /// الكلمة الجاهزة اللي المستخدم كتبها بنفسه بتتشال من الجاهزة، عشان تظهر
   /// مرة واحدة بمعناه هو.
   Future<List<KeywordEntry>> entries() async {
-    final List<Map<String, Object?>> rows = await db.query('keywords',
-        orderBy: 'id');
+    final List<Map<String, Object?>> rows = await db.query(
+      'keywords',
+      orderBy: 'id',
+    );
     final Map<int, String> labels = await _accountLabels();
     final List<KeywordEntry> mine = <KeywordEntry>[
       for (final Map<String, Object?> row in rows)
-        KeywordEntry.fromRow(row, accountLabel: labels[row['account_id'] as int?]),
+        KeywordEntry.fromRow(
+          row,
+          accountLabel: labels[row['account_id'] as int?],
+        ),
     ];
-    final Set<String> mineFolded =
-        mine.map((KeywordEntry entry) => foldKeyword(entry.word)).toSet();
+    final Set<String> mineFolded = mine
+        .map((KeywordEntry entry) => foldKeyword(entry.word))
+        .toSet();
     return <KeywordEntry>[
       ...mine,
       for (final KeywordEntry seed in seedKeywordEntries())
@@ -78,8 +87,9 @@ class KeywordsStore {
   }
 
   String _label(Map<String, Object?> account) {
-    final String bank =
-        bankDisplayName((account['bank_name'] ?? '').toString());
+    final String bank = bankDisplayName(
+      (account['bank_name'] ?? '').toString(),
+    );
     final String tail = (account['last4'] ?? '').toString();
     return bank.isEmpty ? tail : '$bank • $tail';
   }
@@ -97,8 +107,13 @@ class KeywordsStore {
       throw ArgumentError('الكلمة قصيرة أوي');
     }
     if (accountId != null) {
-      final List<Map<String, Object?>> account = await db.query('accounts',
-          columns: <String>['id'], where: 'id = ?', whereArgs: <Object?>[accountId], limit: 1);
+      final List<Map<String, Object?>> account = await db.query(
+        'accounts',
+        columns: <String>['id'],
+        where: 'id = ?',
+        whereArgs: <Object?>[accountId],
+        limit: 1,
+      );
       // الكلمة ما بتنشئش حساب: الحساب اللي مش موجود بيترفض هنا، والحركة
       // بتروح المراجعة بدل ما يتخترع حساب.
       if (account.isEmpty) throw StateError('الحساب مش موجود');
@@ -187,8 +202,11 @@ class KeywordsStore {
       orderBy: "COALESCE(received_at, created_at) DESC, id DESC",
     );
     return rows
-        .where((Map<String, Object?> row) =>
-            !current.contains(foldKeyword((row['keyword_word'] ?? '').toString())))
+        .where(
+          (Map<String, Object?> row) => !current.contains(
+            foldKeyword((row['keyword_word'] ?? '').toString()),
+          ),
+        )
         .toList();
   }
 }

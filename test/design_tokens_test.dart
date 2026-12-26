@@ -77,10 +77,8 @@ void main() {
           theme.cardTheme.shape! as RoundedRectangleBorder;
       expect(shape.borderRadius, BorderRadius.circular(AppRadius.card));
     }
-    expect(AppTheme.light().scaffoldBackgroundColor,
-        const Color(0xFFF7F3EC));
-    expect(AppTheme.dark().scaffoldBackgroundColor,
-        const Color(0xFF0B1315));
+    expect(AppTheme.light().scaffoldBackgroundColor, const Color(0xFFF7F3EC));
+    expect(AppTheme.dark().scaffoldBackgroundColor, const Color(0xFF0B1315));
     expect(AppTheme.navy().scaffoldBackgroundColor, NavyPalette.page);
   });
 }

@@ -12,10 +12,11 @@ void main() {
     final db = await DatabaseService.openForTesting();
     addTearDown(db.closeForTesting);
     await db.createAccount(
-        bankName: 'CIB',
-        last4: '6520',
-        accountType: 'bank_account',
-        initialBalance: 100000);
+      bankName: 'CIB',
+      last4: '6520',
+      accountType: 'bank_account',
+      initialBalance: 100000,
+    );
     // This exact synthetic-looking body arrived through the regular import.
     final other = benchmarkSmsAt(6);
     expect(await db.processIncomingSms(other.sender, other.body), isTrue);

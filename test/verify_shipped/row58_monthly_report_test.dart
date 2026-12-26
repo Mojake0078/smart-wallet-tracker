@@ -50,14 +50,44 @@ void main() {
 
   test('أرقام التقرير من صفوف الشهر: دخل ومصروف وصافي وعدد', () async {
     await db.clearAllForTesting();
-    await _insert(db, title: 'مرتب', type: 'credit', amount: 5000, category: 'salary', at: DateTime(2026, 12, 1, 9));
-    await _insert(db, title: 'سوبر ماركت', type: 'debit', amount: 600, category: 'food', at: DateTime(2026, 12, 5, 20));
-    await _insert(db, title: 'مطعم', type: 'debit', amount: 900, category: 'restaurants', at: DateTime(2026, 12, 7, 21));
+    await _insert(
+      db,
+      title: 'مرتب',
+      type: 'credit',
+      amount: 5000,
+      category: 'salary',
+      at: DateTime(2026, 12, 1, 9),
+    );
+    await _insert(
+      db,
+      title: 'سوبر ماركت',
+      type: 'debit',
+      amount: 600,
+      category: 'food',
+      at: DateTime(2026, 12, 5, 20),
+    );
+    await _insert(
+      db,
+      title: 'مطعم',
+      type: 'debit',
+      amount: 900,
+      category: 'restaurants',
+      at: DateTime(2026, 12, 7, 21),
+    );
     // صف من شهر تاني مايدخلش في تقرير ديسمبر.
-    await _insert(db, title: 'نوفمبر', type: 'debit', amount: 4000, category: 'other', at: DateTime(2026, 11, 20, 12));
+    await _insert(
+      db,
+      title: 'نوفمبر',
+      type: 'debit',
+      amount: 4000,
+      category: 'other',
+      at: DateTime(2026, 11, 20, 12),
+    );
 
-    final MonthlyReport report =
-        buildMonthlyReport(await db.getTransactions(), month: DateTime(2026, 12));
+    final MonthlyReport report = buildMonthlyReport(
+      await db.getTransactions(),
+      month: DateTime(2026, 12),
+    );
     expect(report.income, closeTo(5000, 0.001));
     expect(report.expense, closeTo(1500, 0.001));
     expect(report.net, closeTo(3500, 0.001));
@@ -65,31 +95,57 @@ void main() {
     expect(report.isEmpty, isFalse);
   });
 
-  testWidgets('شاشة التقرير بتعرض شهره وأرقامه، والشهر الفاضي بيقول فاضي',
-      (WidgetTester tester) async {
+  testWidgets('شاشة التقرير بتعرض شهره وأرقامه، والشهر الفاضي بيقول فاضي', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
 
     await tester.runAsync(() async {
       await db.clearAllForTesting();
-      await _insert(db, title: 'مرتب', type: 'credit', amount: 5000, category: 'salary', at: DateTime(2026, 12, 1, 9));
-      await _insert(db, title: 'سوبر ماركت', type: 'debit', amount: 600, category: 'food', at: DateTime(2026, 12, 5, 20));
-      await _insert(db, title: 'مطعم', type: 'debit', amount: 900, category: 'restaurants', at: DateTime(2026, 12, 7, 21));
+      await _insert(
+        db,
+        title: 'مرتب',
+        type: 'credit',
+        amount: 5000,
+        category: 'salary',
+        at: DateTime(2026, 12, 1, 9),
+      );
+      await _insert(
+        db,
+        title: 'سوبر ماركت',
+        type: 'debit',
+        amount: 600,
+        category: 'food',
+        at: DateTime(2026, 12, 5, 20),
+      );
+      await _insert(
+        db,
+        title: 'مطعم',
+        type: 'debit',
+        amount: 900,
+        category: 'restaurants',
+        at: DateTime(2026, 12, 7, 21),
+      );
     });
 
-    await tester.pumpWidget(MaterialApp(
-      theme: harnessTheme(Brightness.dark),
-      home: MonthlyReportPage(
-        load: () => db.getTransactions(),
-        now: DateTime(2026, 12, 20),
-        share: (List<XFile> files, String subject) async {},
-        capturePng: (GlobalKey key) async => Uint8List.fromList(<int>[1, 2, 3]),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: harnessTheme(Brightness.dark),
+        home: MonthlyReportPage(
+          load: () => db.getTransactions(),
+          now: DateTime(2026, 12, 20),
+          share: (List<XFile> files, String subject) async {},
+          capturePng: (GlobalKey key) async =>
+              Uint8List.fromList(<int>[1, 2, 3]),
+        ),
       ),
-    ));
+    );
     for (var i = 0; i < 6; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
 
@@ -101,16 +157,20 @@ void main() {
       tester.widget<Text>(find.byKey(const Key('report-count'))).data,
       contains('3'),
     );
-    expect(find.textContaining('3,500'), findsWidgets,
-        reason: 'الصافي 5000 − 1500');
+    expect(
+      find.textContaining('3,500'),
+      findsWidgets,
+      reason: 'الصافي 5000 − 1500',
+    );
     expect(find.byKey(const Key('report-empty')), findsNothing);
 
     // الشهر اللي بعده فاضي.
     await tester.tap(find.byKey(const Key('report-next-month')));
     await tester.pump();
     for (var i = 0; i < 4; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
     expect(find.byKey(const Key('report-empty')), findsOneWidget);

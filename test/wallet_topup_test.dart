@@ -22,24 +22,39 @@ void main() {
   test('بيتعرّف على رسالة الشحن ويطلّع الحساب المصدر', () {
     expect(parseWalletTopUp(_topUp)?.sourceTail, '7788');
     expect(
-        parseWalletTopUp('Wallet top-up of EGP 300.00 from card ending 6520. '
-                'Your current balance is EGP 900.00.')
-            ?.sourceTail,
-        '6520');
-    expect(parseWalletTopUp('تم خصم مبلغ 250 جم من بطاقتك ***6520 لدى CARREFOUR'),
-        isNull);
+      parseWalletTopUp(
+        'Wallet top-up of EGP 300.00 from card ending 6520. '
+        'Your current balance is EGP 900.00.',
+      )?.sourceTail,
+      '6520',
+    );
+    expect(
+      parseWalletTopUp('تم خصم مبلغ 250 جم من بطاقتك ***6520 لدى CARREFOUR'),
+      isNull,
+    );
   });
 
   test('الحسابين موجودين: صفين بنوع transfer، والمصروف مابيتحسبش', () async {
     final db = await app.DatabaseService.openForTesting();
     addTearDown(db.closeForTesting);
     await db.addAccount(
-        bankName: 'CIB', accountType: 'debit_card', last4: '7788', initialBalance: 10000);
+      bankName: 'CIB',
+      accountType: 'debit_card',
+      last4: '7788',
+      initialBalance: 10000,
+    );
     await db.addAccount(
-        bankName: 'VF-Cash', accountType: 'wallet', last4: '5678', initialBalance: 1000);
+      bankName: 'VF-Cash',
+      accountType: 'wallet',
+      last4: '5678',
+      initialBalance: 1000,
+    );
 
-    final outcome = await db.importSms('VF-Cash', _topUp,
-        receivedAt: DateTime(2026, 12, 14, 10));
+    final outcome = await db.importSms(
+      'VF-Cash',
+      _topUp,
+      receivedAt: DateTime(2026, 12, 14, 10),
+    );
     expect(outcome.toString(), contains('saved'));
 
     final raw = await db.database;
@@ -64,9 +79,17 @@ void main() {
     final db = await app.DatabaseService.openForTesting();
     addTearDown(db.closeForTesting);
     await db.addAccount(
-        bankName: 'CIB', accountType: 'debit_card', last4: '7788', initialBalance: 10000);
+      bankName: 'CIB',
+      accountType: 'debit_card',
+      last4: '7788',
+      initialBalance: 10000,
+    );
 
-    await db.importSms('VF-Cash', _topUp, receivedAt: DateTime(2026, 12, 14, 11));
+    await db.importSms(
+      'VF-Cash',
+      _topUp,
+      receivedAt: DateTime(2026, 12, 14, 11),
+    );
 
     final raw = await db.database;
     final rows = await raw.query('transactions');

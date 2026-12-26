@@ -30,21 +30,32 @@ class ParsedMessage {
   final double? newBalance;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'bank': bankCode,
-        'type': type,
-        'amount': amount,
-        'merchant': merchant,
-        'category': category,
-        'last4': last4Digits,
-        'balance': newBalance,
-      };
+    'bank': bankCode,
+    'type': type,
+    'amount': amount,
+    'merchant': merchant,
+    'category': category,
+    'last4': last4Digits,
+    'balance': newBalance,
+  };
 
   @override
   String toString() => jsonEncode(toJson());
 }
 
 class SmsReaderV2 {
-  static const List<String> _arabicDigits = <String>['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  static const List<String> _arabicDigits = <String>[
+    '٠',
+    '١',
+    '٢',
+    '٣',
+    '٤',
+    '٥',
+    '٦',
+    '٧',
+    '٨',
+    '٩',
+  ];
 
   /// Arabic-Indic digits, the Arabic decimal separator and the Arabic
   /// thousands separator all become their ASCII forms.
@@ -79,8 +90,14 @@ class SmsReaderV2 {
   // Currency-anchored first: the balance line in the same message usually has
   // no currency in front of it, and the amount is the first one mentioned.
   static final List<RegExp> _amountPatterns = <RegExp>[
-    RegExp(r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false),
-    RegExp(r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|جنيه|ج\.م|EGP)', caseSensitive: false),
+    RegExp(
+      r'(?:EGP|USD|EUR|SAR)\s*([\d,]+(?:\.\d{1,2})?)',
+      caseSensitive: false,
+    ),
+    RegExp(
+      r'([\d,]+(?:\.\d{1,2})?)\s*(?:جم|جنيه|ج\.م|EGP)',
+      caseSensitive: false,
+    ),
     RegExp(
       r'(?:بمبلغ|مبلغ|بقيمة|قدره|for|of|charged for|Purchase of|Transfer of|Payment of)\s*(?:EGP|جم)?\s*([\d,]+(?:\.\d{1,2})?)',
       caseSensitive: false,
@@ -97,7 +114,10 @@ class SmsReaderV2 {
     RegExp(r'\*{2,4}\s*(\d{4})(?!\d)'),
     RegExp(r'(?:XXX|xxx)[-\s]?(\d{4})(?!\d)'),
     RegExp(r'ending\s*(?:with\s*)?(\d{4})(?!\d)', caseSensitive: false),
-    RegExp(r'(?:account|A/C|card|حساب(?:ك|كم|ى)?|بطاقت(?:ك|كم)|رقم)\s*(?:رقم\s*)?(?:بـ\s*)?(\d{4})(?!\d)', caseSensitive: false),
+    RegExp(
+      r'(?:account|A/C|card|حساب(?:ك|كم|ى)?|بطاقت(?:ك|كم)|رقم)\s*(?:رقم\s*)?(?:بـ\s*)?(\d{4})(?!\d)',
+      caseSensitive: false,
+    ),
   ];
 
   static final RegExp _balancePattern = RegExp(
@@ -152,7 +172,9 @@ class SmsReaderV2 {
     }
 
     final balMatch = _balancePattern.firstMatch(sms);
-    final newBalance = balMatch == null ? null : double.tryParse(balMatch.group(1)!.replaceAll(',', ''));
+    final newBalance = balMatch == null
+        ? null
+        : double.tryParse(balMatch.group(1)!.replaceAll(',', ''));
 
     String merchant = sender.trim().isEmpty ? 'معاملة بنكية' : sender.trim();
     final ipa = _ipa.firstMatch(sms);
@@ -162,8 +184,12 @@ class SmsReaderV2 {
       merchant = ipa.group(1)!;
     } else if (phone != null) {
       merchant = phone.group(1)!;
-    } else if (merchantMatch != null && merchantMatch.group(1)!.trim().length > 1) {
-      merchant = merchantMatch.group(1)!.trim().replaceAll(RegExp(r'[.,،؛]+$'), '');
+    } else if (merchantMatch != null &&
+        merchantMatch.group(1)!.trim().length > 1) {
+      merchant = merchantMatch
+          .group(1)!
+          .trim()
+          .replaceAll(RegExp(r'[.,،؛]+$'), '');
     }
 
     return ParsedMessage(
@@ -187,16 +213,26 @@ class SmsReaderV2 {
         RegExp(r'(راتب|مرتب|salary|payroll|bonus|مكافأة)').hasMatch(text)) {
       return 'دخل واسترداد';
     }
-    if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)').hasMatch(text)) return 'تحويلات';
+    if (RegExp(r'(instapay|إنستاباي|تحويل|ipn|01[0125]\d{8}|@instapay)')
+        .hasMatch(text))
+      return 'تحويلات';
     if (type == 'credit') return 'دخل واسترداد';
-    if (RegExp(r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)').hasMatch(text)) {
+    if (RegExp(
+      r'(talabat|elmenus|breadfast|carrefour|spinneys|bim|kazyon|seoufi|مطعم|سوبر ماركت)',
+    ).hasMatch(text)) {
       return 'طعام وبقالة';
     }
-    if (RegExp(r'(vodafone|orange|etisalat|we|fawry|electricity|كهرباء|مياه|غاز|فاتورة|شحن)').hasMatch(text)) {
+    if (RegExp(
+      r'(vodafone|orange|etisalat|we|fawry|electricity|كهرباء|مياه|غاز|فاتورة|شحن)',
+    ).hasMatch(text)) {
       return 'فواتير واتصالات';
     }
-    if (RegExp(r'(uber|careem|indrive|total|mobil|chillout|بنزين)').hasMatch(text)) return 'مواصلات ووقود';
-    if (RegExp(r'(amazon|noon|jumia|zara|b\.tech|ikea|netflix|spotify)').hasMatch(text)) return 'تسوق واشتراكات';
+    if (RegExp(r'(uber|careem|indrive|total|mobil|chillout|بنزين)')
+        .hasMatch(text))
+      return 'مواصلات ووقود';
+    if (RegExp(r'(amazon|noon|jumia|zara|b\.tech|ikea|netflix|spotify)')
+        .hasMatch(text))
+      return 'تسوق واشتراكات';
     return 'مصاريف عامة';
   }
 }

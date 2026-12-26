@@ -23,8 +23,9 @@ void main() {
   const List<String> order = <String>['dark', 'light', 'navy', 'cool'];
 
   for (final String name in order) {
-    testWidgets('كارت الأقساط في الرئيسية بياخد ألوان ثيم $name',
-        (WidgetTester tester) async {
+    testWidgets('كارت الأقساط في الرئيسية بياخد ألوان ثيم $name', (
+      WidgetTester tester,
+    ) async {
       final ThemeData theme = themes[name]!;
       await tester.pumpWidget(
         MaterialApp(
@@ -38,20 +39,31 @@ void main() {
         ),
       );
 
-      final Container box = tester.widget<Container>(find.descendant(
-        of: find.byKey(const Key('inst-home-empty')),
-        matching: find.byType(Container),
-      ));
+      final Container box = tester.widget<Container>(
+        find.descendant(
+          of: find.byKey(const Key('inst-home-empty')),
+          matching: find.byType(Container),
+        ),
+      );
       final BoxDecoration decoration = box.decoration! as BoxDecoration;
-      expect(decoration.color, theme.colorScheme.surfaceContainerLow,
-          reason: '$name: الكارت مش بلون سطح الثيم');
-      expect((decoration.border! as Border).top.color,
-          theme.colorScheme.outlineVariant);
+      expect(
+        decoration.color,
+        theme.colorScheme.surfaceContainerLow,
+        reason: '$name: الكارت مش بلون سطح الثيم',
+      );
+      expect(
+        (decoration.border! as Border).top.color,
+        theme.colorScheme.outlineVariant,
+      );
 
       final Text label = tester.widget<Text>(
-          find.text('الاشتراكات والأقساط · ابدأ أول خطة'));
-      expect(label.style!.color, theme.colorScheme.onSurface,
-          reason: '$name: نص الكارت مش بلون نص الثيم');
+        find.text('الاشتراكات والأقساط · ابدأ أول خطة'),
+      );
+      expect(
+        label.style!.color,
+        theme.colorScheme.onSurface,
+        reason: '$name: نص الكارت مش بلون نص الثيم',
+      );
     });
   }
 }

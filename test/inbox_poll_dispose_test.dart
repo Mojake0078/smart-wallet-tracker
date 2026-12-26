@@ -35,42 +35,48 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('disposing the screen while the poll is running leaves no timer',
-      (WidgetTester tester) async {
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'disposing the screen while the poll is running leaves no timer',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.625;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(const app.SmartBankTrackerApp());
-    // وقت حقيقي قصير عشان قراءات قاعدة البيانات في initState تخلص.
-    for (var i = 0; i < 3; i++) {
+      await tester.pumpWidget(const app.SmartBankTrackerApp());
+      // وقت حقيقي قصير عشان قراءات قاعدة البيانات في initState تخلص.
+      for (var i = 0; i < 3; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      // عدّي مهلة الدورية (٥ ثواني) فالتكتة ترن فعلاً والاستيراد يبدأ.
+      await tester.pump(const Duration(seconds: 6));
+
+      // اشيل الشجرة في نص الشغل.
+      await tester.pumpWidget(const SizedBox.shrink());
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 200)));
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await tester.pump();
 
-    // عدّي مهلة الدورية (٥ ثواني) فالتكتة ترن فعلاً والاستيراد يبدأ.
-    await tester.pump(const Duration(seconds: 6));
+      // وعدّي مهلة قفل قاعدة البيانات كلها (١٠ ثواني). لو أي مؤقّت فضل معلّق،
+      // إطار الاختبار بيفشّل الاختبار هنا.
+      await tester.pump(const Duration(seconds: 11));
 
-    // اشيل الشجرة في نص الشغل.
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)));
-    await tester.pump();
-
-    // وعدّي مهلة قفل قاعدة البيانات كلها (١٠ ثواني). لو أي مؤقّت فضل معلّق،
-    // إطار الاختبار بيفشّل الاختبار هنا.
-    await tester.pump(const Duration(seconds: 11));
-
-    // أي استثناء متبقّي هو غياب بلجن على جهاز الاختبار، مش مؤقّت معلّق. الـ
-    // assert الحقيقي هو اللي إطار الاختبار بيعمله في الآخر: مؤقّت لسه معلّق =
-    // فشل.
-    for (var i = 0; i < 5; i++) {
-      if (tester.takeException() == null) break;
-    }
-  });
+      // أي استثناء متبقّي هو غياب بلجن على جهاز الاختبار، مش مؤقّت معلّق. الـ
+      // assert الحقيقي هو اللي إطار الاختبار بيعمله في الآخر: مؤقّت لسه معلّق =
+      // فشل.
+      for (var i = 0; i < 5; i++) {
+        if (tester.takeException() == null) break;
+      }
+    },
+  );
 }

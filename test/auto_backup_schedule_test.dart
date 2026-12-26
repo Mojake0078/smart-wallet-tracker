@@ -34,11 +34,13 @@ void main() {
   test('مفعّلة: بتتسجّل بنفس اليوم والساعة المحفوظين', () async {
     final _FakeMeta meta = _FakeMeta();
     final AutoBackupStore store = AutoBackupStore(meta);
-    await store.write(const AutoBackupSettings(
-      enabled: true,
-      weekday: DateTime.saturday,
-      hour: 3,
-    ));
+    await store.write(
+      const AutoBackupSettings(
+        enabled: true,
+        weekday: DateTime.saturday,
+        hour: 3,
+      ),
+    );
     final _FakeScheduler scheduler = _FakeScheduler();
     await applyAutoBackupSchedule(store: store, scheduler: scheduler);
     expect(scheduler.calls, <String>['ensure(6,3)']);
@@ -57,28 +59,38 @@ void main() {
   // الإعدادات — فالشغل بيرجع موجود من غير ما المستخدم يفتح الإعدادات.
   test('الجدولة بتفضل بعد إعادة التشغيل', () async {
     final _FakeMeta meta = _FakeMeta();
-    await AutoBackupStore(meta).write(const AutoBackupSettings(
-      enabled: true,
-      weekday: DateTime.monday,
-      hour: 21,
-    ));
+    await AutoBackupStore(meta).write(
+      const AutoBackupSettings(
+        enabled: true,
+        weekday: DateTime.monday,
+        hour: 21,
+      ),
+    );
 
     final _FakeScheduler firstLaunch = _FakeScheduler();
     await applyAutoBackupSchedule(
-        store: AutoBackupStore(meta), scheduler: firstLaunch);
+      store: AutoBackupStore(meta),
+      scheduler: firstLaunch,
+    );
     final _FakeScheduler secondLaunch = _FakeScheduler();
     await applyAutoBackupSchedule(
-        store: AutoBackupStore(meta), scheduler: secondLaunch);
+      store: AutoBackupStore(meta),
+      scheduler: secondLaunch,
+    );
 
     expect(firstLaunch.calls, <String>['ensure(1,21)']);
-    expect(secondLaunch.calls, <String>['ensure(1,21)'],
-        reason: 'نفس التسجيل بيترجع بعد إعادة التشغيل');
+    expect(secondLaunch.calls, <String>[
+      'ensure(1,21)',
+    ], reason: 'نفس التسجيل بيترجع بعد إعادة التشغيل');
   });
 
   test('التأخير لحد أول موعد', () {
     // ٥ ديسمبر ٢٠٢٦ سبت، الساعة ٢:٠٠ قبل موعد ٣:٠٠ بساعة.
-    final Duration delay =
-        delayUntilNextSlot(DateTime(2026, 12, 5, 2), DateTime.saturday, 3);
+    final Duration delay = delayUntilNextSlot(
+      DateTime(2026, 12, 5, 2),
+      DateTime.saturday,
+      3,
+    );
     expect(delay, const Duration(hours: 1));
   });
 }

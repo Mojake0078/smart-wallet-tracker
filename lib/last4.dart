@@ -55,8 +55,9 @@ bool isValidLast4(String raw) => normalizeLast4(raw).length == 4;
 /// والقناع الواحد («x007») مقبول لما يكون في أول الكلمة وراه رقم على طول:
 /// البنوك بتكتب الحساب كده، ومن غير الحالة دي الرسالة دي مالهاش آخر أربعة
 /// خالص. الشرط (مش جوّه كلمة ولا قبل حرف) عشان «tax» و«extra» ما يبقوش قناع.
-final RegExp _maskRun =
-    RegExp(r'(?:[Xx*•]{2,}|(?<![A-Za-z0-9])[Xx*•](?=\d)|\.{3,})');
+final RegExp _maskRun = RegExp(
+  r'(?:[Xx*•]{2,}|(?<![A-Za-z0-9])[Xx*•](?=\d)|\.{3,})',
+);
 
 /// هل في النص قناع؟ لو فيه، الأرقام اللي بعد القناع هي اللي بتحكم، مش أي أرقام
 /// تانية في الرسالة.
@@ -77,8 +78,8 @@ String? maskedTailLast4(String text) {
   // الرسالة («... 4456 x») ما بيلغيش الرقم اللي قبله.
   for (final RegExpMatch run in runs.reversed) {
     final String after = text.substring(run.end);
-    final RegExpMatch? tail =
-        RegExp(r'^\s*[-–—]?\s*(\d{3,4})(?!\d)').firstMatch(after);
+    final RegExpMatch? tail = RegExp(r'^\s*[-–—]?\s*(\d{3,4})(?!\d)')
+        .firstMatch(after);
     if (tail == null) continue;
     final String digits = tail.group(1)!;
     // تلات أرقام ورا القناع معناها إن أول خانة من الأربع نفسها مقنّعة:

@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/app_theme.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
 import 'db_isolation.dart';
 import 'shot_helper.dart';
 
@@ -30,8 +31,9 @@ Future<void> _boot(WidgetTester tester) async {
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const app.SmartBankTrackerApp());
   for (var i = 0; i < 9; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     drainPlatformExceptions(tester);
   }
@@ -39,8 +41,9 @@ Future<void> _boot(WidgetTester tester) async {
 
 /// لون خلفية الصفحة اللي التطبيق بيرسمها دلوقتي.
 Color _page(WidgetTester tester) {
-  final MaterialApp materialApp =
-      tester.widget<MaterialApp>(find.byType(MaterialApp));
+  final MaterialApp materialApp = tester.widget<MaterialApp>(
+    find.byType(MaterialApp),
+  );
   final ThemeData theme = materialApp.theme!;
   return theme.scaffoldBackgroundColor;
 }
@@ -55,7 +58,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -64,24 +69,33 @@ void main() {
     kCoolSkin.value = false;
   });
 
-  testWidgets('تشغيل الفاتح البارد بيغيّر خلفية التطبيق فورًا',
-      (WidgetTester tester) async {
+  testWidgets('تشغيل الفاتح البارد بيغيّر خلفية التطبيق فورًا', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
-    expect(_page(tester), AppTheme.lightBackground,
-        reason: 'البداية لازم تكون الفاتح الدافئ');
+    expect(
+      _page(tester),
+      AppTheme.lightBackground,
+      reason: 'البداية لازم تكون الفاتح الدافئ',
+    );
 
     // نفس اللي الـharness بيعمله بالظبط: القيمة المعلنة، من غير أي دوسة.
     kCoolSkin.value = true;
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
-    expect(_page(tester), AppTheme.coolBackground,
-        reason: 'kCoolSkin اتغيّر ومفيش إعادة رسم — ده الفشل اللي المصفوفة '
-            'مسكته (light == cool)');
+    expect(
+      _page(tester),
+      AppTheme.coolBackground,
+      reason:
+          'kCoolSkin اتغيّر ومفيش إعادة رسم — ده الفشل اللي المصفوفة '
+          'مسكته (light == cool)',
+    );
   });
 
-  testWidgets('التبديل بين الثيمات الأربعة بيوصل للشاشة',
-      (WidgetTester tester) async {
+  testWidgets('التبديل بين الثيمات الأربعة بيوصل للشاشة', (
+    WidgetTester tester,
+  ) async {
     await _boot(tester);
 
     // غامق

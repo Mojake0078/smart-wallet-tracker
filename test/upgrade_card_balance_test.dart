@@ -38,10 +38,8 @@ const List<String> _mockedChannels = <String>[
 
 /// جمل إنشاء الجداول والفهارس والـtriggers زي ما هي في onCreate عند الوسم.
 final List<String> _v15Statements = (jsonDecode(
-            File('test/fixtures/schema_v15.json').readAsStringSync())
-        as List<dynamic>)
-    .map((dynamic e) => '$e')
-    .toList();
+  File('test/fixtures/schema_v15.json').readAsStringSync(),
+) as List<dynamic>).map((dynamic e) => '$e').toList();
 
 Map<String, dynamic> _byLast4(List<Map<String, dynamic>> rows, String last4) =>
     rows.singleWhere((Map<String, dynamic> a) => a['last4'] == last4);
@@ -50,21 +48,25 @@ double _balance(Map<String, dynamic> account) =>
     (account['balance'] as num).toDouble();
 
 /// ملف نسخة 15 حقيقي: نفس الـDDL بتاع 1.7.1 و`user_version` = 15.
-Future<Database> _openV15File(String path) =>
-    databaseFactory.openDatabase(path,
-        options: OpenDatabaseOptions(version: 15, onCreate: (
-          Database db,
-          int version,
-        ) async {
-          for (final String statement in _v15Statements) {
-            await db.execute(statement);
-          }
-        }));
+Future<Database> _openV15File(String path) => databaseFactory.openDatabase(
+  path,
+  options: OpenDatabaseOptions(
+    version: 15,
+    onCreate: (Database db, int version) async {
+      for (final String statement in _v15Statements) {
+        await db.execute(statement);
+      }
+    },
+  ),
+);
 
 /// بيبني ملف 1.7.1 ويحط فيه الحسابات بأعمدة 15 وبس، وبعدين يقفله — عشان
 /// `DatabaseService` يفتحه بعد كده والترقية هي اللي تشتغل.
-Future<void> _buildV15File(WidgetTester tester, String path,
-    List<Map<String, Object?>> accounts) async {
+Future<void> _buildV15File(
+  WidgetTester tester,
+  String path,
+  List<Map<String, Object?>> accounts,
+) async {
   await tester.runAsync(() async {
     final Database v15 = await _openV15File(path);
     expect(await v15.getVersion(), 15);
@@ -99,12 +101,15 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     await tester.pumpWidget(const app.SmartBankTrackerApp());
     for (var i = 0; i < 9; i++) {
-      await tester
-          .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
       await tester.pump(const Duration(milliseconds: 150));
       drainPlatformExceptions(tester);
     }
@@ -116,8 +121,9 @@ void main() {
     }
   }
 
-  testWidgets('كارت بحد معروف: المتاح بيتحول لمديونية، والمعروض هو اللي عليه',
-      (WidgetTester tester) async {
+  testWidgets('كارت بحد معروف: المتاح بيتحول لمديونية، والمعروض هو اللي عليه', (
+    WidgetTester tester,
+  ) async {
     // الحد والمتاح زي ما رسالة البنك بتقولهم: متاح 47,519 من حد 50,000.
     await _buildV15File(tester, dbPath, <Map<String, Object?>>[
       <String, Object?>{
@@ -143,19 +149,26 @@ void main() {
     ]);
 
     final app.DatabaseService svc = app.DatabaseService.instance;
-    final List<Map<String, dynamic>> accounts =
-        (await tester.runAsync(() async {
-      final Database upgraded = await svc.database;
-      expect(await upgraded.getVersion(), 20);
-      return svc.getAccounts();
-    }))!;
+    final List<Map<String, dynamic>> accounts = (await tester.runAsync(
+      () async {
+        final Database upgraded = await svc.database;
+        expect(await upgraded.getVersion(), 20);
+        return svc.getAccounts();
+      },
+    ))!;
     final Map<String, dynamic> card = _byLast4(accounts, '6520');
     expect(_balance(card), 2481.0, reason: 'المديونية = 50,000 − 47,519');
     expect(card['legacy_available'], 0);
-    expect(_balance(_byLast4(accounts, '4512')), 5000.0,
-        reason: 'الكاش مابيتلمسش');
-    expect(_balance(_byLast4(accounts, '9999')), 9000.0,
-        reason: 'الحساب المقفول مابيتلمسش');
+    expect(
+      _balance(_byLast4(accounts, '4512')),
+      5000.0,
+      reason: 'الكاش مابيتلمسش',
+    );
+    expect(
+      _balance(_byLast4(accounts, '9999')),
+      9000.0,
+      reason: 'الحساب المقفول مابيتلمسش',
+    );
     expect(_byLast4(accounts, '9999')['closed_at'], isNotNull);
 
     await boot(tester);
@@ -170,110 +183,130 @@ void main() {
     // رسالة جديدة على نفس الملف: المديونية بتتحسب من الحد والمتاح في الرسالة.
     await tester.runAsync(() async {
       expect(
-          await svc.processIncomingSms(
-              'CIB',
-              'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
-                  'CARREFOUR on 14-DEC-2026 18:20. Available credit limit is '
-                  'EGP 45,000.00.'),
-          isTrue);
+        await svc.processIncomingSms(
+          'CIB',
+          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
+              'CARREFOUR on 14-DEC-2026 18:20. Available credit limit is '
+              'EGP 45,000.00.',
+        ),
+        isTrue,
+      );
     });
-    final List<Map<String, dynamic>> afterSms =
-        (await tester.runAsync(() => svc.getAccounts()))!;
-    expect(_balance(_byLast4(afterSms, '6520')), 5000.0,
-        reason: '50,000 − 45,000');
+    final List<Map<String, dynamic>> afterSms = (await tester.runAsync(
+      () => svc.getAccounts(),
+    ))!;
+    expect(
+      _balance(_byLast4(afterSms, '6520')),
+      5000.0,
+      reason: '50,000 − 45,000',
+    );
 
     // التصفير: الأرصدة المفتوحة بترجع صفر، والمقفول مابيتلمسش، والمرة
     // التانية مابتطبّقش حاجة تاني.
     final int cleared = (await tester.runAsync(() => svc.clearAllMessages()))!;
     expect(cleared, greaterThan(0));
-    final List<Map<String, dynamic>> afterClear =
-        (await tester.runAsync(() => svc.getAccounts()))!;
+    final List<Map<String, dynamic>> afterClear = (await tester.runAsync(
+      () => svc.getAccounts(),
+    ))!;
     expect(_balance(_byLast4(afterClear, '6520')), 0.0);
     expect(_balance(_byLast4(afterClear, '4512')), 0.0);
     expect(_balance(_byLast4(afterClear, '9999')), 9000.0);
     expect(_byLast4(afterClear, '6520')['legacy_available'], 0);
     final int again = (await tester.runAsync(() => svc.clearAllMessages()))!;
-    expect(again, 0, reason: 'مفيش رسايل ومفيش رصيد غير صفر: مفيش حاجة تتطبق تاني');
-    final List<Map<String, dynamic>> afterAgain =
-        (await tester.runAsync(() => svc.getAccounts()))!;
+    expect(
+      again,
+      0,
+      reason: 'مفيش رسايل ومفيش رصيد غير صفر: مفيش حاجة تتطبق تاني',
+    );
+    final List<Map<String, dynamic>> afterAgain = (await tester.runAsync(
+      () => svc.getAccounts(),
+    ))!;
     expect(_balance(_byLast4(afterAgain, '6520')), 0.0);
     expect(_balance(_byLast4(afterAgain, '9999')), 9000.0);
   });
 
-  testWidgets('كارت من غير حد: بيتساب زي ما هو، وبيتعرض بمعناه القديم لحد ما الحد يتسجل',
-      (WidgetTester tester) async {
-    // ده شكل كل كارت على 1.7.1: الحد عمود موجود في السكيما ومحدش بيكتبه.
-    await _buildV15File(tester, dbPath, <Map<String, Object?>>[
-      <String, Object?>{
-        'bank_name': 'CIB',
-        'account_type': 'credit_card',
-        'last4': '6520',
-        'balance': 12000,
-      },
-      <String, Object?>{
-        'bank_name': 'NBE',
-        'account_type': 'bank_current',
-        'last4': '4512',
-        'balance': 5000,
-      },
-    ]);
+  testWidgets(
+    'كارت من غير حد: بيتساب زي ما هو، وبيتعرض بمعناه القديم لحد ما الحد يتسجل',
+    (WidgetTester tester) async {
+      // ده شكل كل كارت على 1.7.1: الحد عمود موجود في السكيما ومحدش بيكتبه.
+      await _buildV15File(tester, dbPath, <Map<String, Object?>>[
+        <String, Object?>{
+          'bank_name': 'CIB',
+          'account_type': 'credit_card',
+          'last4': '6520',
+          'balance': 12000,
+        },
+        <String, Object?>{
+          'bank_name': 'NBE',
+          'account_type': 'bank_current',
+          'last4': '4512',
+          'balance': 5000,
+        },
+      ]);
 
-    final app.DatabaseService svc = app.DatabaseService.instance;
-    final List<Map<String, dynamic>> accounts =
-        (await tester.runAsync(() async {
-      final Database upgraded = await svc.database;
-      expect(await upgraded.getVersion(), 20);
-      return svc.getAccounts();
-    }))!;
-    final Map<String, dynamic> card = _byLast4(accounts, '6520');
-    expect(card['credit_limit'], isNull);
-    expect(_balance(card), 12000.0, reason: 'مفيش رقم بيتألف من غير حد');
-    expect(card['legacy_available'], 1);
-    expect(needsCreditLimit(card), isTrue);
-    expect(_balance(_byLast4(accounts, '4512')), 5000.0);
+      final app.DatabaseService svc = app.DatabaseService.instance;
+      final List<Map<String, dynamic>> accounts = (await tester.runAsync(
+        () async {
+          final Database upgraded = await svc.database;
+          expect(await upgraded.getVersion(), 20);
+          return svc.getAccounts();
+        },
+      ))!;
+      final Map<String, dynamic> card = _byLast4(accounts, '6520');
+      expect(card['credit_limit'], isNull);
+      expect(_balance(card), 12000.0, reason: 'مفيش رقم بيتألف من غير حد');
+      expect(card['legacy_available'], 1);
+      expect(needsCreditLimit(card), isTrue);
+      expect(_balance(_byLast4(accounts, '4512')), 5000.0);
 
-    await boot(tester);
-    // الرقم بيتعرض باسمه القديم — «الحد الائتماني المتاح» — مش «المستحق»،
-    // والتنبيه بيطلب الحد.
-    expect(find.text('الحد الائتماني المتاح'), findsOneWidget);
-    expect(find.text('المستحق على الكارت'), findsNothing);
-    expect(find.text('12,000.00 ج.م'), findsOneWidget);
-    expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
-  });
+      await boot(tester);
+      // الرقم بيتعرض باسمه القديم — «الحد الائتماني المتاح» — مش «المستحق»،
+      // والتنبيه بيطلب الحد.
+      expect(find.text('الحد الائتماني المتاح'), findsOneWidget);
+      expect(find.text('المستحق على الكارت'), findsNothing);
+      expect(find.text('12,000.00 ج.م'), findsOneWidget);
+      expect(find.byKey(const Key('card-needs-limit')), findsOneWidget);
+    },
+  );
 
-  testWidgets('أول ما الحد يتسجل: الرقم بيتحول لمديونية والشاشة بتسميه باسمه الجديد',
-      (WidgetTester tester) async {
-    await _buildV15File(tester, dbPath, <Map<String, Object?>>[
-      <String, Object?>{
-        'bank_name': 'CIB',
-        'account_type': 'credit_card',
-        'last4': '6520',
-        'balance': 12000,
-      },
-    ]);
+  testWidgets(
+    'أول ما الحد يتسجل: الرقم بيتحول لمديونية والشاشة بتسميه باسمه الجديد',
+    (WidgetTester tester) async {
+      await _buildV15File(tester, dbPath, <Map<String, Object?>>[
+        <String, Object?>{
+          'bank_name': 'CIB',
+          'account_type': 'credit_card',
+          'last4': '6520',
+          'balance': 12000,
+        },
+      ]);
 
-    final app.DatabaseService svc = app.DatabaseService.instance;
-    final List<Map<String, dynamic>> accounts =
-        (await tester.runAsync(() async {
-      final Database upgraded = await svc.database;
-      expect(await upgraded.getVersion(), 20);
-      return svc.getAccounts();
-    }))!;
-    final int cardId = _byLast4(accounts, '6520')['id'] as int;
+      final app.DatabaseService svc = app.DatabaseService.instance;
+      final List<Map<String, dynamic>> accounts = (await tester.runAsync(
+        () async {
+          final Database upgraded = await svc.database;
+          expect(await upgraded.getVersion(), 20);
+          return svc.getAccounts();
+        },
+      ))!;
+      final int cardId = _byLast4(accounts, '6520')['id'] as int;
 
-    // تسجيل الحد هو اللي بيحوّل الرقم: المديونية = 20,000 − 12,000.
-    await tester.runAsync(() => svc.saveAccountCreditLimit(cardId, 20000));
-    final Map<String, dynamic> converted =
-        _byLast4((await tester.runAsync(() => svc.getAccounts()))!, '6520');
-    expect(_balance(converted), 8000.0, reason: '20,000 − 12,000');
-    expect(converted['legacy_available'], 0);
-    expect(needsCreditLimit(converted), isFalse);
+      // تسجيل الحد هو اللي بيحوّل الرقم: المديونية = 20,000 − 12,000.
+      await tester.runAsync(() => svc.saveAccountCreditLimit(cardId, 20000));
+      final Map<String, dynamic> converted = _byLast4(
+        (await tester.runAsync(() => svc.getAccounts()))!,
+        '6520',
+      );
+      expect(_balance(converted), 8000.0, reason: '20,000 − 12,000');
+      expect(converted['legacy_available'], 0);
+      expect(needsCreditLimit(converted), isFalse);
 
-    await boot(tester);
-    expect(find.text('المستحق على الكارت'), findsOneWidget);
-    expect(find.text('الحد الائتماني المتاح'), findsNothing);
-    expect(find.text('8,000.00 ج.م'), findsOneWidget);
-    expect(find.text('الحد الائتماني 20,000.00 ج.م'), findsOneWidget);
-    expect(find.byKey(const Key('card-needs-limit')), findsNothing);
-  });
+      await boot(tester);
+      expect(find.text('المستحق على الكارت'), findsOneWidget);
+      expect(find.text('الحد الائتماني المتاح'), findsNothing);
+      expect(find.text('8,000.00 ج.م'), findsOneWidget);
+      expect(find.text('الحد الائتماني 20,000.00 ج.م'), findsOneWidget);
+      expect(find.byKey(const Key('card-needs-limit')), findsNothing);
+    },
+  );
 }

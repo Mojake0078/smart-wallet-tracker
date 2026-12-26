@@ -50,39 +50,50 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك الأهلي المصري - NBE',
-        accountType: 'debit_card',
-        last4: '4512',
-        initialBalance: 1000);
+      bankName: 'البنك الأهلي المصري - NBE',
+      accountType: 'debit_card',
+      last4: '4512',
+      initialBalance: 1000,
+    );
     final int accountId = (await db.getAccounts()).single['id'] as int;
     final Database raw = await db.database;
-    await _insertTx(raw,
-        title: 'UBER EGYPT',
-        type: 'debit',
-        amount: 120,
-        accountId: accountId,
-        simulated: true,
-        key: 'a');
-    await _insertTx(raw,
-        title: 'ZARA EGYPT',
-        type: 'debit',
-        amount: 50,
-        simulated: true,
-        key: 'b');
+    await _insertTx(
+      raw,
+      title: 'UBER EGYPT',
+      type: 'debit',
+      amount: 120,
+      accountId: accountId,
+      simulated: true,
+      key: 'a',
+    );
+    await _insertTx(
+      raw,
+      title: 'ZARA EGYPT',
+      type: 'debit',
+      amount: 50,
+      simulated: true,
+      key: 'b',
+    );
     // رسالة حقيقية على نفس الحساب: مالهاش صف في جدول المحاكاة.
-    await _insertTx(raw,
-        title: 'CARREFOUR',
-        type: 'debit',
-        amount: 300,
-        accountId: accountId,
-        simulated: false,
-        key: 'real');
+    await _insertTx(
+      raw,
+      title: 'CARREFOUR',
+      type: 'debit',
+      amount: 300,
+      accountId: accountId,
+      simulated: false,
+      key: 'real',
+    );
     // الرصيد بعد الـ120 (محاكاة) والـ300 (حقيقية).
-    await raw.updatePounds('accounts', <String, Object?>{'balance': 580.0},
-        where: 'id = ?', whereArgs: <Object?>[accountId]);
+    await raw.updatePounds(
+      'accounts',
+      <String, Object?>{'balance': 580.0},
+      where: 'id = ?',
+      whereArgs: <Object?>[accountId],
+    );
 
-    final SimulatedCleanupReview review =
-        await db.reviewSimulatedTransactions();
+    final SimulatedCleanupReview review = await db
+        .reviewSimulatedTransactions();
     expect(review.total, 2);
     expect(review.accountsMoved, 1);
     // شكله من الأربعة، بس عليه رسالة حقيقية → مش هيتحذف.
@@ -90,8 +101,8 @@ void main() {
     expect(review.keptAccounts.length, 1);
     expect(review.keptAccounts.single.reason, contains('1 رسالة حقيقية'));
 
-    final SimulatedCleanupResult? result =
-        await db.applySimulatedTransactionsCleanup(review);
+    final SimulatedCleanupResult? result = await db
+        .applySimulatedTransactionsCleanup(review);
     expect(result, isNotNull);
     expect(result!.removedRows, 2);
     expect(result.deletedAccounts, isEmpty);
@@ -109,43 +120,55 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك التجاري الدولي - CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 47700);
+      bankName: 'البنك التجاري الدولي - CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 47700,
+    );
     await db.addAccount(
-        bankName: 'بنك مصر - Banque Misr',
-        accountType: 'bank_account',
-        last4: '7788',
-        initialBalance: 5000);
+      bankName: 'بنك مصر - Banque Misr',
+      accountType: 'bank_account',
+      last4: '7788',
+      initialBalance: 5000,
+    );
     final List<Map<String, dynamic>> accounts = await db.getAccounts();
-    final int seededId = accounts
-        .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
-    final int mineId = accounts
-        .firstWhere((Map<String, dynamic> a) => a['last4'] == '7788')['id'] as int;
+    final int seededId =
+        accounts.firstWhere(
+              (Map<String, dynamic> a) => a['last4'] == '6520',
+            )['id']
+            as int;
+    final int mineId =
+        accounts.firstWhere(
+              (Map<String, dynamic> a) => a['last4'] == '7788',
+            )['id']
+            as int;
     final Database raw = await db.database;
-    await _insertTx(raw,
-        title: 'AMAZON.EG',
-        type: 'debit',
-        amount: 200,
-        accountId: seededId,
-        simulated: true,
-        key: 'c');
-    await _insertTx(raw,
-        title: 'CARREFOUR',
-        type: 'debit',
-        amount: 40,
-        accountId: mineId,
-        simulated: false,
-        key: 'real2');
+    await _insertTx(
+      raw,
+      title: 'AMAZON.EG',
+      type: 'debit',
+      amount: 200,
+      accountId: seededId,
+      simulated: true,
+      key: 'c',
+    );
+    await _insertTx(
+      raw,
+      title: 'CARREFOUR',
+      type: 'debit',
+      amount: 40,
+      accountId: mineId,
+      simulated: false,
+      key: 'real2',
+    );
 
-    final SimulatedCleanupReview review =
-        await db.reviewSimulatedTransactions();
+    final SimulatedCleanupReview review = await db
+        .reviewSimulatedTransactions();
     expect(review.removableAccounts.length, 1);
     expect(review.removableAccounts.single.id, seededId);
 
-    final SimulatedCleanupResult? result =
-        await db.applySimulatedTransactionsCleanup(review);
+    final SimulatedCleanupResult? result = await db
+        .applySimulatedTransactionsCleanup(review);
     expect(result!.removedRows, 1);
     expect(result.deletedAccounts.single.id, seededId);
 
@@ -159,69 +182,81 @@ void main() {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     final Database raw = await db.database;
-    await _insertTx(raw,
-        title: 'UBER EGYPT',
-        type: 'debit',
-        amount: 120,
-        simulated: true,
-        key: 'a');
-    final SimulatedCleanupReview review =
-        await db.reviewSimulatedTransactions();
-    await _insertTx(raw,
-        title: 'ZARA EGYPT',
-        type: 'debit',
-        amount: 50,
-        simulated: true,
-        key: 'c');
+    await _insertTx(
+      raw,
+      title: 'UBER EGYPT',
+      type: 'debit',
+      amount: 120,
+      simulated: true,
+      key: 'a',
+    );
+    final SimulatedCleanupReview review = await db
+        .reviewSimulatedTransactions();
+    await _insertTx(
+      raw,
+      title: 'ZARA EGYPT',
+      type: 'debit',
+      amount: 50,
+      simulated: true,
+      key: 'c',
+    );
 
     expect(await db.applySimulatedTransactionsCleanup(review), isNull);
     expect((await db.reviewSimulatedTransactions()).total, 2);
   });
 
-  testWidgets('الصفحة بتوري العدد وتأكد قبل الحذف', (WidgetTester tester) async {
+  testWidgets('الصفحة بتوري العدد وتأكد قبل الحذف', (
+    WidgetTester tester,
+  ) async {
     var deleted = 0;
     const SimulatedCleanupReview review = SimulatedCleanupReview(
       rows: <SimulatedRow>[
         SimulatedRow(
-            id: 1,
-            title: 'UBER EGYPT',
-            type: 'debit',
-            amount: 120,
-            accountLabel: 'البنك الأهلي المصري • 4512',
-            accountId: 1),
+          id: 1,
+          title: 'UBER EGYPT',
+          type: 'debit',
+          amount: 120,
+          accountLabel: 'البنك الأهلي المصري • 4512',
+          accountId: 1,
+        ),
         SimulatedRow(
-            id: 2,
-            title: 'ZARA EGYPT',
-            type: 'debit',
-            amount: 50,
-            accountLabel: ''),
+          id: 2,
+          title: 'ZARA EGYPT',
+          type: 'debit',
+          amount: 50,
+          accountLabel: '',
+        ),
       ],
       seededAccounts: <SeededAccountRow>[
         SeededAccountRow(
-            id: 1,
-            label: 'البنك الأهلي المصري • 4512',
-            removable: false,
-            reason: 'عليه 1 رسالة حقيقية — هيفضل زي ما هو'),
+          id: 1,
+          label: 'البنك الأهلي المصري • 4512',
+          removable: false,
+          reason: 'عليه 1 رسالة حقيقية — هيفضل زي ما هو',
+        ),
       ],
     );
-    await tester.pumpWidget(MaterialApp(
-      home: SimulatedTransactionsPage(
-        review: review,
-        onDelete: () async {
-          deleted = 2;
-          return const SimulatedCleanupResult(
-            removedRows: 2,
-            accounts: <SeededAccountRow>[
-              SeededAccountRow(
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SimulatedTransactionsPage(
+          review: review,
+          onDelete: () async {
+            deleted = 2;
+            return const SimulatedCleanupResult(
+              removedRows: 2,
+              accounts: <SeededAccountRow>[
+                SeededAccountRow(
                   id: 1,
                   label: 'البنك الأهلي المصري • 4512',
                   removable: false,
-                  reason: 'عليه 1 رسالة حقيقية — هيفضل زي ما هو'),
-            ],
-          );
-        },
+                  reason: 'عليه 1 رسالة حقيقية — هيفضل زي ما هو',
+                ),
+              ],
+            );
+          },
+        ),
       ),
-    ));
+    );
     expect(find.byKey(const Key('simulated-count')), findsOneWidget);
     expect(find.text('2 صف'), findsWidgets);
     expect(find.textContaining('1 حساب'), findsOneWidget);

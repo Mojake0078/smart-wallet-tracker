@@ -17,14 +17,14 @@ final Finder _nearestChips = find.byWidgetPredicate((Widget widget) {
 });
 
 void main() {
-  Widget harness({AssistantData? data, Brightness brightness = Brightness.light}) {
+  Widget harness({
+    AssistantData? data,
+    Brightness brightness = Brightness.light,
+  }) {
     return MaterialApp(
       theme: brightness == Brightness.dark ? AppTheme.dark() : AppTheme.light(),
       locale: const Locale('ar'),
-      home: AssistantPage(
-        loadData: () async => data ?? fixture(),
-        now: kNow,
-      ),
+      home: AssistantPage(loadData: () async => data ?? fixture(), now: kNow),
     );
   }
 
@@ -41,8 +41,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 100));
   }
 
-  testWidgets('الشرائح فوق الشات فيها كل الأسئلة اللي بيفهمها',
-      (WidgetTester tester) async {
+  testWidgets('الشرائح فوق الشات فيها كل الأسئلة اللي بيفهمها', (
+    WidgetTester tester,
+  ) async {
     await pumpPage(tester);
     expect(find.text('الأسئلة اللي بفهمها'), findsOneWidget);
     for (final AssistantQuestion question in kAssistantQuestions) {
@@ -56,9 +57,13 @@ void main() {
     expect(find.byKey(const Key('ora-assistant-answer')), findsNothing);
   });
 
-  testWidgets('دوس على شريحة بيجيب الرقم من بياناته', (WidgetTester tester) async {
+  testWidgets('دوس على شريحة بيجيب الرقم من بياناته', (
+    WidgetTester tester,
+  ) async {
     await pumpPage(tester);
-    await tester.tap(find.byKey(const Key('ora-assistant-chip-spentThisMonth')));
+    await tester.tap(
+      find.byKey(const Key('ora-assistant-chip-spentThisMonth')),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -66,8 +71,9 @@ void main() {
     expect(find.textContaining('من 01/12/2026'), findsOneWidget);
   });
 
-  testWidgets('سؤال مكتوب بالإيد بيوصل لنفس الجواب',
-      (WidgetTester tester) async {
+  testWidgets('سؤال مكتوب بالإيد بيوصل لنفس الجواب', (
+    WidgetTester tester,
+  ) async {
     await pumpPage(tester);
     await tester.enterText(
       find.byKey(const Key('ora-assistant-input')),
@@ -80,8 +86,9 @@ void main() {
     expect(find.text(formatMoney(180.5)), findsOneWidget);
   });
 
-  testWidgets('سؤال بره القايمة: رفض مع اقتراحين، ومن غير رقم',
-      (WidgetTester tester) async {
+  testWidgets('سؤال بره القايمة: رفض مع اقتراحين، ومن غير رقم', (
+    WidgetTester tester,
+  ) async {
     await pumpPage(tester);
     await tester.enterText(
       find.byKey(const Key('ora-assistant-input')),
@@ -96,10 +103,13 @@ void main() {
     expect(find.byType(MoneyText), findsNothing);
   });
 
-  testWidgets('شريحة التاجر بتعرض تجاره، والاختيار بيحسب',
-      (WidgetTester tester) async {
+  testWidgets('شريحة التاجر بتعرض تجاره، والاختيار بيحسب', (
+    WidgetTester tester,
+  ) async {
     await pumpPage(tester);
-    await tester.tap(find.byKey(const Key('ora-assistant-chip-spentAtMerchant')));
+    await tester.tap(
+      find.byKey(const Key('ora-assistant-chip-spentAtMerchant')),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
 
@@ -117,8 +127,9 @@ void main() {
     expect(find.textContaining('آخر 90 يوم'), findsWidgets);
   });
 
-  testWidgets('بيانات فاضية: بيقول مفيش حركات، ومابيعرضش صفر',
-      (WidgetTester tester) async {
+  testWidgets('بيانات فاضية: بيقول مفيش حركات، ومابيعرضش صفر', (
+    WidgetTester tester,
+  ) async {
     await pumpPage(tester, data: emptyFixture());
     await tester.tap(find.byKey(const Key('ora-assistant-chip-spentToday')));
     await tester.pump();

@@ -28,12 +28,17 @@ class InstProviderPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final List<InstalmentProvider> all = <InstalmentProvider>[
       ...providers,
-      ...kInstalmentProviders.where((InstalmentProvider p) => !providers.any(
-          (InstalmentProvider q) => q.nameAr == p.nameAr || q.nameEn == p.nameEn)),
+      ...kInstalmentProviders.where(
+        (InstalmentProvider p) => !providers.any(
+          (InstalmentProvider q) =>
+              q.nameAr == p.nameAr || q.nameEn == p.nameEn,
+        ),
+      ),
     ];
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final Color labelColor =
-        dark ? const Color(0xFFF3F6F6) : const Color(0xFF0F172A);
+    final Color labelColor = dark
+        ? const Color(0xFFF3F6F6)
+        : const Color(0xFF0F172A);
     return GridView.builder(
       key: const Key('inst-provider-grid'),
       shrinkWrap: true,
@@ -58,11 +63,7 @@ class InstProviderPicker extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              InstalmentMark(
-                provider: p,
-                size: tileSize,
-                selected: isSelected,
-              ),
+              InstalmentMark(provider: p, size: tileSize, selected: isSelected),
               const SizedBox(height: 7),
               Text(
                 p.displayName,

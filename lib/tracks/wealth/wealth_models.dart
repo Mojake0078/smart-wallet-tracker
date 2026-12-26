@@ -40,7 +40,8 @@ extension WealthKindText on WealthKind {
   ///
   /// النقد والذهب والأسهم والشهادات: أيوه. العقار و«أخرى»: لأ، لأن العقار
   /// اللي ساكن فيه مش وعاء، و«أخرى» مش معروف. والمستخدم بيقدر يغيّر أي سطر.
-  bool get zakatableByDefault => this != WealthKind.realEstate && this != WealthKind.other;
+  bool get zakatableByDefault =>
+      this != WealthKind.realEstate && this != WealthKind.other;
 }
 
 /// سطر واحد في الشاشة: أصل أو التزام.
@@ -96,8 +97,10 @@ class WealthBreakdown {
   /// توزيع الأصول على الأنواع، الأكبر الأول.
   final List<AllocationSlice> allocation;
 
-  double get assetsTotal =>
-      assets.fold<double>(0, (double sum, WealthLine line) => sum + line.amount);
+  double get assetsTotal => assets.fold<double>(
+    0,
+    (double sum, WealthLine line) => sum + line.amount,
+  );
 
   double get debtsTotal =>
       debts.fold<double>(0, (double sum, WealthLine line) => sum + line.amount);
@@ -110,13 +113,13 @@ class WealthBreakdown {
   List<WealthLine> linesOf(WealthKind kind) =>
       assets.where((WealthLine line) => line.kind == kind).toList();
 
-  double totalOf(WealthKind kind) => linesOf(kind)
-      .fold<double>(0, (double sum, WealthLine line) => sum + line.amount);
+  double totalOf(WealthKind kind) =>
+      linesOf(kind)
+          .fold<double>(0, (double sum, WealthLine line) => sum + line.amount);
 
   /// الأصول المؤهلة للزكاة قبل اختيارات المستخدم.
-  List<WealthLine> get zakatCandidates => assets
-      .where((WealthLine line) => line.kind.zakatableByDefault)
-      .toList();
+  List<WealthLine> get zakatCandidates =>
+      assets.where((WealthLine line) => line.kind.zakatableByDefault).toList();
 }
 
 WealthKind kindOfManualAsset(String kind) {
@@ -179,26 +182,30 @@ WealthBreakdown computeWealth({
     openAccounts += 1;
   }
   if (openAccounts > 0) {
-    assets.add(WealthLine(
-      key: kCashLineKey,
-      kind: WealthKind.cash,
-      label: 'الفلوس في حساباتك',
-      amount: cashTotal,
-      detail: openAccounts == 1
-          ? 'حساب واحد مفتوح'
-          : '$openAccounts حسابات مفتوحة',
-    ));
+    assets.add(
+      WealthLine(
+        key: kCashLineKey,
+        kind: WealthKind.cash,
+        label: 'الفلوس في حساباتك',
+        amount: cashTotal,
+        detail: openAccounts == 1
+            ? 'حساب واحد مفتوح'
+            : '$openAccounts حسابات مفتوحة',
+      ),
+    );
   }
 
   // ——— أصول المستخدم ———
   for (final ManualAsset asset in manualAssets) {
-    assets.add(WealthLine(
-      key: assetLineKey(asset.id),
-      kind: kindOfManualAsset(asset.kind),
-      label: asset.name,
-      amount: asset.valueEgp,
-      detail: manualAssetKindLabel(asset.kind),
-    ));
+    assets.add(
+      WealthLine(
+        key: assetLineKey(asset.id),
+        kind: kindOfManualAsset(asset.kind),
+        label: asset.name,
+        amount: asset.valueEgp,
+        detail: manualAssetKindLabel(asset.kind),
+      ),
+    );
   }
 
   // ——— الذهب ———
@@ -210,14 +217,16 @@ WealthBreakdown computeWealth({
   for (final int karat in karats) {
     final double grams = gramsByKarat[karat]!;
     final bool missing = rate == null;
-    assets.add(WealthLine(
-      key: goldLineKey(karat),
-      kind: WealthKind.gold,
-      label: 'ذهب عيار $karat',
-      amount: missing ? 0 : grams * rate.perGram(karat),
-      detail: '$grams جرام',
-      missingRate: missing,
-    ));
+    assets.add(
+      WealthLine(
+        key: goldLineKey(karat),
+        kind: WealthKind.gold,
+        label: 'ذهب عيار $karat',
+        amount: missing ? 0 : grams * rate.perGram(karat),
+        detail: '$grams جرام',
+        missingRate: missing,
+      ),
+    );
   }
 
   // ——— اللي عليه ———
@@ -230,13 +239,15 @@ WealthBreakdown computeWealth({
     cards += 1;
   }
   if (cards > 0 && cardDebt != 0) {
-    debts.add(WealthLine(
-      key: 'cards',
-      kind: WealthKind.other,
-      label: 'اللي على الكروت',
-      amount: cardDebt,
-      detail: cards == 1 ? 'كارت واحد' : '$cards كروت',
-    ));
+    debts.add(
+      WealthLine(
+        key: 'cards',
+        kind: WealthKind.other,
+        label: 'اللي على الكروت',
+        amount: cardDebt,
+        detail: cards == 1 ? 'كارت واحد' : '$cards كروت',
+      ),
+    );
   }
 
   double instalmentsLeft = 0;
@@ -248,18 +259,22 @@ WealthBreakdown computeWealth({
     activePlans += 1;
   }
   if (activePlans > 0) {
-    debts.add(WealthLine(
-      key: 'instalments',
-      kind: WealthKind.other,
-      label: 'الباقي في الأقساط',
-      amount: instalmentsLeft,
-      detail: activePlans == 1 ? 'خطة واحدة شغالة' : '$activePlans خطط شغالة',
-    ));
+    debts.add(
+      WealthLine(
+        key: 'instalments',
+        kind: WealthKind.other,
+        label: 'الباقي في الأقساط',
+        amount: instalmentsLeft,
+        detail: activePlans == 1 ? 'خطة واحدة شغالة' : '$activePlans خطط شغالة',
+      ),
+    );
   }
 
   // ——— التوزيع ———
   final double total = assets.fold<double>(
-      0, (double sum, WealthLine line) => sum + line.amount);
+    0,
+    (double sum, WealthLine line) => sum + line.amount,
+  );
   final Map<WealthKind, double> byKind = <WealthKind, double>{};
   for (final WealthLine line in assets) {
     byKind[line.kind] = (byKind[line.kind] ?? 0) + line.amount;
@@ -268,14 +283,17 @@ WealthBreakdown computeWealth({
   for (final WealthKind kind in WealthKind.values) {
     final double amount = byKind[kind] ?? 0;
     if (amount <= 0) continue;
-    allocation.add(AllocationSlice(
-      kind: kind,
-      amount: amount,
-      share: total <= 0 ? 0 : amount / total,
-    ));
+    allocation.add(
+      AllocationSlice(
+        kind: kind,
+        amount: amount,
+        share: total <= 0 ? 0 : amount / total,
+      ),
+    );
   }
-  allocation.sort((AllocationSlice a, AllocationSlice b) =>
-      b.amount.compareTo(a.amount));
+  allocation.sort(
+    (AllocationSlice a, AllocationSlice b) => b.amount.compareTo(a.amount),
+  );
 
   return WealthBreakdown(assets: assets, debts: debts, allocation: allocation);
 }

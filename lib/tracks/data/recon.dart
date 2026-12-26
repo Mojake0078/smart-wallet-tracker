@@ -98,9 +98,12 @@ class OraReconEntry {
   final String? note;
 
   /// الفرق = كشف الحساب − رصيد التطبيق. سالب يعني التطبيق شايف فلوس أكتر.
-  double? get difference =>
-      statementBalance == null ? null : poundsFromPiastres(
-          piastresFromPounds(statementBalance!) - piastresFromPounds(appBalance));
+  double? get difference => statementBalance == null
+      ? null
+      : poundsFromPiastres(
+          piastresFromPounds(statementBalance!) -
+              piastresFromPounds(appBalance),
+        );
 
   OraReconVerdict get verdict {
     final double? diff = difference;
@@ -121,18 +124,18 @@ class OraReconEntry {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'at': at.toIso8601String(),
-        'account_id': accountId,
-        'account_label': accountLabel,
-        'app_balance_piastres': piastresFromPounds(appBalance),
-        'statement_balance_piastres': nullablePiastresFromPounds(statementBalance),
-        'transaction_count': transactionCount,
-        'first_at': firstAt?.toIso8601String(),
-        'last_at': lastAt?.toIso8601String(),
-        'unknowns': unknowns,
-        if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
-      };
+    'id': id,
+    'at': at.toIso8601String(),
+    'account_id': accountId,
+    'account_label': accountLabel,
+    'app_balance_piastres': piastresFromPounds(appBalance),
+    'statement_balance_piastres': nullablePiastresFromPounds(statementBalance),
+    'transaction_count': transactionCount,
+    'first_at': firstAt?.toIso8601String(),
+    'last_at': lastAt?.toIso8601String(),
+    'unknowns': unknowns,
+    if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
+  };
 
   static OraReconEntry? fromJson(Object? raw) {
     if (raw is! Map) return null;
@@ -148,7 +151,8 @@ class OraReconEntry {
       if (raw.containsKey(piastreKey)) {
         final Object? cents = raw[piastreKey];
         return cents is int && cents.abs() <= maxStoredPiastres
-            ? poundsFromPiastres(cents) : null;
+            ? poundsFromPiastres(cents)
+            : null;
       }
       final Object? pounds = raw[key];
       if (pounds is! num) return null;
@@ -160,6 +164,7 @@ class OraReconEntry {
         return null;
       }
     }
+
     return OraReconEntry(
       id: '${raw['id'] ?? '${accountId.toInt()}-${when.millisecondsSinceEpoch}'}',
       at: when,
@@ -171,7 +176,8 @@ class OraReconEntry {
       firstAt: first is String ? DateTime.tryParse(first) : null,
       lastAt: last is String ? DateTime.tryParse(last) : null,
       unknowns: <String>[
-        for (final Object? line in (raw['unknowns'] as List<Object?>? ?? const <Object?>[]))
+        for (final Object? line
+            in (raw['unknowns'] as List<Object?>? ?? const <Object?>[]))
           '$line',
       ],
       note: raw['note'] is String ? raw['note']! as String : null,
@@ -226,17 +232,21 @@ class OraReconJournal {
     return b.difference(a).inDays;
   }
 
-  OraReconJournal copyWith({List<OraReconEntry>? entries, OraReconCadence? cadence}) =>
-      OraReconJournal(
-        entries: entries ?? this.entries,
-        cadence: cadence ?? this.cadence,
-      );
+  OraReconJournal copyWith({
+    List<OraReconEntry>? entries,
+    OraReconCadence? cadence,
+  }) => OraReconJournal(
+    entries: entries ?? this.entries,
+    cadence: cadence ?? this.cadence,
+  );
 
   String toJson() => jsonEncode(<String, Object?>{
-        'version': 2,
-        'cadence': cadence.name,
-        'entries': <Object?>[for (final OraReconEntry entry in entries) entry.toJson()],
-      });
+    'version': 2,
+    'cadence': cadence.name,
+    'entries': <Object?>[
+      for (final OraReconEntry entry in entries) entry.toJson(),
+    ],
+  });
 
   static OraReconJournal fromJson(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const OraReconJournal();
@@ -249,7 +259,8 @@ class OraReconJournal {
     }
     if (decoded is! Map) return const OraReconJournal();
     final List<OraReconEntry> entries = <OraReconEntry>[
-      for (final Object? item in (decoded['entries'] as List<Object?>? ?? const <Object?>[]))
+      for (final Object? item
+          in (decoded['entries'] as List<Object?>? ?? const <Object?>[]))
         if (OraReconEntry.fromJson(item) != null) OraReconEntry.fromJson(item)!,
     ]..sort((OraReconEntry a, OraReconEntry b) => b.at.compareTo(a.at));
     OraReconCadence cadence = OraReconCadence.weekly;
@@ -289,9 +300,11 @@ OraReconEntry buildOraReconEntry({
     if (last == null || when.isAfter(last)) last = when;
   }
 
-  final double? difference =
-      statementBalance == null ? null : poundsFromPiastres(
-          piastresFromPounds(statementBalance) - piastresFromPounds(appBalance));
+  final double? difference = statementBalance == null
+      ? null
+      : poundsFromPiastres(
+          piastresFromPounds(statementBalance) - piastresFromPounds(appBalance),
+        );
   final List<String> unknowns = <String>[
     if (statementBalance == null)
       'مفيش رصيد كشف مكتوب، فالصورة دي بتسجّل رصيد التطبيق بس، ومفيش مقارنة '
@@ -351,8 +364,10 @@ class OraReconStore {
 
   Future<OraReconJournal> add(OraReconEntry entry) async {
     final OraReconJournal current = await load();
-    final List<OraReconEntry> entries = <OraReconEntry>[entry, ...current.entries]
-      ..sort((OraReconEntry a, OraReconEntry b) => b.at.compareTo(a.at));
+    final List<OraReconEntry> entries = <OraReconEntry>[
+      entry,
+      ...current.entries,
+    ]..sort((OraReconEntry a, OraReconEntry b) => b.at.compareTo(a.at));
     final OraReconJournal next = current.copyWith(
       entries: entries.take(kOraReconMaxEntries).toList(),
     );

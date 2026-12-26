@@ -17,18 +17,17 @@ InstalmentPlan _plan({
   DateTime? start,
   double? total,
   PlanStatus status = PlanStatus.active,
-}) =>
-    InstalmentPlan(
-      id: id,
-      providerName: name,
-      providerMark: 'V',
-      monthlyAmount: monthly,
-      instalmentCount: count,
-      paidCount: paid,
-      startDate: start ?? DateTime(2026, 6, 10),
-      purchasePrice: total,
-      status: status,
-    );
+}) => InstalmentPlan(
+  id: id,
+  providerName: name,
+  providerMark: 'V',
+  monthlyAmount: monthly,
+  instalmentCount: count,
+  paidCount: paid,
+  startDate: start ?? DateTime(2026, 6, 10),
+  purchasePrice: total,
+  status: status,
+);
 
 Map<String, dynamic> _sub({
   int id = 1,
@@ -38,51 +37,55 @@ Map<String, dynamic> _sub({
   int day = 20,
   int cadence = 30,
   bool enabled = true,
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'label': label,
-      'amount': amount,
-      'next_due_at': next,
-      'billing_day': day,
-      'cadence_days': cadence,
-      'enabled': enabled ? 1 : 0,
-      'merchant_key': ruleKeyFor(label) ?? label,
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'label': label,
+  'amount': amount,
+  'next_due_at': next,
+  'billing_day': day,
+  'cadence_days': cadence,
+  'enabled': enabled ? 1 : 0,
+  'merchant_key': ruleKeyFor(label) ?? label,
+};
 
 Map<String, dynamic> _tx({
   String title = 'CARREFOUR',
   String type = 'debit',
   double amount = 100,
   String at = '2026-12-09T10:00:00.000',
-}) =>
-    <String, dynamic>{
-      'title': title,
-      'type': type,
-      'amount': amount,
-      'received_at': at,
-      'created_at': at,
-      'category': 'food',
-    };
+}) => <String, dynamic>{
+  'title': title,
+  'type': type,
+  'amount': amount,
+  'received_at': at,
+  'created_at': at,
+  'category': 'food',
+};
 
 void main() {
   group('الأقساط', () {
-    test('القسط الجاي هو يوم البداية بعد المدفوع، والمتأخر بيفضل في القايمة',
-        () {
-      final List<Commitment> items = instalmentCommitments(
-        <InstalmentPlan>[_plan()],
-        from: DateTime(2026, 12, 1),
-        to: DateTime(2026, 12, 31),
-      );
-      // البداية 10/6 ومدفوع 5 → القسط السادس 10/11 (فات)، والسابع 10/12.
-      expect(items.map((Commitment c) => c.dueDate).toList(),
-          <DateTime>[DateTime(2026, 11, 10), DateTime(2026, 12, 10)]);
-      expect(items.first.isLate(DateTime(2026, 12, 1)), isTrue);
-      expect(items.last.isLate(DateTime(2026, 12, 1)), isFalse);
-      expect(items.map((Commitment c) => c.instalmentIndex).toList(),
-          <int>[6, 7]);
-      expect(items.first.instalmentsTotal, 12);
-    });
+    test(
+      'القسط الجاي هو يوم البداية بعد المدفوع، والمتأخر بيفضل في القايمة',
+      () {
+        final List<Commitment> items = instalmentCommitments(
+          <InstalmentPlan>[_plan()],
+          from: DateTime(2026, 12, 1),
+          to: DateTime(2026, 12, 31),
+        );
+        // البداية 10/6 ومدفوع 5 → القسط السادس 10/11 (فات)، والسابع 10/12.
+        expect(items.map((Commitment c) => c.dueDate).toList(), <DateTime>[
+          DateTime(2026, 11, 10),
+          DateTime(2026, 12, 10),
+        ]);
+        expect(items.first.isLate(DateTime(2026, 12, 1)), isTrue);
+        expect(items.last.isLate(DateTime(2026, 12, 1)), isFalse);
+        expect(items.map((Commitment c) => c.instalmentIndex).toList(), <int>[
+          6,
+          7,
+        ]);
+        expect(items.first.instalmentsTotal, 12);
+      },
+    );
 
     test('آخر قسط بياخد فرق القرش مش القسط الشهري', () {
       // 12500 على 12 قسط: 11 قسط × 1000، والباقي 1500.
@@ -99,7 +102,7 @@ void main() {
     test('الشهر القصير مابيزوّدش يوم للشهر اللي بعده', () {
       final List<Commitment> items = instalmentCommitments(
         <InstalmentPlan>[
-          _plan(start: DateTime(2027, 1, 31), count: 4, paid: 0, monthly: 500)
+          _plan(start: DateTime(2027, 1, 31), count: 4, paid: 0, monthly: 500),
         ],
         from: DateTime(2027, 1, 1),
         to: DateTime(2027, 12, 31),
@@ -123,13 +126,17 @@ void main() {
 
     test('المتأخر الأقدم من ٦٠ يوم مابيتعلقش للأبد', () {
       final List<Commitment> items = instalmentCommitments(
-        <InstalmentPlan>[_plan(start: DateTime(2026, 1, 10), paid: 0, count: 12)],
+        <InstalmentPlan>[
+          _plan(start: DateTime(2026, 1, 10), paid: 0, count: 12),
+        ],
         from: DateTime(2026, 12, 14),
         to: DateTime(2026, 12, 31),
       );
       // 10/1 و10/2 أقدم من ٦٠ يوم من 14/12، فمش جزء من الحساب.
-      expect(items.map((Commitment c) => c.dueDate).toList(),
-          <DateTime>[DateTime(2026, 11, 10), DateTime(2026, 12, 10)]);
+      expect(items.map((Commitment c) => c.dueDate).toList(), <DateTime>[
+        DateTime(2026, 11, 10),
+        DateTime(2026, 12, 10),
+      ]);
     });
   });
 
@@ -140,13 +147,18 @@ void main() {
         from: DateTime(2026, 12, 14),
         to: DateTime(2027, 2, 13),
       );
-      expect(items.map((Commitment c) => c.dueDate).toList(), <DateTime>[
-        DateTime(2026, 12, 20),
-        DateTime(2027, 1, 20),
-        DateTime(2027, 2, 20),
-      ].take(2).toList());
-      expect(items.every((Commitment c) => c.kind == CommitmentKind.subscription),
-          isTrue);
+      expect(
+        items.map((Commitment c) => c.dueDate).toList(),
+        <DateTime>[
+          DateTime(2026, 12, 20),
+          DateTime(2027, 1, 20),
+          DateTime(2027, 2, 20),
+        ].take(2).toList(),
+      );
+      expect(
+        items.every((Commitment c) => c.kind == CommitmentKind.subscription),
+        isTrue,
+      );
     });
 
     test('الاشتراك الموقوف مابيدخلش في أي مجموع', () {
@@ -178,15 +190,20 @@ void main() {
   test('الالتزامات بتتجمع في قايمة واحدة بالتاريخ', () {
     final List<Commitment> items = upcomingCommitments(
       plans: <InstalmentPlan>[_plan()],
-      subscriptions: <Map<String, dynamic>>[_sub(next: '2026-12-05T00:00:00.000')],
+      subscriptions: <Map<String, dynamic>>[
+        _sub(next: '2026-12-05T00:00:00.000'),
+      ],
       from: DateTime(2026, 12, 1),
       to: DateTime(2026, 12, 31),
     );
-    expect(items.map((Commitment c) => c.dueDate).toList(), <DateTime>[
-      DateTime(2026, 12, 5),
-      DateTime(2026, 12, 10),
-      DateTime(2026, 11, 10),
-    ]..sort());
+    expect(
+      items.map((Commitment c) => c.dueDate).toList(),
+      <DateTime>[
+        DateTime(2026, 12, 5),
+        DateTime(2026, 12, 10),
+        DateTime(2026, 11, 10),
+      ]..sort(),
+    );
   });
 
   test('الالتزام الشهري = أقساط الخطط النشطة + الاشتراكات المفعّلة', () {
@@ -210,7 +227,7 @@ void main() {
           <String, dynamic>{
             'id': 2,
             'balance': 5000.0,
-            'closed_at': '2026-01-01T00:00:00.000'
+            'closed_at': '2026-01-01T00:00:00.000',
           },
         ],
         transactions: <Map<String, dynamic>>[
@@ -223,7 +240,9 @@ void main() {
           _tx(title: 'SALARY', type: 'credit', amount: 9000),
         ],
         plans: <InstalmentPlan>[],
-        subscriptions: <Map<String, dynamic>>[_sub(next: '2026-12-20T00:00:00.000')],
+        subscriptions: <Map<String, dynamic>>[
+          _sub(next: '2026-12-20T00:00:00.000'),
+        ],
         now: DateTime(2026, 12, 14),
       );
       expect(f.openAccounts, 1);
@@ -241,7 +260,7 @@ void main() {
     test('من غير سجل صرف: المتوسط صفر والفرق بينه وبين «مفيش بيانات» باين', () {
       final BalanceForecast f = forecastBalance(
         accounts: <Map<String, dynamic>>[
-          <String, dynamic>{'id': 1, 'balance': 1000.0, 'closed_at': null}
+          <String, dynamic>{'id': 1, 'balance': 1000.0, 'closed_at': null},
         ],
         transactions: const <Map<String, dynamic>>[],
         plans: const <InstalmentPlan>[],
@@ -270,7 +289,7 @@ void main() {
     test('التوقع بيتخصم منه قسط الخطة كمان', () {
       final BalanceForecast f = forecastBalance(
         accounts: <Map<String, dynamic>>[
-          <String, dynamic>{'id': 1, 'balance': 2000.0, 'closed_at': null}
+          <String, dynamic>{'id': 1, 'balance': 2000.0, 'closed_at': null},
         ],
         transactions: const <Map<String, dynamic>>[],
         plans: <InstalmentPlan>[_plan()],

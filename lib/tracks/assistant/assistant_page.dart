@@ -58,8 +58,8 @@ class _AssistantPageState extends State<AssistantPage> {
   Future<void> _load() async {
     final DateTime now = widget.now ?? DateTime.now();
     try {
-      final Future<AssistantData> Function() loader = widget.loadData ??
-          () => loadAssistantData(now: now);
+      final Future<AssistantData> Function() loader =
+          widget.loadData ?? () => loadAssistantData(now: now);
       final AssistantData data = await loader();
       if (!mounted) return;
       setState(() {
@@ -128,9 +128,7 @@ class _AssistantPageState extends State<AssistantPage> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
-        border: Border(
-          bottom: BorderSide(color: scheme.outlineVariant),
-        ),
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,10 +252,8 @@ class _AssistantPageState extends State<AssistantPage> {
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
       itemCount: _exchanges.length,
-      itemBuilder: (BuildContext context, int index) => _ExchangeView(
-        exchange: _exchanges[index],
-        onAsk: _ask,
-      ),
+      itemBuilder: (BuildContext context, int index) =>
+          _ExchangeView(exchange: _exchanges[index], onAsk: _ask),
     );
   }
 
@@ -318,7 +314,7 @@ class _ExchangeView extends StatelessWidget {
 
   final _Exchange exchange;
   final void Function(AssistantQuestionId id, {String? slot, String? asked})
-      onAsk;
+  onAsk;
 
   @override
   Widget build(BuildContext context) {
@@ -420,10 +416,7 @@ class _ExchangeView extends StatelessWidget {
                         Expanded(
                           child: Text(
                             gap,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              height: 1.5,
-                            ),
+                            style: const TextStyle(fontSize: 12, height: 1.5),
                           ),
                         ),
                       ],

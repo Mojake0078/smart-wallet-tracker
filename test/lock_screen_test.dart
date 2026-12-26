@@ -56,9 +56,9 @@ class _FakeAuthenticator implements LockAuthenticator {
 
   @override
   Future<LockAvailability> availability() async => LockAvailability(
-        deviceCredential: deviceCredential,
-        biometrics: biometrics,
-      );
+    deviceCredential: deviceCredential,
+    biometrics: biometrics,
+  );
 
   @override
   Future<bool> authenticate({required String reason}) async => succeeds;
@@ -74,8 +74,9 @@ Future<void> _boot(WidgetTester tester, Widget app) async {
   // الفتح بقى بيقرا عدد الكلمات مع باقي القراءات، فبياخد تكتة زيادة قبل ما
   // يخلص؛ من غير كده الاختبار بيقفل وفيه استعلام لسه شغال (مؤقّت sqflite).
   for (var i = 0; i < 12; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -96,29 +97,33 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-            const MethodChannel('smart_wallet/sms_inbox'),
-            (MethodCall call) async {
-      switch (call.method) {
-        case 'takeInbox':
-          return _rejectedBatch;
-        case 'ackInbox':
-          return true;
-        case 'firstInstallTime':
-          return DateTime(2026, 12, 1).millisecondsSinceEpoch;
-        default:
-          return null;
-      }
-    });
+          const MethodChannel('smart_wallet/sms_inbox'),
+          (MethodCall call) async {
+            switch (call.method) {
+              case 'takeInbox':
+                return _rejectedBatch;
+              case 'ackInbox':
+                return true;
+              case 'firstInstallTime':
+                return DateTime(2026, 12, 1).millisecondsSinceEpoch;
+              default:
+                return null;
+            }
+          },
+        );
   });
 
   Future<AppLockController> controller({bool enabled = true}) async {
     final AppLockStore store = AppLockStore(_MemoryStore());
-    await store.write(AppLockSettings(
-        enabled: enabled, timeout: LockTimeout.immediately));
+    await store.write(
+      AppLockSettings(enabled: enabled, timeout: LockTimeout.immediately),
+    );
     final AppLockController c = AppLockController(
       store: store,
       authenticator: auth,
@@ -128,50 +133,61 @@ void main() {
     return c;
   }
 
-  testWidgets('والتطبيق مقفول: الأرقام مش ظاهرة ومش بتتلمس',
-      (WidgetTester tester) async {
+  testWidgets('والتطبيق مقفول: الأرقام مش ظاهرة ومش بتتلمس', (
+    WidgetTester tester,
+  ) async {
     final AppLockController lock = await controller();
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      theme: harnessTheme(Brightness.dark),
-      builder: (BuildContext context, Widget? child) =>
-          AppLockGate(controller: lock, child: child!),
-      home: const Scaffold(
-          body: Center(child: Text('الرصيد 44,209.00 ج.م'))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        theme: harnessTheme(Brightness.dark),
+        builder: (BuildContext context, Widget? child) =>
+            AppLockGate(controller: lock, child: child!),
+        home: const Scaffold(body: Center(child: Text('الرصيد 44,209.00 ج.م'))),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.byKey(const Key('lock-screen')), findsOneWidget);
     expect(find.text('التطبيق مقفول'), findsOneWidget);
     expect(
-        tester
-            .widget<IgnorePointer>(find.byKey(const Key('lock-gate-ignore')))
-            .ignoring,
-        isTrue,
-        reason: 'التطبيق اللي تحت الشاشة مش بيتلمس');
+      tester
+          .widget<IgnorePointer>(find.byKey(const Key('lock-gate-ignore')))
+          .ignoring,
+      isTrue,
+      reason: 'التطبيق اللي تحت الشاشة مش بيتلمس',
+    );
     expect(
-        tester
-            .widget<ExcludeSemantics>(
-                find.byKey(const Key('lock-gate-semantics')))
-            .excluding,
-        isTrue,
-        reason: 'قارئ الشاشة ما بيقراش الأرقام');
+      tester
+          .widget<ExcludeSemantics>(
+            find.byKey(const Key('lock-gate-semantics')),
+          )
+          .excluding,
+      isTrue,
+      reason: 'قارئ الشاشة ما بيقراش الأرقام',
+    );
     // الشاشة المحايدة نفسها مفيش فيها أي مبلغ.
-    expect(find.descendant(
-            of: find.byKey(const Key('lock-screen')),
-            matching: find.textContaining('ج.م')),
-        findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('lock-screen')),
+        matching: find.textContaining('ج.م'),
+      ),
+      findsNothing,
+    );
   });
 
-  testWidgets('الفتح بيرجّع التطبيق، والفشل بيسيبه مقفول',
-      (WidgetTester tester) async {
+  testWidgets('الفتح بيرجّع التطبيق، والفشل بيسيبه مقفول', (
+    WidgetTester tester,
+  ) async {
     final AppLockController lock = await controller();
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      builder: (BuildContext context, Widget? child) =>
-          AppLockGate(controller: lock, child: child!),
-      home: const Scaffold(body: Center(child: Text('الرصيد 44,209.00 ج.م'))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        builder: (BuildContext context, Widget? child) =>
+            AppLockGate(controller: lock, child: child!),
+        home: const Scaffold(body: Center(child: Text('الرصيد 44,209.00 ج.م'))),
+      ),
+    );
     await tester.pumpAndSettle();
 
     auth.succeeds = false;
@@ -189,19 +205,25 @@ void main() {
 
   testWidgets('الرجوع بعد المهلة بيقفل تاني', (WidgetTester tester) async {
     final AppLockStore store = AppLockStore(_MemoryStore());
-    await store.write(const AppLockSettings(
-        enabled: true, timeout: LockTimeout.fiveMinutes));
+    await store.write(
+      const AppLockSettings(enabled: true, timeout: LockTimeout.fiveMinutes),
+    );
     final AppLockController lock = AppLockController(
-        store: store, authenticator: auth, clock: () => now);
+      store: store,
+      authenticator: auth,
+      clock: () => now,
+    );
     await lock.load();
     await lock.unlock();
 
-    await tester.pumpWidget(MaterialApp(
-      locale: const Locale('ar'),
-      builder: (BuildContext context, Widget? child) =>
-          AppLockGate(controller: lock, child: child!),
-      home: const Scaffold(body: Center(child: Text('الرصيد'))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('ar'),
+        builder: (BuildContext context, Widget? child) =>
+            AppLockGate(controller: lock, child: child!),
+        home: const Scaffold(body: Center(child: Text('الرصيد'))),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('lock-screen')), findsNothing);
 
@@ -212,18 +234,25 @@ void main() {
     expect(find.byKey(const Key('lock-screen')), findsOneWidget);
   });
 
-  testWidgets('القفل فوق التطبيق الحقيقي: الرسايل بتتستورد وهو مقفول',
-      (WidgetTester tester) async {
+  testWidgets('القفل فوق التطبيق الحقيقي: الرسايل بتتستورد وهو مقفول', (
+    WidgetTester tester,
+  ) async {
     final AppLockController lock = await controller();
     await _boot(tester, app.SmartBankTrackerApp(lockController: lock));
 
     expect(find.byKey(const Key('lock-screen')), findsOneWidget);
 
-    final int pending = await tester.runAsync(
-            () => app.DatabaseService.instance.pendingReviewCount()) ??
+    final int pending =
+        await tester.runAsync(
+          () => app.DatabaseService.instance.pendingReviewCount(),
+        ) ??
         -1;
-    expect(pending, 1,
-        reason: 'الرسالة اللي المحلّل رفضها اتسجلت في القايمة رغم إن التطبيق مقفول');
+    expect(
+      pending,
+      1,
+      reason:
+          'الرسالة اللي المحلّل رفضها اتسجلت في القايمة رغم إن التطبيق مقفول',
+    );
 
     // الفتح بيرجّع الشاشة الحقيقية.
     await tester.tap(find.byKey(const Key('lock-unlock')));
@@ -232,8 +261,9 @@ void main() {
     expect(find.byType(BottomNavigationBar), findsOneWidget);
   });
 
-  testWidgets('صف القفل بيقول إن البصمة مش متاحة بدل ما يفشل في السكوت',
-      (WidgetTester tester) async {
+  testWidgets('صف القفل بيقول إن البصمة مش متاحة بدل ما يفشل في السكوت', (
+    WidgetTester tester,
+  ) async {
     final AppLockController lock = await controller();
     await _boot(tester, app.SmartBankTrackerApp(lockController: lock));
     await tester.tap(find.byKey(const Key('lock-unlock')));
@@ -249,8 +279,9 @@ void main() {
     // غلط أول ما حد يزوّد صف فوقه.
     final Finder settingsScroll = find
         .descendant(
-            of: find.byKey(const Key('settings-list')),
-            matching: find.byType(Scrollable))
+          of: find.byKey(const Key('settings-list')),
+          matching: find.byType(Scrollable),
+        )
         .first;
     await tester.scrollUntilVisible(
       find.byKey(const Key('settings-app-lock')),
@@ -263,16 +294,22 @@ void main() {
     // اتقفلت والقراءة لسه شغّالة، sqflite بيسيب مؤقّت ١٠ ثواني شغّال،
     // والاختبار بيسقط على «Timer is still pending» مش على اللي بيثبته.
     // فبنستنى القراءة تخلص — «بيتحمّل…» يختفي — قبل ما نكمل.
-    for (var i = 0; i < 30 && find.text('بيتحمّل…').evaluate().isNotEmpty; i++) {
+    for (
+      var i = 0;
+      i < 30 && find.text('بيتحمّل…').evaluate().isNotEmpty;
+      i++
+    ) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
       await tester.pump();
     }
 
     expect(find.byKey(const Key('settings-app-lock')), findsOneWidget);
     expect(
-        find.text('مفعّل — رقم سر الجهاز بس (مفيش بصمة على الجهاز)'),
-        findsOneWidget);
+      find.text('مفعّل — رقم سر الجهاز بس (مفيش بصمة على الجهاز)'),
+      findsOneWidget,
+    );
     expect(find.byKey(const Key('settings-lock-timeout')), findsOneWidget);
 
     // الدوران على الطابور كل ٥ ثواني ممكن يكون بدأ استيراد قبل ما الشجرة
@@ -284,7 +321,8 @@ void main() {
     // تتمسح، وإلا sqflite بيسيب مؤقّت مهلة وflutter_test بيعدّه تسريب.
     for (var i = 0; i < 6; i++) {
       await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 400)));
+        () => Future<void>.delayed(const Duration(milliseconds: 400)),
+      );
       await tester.pump(const Duration(milliseconds: 100));
     }
   });

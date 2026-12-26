@@ -12,6 +12,7 @@
 //   ThemeSource.estimate       - my own approximation, no image behind it
 //   ThemeSource.userSupplied   - the project owner gave the colours himself
 import 'package:flutter/material.dart';
+
 import 'bank_directory.dart';
 
 /// How the card's background is patterned. Drawn in code, not an image asset.
@@ -61,25 +62,25 @@ class BankCardTheme {
   /// Gradient for the card face, matching the reference's top-left to
   /// bottom-right direction.
   LinearGradient get gradient => LinearGradient(
-        colors: <Color>[primary, secondary],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      );
+    colors: <Color>[primary, secondary],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
 
   /// Colour for the row behind the account (same hue, darker).
   Color get rowTint => Color.lerp(secondary, const Color(0xFF000000), 0.45)!;
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'id': id,
-        'name_ar': nameAr,
-        'name_en': nameEn,
-        'primary': _hex(primary),
-        'secondary': _hex(secondary),
-        'pattern': pattern.name,
-        'logo_letters': logoLetters,
-        'source': source.name,
-        'source_note': sourceNote,
-      };
+    'id': id,
+    'name_ar': nameAr,
+    'name_en': nameEn,
+    'primary': _hex(primary),
+    'secondary': _hex(secondary),
+    'pattern': pattern.name,
+    'logo_letters': logoLetters,
+    'source': source.name,
+    'source_note': sourceNote,
+  };
 
   static String _hex(Color c) =>
       '#${(c.value & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';

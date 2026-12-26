@@ -85,8 +85,11 @@ List<SubscriptionSuggestion> detectSubscriptions(
   final List<SubscriptionSuggestion> out = <SubscriptionSuggestion>[];
   byMerchant.forEach((String key, List<Map<String, dynamic>> rows) {
     if (rows.length < kSubscriptionMinOccurrences) return;
-    final List<Map<String, dynamic>> sorted = List<Map<String, dynamic>>.of(rows)
-      ..sort((a, b) => (_txDate(a) ?? DateTime(0)).compareTo(_txDate(b) ?? DateTime(0)));
+    final List<Map<String, dynamic>> sorted =
+        List<Map<String, dynamic>>.of(rows)..sort(
+          (a, b) =>
+              (_txDate(a) ?? DateTime(0)).compareTo(_txDate(b) ?? DateTime(0)),
+        );
     final List<DateTime> dates = <DateTime>[
       for (final Map<String, dynamic> row in sorted)
         if (_txDate(row) != null) _txDate(row)!,
@@ -97,11 +100,14 @@ List<SubscriptionSuggestion> detectSubscriptions(
       for (var i = 1; i < dates.length; i++)
         dates[i].difference(dates[i - 1]).inHours / 24.0,
     ];
-    if (gaps.any((double g) => g < kSubscriptionMinGapDays || g > kSubscriptionMaxGapDays)) {
+    if (gaps.any(
+      (double g) => g < kSubscriptionMinGapDays || g > kSubscriptionMaxGapDays,
+    )) {
       return;
     }
     final double medianGap = _median(gaps);
-    if (medianGap < kSubscriptionMedianMinDays || medianGap > kSubscriptionMedianMaxDays) {
+    if (medianGap < kSubscriptionMedianMinDays ||
+        medianGap > kSubscriptionMedianMaxDays) {
       return;
     }
 
@@ -111,8 +117,8 @@ List<SubscriptionSuggestion> detectSubscriptions(
     ];
     final double medianAmount = _median(amounts);
     if (medianAmount <= 0) return;
-    final double tolerance =
-        (medianAmount * kSubscriptionAmountTolerance).clamp(kSubscriptionAmountFloor, double.infinity);
+    final double tolerance = (medianAmount * kSubscriptionAmountTolerance)
+        .clamp(kSubscriptionAmountFloor, double.infinity);
     if (amounts.any((double a) => (a - medianAmount).abs() > tolerance)) return;
 
     final Map<String, int> labelCounts = <String, int>{};
@@ -120,20 +126,22 @@ List<SubscriptionSuggestion> detectSubscriptions(
       final String title = (row['title'] ?? '').toString();
       labelCounts[title] = (labelCounts[title] ?? 0) + 1;
     }
-    final String label = (labelCounts.entries.toList()
-          ..sort((a, b) => b.value.compareTo(a.value)))
-        .first
-        .key;
+    final String label =
+        (labelCounts.entries.toList()
+              ..sort((a, b) => b.value.compareTo(a.value)))
+            .first
+            .key;
 
-    out.add(SubscriptionSuggestion(
-      merchantKey: key,
-      label: label,
-      amount: medianAmount,
-      occurrences: dates.length,
-      lastChargedAt: dates.last,
-      nextExpectedAt:
-          dates.last.add(Duration(days: medianGap.round())),
-    ));
+    out.add(
+      SubscriptionSuggestion(
+        merchantKey: key,
+        label: label,
+        amount: medianAmount,
+        occurrences: dates.length,
+        lastChargedAt: dates.last,
+        nextExpectedAt: dates.last.add(Duration(days: medianGap.round())),
+      ),
+    );
   });
   out.sort((a, b) => b.amount.compareTo(a.amount));
   return out;

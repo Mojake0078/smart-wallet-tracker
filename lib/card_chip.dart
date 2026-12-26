@@ -33,7 +33,11 @@ class _ChipPainter extends CustomPainter {
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: <Color>[Color(0xFFF6E27A), Color(0xFFD8B24A), Color(0xFFB9922F)],
+        colors: <Color>[
+          Color(0xFFF6E27A),
+          Color(0xFFD8B24A),
+          Color(0xFFB9922F),
+        ],
         stops: <double>[0.0, 0.55, 1.0],
       ).createShader(Offset.zero & size);
     canvas.drawRRect(body, bodyPaint);
@@ -56,17 +60,30 @@ class _ChipPainter extends CustomPainter {
     // خطوط التلامس: خطين أفقيين + خط رأسي في النص.
     final double inset = size.width * 0.14;
     canvas.drawLine(
-        Offset(inset, size.height * 0.34), Offset(size.width - inset, size.height * 0.34), line);
+      Offset(inset, size.height * 0.34),
+      Offset(size.width - inset, size.height * 0.34),
+      line,
+    );
     canvas.drawLine(
-        Offset(inset, size.height * 0.66), Offset(size.width - inset, size.height * 0.66), line);
-    canvas.drawLine(Offset(size.width * 0.5, size.height * 0.2),
-        Offset(size.width * 0.5, size.height * 0.8), line);
+      Offset(inset, size.height * 0.66),
+      Offset(size.width - inset, size.height * 0.66),
+      line,
+    );
+    canvas.drawLine(
+      Offset(size.width * 0.5, size.height * 0.2),
+      Offset(size.width * 0.5, size.height * 0.8),
+      line,
+    );
 
     // لمعة خفيفة على الحرف العلوي.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromLTWH(size.width * 0.12, size.height * 0.1,
-            size.width * 0.5, size.height * 0.16),
+        Rect.fromLTWH(
+          size.width * 0.12,
+          size.height * 0.1,
+          size.width * 0.5,
+          size.height * 0.16,
+        ),
         Radius.circular(size.width * 0.08),
       ),
       Paint()..color = const Color(0x40FFFFFF),
@@ -79,7 +96,11 @@ class _ChipPainter extends CustomPainter {
 
 /// علامة الاتصال اللاتلامسي: أربع قوسات.
 class ContactlessGlyph extends StatelessWidget {
-  const ContactlessGlyph({super.key, this.size = 20, this.color = Colors.white70});
+  const ContactlessGlyph({
+    super.key,
+    this.size = 20,
+    this.color = Colors.white70,
+  });
 
   final double size;
   final Color color;

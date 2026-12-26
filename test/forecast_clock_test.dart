@@ -23,12 +23,12 @@ void main() {
   ];
 
   BalanceForecast forecast(DateTime now) => forecastBalance(
-        accounts: accounts,
-        transactions: transactions,
-        plans: const [],
-        subscriptions: const <Map<String, dynamic>>[],
-        now: now,
-      );
+    accounts: accounts,
+    transactions: transactions,
+    plans: const [],
+    subscriptions: const <Map<String, dynamic>>[],
+    now: now,
+  );
 
   test('the arithmetic is the same for the same clock', () {
     final BalanceForecast a = forecast(DateTime(2026, 12, 14));
@@ -48,37 +48,46 @@ void main() {
     expect(b.projected, closeTo(75000, 0.01));
   });
 
-  testWidgets('the section draws the forecast of the clock it is handed',
-      (WidgetTester tester) async {
+  testWidgets('the section draws the forecast of the clock it is handed', (
+    WidgetTester tester,
+  ) async {
     for (final int day in <int>[14, 15]) {
       final DateTime now = DateTime(2026, 12, day);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: CommitmentsSection(
-              plans: const [],
-              subscriptions: const <Map<String, dynamic>>[],
-              accounts: accounts,
-              transactions: transactions,
-              onOpenBills: () {},
-              onOpenForecast: () {},
-              onOpenCalendar: () {},
-              now: now,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: CommitmentsSection(
+                plans: const [],
+                subscriptions: const <Map<String, dynamic>>[],
+                accounts: accounts,
+                transactions: transactions,
+                onOpenBills: () {},
+                onOpenForecast: () {},
+                onOpenCalendar: () {},
+                now: now,
+              ),
             ),
           ),
         ),
-      ));
+      );
       await tester.pump(const Duration(milliseconds: 300));
       final double expected = forecast(now).projected;
       final String shown = tester
           .widgetList<Text>(find.byType(Text))
           .map((Text t) => t.data ?? '')
-          .firstWhere((String s) => s.contains('بعد 30 يوم'),
-              orElse: () => '');
+          .firstWhere((String s) => s.contains('بعد 30 يوم'), orElse: () => '');
       expect(shown, isNotEmpty, reason: 'سطر التوقع مش على الشاشة');
       // الرقم اللي على الشاشة هو رقم الساعة اللي اتدّت، مش رقم النهارده.
-      expect(shown, contains(expected.round().toString().replaceAllMapped(
-          RegExp(r'\B(?=(\d{3})+(?!\d))'), (Match m) => ',')));
+      expect(
+        shown,
+        contains(
+          expected.round().toString().replaceAllMapped(
+            RegExp(r'\B(?=(\d{3})+(?!\d))'),
+            (Match m) => ',',
+          ),
+        ),
+      );
     }
   });
 }

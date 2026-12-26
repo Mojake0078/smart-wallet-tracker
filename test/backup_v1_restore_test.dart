@@ -53,31 +53,39 @@ void main() {
     // كل معاملة راجعة ومربوطة بحسابها.
     expect(txs.every((t) => t['account_id'] != null), isTrue);
     expect(
-        txs.map((t) => (t['amount'] as num).toDouble()).toSet(),
-        containsAll(<double>[2500.0, 1240.5, 500.0]));
+      txs.map((t) => (t['amount'] as num).toDouble()).toSet(),
+      containsAll(<double>[2500.0, 1240.5, 500.0]),
+    );
   });
 
   test('نسخة 1.16.0 بترجع في 1.16.0 بنفس الحسابات والمعاملات', () async {
     final app.DatabaseService db = app.DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
-        bankName: 'البنك التجاري الدولي - CIB',
-        accountType: 'credit_card',
-        last4: '6520',
-        initialBalance: 1240.50);
+      bankName: 'البنك التجاري الدولي - CIB',
+      accountType: 'credit_card',
+      last4: '6520',
+      initialBalance: 1240.50,
+    );
     await db.addAccount(
-        bankName: 'فودافون كاش',
-        accountType: 'wallet',
-        last4: '0101',
-        initialBalance: 1499);
+      bankName: 'فودافون كاش',
+      accountType: 'wallet',
+      last4: '0101',
+      initialBalance: 1499,
+    );
     final accs = await db.getAccounts();
     await db.saveAccountCreditLimit(
-        accs.firstWhere((a) => a['account_type'] == 'credit_card')['id'] as int,
-        50000);
-    await db.processIncomingSms('CIB',
-        'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.');
-    await db.processIncomingSms('VF-Cash',
-        'تم تحويل مبلغ 500 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 1,499 جنيه.');
+      accs.firstWhere((a) => a['account_type'] == 'credit_card')['id'] as int,
+      50000,
+    );
+    await db.processIncomingSms(
+      'CIB',
+      'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
+    );
+    await db.processIncomingSms(
+      'VF-Cash',
+      'تم تحويل مبلغ 500 جنيه لرقم 01012345678 بنجاح، مصاريف الخدمة 1 جنيه. رصيدك الحالي في فودافون كاش هو 1,499 جنيه.',
+    );
 
     final String json = await db.exportBackupJson();
     final Map<String, dynamic> map = jsonDecode(json) as Map<String, dynamic>;

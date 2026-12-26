@@ -33,12 +33,12 @@ class MerchantRule {
   final DateTime? updatedAt;
 
   static MerchantRule fromRow(Map<String, Object?> row) => MerchantRule(
-        id: row['id'] as int,
-        key: (row['merchant_key'] ?? '').toString(),
-        category: (row['category'] ?? '').toString(),
-        createdAt: DateTime.tryParse((row['created_at'] ?? '').toString()),
-        updatedAt: DateTime.tryParse((row['updated_at'] ?? '').toString()),
-      );
+    id: row['id'] as int,
+    key: (row['merchant_key'] ?? '').toString(),
+    category: (row['category'] ?? '').toString(),
+    createdAt: DateTime.tryParse((row['created_at'] ?? '').toString()),
+    updatedAt: DateTime.tryParse((row['updated_at'] ?? '').toString()),
+  );
 }
 
 /// المفتاح اللي القاعدة بتتخزن عليه، أو null لو الاسم مش صالح.

@@ -13,17 +13,16 @@ Map<String, dynamic> sub({
   int enabled = 1,
   int reminderEnabled = 1,
   int daysBefore = 2,
-}) =>
-    <String, dynamic>{
-      'id': id,
-      'label': label,
-      'amount': amount,
-      'cadence_days': 30,
-      'next_due_at': nextDue,
-      'enabled': enabled,
-      'reminder_enabled': reminderEnabled,
-      'reminder_days_before': daysBefore,
-    };
+}) => <String, dynamic>{
+  'id': id,
+  'label': label,
+  'amount': amount,
+  'cadence_days': 30,
+  'next_due_at': nextDue,
+  'enabled': enabled,
+  'reminder_enabled': reminderEnabled,
+  'reminder_days_before': daysBefore,
+};
 
 void main() {
   test('التذكير قبل الخصم بيومين، الساعة ٩ الصبح', () {
@@ -66,24 +65,20 @@ void main() {
   });
 
   test('التخطيط بيختار الاشتراكات الشغالة اللي تذكيرها مفتوح بس', () {
-    final List<PlannedReminder> plan = planReminders(
-      <Map<String, dynamic>>[
-        sub(id: 1),
-        sub(id: 2, enabled: 0),
-        sub(id: 3, reminderEnabled: 0),
-        sub(id: 4, nextDue: null),
-        sub(id: 5, nextDue: '2026-12-02T00:00:00.000'),
-      ],
-      now: DateTime(2026, 12, 1, 12),
-    );
+    final List<PlannedReminder> plan = planReminders(<Map<String, dynamic>>[
+      sub(id: 1),
+      sub(id: 2, enabled: 0),
+      sub(id: 3, reminderEnabled: 0),
+      sub(id: 4, nextDue: null),
+      sub(id: 5, nextDue: '2026-12-02T00:00:00.000'),
+    ], now: DateTime(2026, 12, 1, 12));
     expect(plan.map((PlannedReminder r) => r.subscriptionId), <int>[1]);
   });
 
   test('تذكير واحد لكل اشتراك، والمعرّف مشتق من رقمه', () {
-    final List<PlannedReminder> plan = planReminders(
-      <Map<String, dynamic>>[sub(id: 7)],
-      now: DateTime(2026, 12, 1, 12),
-    );
+    final List<PlannedReminder> plan = planReminders(<Map<String, dynamic>>[
+      sub(id: 7),
+    ], now: DateTime(2026, 12, 1, 12));
     expect(plan.length, 1);
     expect(subscriptionReminderId(7), isNot(subscriptionReminderId(8)));
     expect(subscriptionReminderId(7), subscriptionReminderId(7));
@@ -101,9 +96,13 @@ void main() {
   });
 
   test('عدد الأيام اللي جاي من الداتابيز بايظ: بيرجع للافتراضي', () {
-    expect(reminderDaysOf(<String, dynamic>{'reminder_days_before': null}),
-        kDefaultReminderDaysBefore);
-    expect(reminderDaysOf(<String, dynamic>{'reminder_days_before': 999}),
-        kMaxReminderDaysBefore);
+    expect(
+      reminderDaysOf(<String, dynamic>{'reminder_days_before': null}),
+      kDefaultReminderDaysBefore,
+    );
+    expect(
+      reminderDaysOf(<String, dynamic>{'reminder_days_before': 999}),
+      kMaxReminderDaysBefore,
+    );
   });
 }

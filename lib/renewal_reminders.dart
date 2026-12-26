@@ -61,8 +61,12 @@ DateTime? reminderTimeFor({
   final int days = daysBefore.clamp(0, kMaxReminderDaysBefore);
   final DateTime day = DateTime(dueAt.year, dueAt.month, dueAt.day);
   final DateTime target = day.subtract(Duration(days: days));
-  final DateTime at =
-      DateTime(target.year, target.month, target.day, kReminderHour);
+  final DateTime at = DateTime(
+    target.year,
+    target.month,
+    target.day,
+    kReminderHour,
+  );
   // `isAfter` مش `!isBefore`: تنبيه وقته دلوقتي بالظبط مش مفيد، وبيتحسب فات.
   if (!at.isAfter(now)) return null;
   return at;
@@ -116,16 +120,18 @@ List<PlannedReminder> planReminders(
     );
     if (at == null || dueAt == null) continue;
     final String label = '${row['label'] ?? ''}'.trim();
-    out.add(PlannedReminder(
-      subscriptionId: idColumn.toInt(),
-      at: at,
-      title: kReminderTitle,
-      body: reminderBodyFor(
-        label: label.isEmpty ? 'اشتراك' : label,
-        amount: (row['amount'] as num?)?.toDouble() ?? 0,
-        dueAt: dueAt,
+    out.add(
+      PlannedReminder(
+        subscriptionId: idColumn.toInt(),
+        at: at,
+        title: kReminderTitle,
+        body: reminderBodyFor(
+          label: label.isEmpty ? 'اشتراك' : label,
+          amount: (row['amount'] as num?)?.toDouble() ?? 0,
+          dueAt: dueAt,
+        ),
       ),
-    ));
+    );
   }
   return out;
 }

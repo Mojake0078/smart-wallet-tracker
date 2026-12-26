@@ -198,7 +198,12 @@ class DesignTokens extends ThemeExtension<DesignTokens> {
 
 /// عنوان قسم موحد: 18 SemiBold، وإجراء اختياري «عرض الكل» بهدف لمس 48.
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.title, this.actionLabel, this.onAction});
+  const SectionHeader({
+    super.key,
+    required this.title,
+    this.actionLabel,
+    this.onAction,
+  });
 
   final String title;
   final String? actionLabel;

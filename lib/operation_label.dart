@@ -106,16 +106,15 @@ const Set<String> _fixedOperationTitles = <String>{
 };
 
 /// شبكة المدفوعات اللحظية: «through IPN»، «عبر IPN»، «InstaPay»، «إنستاباي».
-final RegExp _instaPay =
-    RegExp(r'\b(ipn|instapay)\b|إنستاباي|انستاباي|انستا باي', caseSensitive: false);
+final RegExp _instaPay = RegExp(
+  r'\b(ipn|instapay)\b|إنستاباي|انستاباي|انستا باي',
+  caseSensitive: false,
+);
 
-final RegExp _depositFromNumberTitle =
-    RegExp(r'^إيداع من 01[0125]\d{8}$');
-final RegExp _transferToNumberTitle =
-    RegExp(r'^تحويل إلى 01[0125]\d{8}$');
+final RegExp _depositFromNumberTitle = RegExp(r'^إيداع من 01[0125]\d{8}$');
+final RegExp _transferToNumberTitle = RegExp(r'^تحويل إلى 01[0125]\d{8}$');
 final RegExp _utilityBillTitle = RegExp(r'^فاتورة (كهرباء|مياه|غاز)$');
-final RegExp _walletTransferTitle =
-    RegExp(r'^تحويل إلى محفظة 01[0125]\d{8}$');
+final RegExp _walletTransferTitle = RegExp(r'^تحويل إلى محفظة 01[0125]\d{8}$');
 
 /// صح لما [title] يكون نوع عملية ولّدناه هنا، مش اسم تاجر كتبته الرسالة.
 ///
@@ -162,7 +161,10 @@ final RegExp _toNumber = RegExp(
   caseSensitive: false,
 );
 
-final RegExp _billWord = RegExp(r'(فاتورة|فواتير|سداد|bill)', caseSensitive: false);
+final RegExp _billWord = RegExp(
+  r'(فاتورة|فواتير|سداد|bill)',
+  caseSensitive: false,
+);
 final RegExp _utility = RegExp(r'(كهرباء|مياه|غاز)', caseSensitive: false);
 final RegExp _cardWord = RegExp(r'(بطاق|card)', caseSensitive: false);
 
@@ -179,24 +181,33 @@ OperationLabel operationLabelFor({
   String? walletNumber,
 }) {
   final String text = body.toLowerCase();
-  final String? named = (namedParty ?? '').trim().isEmpty ? null : namedParty!.trim();
+  final String? named = (namedParty ?? '').trim().isEmpty
+      ? null
+      : namedParty!.trim();
 
   // الراتب الأول: «تم إضافة مبلغ ... (تحويل راتب)» دخل، ومش سحب ولا تحويل.
   if (type == 'credit' && _salary.hasMatch(text)) {
-    return const OperationLabel(title: kSalaryLabel, kind: OperationKind.salary);
+    return const OperationLabel(
+      title: kSalaryLabel,
+      kind: OperationKind.salary,
+    );
   }
 
   // السحب: الفرع أو الماكينة مش اسم تاجر، فالعنوان هو نوع العملية بس.
   if (_withdrawal.hasMatch(text)) {
     return const OperationLabel(
-        title: kAtmWithdrawalLabel, kind: OperationKind.atmWithdrawal);
+      title: kAtmWithdrawalLabel,
+      kind: OperationKind.atmWithdrawal,
+    );
   }
 
   // شحن رصيد: قبل أي اسم، لأن المحلّل بيطلّع من رسالة الشحن قطعة من نصها
   // كأنها اسم تاجر («010XXXX4582 successful»)، والرقم المقنّع مش اسم.
   if (type != 'credit' && _mobileRecharge.hasMatch(text)) {
     return const OperationLabel(
-        title: kMobileRechargeLabel, kind: OperationKind.mobileRecharge);
+      title: kMobileRechargeLabel,
+      kind: OperationKind.mobileRecharge,
+    );
   }
 
   // الرقم اللي الفلوس جاية منه أو رايحة له بيتكتب في العنوان مع النوع، مش
@@ -206,8 +217,9 @@ OperationLabel operationLabelFor({
     final String? number = from?.group(1) ?? from?.group(2);
     if (number != null) {
       return OperationLabel(
-          title: depositFromNumberLabel(number),
-          kind: OperationKind.depositFromNumber);
+        title: depositFromNumberLabel(number),
+        kind: OperationKind.depositFromNumber,
+      );
     }
   } else {
     final RegExpMatch? to = _toNumber.firstMatch(text);
@@ -215,13 +227,15 @@ OperationLabel operationLabelFor({
     // محفظة: الرقم محفظة مش موبايل عادي، والكلمة في العنوان بتقول كده.
     if (walletNumber != null && walletNumber.isNotEmpty) {
       return OperationLabel(
-          title: walletTransferLabel(walletNumber),
-          kind: OperationKind.walletTransfer);
+        title: walletTransferLabel(walletNumber),
+        kind: OperationKind.walletTransfer,
+      );
     }
     if (number != null) {
       return OperationLabel(
-          title: transferToNumberLabel(number),
-          kind: OperationKind.transferToNumber);
+        title: transferToNumberLabel(number),
+        kind: OperationKind.transferToNumber,
+      );
     }
   }
 
@@ -237,8 +251,9 @@ OperationLabel operationLabelFor({
       final bool hasVendor = named != null && named != utilityWord;
       if (!hasVendor) {
         return OperationLabel(
-            title: utilityBillLabel(utilityWord),
-            kind: OperationKind.utilityBill);
+          title: utilityBillLabel(utilityWord),
+          kind: OperationKind.utilityBill,
+        );
       }
     }
   }
@@ -252,21 +267,32 @@ OperationLabel operationLabelFor({
   // العملية. لو الرسالة سمّت مستفيد (اسم أو handle) فاسمه هو اللي فاز فوق.
   if (_instaPay.hasMatch(text)) {
     return OperationLabel(
-        title: type == 'credit' ? kInstaPayInLabel : kInstaPayOutLabel,
-        kind: OperationKind.instaPayTransfer);
+      title: type == 'credit' ? kInstaPayInLabel : kInstaPayOutLabel,
+      kind: OperationKind.instaPayTransfer,
+    );
   }
 
   if (ownAccountTransfer) {
     return const OperationLabel(
-        title: kOwnAccountTransferLabel, kind: OperationKind.ownAccountTransfer);
+      title: kOwnAccountTransferLabel,
+      kind: OperationKind.ownAccountTransfer,
+    );
   }
 
   if (type == 'credit' && _cardWord.hasMatch(text)) {
     return const OperationLabel(
-        title: kCardDepositLabel, kind: OperationKind.cardDeposit);
+      title: kCardDepositLabel,
+      kind: OperationKind.cardDeposit,
+    );
   }
 
   return type == 'credit'
-      ? const OperationLabel(title: kUnnamedCreditLabel, kind: OperationKind.unnamedCredit)
-      : const OperationLabel(title: kUnnamedDebitLabel, kind: OperationKind.unnamedDebit);
+      ? const OperationLabel(
+          title: kUnnamedCreditLabel,
+          kind: OperationKind.unnamedCredit,
+        )
+      : const OperationLabel(
+          title: kUnnamedDebitLabel,
+          kind: OperationKind.unnamedDebit,
+        );
 }

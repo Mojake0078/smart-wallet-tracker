@@ -12,8 +12,18 @@ import 'draft.dart';
 ///
 /// الفاتورة المصرية بتكتبه عربي أو إنجليزي، وأحياناً الاتنين في نفس السطر.
 const List<String> _totalLabels = <String>[
-  'الاجمالي', 'اجمالي', 'الاجمالي المستحق', 'المجموع', 'الصافي', 'المطلوب',
-  'اجمالي الفاتورة', 'total', 'grand total', 'amount due', 'amount', 'net',
+  'الاجمالي',
+  'اجمالي',
+  'الاجمالي المستحق',
+  'المجموع',
+  'الصافي',
+  'المطلوب',
+  'اجمالي الفاتورة',
+  'total',
+  'grand total',
+  'amount due',
+  'amount',
+  'net',
 ];
 
 /// الفاتورة اللي فيها أكتر من إجمالي مكتوب: بناخد الأخير (الفواتير بتطبع
@@ -29,9 +39,7 @@ IngestDraft parseInvoiceText(String ocrText, {DateTime? now}) {
   final List<double> labelled = _labelledTotals(lines);
   final List<double> candidates = labelled.isNotEmpty
       ? labelled
-      : <double>[
-          for (final String line in lines) ...moneyNumbersIn(line),
-        ];
+      : <double>[for (final String line in lines) ...moneyNumbersIn(line)];
 
   double? amount;
   var ambiguous = false;
@@ -115,7 +123,8 @@ String? _merchantIn(List<String> lines) {
     final List<String> words = tokensOf(line);
     if (words.isEmpty) continue;
     final bool hasLetters = words.any(
-        (String word) => RegExp(r'[a-z\u0621-\u064a]').hasMatch(word));
+      (String word) => RegExp(r'[a-z\u0621-\u064a]').hasMatch(word),
+    );
     if (!hasLetters) continue;
     final String title = line.replaceAll(RegExp(r'\s+'), ' ').trim();
     if (title.length > 60) return title.substring(0, 60);

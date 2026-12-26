@@ -10,14 +10,13 @@ String _line(
   String body, {
   String at = '2026-12-10T15:00:00.000+0200',
   int parts = 1,
-}) =>
-    json.encode(<String, Object>{
-      'sender': sender,
-      'body': body,
-      'received_at': at,
-      'parts': parts,
-      'source': 'sms_receiver',
-    });
+}) => json.encode(<String, Object>{
+  'sender': sender,
+  'body': body,
+  'received_at': at,
+  'parts': parts,
+  'source': 'sms_receiver',
+});
 
 /// Stands in for the native queue: a list of pending JSONL batches.
 class _FakeQueue {
@@ -53,11 +52,11 @@ class _FakeQueue {
   }
 
   Future<InboxDrainResult> drain({int maxBatches = 100}) => drainInbox(
-        take: take,
-        acknowledge: acknowledge,
-        importSms: importSms,
-        maxBatches: maxBatches,
-      );
+    take: take,
+    acknowledge: acknowledge,
+    importSms: importSms,
+    maxBatches: maxBatches,
+  );
 }
 
 void main() {
@@ -72,7 +71,11 @@ void main() {
     expect(result.isClean, isTrue);
     expect(result.batches, 2);
     expect(result.saved, 3);
-    expect(queue.imported.map((InboxSms s) => s.body).toList(), <String>['أ', 'ب', 'ج']);
+    expect(queue.imported.map((InboxSms s) => s.body).toList(), <String>[
+      'أ',
+      'ب',
+      'ج',
+    ]);
     expect(queue.ackCalls, 2);
   });
 
@@ -84,8 +87,7 @@ void main() {
     expect(queue.ackCalls, 0);
   });
 
-  test('a failed acknowledgement stops the pass instead of retaking the same batch',
-      () async {
+  test('a failed acknowledgement stops the pass instead of retaking the same batch', () async {
     final queue = _FakeQueue(<String>['${_line('CIB', 'أ')}\n'])
       ..ackResult = false;
 
@@ -122,38 +124,47 @@ void main() {
     expect(queue.ackCalls, 0);
   });
 
-  test('an import failure stops the pass before the batch is acknowledged', () async {
-    final queue = _FakeQueue(<String>['${_line('CIB', 'أ')}\n'])
-      ..importError = StateError('database is locked');
+  test(
+    'an import failure stops the pass before the batch is acknowledged',
+    () async {
+      final queue = _FakeQueue(<String>['${_line('CIB', 'أ')}\n'])
+        ..importError = StateError('database is locked');
 
-    final result = await queue.drain();
+      final result = await queue.drain();
 
-    expect(result.error, isStateError);
-    expect(result.saved, 0);
-    expect(queue.ackCalls, 0);
-  });
+      expect(result.error, isStateError);
+      expect(result.saved, 0);
+      expect(queue.ackCalls, 0);
+    },
+  );
 
-  test('a duplicate-only batch is acknowledged and stores nothing twice', () async {
-    final queue = _FakeQueue(<String>['${_line('CIB', 'مكرر')}\n'])
-      ..importOutcome = InboxImportOutcome.duplicate;
+  test(
+    'a duplicate-only batch is acknowledged and stores nothing twice',
+    () async {
+      final queue = _FakeQueue(<String>['${_line('CIB', 'مكرر')}\n'])
+        ..importOutcome = InboxImportOutcome.duplicate;
 
-    final result = await queue.drain();
+      final result = await queue.drain();
 
-    expect(result.isClean, isTrue);
-    expect(result.saved, 0);
-    expect(result.hasRejected, isFalse);
-    expect(queue.ackCalls, 1);
-  });
+      expect(result.isClean, isTrue);
+      expect(result.saved, 0);
+      expect(result.hasRejected, isFalse);
+      expect(queue.ackCalls, 1);
+    },
+  );
 
   test('a batch with an unreadable record is never acknowledged', () async {
     final queue = _FakeQueue(<String>[
       '${_line('CIB', 'مقروءة')}\n${_line('NBE', 'غير مقروءة')}\n',
-    ])
-      ..rejectedBodies.add('غير مقروءة');
+    ])..rejectedBodies.add('غير مقروءة');
 
     final result = await queue.drain();
 
-    expect(result.hasRejected, isTrue, reason: 'the rejection must be reported');
+    expect(
+      result.hasRejected,
+      isTrue,
+      reason: 'the rejection must be reported',
+    );
     expect(result.rejected.single.body, 'غير مقروءة');
     expect(result.stoppedOnAckFailure, isFalse);
     // The whole batch stays on disk: no acknowledgement.
@@ -161,19 +172,26 @@ void main() {
     expect(result.batches, 1);
   });
 
-  test('a rejected record keeps the readable ones in the same batch on disk', () async {
-    final queue = _FakeQueue(<String>[
-      '${_line('CIB', 'أولى')}\n${_line('CIB', 'تانية')}\n',
-    ]);
-    // First record imports, second is rejected.
-    queue.rejectedBodies.add('تانية');
+  test(
+    'a rejected record keeps the readable ones in the same batch on disk',
+    () async {
+      final queue = _FakeQueue(<String>[
+        '${_line('CIB', 'أولى')}\n${_line('CIB', 'تانية')}\n',
+      ]);
+      // First record imports, second is rejected.
+      queue.rejectedBodies.add('تانية');
 
-    final result = await queue.drain();
+      final result = await queue.drain();
 
-    expect(result.hasRejected, isTrue);
-    expect(queue.ackCalls, 0, reason: 'acking would delete the rejected record');
-    expect(queue.takeCalls, 1);
-  });
+      expect(result.hasRejected, isTrue);
+      expect(
+        queue.ackCalls,
+        0,
+        reason: 'acking would delete the rejected record',
+      );
+      expect(queue.takeCalls, 1);
+    },
+  );
 
   test('the pending batch is retried before a newer one', () async {
     // The native store hands back the pending batch first, then the queue that

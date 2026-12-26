@@ -14,34 +14,35 @@ import '../shot_helper.dart';
 import 'wealth_test_support.dart';
 
 Map<String, dynamic> _account(double balance) => <String, dynamic>{
-      'id': 1,
-      'bank_name': 'بنك',
-      'account_type': 'bank_current',
-      'balance': balance,
-      'closed_at': null,
-    };
+  'id': 1,
+  'bank_name': 'بنك',
+  'account_type': 'bank_current',
+  'balance': balance,
+  'closed_at': null,
+};
 
 WealthBreakdown _breakdown({
   double cash = 0,
   List<ManualAsset> assets = const <ManualAsset>[],
   List<GoldHolding> gold = const <GoldHolding>[],
   GoldRate? rate,
-}) =>
-    computeWealth(
-      accounts: <Map<String, dynamic>>[_account(cash)],
-      plans: const <InstalmentPlan>[],
-      manualAssets: assets,
-      gold: gold,
-      rate: rate,
-    );
+}) => computeWealth(
+  accounts: <Map<String, dynamic>>[_account(cash)],
+  plans: const <InstalmentPlan>[],
+  manualAssets: assets,
+  gold: gold,
+  rate: rate,
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
   databaseFactory = databaseFactoryFfi;
 
-  final GoldRate rate =
-      GoldRate(perGram24: 6000, enteredAt: DateTime(2026, 12, 17));
+  final GoldRate rate = GoldRate(
+    perGram24: 6000,
+    enteredAt: DateTime(2026, 12, 17),
+  );
 
   group('حساب الزكاة', () {
     test('النصاب = 85 جرام × سعر الجرام اللي كتبه', () {
@@ -81,7 +82,11 @@ void main() {
         cash: 600000,
         assets: const <ManualAsset>[
           ManualAsset(
-              id: 3, kind: 'real_estate', name: 'شقة', valueEgp: 2000000),
+            id: 3,
+            kind: 'real_estate',
+            name: 'شقة',
+            valueEgp: 2000000,
+          ),
         ],
       );
       final ZakatResult byDefault = computeZakat(
@@ -90,8 +95,12 @@ void main() {
         rate: rate,
       );
       expect(byDefault.eligibleTotal, 600000);
-      expect(byDefault.lines.firstWhere((ZakatLine l) => l.key == 'asset:3')
-          .included, isFalse);
+      expect(
+        byDefault.lines
+            .firstWhere((ZakatLine l) => l.key == 'asset:3')
+            .included,
+        isFalse,
+      );
 
       final ZakatResult forced = computeZakat(
         breakdown: breakdown,
@@ -137,23 +146,26 @@ void main() {
     // كل اختبار بيبدأ بجداول المسار فاضية: الملف الواحد بيشارك قاعدة واحدة.
     setUp(() => WealthStore().clearAllForTesting());
 
-    testWidgets('السعر اللي بيكتبه هو اللي الحساب ماشي بيه، وبيتحفظ بتاريخه',
-        (WidgetTester tester) async {
+    testWidgets('السعر اللي بيكتبه هو اللي الحساب ماشي بيه، وبيتحفظ بتاريخه', (
+      WidgetTester tester,
+    ) async {
       tester.view.physicalSize = const Size(1080, 2400);
       tester.view.devicePixelRatio = 2.625;
       addTearDown(tester.view.reset);
 
       final WealthStore store = WealthStore();
       final DateTime now = DateTime(2026, 12, 17, 12);
-      await tester.pumpWidget(MaterialApp(
-        theme: harnessTheme(Brightness.dark),
-        home: ZakatPage(
-          store: store,
-          now: () => now,
-          loadAccounts: () async => <Map<String, dynamic>>[_account(600000)],
-          loadPlans: () async => <InstalmentPlan>[],
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: harnessTheme(Brightness.dark),
+          home: ZakatPage(
+            store: store,
+            now: () => now,
+            loadAccounts: () async => <Map<String, dynamic>>[_account(600000)],
+            loadPlans: () async => <InstalmentPlan>[],
+          ),
         ),
-      ));
+      );
       await pumpUntilFound(tester, find.byKey(const Key('zakat-rate-field')));
 
       // قبل السعر: الشاشة بتقول محتاجة سعر، مش بتحسب.
@@ -173,8 +185,9 @@ void main() {
       expect(find.text('510,000.00 ج.م'), findsOneWidget);
       expect(find.text('15,000.00 ج.م'), findsOneWidget);
 
-      final GoldRate? saved =
-          await tester.runAsync<GoldRate?>(() => store.goldRate());
+      final GoldRate? saved = await tester.runAsync<GoldRate?>(
+        () => store.goldRate(),
+      );
       expect(saved, isNotNull);
       expect(saved!.perGram24, 6000);
       expect(saved.enteredAt, now);

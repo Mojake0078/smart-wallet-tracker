@@ -35,8 +35,13 @@ Future<Database> seededDb() async {
       },
     ),
   );
-  Future<void> add(double amount, String type, String category, DateTime at,
-      {String title = 'شراء'}) async {
+  Future<void> add(
+    double amount,
+    String type,
+    String category,
+    DateTime at, {
+    String title = 'شراء',
+  }) async {
     await db.insert('transactions', <String, Object?>{
       'title': title,
       'type': type,
@@ -50,7 +55,13 @@ Future<Database> seededDb() async {
   await add(12000, 'credit', 'salary', DateTime(2026, 12, 1), title: 'راتب');
   await add(3000, 'debit', 'rent', DateTime(2026, 12, 2));
   await add(850, 'debit', 'food', DateTime(2026, 12, 3), title: 'سوبر ماركت');
-  await add(400, 'debit', 'restaurants', DateTime(2026, 12, 4), title: 'TALABAT');
+  await add(
+    400,
+    'debit',
+    'restaurants',
+    DateTime(2026, 12, 4),
+    title: 'TALABAT',
+  );
   await add(6000, 'credit', 'salary', DateTime(2026, 11, 1), title: 'راتب');
   await add(2500, 'debit', 'rent', DateTime(2026, 11, 2));
   return db;
@@ -60,7 +71,8 @@ Future<Database> seededDb() async {
 Future<void> settle(WidgetTester tester) async {
   for (var i = 0; i < 16; i++) {
     await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 60)));
+      () => Future<void>.delayed(const Duration(milliseconds: 60)),
+    );
     await tester.pump(const Duration(milliseconds: 60));
   }
 }
@@ -79,26 +91,32 @@ void main() {
     final BudgetStore store = BudgetStore(open: () async => db);
     await store.setLimit('food', 1000);
     await store.setPriority('restaurants', SpendingPriority.luxury);
-    await store.saveGoal(SavingsGoal(
-      name: 'سفرة',
-      kind: GoalKind.savings,
-      target: 6000,
-      monthlyDeposit: 500,
-      depositDay: 15,
-      createdAt: DateTime(2026, 12, 1),
-    ));
+    await store.saveGoal(
+      SavingsGoal(
+        name: 'سفرة',
+        kind: GoalKind.savings,
+        target: 6000,
+        monthlyDeposit: 500,
+        depositDay: 15,
+        createdAt: DateTime(2026, 12, 1),
+      ),
+    );
     return store;
   }
 
-  testWidgets('الشاشة بتعرض نسبة الادخار والحدود والأهداف', (WidgetTester tester) async {
+  testWidgets('الشاشة بتعرض نسبة الادخار والحدود والأهداف', (
+    WidgetTester tester,
+  ) async {
     final Database db = await tester.runAsync(seededDb) ?? await seededDb();
-    final BudgetStore store = await tester.runAsync(() => storeWith(db)) ??
-        await storeWith(db);
+    final BudgetStore store =
+        await tester.runAsync(() => storeWith(db)) ?? await storeWith(db);
     tall(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: BudgetHomePage(store: store, now: now),
+      ),
+    );
     await settle(tester);
 
     expect(find.text('الميزانيات والأهداف'), findsOneWidget);
@@ -118,71 +136,93 @@ void main() {
     expect(find.byKey(const Key('budget-footnote')), findsOneWidget);
   });
 
-  testWidgets('مفيش حرف إنجليزي ولا اسم داخلي على الشاشة',
-      (WidgetTester tester) async {
+  testWidgets('مفيش حرف إنجليزي ولا اسم داخلي على الشاشة', (
+    WidgetTester tester,
+  ) async {
     final Database db = await tester.runAsync(seededDb) ?? await seededDb();
-    final BudgetStore store = await tester.runAsync(() => storeWith(db)) ??
-        await storeWith(db);
+    final BudgetStore store =
+        await tester.runAsync(() => storeWith(db)) ?? await storeWith(db);
     tall(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: BudgetHomePage(store: store, now: now),
+      ),
+    );
     await settle(tester);
     final Iterable<Text> texts = tester.widgetList<Text>(find.byType(Text));
     expect(texts, isNotEmpty);
     for (final Text text in texts) {
       final String data = text.data ?? '';
-      expect(RegExp('[A-Za-z]').hasMatch(data), isFalse,
-          reason: 'نص إنجليزي على الشاشة: $data');
+      expect(
+        RegExp('[A-Za-z]').hasMatch(data),
+        isFalse,
+        reason: 'نص إنجليزي على الشاشة: $data',
+      );
     }
   });
 
-  testWidgets('الاقتراح بيتفتح، والمستخدم بيعدّل الرقم، ومفيش حفظ من غير ضغطة',
-      (WidgetTester tester) async {
-    final Database db = await tester.runAsync(seededDb) ?? await seededDb();
-    final BudgetStore store = await tester.runAsync(() => storeWith(db)) ??
-        await storeWith(db);
-    tall(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
-    await settle(tester);
-    await tester.tap(find.byKey(const Key('budget-suggest')));
-    await settle(tester);
-    expect(find.byKey(const Key('budget-suggest-sheet')), findsOneWidget);
-    // الشهور الكاملة هنا: نوفمبر بس (ديسمبر الحالي مش كامل، وأول معاملة
-    // ١ نوفمبر فمفيش شهر قبله كامل) ⇒ الاقتراح بيقول السبب ومابيقترحش.
-    expect(find.byKey(const Key('budget-suggest-header')), findsOneWidget);
-    final List<BudgetLimit>? before =
-        await tester.runAsync(() => store.limits());
-    expect(before!.single.monthlyLimit, 1000);
-  });
+  testWidgets(
+    'الاقتراح بيتفتح، والمستخدم بيعدّل الرقم، ومفيش حفظ من غير ضغطة',
+    (WidgetTester tester) async {
+      final Database db = await tester.runAsync(seededDb) ?? await seededDb();
+      final BudgetStore store =
+          await tester.runAsync(() => storeWith(db)) ?? await storeWith(db);
+      tall(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light(),
+          home: BudgetHomePage(store: store, now: now),
+        ),
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const Key('budget-suggest')));
+      await settle(tester);
+      expect(find.byKey(const Key('budget-suggest-sheet')), findsOneWidget);
+      // الشهور الكاملة هنا: نوفمبر بس (ديسمبر الحالي مش كامل، وأول معاملة
+      // ١ نوفمبر فمفيش شهر قبله كامل) ⇒ الاقتراح بيقول السبب ومابيقترحش.
+      expect(find.byKey(const Key('budget-suggest-header')), findsOneWidget);
+      final List<BudgetLimit>? before = await tester.runAsync(
+        () => store.limits(),
+      );
+      expect(before!.single.monthlyLimit, 1000);
+    },
+  );
 
-  testWidgets('الهدف الجديد بيتعمل من الورقة وبيفضل محفوظ', (WidgetTester tester) async {
+  testWidgets('الهدف الجديد بيتعمل من الورقة وبيفضل محفوظ', (
+    WidgetTester tester,
+  ) async {
     final Database db = await tester.runAsync(seededDb) ?? await seededDb();
-    final BudgetStore store = await tester.runAsync(() => storeWith(db)) ??
-        await storeWith(db);
+    final BudgetStore store =
+        await tester.runAsync(() => storeWith(db)) ?? await storeWith(db);
     tall(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: BudgetHomePage(store: store, now: now),
+      ),
+    );
     await settle(tester);
     await tester.tap(find.byKey(const Key('budget-goal-new')));
     await settle(tester);
     expect(find.byKey(const Key('budget-goal-sheet')), findsOneWidget);
     await tester.enterText(
-        find.widgetWithText(TextField, 'اسم الهدف'), 'لابتوب');
+      find.widgetWithText(TextField, 'اسم الهدف'),
+      'لابتوب',
+    );
     await tester.enterText(
-        find.widgetWithText(TextField, 'المبلغ المطلوب'), '40000');
+      find.widgetWithText(TextField, 'المبلغ المطلوب'),
+      '40000',
+    );
     await tester.enterText(
-        find.widgetWithText(TextField, 'بتدّخر كام كل شهر'), '2000');
+      find.widgetWithText(TextField, 'بتدّخر كام كل شهر'),
+      '2000',
+    );
     await tester.tap(find.byKey(const Key('budget-goal-save')));
     await settle(tester);
-    final List<SavingsGoal> goals =
-        (await tester.runAsync(() => store.goals()))!;
+    final List<SavingsGoal> goals = (await tester.runAsync(
+      () => store.goals(),
+    ))!;
     expect(goals.length, 2);
     expect(goals.map((SavingsGoal g) => g.name), contains('لابتوب'));
     expect(find.text('لابتوب'), findsOneWidget);
@@ -190,13 +230,15 @@ void main() {
 
   testWidgets('إنشاء حد لتصنيف وتعديله من الشاشة', (WidgetTester tester) async {
     final Database db = await tester.runAsync(seededDb) ?? await seededDb();
-    final BudgetStore store = await tester.runAsync(() => storeWith(db)) ??
-        await storeWith(db);
+    final BudgetStore store =
+        await tester.runAsync(() => storeWith(db)) ?? await storeWith(db);
     tall(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: BudgetHomePage(store: store, now: now),
+      ),
+    );
     await settle(tester);
 
     // إنشاء: «مطاعم» كان مالهاش حد، والحد بيتحدد من سطرها تحت «أكل».
@@ -208,7 +250,8 @@ void main() {
     await settle(tester);
     List<BudgetLimit> limits = (await tester.runAsync(() => store.limits()))!;
     expect(
-      limits.firstWhere((BudgetLimit l) => l.categoryId == 'restaurants')
+      limits
+          .firstWhere((BudgetLimit l) => l.categoryId == 'restaurants')
           .monthlyLimit,
       700,
       reason: 'الحد الجديد اتكتب في المخزن',
@@ -217,8 +260,7 @@ void main() {
     // تعديل: «أكل» من 1000 لـ1200.
     await tester.tap(find.byKey(const Key('budget-edit-food')));
     await settle(tester);
-    await tester.enterText(
-        find.byKey(const Key('budget-limit-field')), '1200');
+    await tester.enterText(find.byKey(const Key('budget-limit-field')), '1200');
     await tester.tap(find.byKey(const Key('budget-limit-save')));
     await settle(tester);
     limits = (await tester.runAsync(() => store.limits()))!;
@@ -228,15 +270,17 @@ void main() {
       reason: 'التعديل مشي على نفس المخزن',
     );
     expect(
-      limits.firstWhere((BudgetLimit l) => l.categoryId == 'restaurants')
+      limits
+          .firstWhere((BudgetLimit l) => l.categoryId == 'restaurants')
           .monthlyLimit,
       700,
       reason: 'تعديل حد مابيمسحش حد تاني',
     );
   });
 
-  testWidgets('الصف اللي من غير تصنيف بيتقال عليه على الشاشة',
-      (WidgetTester tester) async {
+  testWidgets('الصف اللي من غير تصنيف بيتقال عليه على الشاشة', (
+    WidgetTester tester,
+  ) async {
     final Database db = await tester.runAsync(seededDb) ?? await seededDb();
     await tester.runAsync(() async {
       await db.insert('transactions', <String, Object?>{
@@ -248,13 +292,15 @@ void main() {
         'created_at': DateTime(2026, 12, 6).toIso8601String(),
       });
     });
-    final BudgetStore store = await tester.runAsync(() => storeWith(db)) ??
-        await storeWith(db);
+    final BudgetStore store =
+        await tester.runAsync(() => storeWith(db)) ?? await storeWith(db);
     tall(tester);
-    await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
-      home: BudgetHomePage(store: store, now: now),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(),
+        home: BudgetHomePage(store: store, now: now),
+      ),
+    );
     await settle(tester);
 
     expect(find.byKey(const Key('budget-uncategorized')), findsOneWidget);

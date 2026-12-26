@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smart_bank_tracker_egypt/month_compare.dart';
+
 import 'shot_helper.dart';
 
 /// نفس الخطوط اللي باقي ملفات اللقطات بتحمّلها، من مسارات موجودة على الـrunner
@@ -27,15 +28,19 @@ Future<void> loadFonts() async {
     loader.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
   }
   await loader.load();
-  final flutterRoot = Platform.environment['FLUTTER_ROOT'] ??
+  final flutterRoot =
+      Platform.environment['FLUTTER_ROOT'] ??
       '${Platform.environment['HOME']}/flutter';
   final icons = File(
-      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
+    '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+  );
   if (!icons.existsSync()) {
     throw StateError('أيقونات Flutter مش موجودة: ${icons.path}');
   }
   final iconLoader = FontLoader('MaterialIcons');
-  iconLoader.addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+  iconLoader.addFont(
+    Future.value(ByteData.sublistView(icons.readAsBytesSync())),
+  );
   await iconLoader.load();
 }
 
@@ -63,8 +68,18 @@ List<Map<String, dynamic>> fakeTransactions() {
     5: 8000,
   };
   const refundByMonthsAgo = <int, double>{0: 450, 2: 200};
-  const titles = ['سوبر ماركت', 'تحويل إنستاباي', 'فاتورة كهرباء', 'شراء أونلاين'];
-  const categories = ['طعام وبقالة', 'تحويلات إنستاباي', 'فواتير واتصالات', 'تسوق وأخرى'];
+  const titles = [
+    'سوبر ماركت',
+    'تحويل إنستاباي',
+    'فاتورة كهرباء',
+    'شراء أونلاين',
+  ];
+  const categories = [
+    'طعام وبقالة',
+    'تحويلات إنستاباي',
+    'فواتير واتصالات',
+    'تسوق وأخرى',
+  ];
   final out = <Map<String, dynamic>>[];
   byMonthsAgo.forEach((ago, amounts) {
     final month = DateTime(kNow.year, kNow.month - ago);
@@ -77,7 +92,11 @@ List<Map<String, dynamic>> fakeTransactions() {
         'amount': amounts[i],
         'category': categories[i],
         'raw_sms': 'fake-${out.length}',
-        'created_at': DateTime(month.year, month.month, 5 + i).toIso8601String(),
+        'created_at': DateTime(
+          month.year,
+          month.month,
+          5 + i,
+        ).toIso8601String(),
       });
     }
     out.add({
@@ -135,7 +154,10 @@ Widget harness({required bool dark, List<Map<String, dynamic>>? transactions}) {
               ),
             ),
             const SizedBox(height: 12),
-            MonthCompareCard(transactions: transactions ?? fakeTransactions(), now: kNow),
+            MonthCompareCard(
+              transactions: transactions ?? fakeTransactions(),
+              now: kNow,
+            ),
           ],
         ),
       ),
@@ -149,7 +171,6 @@ Future<void> settle(WidgetTester tester) async {
     drainPlatformExceptions(tester);
   }
 }
-
 
 /// نفس البيانات بس من غير أي حركة في نوفمبر، عشان يبان شكل الشهر اللي
 /// مفيهوش بيانات وسطر المقارنة لما الشهر اللي فات يبقى فاضي.

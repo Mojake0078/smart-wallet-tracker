@@ -100,8 +100,18 @@ void main() {
       'income',
     ]);
     expect(kCategories.length, 52);
-    expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.expense).length, 46);
-    expect(kCategories.where((AppCategory c) => c.kind == CategoryKind.income).length, 6);
+    expect(
+      kCategories
+          .where((AppCategory c) => c.kind == CategoryKind.expense)
+          .length,
+      46,
+    );
+    expect(
+      kCategories
+          .where((AppCategory c) => c.kind == CategoryKind.income)
+          .length,
+      6,
+    );
   });
 
   test('food and restaurants stay two top-level rows, as he asked', () {

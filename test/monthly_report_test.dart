@@ -12,37 +12,90 @@ Map<String, dynamic> tx({
   required String title,
   required DateTime when,
   String category = 'أخرى',
-}) =>
-    <String, dynamic>{
-      'type': type,
-      'amount': amount,
-      'title': title,
-      'category': category,
-      'received_at': when.toIso8601String(),
-    };
+}) => <String, dynamic>{
+  'type': type,
+  'amount': amount,
+  'title': title,
+  'category': category,
+  'received_at': when.toIso8601String(),
+};
 
 void main() {
   final DateTime december = DateTime(2026, 12);
 
   final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[
-    tx(type: 'credit', amount: 12000, title: 'مرتب', when: DateTime(2026, 12, 1, 9)),
-    tx(type: 'debit', amount: 1240.5, title: 'CARREFOUR', when: DateTime(2026, 12, 2, 18)),
-    tx(type: 'debit', amount: 800, title: 'AMAZON', when: DateTime(2026, 12, 3, 21)),
-    tx(type: 'debit', amount: 300, title: 'UBER', when: DateTime(2026, 12, 4, 8)),
-    tx(type: 'debit', amount: 200, title: 'UBER', when: DateTime(2026, 12, 5, 8)),
-    tx(type: 'debit', amount: 150, title: 'NETFLIX', when: DateTime(2026, 12, 6, 8)),
-    tx(type: 'debit', amount: 90, title: 'SPOTIFY', when: DateTime(2026, 12, 7, 8)),
-    tx(type: 'debit', amount: 60, title: 'KIOSK', when: DateTime(2026, 12, 8, 8)),
-    tx(type: 'debit', amount: 40, title: 'TAXI', when: DateTime(2026, 12, 9, 8)),
-    tx(type: 'credit', amount: 120, title: 'Refund', when: DateTime(2026, 12, 10, 8),
-        category: 'استرداد'),
+    tx(
+      type: 'credit',
+      amount: 12000,
+      title: 'مرتب',
+      when: DateTime(2026, 12, 1, 9),
+    ),
+    tx(
+      type: 'debit',
+      amount: 1240.5,
+      title: 'CARREFOUR',
+      when: DateTime(2026, 12, 2, 18),
+    ),
+    tx(
+      type: 'debit',
+      amount: 800,
+      title: 'AMAZON',
+      when: DateTime(2026, 12, 3, 21),
+    ),
+    tx(
+      type: 'debit',
+      amount: 300,
+      title: 'UBER',
+      when: DateTime(2026, 12, 4, 8),
+    ),
+    tx(
+      type: 'debit',
+      amount: 200,
+      title: 'UBER',
+      when: DateTime(2026, 12, 5, 8),
+    ),
+    tx(
+      type: 'debit',
+      amount: 150,
+      title: 'NETFLIX',
+      when: DateTime(2026, 12, 6, 8),
+    ),
+    tx(
+      type: 'debit',
+      amount: 90,
+      title: 'SPOTIFY',
+      when: DateTime(2026, 12, 7, 8),
+    ),
+    tx(
+      type: 'debit',
+      amount: 60,
+      title: 'KIOSK',
+      when: DateTime(2026, 12, 8, 8),
+    ),
+    tx(
+      type: 'debit',
+      amount: 40,
+      title: 'TAXI',
+      when: DateTime(2026, 12, 9, 8),
+    ),
+    tx(
+      type: 'credit',
+      amount: 120,
+      title: 'Refund',
+      when: DateTime(2026, 12, 10, 8),
+      category: 'استرداد',
+    ),
     // شهر تاني — مايتحسبش.
-    tx(type: 'debit', amount: 9999, title: 'NOVEMBER', when: DateTime(2026, 11, 30, 23)),
+    tx(
+      type: 'debit',
+      amount: 9999,
+      title: 'NOVEMBER',
+      when: DateTime(2026, 11, 30, 23),
+    ),
   ];
 
   test('الأرقام من نفس قواعد التحليلات', () {
-    final MonthlyReport report =
-        buildMonthlyReport(rows, month: december);
+    final MonthlyReport report = buildMonthlyReport(rows, month: december);
     expect(report.income, 12000, reason: 'الاسترداد مش دخل');
     expect(report.expense, closeTo(2880.5, 0.001));
     expect(report.refund, 120);
@@ -53,8 +106,7 @@ void main() {
     expect(report.transactionCount, 10);
   });
 
-  test('أكبر ٥ مصارف: مرتبة، ومتجمّعة على التاجر، ونسبها من المصروف',
-      () {
+  test('أكبر ٥ مصارف: مرتبة، ومتجمّعة على التاجر، ونسبها من المصروف', () {
     final MonthlyReport report = buildMonthlyReport(rows, month: december);
     expect(report.top, hasLength(5));
     expect(report.top.first.label, 'CARREFOUR');
@@ -72,8 +124,10 @@ void main() {
   });
 
   test('شهر فاضي: أصفار ومن غير قايمة', () {
-    final MonthlyReport report =
-        buildMonthlyReport(rows, month: DateTime(2026, 10));
+    final MonthlyReport report = buildMonthlyReport(
+      rows,
+      month: DateTime(2026, 10),
+    );
     expect(report.isEmpty, isTrue);
     expect(report.income, 0);
     expect(report.expense, 0);
@@ -81,8 +135,10 @@ void main() {
   });
 
   test('النص العربي فيه العملة والترتيب', () {
-    final String text =
-        monthlyReportText(buildMonthlyReport(rows, month: december), arabic: true);
+    final String text = monthlyReportText(
+      buildMonthlyReport(rows, month: december),
+      arabic: true,
+    );
     expect(text, contains('تقرير ديسمبر 2026'));
     expect(text, contains('الدخل: 12,000.00 ج.م'));
     expect(text, contains('المصروف: 2,880.50 ج.م'));
@@ -93,7 +149,9 @@ void main() {
 
   test('النص الإنجليزي بنفس الأرقام وبEGP', () {
     final String text = monthlyReportText(
-        buildMonthlyReport(rows, month: december), arabic: false);
+      buildMonthlyReport(rows, month: december),
+      arabic: false,
+    );
     expect(text, contains('December 2026 report — My Smart Wallet'));
     expect(text, contains('Income: EGP 12,000.00'));
     expect(text, contains('Spent: EGP 2,880.50'));
@@ -107,13 +165,17 @@ void main() {
     expect(reportMonthLabel(2026, 1, arabic: false), 'January 2026');
     final MonthlyReport report = buildMonthlyReport(rows, month: december);
     expect(monthlyReportFileName(report), 'monthly-report-2026-12.png');
-    expect(monthlyReportFileName(report, extension: 'txt'),
-        'monthly-report-2026-12.txt');
+    expect(
+      monthlyReportFileName(report, extension: 'txt'),
+      'monthly-report-2026-12.txt',
+    );
   });
 
   test('ملف الصورة بيتكتب بالبايتات والاسم الصح', () async {
     final File file = await writeReportImage(
-        Uint8List.fromList(<int>[137, 80, 78, 71]), 'monthly-report-2026-12.png');
+      Uint8List.fromList(<int>[137, 80, 78, 71]),
+      'monthly-report-2026-12.png',
+    );
     addTearDown(() => file.parent.delete(recursive: true));
     expect(file.path.endsWith('monthly-report-2026-12.png'), isTrue);
     expect(file.readAsBytesSync(), <int>[137, 80, 78, 71]);

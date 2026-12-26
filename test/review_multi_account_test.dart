@@ -14,8 +14,11 @@ void main() {
   databaseFactory = databaseFactoryFfi;
   setUpAll(isolateTestDatabases);
 
-  Future<int> seedReviewMessage(DatabaseService db, String body,
-      {String reference = '1'}) async {
+  Future<int> seedReviewMessage(
+    DatabaseService db,
+    String body, {
+    String reference = '1',
+  }) async {
     final int added = await db.quarantineRejectedMessages(<InboxSms>[
       InboxSms(
         sender: 'CIB',
@@ -26,8 +29,10 @@ void main() {
       ),
     ]);
     expect(added, 1);
-    final List<Map<String, Object?>> rows =
-        await (await db.database).query('sms_review_queue', orderBy: 'id');
+    final List<Map<String, Object?>> rows = await (await db.database).query(
+      'sms_review_queue',
+      orderBy: 'id',
+    );
     return rows.last['id'] as int;
   }
 
@@ -50,19 +55,21 @@ void main() {
     final int first = accounts[0]['id'] as int;
     final int second = accounts[1]['id'] as int;
     final int reviewId = await seedReviewMessage(
-        db, 'تم خصم 250.00 جم من بطاقتك رقم 6520 عند CARREFOUR يوم 10/12/2026.',
-        reference: 'first');
-
-    final List<int> created =
-        await db.createTransactionFromReviewMessageOnAccounts(
-      reviewId: reviewId,
-      accountIds: <int>[first, second],
-      title: 'CARREFOUR',
-      type: 'debit',
-      amount: 250,
-      category: 'other',
-      date: DateTime(2026, 12, 10),
+      db,
+      'تم خصم 250.00 جم من بطاقتك رقم 6520 عند CARREFOUR يوم 10/12/2026.',
+      reference: 'first',
     );
+
+    final List<int> created = await db
+        .createTransactionFromReviewMessageOnAccounts(
+          reviewId: reviewId,
+          accountIds: <int>[first, second],
+          title: 'CARREFOUR',
+          type: 'debit',
+          amount: 250,
+          category: 'other',
+          date: DateTime(2026, 12, 10),
+        );
 
     expect(created, hasLength(2));
     final List<Map<String, dynamic>> after = await db.getAccounts();
@@ -104,8 +111,10 @@ void main() {
     );
     final List<Map<String, dynamic>> accounts = await db.getAccounts();
     final int reviewId = await seedReviewMessage(
-        db, 'تم خصم 250.00 جم من بطاقتك رقم 6520 عند CARREFOUR يوم 10/12/2026.',
-        reference: 'second');
+      db,
+      'تم خصم 250.00 جم من بطاقتك رقم 6520 عند CARREFOUR يوم 10/12/2026.',
+      reference: 'second',
+    );
 
     await db.createTransactionFromReviewMessageOnAccounts(
       reviewId: reviewId,

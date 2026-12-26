@@ -17,16 +17,16 @@ class OraSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: AppColors.secondaryText(context),
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.secondaryText(context),
+      ),
+    ),
+  );
 }
 
 /// كارت بحواف مدوّرة زي باقي التطبيق.
@@ -38,17 +38,14 @@ class OraCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        // Material مش Container: الصفوف اللي جوه الكارت (ListTile) بترسم
-        // خلفيتها ودوساتها على أقرب Material، ولو الكارت DecoratedBox الدوسة
-        // بتختفي. وده كمان اللي بيخلي الحواف المدوّرة تقص اللي جواها.
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(20),
-        clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: padding ?? const EdgeInsets.all(16),
-          child: child,
-        ),
-      );
+    // Material مش Container: الصفوف اللي جوه الكارت (ListTile) بترسم
+    // خلفيتها ودوساتها على أقرب Material، ولو الكارت DecoratedBox الدوسة
+    // بتختفي. وده كمان اللي بيخلي الحواف المدوّرة تقص اللي جواها.
+    color: Theme.of(context).colorScheme.surfaceContainerLow,
+    borderRadius: BorderRadius.circular(20),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(padding: padding ?? const EdgeInsets.all(16), child: child),
+  );
 }
 
 /// سبب مكتوب، مش رقم مخمّن: صندوق كهرماني بيقول للمستخدم إيه اللي ناقص وليه.
@@ -62,8 +59,10 @@ class OraReasonBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final bool dark = Theme.of(context).brightness == Brightness.dark;
     final Color accent = switch (tone) {
-      OraReasonTone.note => dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
-      OraReasonTone.problem => dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
+      OraReasonTone.note =>
+        dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
+      OraReasonTone.problem =>
+        dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
     };
     return Container(
       width: double.infinity,
@@ -106,30 +105,30 @@ class OraFactRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 12,
-                color: AppColors.secondaryText(context),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                value,
-                textAlign: TextAlign.start,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: valueColor,
-                ),
-              ),
-            ),
-          ],
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            color: AppColors.secondaryText(context),
+          ),
         ),
-      );
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            value,
+            textAlign: TextAlign.start,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: valueColor,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

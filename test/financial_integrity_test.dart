@@ -65,26 +65,33 @@ void main() {
     expect(await db.getTransactions(), hasLength(2));
   });
 
-  test('legacy duplicate protection is limited to the original time window', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
-    final oldTime = DateTime.utc(2020, 1, 1);
-    final database = await db.database;
-    await database.insertPounds('transactions', {
-      'title': 'CARREFOUR',
-      'type': 'debit',
-      'amount': 100.0,
-      'category': 'مصاريف عامة',
-      'raw_sms': sms,
-      'created_at': oldTime.toIso8601String(),
-    });
-    expect(
-      await db.processIncomingSms('CIB', sms, receivedAt: DateTime.utc(2026, 12, 11)),
-      isTrue,
-    );
-    expect(await db.getTransactions(), hasLength(2));
-  });
+  test(
+    'legacy duplicate protection is limited to the original time window',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+      final oldTime = DateTime.utc(2020, 1, 1);
+      final database = await db.database;
+      await database.insertPounds('transactions', {
+        'title': 'CARREFOUR',
+        'type': 'debit',
+        'amount': 100.0,
+        'category': 'مصاريف عامة',
+        'raw_sms': sms,
+        'created_at': oldTime.toIso8601String(),
+      });
+      expect(
+        await db.processIncomingSms(
+          'CIB',
+          sms,
+          receivedAt: DateTime.utc(2026, 12, 11),
+        ),
+        isTrue,
+      );
+      expect(await db.getTransactions(), hasLength(2));
+    },
+  );
 
   test('legacy duplicate inside the time window is still suppressed', () async {
     final db = DatabaseService.instance;
@@ -100,7 +107,10 @@ void main() {
       'raw_sms': sms,
       'created_at': eventTime.toIso8601String(),
     });
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
+    expect(
+      await db.processIncomingSms('NBE', sms, receivedAt: eventTime),
+      isFalse,
+    );
     expect(await db.getTransactions(), hasLength(1));
   });
 
@@ -111,9 +121,15 @@ void main() {
     final newerEvent = DateTime.utc(2026, 12, 10, 18);
     final olderEvent = DateTime.utc(2026, 12, 9, 9);
 
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: newerEvent), isTrue);
+    expect(
+      await db.processIncomingSms('NBE', sms, receivedAt: newerEvent),
+      isTrue,
+    );
     final arrivalStarted = DateTime.now().subtract(const Duration(seconds: 2));
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: olderEvent), isTrue);
+    expect(
+      await db.processIncomingSms('NBE', sms, receivedAt: olderEvent),
+      isTrue,
+    );
     final arrivalEnded = DateTime.now().add(const Duration(seconds: 2));
 
     final transactions = await db.getTransactions();
@@ -121,7 +137,9 @@ void main() {
     expect(transactions.first['received_at'], newerEvent.toIso8601String());
     expect(transactions.last['received_at'], olderEvent.toIso8601String());
 
-    final importedAt = DateTime.parse(transactions.last['created_at'] as String);
+    final importedAt = DateTime.parse(
+      transactions.last['created_at'] as String,
+    );
     expect(importedAt.isAfter(arrivalStarted), isTrue);
     expect(importedAt.isBefore(arrivalEnded), isTrue);
     expect(importedAt, isNot(olderEvent));
@@ -139,9 +157,15 @@ void main() {
     const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
     final oldEvent = DateTime.now().subtract(const Duration(days: 2));
 
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: oldEvent,
+    expect(
+      await db.processIncomingSms(
+        'NBE',
+        sms,
+        receivedAt: oldEvent,
         isHistoricalImport: true,
-      ), isTrue);
+      ),
+      isTrue,
+    );
     final account = (await db.getAccounts()).single;
     expect((account['balance'] as num).toDouble(), 900);
     final transaction = (await db.getTransactions()).single;
@@ -149,24 +173,26 @@ void main() {
     expect(transaction['account_id'], account['id']);
   });
 
-  test('delayed live SMS still updates balance when not a historical inbox import', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'NBE',
-      accountType: 'bank_account',
-      last4: '1234',
-      initialBalance: 1000,
-    );
-    final oldEvent = DateTime.now().subtract(const Duration(hours: 2));
-    const sms = 'تم خصم مبلغ 100.00 جم من حسابك رقم 1234';
-    expect(await db.processIncomingSms(
-      'NBE',
-      sms,
-      receivedAt: oldEvent,
-    ), isTrue);
-    expect((await db.getAccounts()).single['balance'], 900);
-  });
+  test(
+    'delayed live SMS still updates balance when not a historical inbox import',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'NBE',
+        accountType: 'bank_account',
+        last4: '1234',
+        initialBalance: 1000,
+      );
+      final oldEvent = DateTime.now().subtract(const Duration(hours: 2));
+      const sms = 'تم خصم مبلغ 100.00 جم من حسابك رقم 1234';
+      expect(
+        await db.processIncomingSms('NBE', sms, receivedAt: oldEvent),
+        isTrue,
+      );
+      expect((await db.getAccounts()).single['balance'], 900);
+    },
+  );
 
   test('recent SMS still updates account balance normally', () async {
     final db = DatabaseService.instance;
@@ -183,35 +209,53 @@ void main() {
     expect((await db.getAccounts()).single['balance'], 900);
   });
 
-  test('same SMS event timestamp is deduplicated across separate import attempts', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
-    final eventTime = DateTime.utc(2026, 12, 10, 12, 30);
+  test(
+    'same SMS event timestamp is deduplicated across separate import attempts',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      const sms = 'تم خصم مبلغ 100.00 جم لدى CARREFOUR';
+      final eventTime = DateTime.utc(2026, 12, 10, 12, 30);
 
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isTrue);
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
-    expect(await db.getTransactions(), hasLength(1));
-  });
-  
-  test('retrying an unacknowledged SMS batch does not apply its balance twice', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'NBE',
-      accountType: 'bank_account',
-      last4: '1234',
-      initialBalance: 1000,
-    );
-    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
-    final eventTime = DateTime.utc(2026, 12, 10, 12, 30);
+      expect(
+        await db.processIncomingSms('NBE', sms, receivedAt: eventTime),
+        isTrue,
+      );
+      expect(
+        await db.processIncomingSms('NBE', sms, receivedAt: eventTime),
+        isFalse,
+      );
+      expect(await db.getTransactions(), hasLength(1));
+    },
+  );
 
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isTrue);
-    // Simulate a stop before ackInbox and retrying the same durable batch.
-    expect(await db.processIncomingSms('NBE', sms, receivedAt: eventTime), isFalse);
-    expect((await db.getAccounts()).single['balance'], 900);
-    expect(await db.getTransactions(), hasLength(1));
-  });
+  test(
+    'retrying an unacknowledged SMS batch does not apply its balance twice',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'NBE',
+        accountType: 'bank_account',
+        last4: '1234',
+        initialBalance: 1000,
+      );
+      const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234';
+      final eventTime = DateTime.utc(2026, 12, 10, 12, 30);
+
+      expect(
+        await db.processIncomingSms('NBE', sms, receivedAt: eventTime),
+        isTrue,
+      );
+      // Simulate a stop before ackInbox and retrying the same durable batch.
+      expect(
+        await db.processIncomingSms('NBE', sms, receivedAt: eventTime),
+        isFalse,
+      );
+      expect((await db.getAccounts()).single['balance'], 900);
+      expect(await db.getTransactions(), hasLength(1));
+    },
+  );
 
   test('Banque Misr sender matching requires a distinct bank alias', () async {
     final db = DatabaseService.instance;
@@ -278,8 +322,7 @@ void main() {
 
   // رصيد الكارت هو اللي عليه (مديونية)، مش المتاح. الرسالة اللي بتقول «المتاح»
   // بتتحوّل لمديونية بس لما الحد الائتماني معروف: المديونية = الحد − المتاح.
-  test('credit card turns available credit into debt when the limit is known',
-      () async {
+  test('credit card turns available credit into debt when the limit is known', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -289,15 +332,15 @@ void main() {
       initialBalance: 0,
       creditLimit: 15000,
     );
-    const sms = 'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
+    const sms =
+        'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
     expect(await db.processIncomingSms('CIB', sms), isTrue);
     final account = (await db.getAccounts()).single;
     // 15000 − 9750 = 5250 مديونية، مش 9750 متاح.
     expect((account['balance'] as num).toDouble(), 5250);
   });
 
-  test('credit card without a limit keeps its balance and asks for the limit',
-      () async {
+  test('credit card without a limit keeps its balance and asks for the limit', () async {
     final db = DatabaseService.instance;
     await db.clearAllForTesting();
     await db.addAccount(
@@ -306,31 +349,37 @@ void main() {
       last4: '4456',
       initialBalance: 10000,
     );
-    const sms = 'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
+    const sms =
+        'Your credit card ending with 4456 was charged for EGP250.00. Available balance EGP 5000.00. Your available limit is now 9750.00';
     expect(await db.processIncomingSms('CIB', sms), isTrue);
     final account = (await db.getAccounts()).single;
     // مفيش حد معروف: المتاح مايتكتبش مكان المديونية، والرصيد بيفضل زي ما هو.
     expect((account['balance'] as num).toDouble(), 10000);
-    expect(account['credit_limit'], isNull,
-        reason: 'الكارت بيتعلّم إنه محتاج حده بالحد الفاضي');
+    expect(
+      account['credit_limit'],
+      isNull,
+      reason: 'الكارت بيتعلّم إنه محتاج حده بالحد الفاضي',
+    );
   });
 
-  test('credit card refund lowers the debt when no available figure arrives',
-      () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '4456',
-      initialBalance: 5000,
-    );
-    const sms = 'Refund of EGP250.00 to your credit card ending with 4456';
-    expect(await db.processIncomingSms('CIB', sms), isTrue);
-    final account = (await db.getAccounts()).single;
-    // الاسترداد بيقلّل اللي على الكارت: 5000 − 250.
-    expect((account['balance'] as num).toDouble(), 4750);
-  });
+  test(
+    'credit card refund lowers the debt when no available figure arrives',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '4456',
+        initialBalance: 5000,
+      );
+      const sms = 'Refund of EGP250.00 to your credit card ending with 4456';
+      expect(await db.processIncomingSms('CIB', sms), isTrue);
+      final account = (await db.getAccounts()).single;
+      // الاسترداد بيقلّل اللي على الكارت: 5000 − 250.
+      expect((account['balance'] as num).toDouble(), 4750);
+    },
+  );
 
   test('stale debit balance in SMS is ignored', () async {
     final db = DatabaseService.instance;
@@ -341,7 +390,8 @@ void main() {
       last4: '1234',
       initialBalance: 1000,
     );
-    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234. رصيدك الحالي 950.00 جم';
+    const sms =
+        'تم خصم مبلغ 100.00 جم من حسابك ***1234. رصيدك الحالي 950.00 جم';
     expect(await db.processIncomingSms('NBE', sms), isTrue);
     final account = (await db.getAccounts()).single;
     expect((account['balance'] as num).toDouble(), 900);
@@ -356,7 +406,8 @@ void main() {
       last4: '1234',
       initialBalance: 1000,
     );
-    const sms = 'تم إضافة مبلغ 100.00 جم إلى حسابك ***1234. رصيدك الحالي 1050.00 جم';
+    const sms =
+        'تم إضافة مبلغ 100.00 جم إلى حسابك ***1234. رصيدك الحالي 1050.00 جم';
     expect(await db.processIncomingSms('NBE', sms), isTrue);
     final account = (await db.getAccounts()).single;
     expect((account['balance'] as num).toDouble(), 1100);
@@ -371,7 +422,8 @@ void main() {
       last4: '1234',
       initialBalance: 1000,
     );
-    const sms = 'تم خصم مبلغ 100.00 جم من حسابك ***1234. رصيدك الحالي 900.02 جم';
+    const sms =
+        'تم خصم مبلغ 100.00 جم من حسابك ***1234. رصيدك الحالي 900.02 جم';
     expect(await db.processIncomingSms('NBE', sms), isTrue);
     final account = (await db.getAccounts()).single;
     expect((account['balance'] as num).toDouble(), 900.02);
@@ -403,15 +455,18 @@ void main() {
     expect(refund.category, 'دخل واسترداد');
   });
 
-  test('incoming InstaPay transfer is categorized as transfer, not generic income', () {
-    final parsed = EgyptSmsParser.parse(
-      'InstaPay',
-      'You have received an Instant Transfer of EGP 3,000.00 from sara.m@instapay to your account ***4512 on 10/12/2026. Ref: 610948990',
-    );
-    expect(parsed, isNotNull);
-    expect(parsed!.type, 'credit');
-    expect(parsed.category, 'تحويلات');
-  });
+  test(
+    'incoming InstaPay transfer is categorized as transfer, not generic income',
+    () {
+      final parsed = EgyptSmsParser.parse(
+        'InstaPay',
+        'You have received an Instant Transfer of EGP 3,000.00 from sara.m@instapay to your account ***4512 on 10/12/2026. Ref: 610948990',
+      );
+      expect(parsed, isNotNull);
+      expect(parsed!.type, 'credit');
+      expect(parsed.category, 'تحويلات');
+    },
+  );
 
   test('Vodafone Cash sender matches VF-Cash wallet without card suffix', () async {
     final db = DatabaseService.instance;
@@ -423,7 +478,8 @@ void main() {
       initialBalance: 1499,
     );
 
-    const sms = 'تم استلام مبلغ 1,200 جنيه من رقم 01098765432. رصيدك الحالي في فودافون كاش هو 2,699 جنيه.';
+    const sms =
+        'تم استلام مبلغ 1,200 جنيه من رقم 01098765432. رصيدك الحالي في فودافون كاش هو 2,699 جنيه.';
     expect(await db.processIncomingSms('VF-Cash', sms), isTrue);
 
     final accounts = await db.getAccounts();
@@ -433,51 +489,62 @@ void main() {
     expect(txs.single['account_id'], accounts.single['id']);
   });
 
-  test('1000-message benchmark does not create fake accounts in user data', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
+  test(
+    '1000-message benchmark does not create fake accounts in user data',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
 
-    final report = await db.runMandatory1000SmsBenchmark();
-    final accounts = await db.getAccounts();
+      final report = await db.runMandatory1000SmsBenchmark();
+      final accounts = await db.getAccounts();
 
-    expect(report['total_tested'], 1000);
-    expect(report['saved_new'], 900);
-    expect(accounts, isEmpty);
-  });
+      expect(report['total_tested'], 1000);
+      expect(report['saved_new'], 900);
+      expect(accounts, isEmpty);
+    },
+  );
 
-  test('cash total excludes available credit with benchmark account data', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    const senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
-    const cards = ['6520', '4410', '3091', '5678'];
-    for (final sender in senders) {
-      for (final card in cards) {
-        await db.addAccount(
-          bankName: sender,
-          accountType: sender == 'CIB'
-              ? 'credit_card'
-              : sender == 'VF-Cash'
-                  ? 'wallet'
-                  : 'bank_account',
-          last4: card,
-          initialBalance: sender == 'CIB' ? 50000 : 100000,
-        );
+  test(
+    'cash total excludes available credit with benchmark account data',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      const senders = ['NBE', 'CIB', 'BM', 'QNB', 'InstaPay', 'VF-Cash'];
+      const cards = ['6520', '4410', '3091', '5678'];
+      for (final sender in senders) {
+        for (final card in cards) {
+          await db.addAccount(
+            bankName: sender,
+            accountType: sender == 'CIB'
+                ? 'credit_card'
+                : sender == 'VF-Cash'
+                ? 'wallet'
+                : 'bank_account',
+            last4: card,
+            initialBalance: sender == 'CIB' ? 50000 : 100000,
+          );
+        }
       }
-    }
-    final report = await db.runMandatory1000SmsBenchmark();
-    final accounts = await db.getAccounts();
+      final report = await db.runMandatory1000SmsBenchmark();
+      final accounts = await db.getAccounts();
 
-    expect(report['total_tested'], 1000);
-    expect(report['saved_new'], 900);
-    expect(accounts, hasLength(24));
-    expect(calculateCashBalance(accounts), greaterThan(0));
-    expect(accounts.where((a) => a['account_type'] == 'credit_card'), hasLength(4));
-  });
-  test('backup restore rolls back accounts when a later transaction is invalid', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
+      expect(report['total_tested'], 1000);
+      expect(report['saved_new'], 900);
+      expect(accounts, hasLength(24));
+      expect(calculateCashBalance(accounts), greaterThan(0));
+      expect(
+        accounts.where((a) => a['account_type'] == 'credit_card'),
+        hasLength(4),
+      );
+    },
+  );
+  test(
+    'backup restore rolls back accounts when a later transaction is invalid',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
 
-    const backup = '''
+      const backup = '''
     {
       "accounts": [
         {
@@ -499,20 +566,21 @@ void main() {
     }
     ''';
 
-    await expectLater(db.restoreBackupJson(backup), throwsA(anything));
-    expect(await db.getAccounts(), isEmpty);
-    expect(await db.getTransactions(), isEmpty);
-  });
+      await expectLater(db.restoreBackupJson(backup), throwsA(anything));
+      expect(await db.getAccounts(), isEmpty);
+      expect(await db.getTransactions(), isEmpty);
+    },
+  );
 
+  test(
+    'backup restore imports a transaction whose account is missing, unassigned',
+    () async {
+      // قرار صاحب المشروع (١٩ ديسمبر ٢٠٢٦، الخيار ٢): الصف بيتستورد ويظهر «من غير حساب»،
+      // والاستعادة كلها مابترميش. الاختبار ده كان بيتوقع رفض ذري قبل القرار.
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
 
-  test('backup restore imports a transaction whose account is missing, unassigned',
-      () async {
-    // قرار صاحب المشروع (١٩ ديسمبر ٢٠٢٦، الخيار ٢): الصف بيتستورد ويظهر «من غير حساب»،
-    // والاستعادة كلها مابترميش. الاختبار ده كان بيتوقع رفض ذري قبل القرار.
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-
-    const backup = '''
+      const backup = '''
     {
       "accounts": [
         {
@@ -537,16 +605,23 @@ void main() {
     }
     ''';
 
-    expect(await db.restoreBackupJson(backup), 1);
-    final List<Map<String, dynamic>> accounts = await db.getAccounts();
-    final List<Map<String, dynamic>> rows = await db.getTransactions();
-    expect(accounts, hasLength(1));
-    expect(rows, hasLength(1));
-    expect(rows.single['account_id'], isNull,
-        reason: 'الحساب ٩٩٩ مش في النسخة، فالصف من غير حساب');
-    expect((accounts.single['balance'] as num).toDouble(), 1250.0,
-        reason: 'الرصيد ما اتحركش');
-  });
+      expect(await db.restoreBackupJson(backup), 1);
+      final List<Map<String, dynamic>> accounts = await db.getAccounts();
+      final List<Map<String, dynamic>> rows = await db.getTransactions();
+      expect(accounts, hasLength(1));
+      expect(rows, hasLength(1));
+      expect(
+        rows.single['account_id'],
+        isNull,
+        reason: 'الحساب ٩٩٩ مش في النسخة، فالصف من غير حساب',
+      );
+      expect(
+        (accounts.single['balance'] as num).toDouble(),
+        1250.0,
+        reason: 'الرصيد ما اتحركش',
+      );
+    },
+  );
 
   test('backup export and restore preserves accounts and transaction links', () async {
     final db = DatabaseService.instance;
@@ -581,36 +656,51 @@ void main() {
     expect(restoredCount, 1);
     expect(restoredAccounts, hasLength(1));
     expect(restoredTransactions, hasLength(1));
-    expect(restoredAccounts.single['bank_name'], originalAccounts.single['bank_name']);
-    expect(restoredAccounts.single['balance'], originalAccounts.single['balance']);
-    expect(restoredTransactions.single['raw_sms'], originalTransactions.single['raw_sms']);
-    expect(restoredTransactions.single['source_sender'], 'nbe');
-    expect(restoredTransactions.single['account_id'], restoredAccounts.single['id']);
-  });
-
-  test('restoring the same backup twice does not duplicate transactions', () async {
-    final db = DatabaseService.instance;
-    await db.clearAllForTesting();
-    await db.addAccount(
-      bankName: 'CIB',
-      accountType: 'credit_card',
-      last4: '4456',
-      initialBalance: 23002,
+    expect(
+      restoredAccounts.single['bank_name'],
+      originalAccounts.single['bank_name'],
     );
     expect(
-      await db.processIncomingSms(
-        'CIB',
-        'Your credit card XXX-4456 was charged for EGP3399. Your available limit is now 19603',
-        receivedAt: DateTime.utc(2026, 12, 10, 13),
-      ),
-      isTrue,
+      restoredAccounts.single['balance'],
+      originalAccounts.single['balance'],
     );
-    final backup = await db.exportBackupJson();
-    await db.clearAllForTesting();
-
-    expect(await db.restoreBackupJson(backup), 1);
-    expect(await db.restoreBackupJson(backup), 0);
-    expect(await db.getAccounts(), hasLength(1));
-    expect(await db.getTransactions(), hasLength(1));
+    expect(
+      restoredTransactions.single['raw_sms'],
+      originalTransactions.single['raw_sms'],
+    );
+    expect(restoredTransactions.single['source_sender'], 'nbe');
+    expect(
+      restoredTransactions.single['account_id'],
+      restoredAccounts.single['id'],
+    );
   });
+
+  test(
+    'restoring the same backup twice does not duplicate transactions',
+    () async {
+      final db = DatabaseService.instance;
+      await db.clearAllForTesting();
+      await db.addAccount(
+        bankName: 'CIB',
+        accountType: 'credit_card',
+        last4: '4456',
+        initialBalance: 23002,
+      );
+      expect(
+        await db.processIncomingSms(
+          'CIB',
+          'Your credit card XXX-4456 was charged for EGP3399. Your available limit is now 19603',
+          receivedAt: DateTime.utc(2026, 12, 10, 13),
+        ),
+        isTrue,
+      );
+      final backup = await db.exportBackupJson();
+      await db.clearAllForTesting();
+
+      expect(await db.restoreBackupJson(backup), 1);
+      expect(await db.restoreBackupJson(backup), 0);
+      expect(await db.getAccounts(), hasLength(1));
+      expect(await db.getTransactions(), hasLength(1));
+    },
+  );
 }

@@ -22,11 +22,11 @@ enum KeywordMeaning { expense, income, notMoney, declined }
 
 extension KeywordMeaningText on KeywordMeaning {
   String get labelAr => switch (this) {
-        KeywordMeaning.expense => 'مصروف',
-        KeywordMeaning.income => 'دخل',
-        KeywordMeaning.notMoney => 'مش فلوس',
-        KeywordMeaning.declined => 'ما تمتش',
-      };
+    KeywordMeaning.expense => 'مصروف',
+    KeywordMeaning.income => 'دخل',
+    KeywordMeaning.notMoney => 'مش فلوس',
+    KeywordMeaning.declined => 'ما تمتش',
+  };
 
   /// لون الشريحة: أحمر للمصروف، أخضر للدخل، رمادي للحالتين اللي مش حركة.
   Color color(BuildContext context) {
@@ -95,38 +95,37 @@ class KeywordEntry {
     String? accountLabel,
     bool? builtIn,
     bool? onlyWithoutMovement,
-  }) =>
-      KeywordEntry(
-        id: id ?? this.id,
-        word: word ?? this.word,
-        meaning: meaning ?? this.meaning,
-        accountId: accountId ?? this.accountId,
-        accountLabel: accountLabel ?? this.accountLabel,
-        builtIn: builtIn ?? this.builtIn,
-        onlyWithoutMovement: onlyWithoutMovement ?? this.onlyWithoutMovement,
-      );
+  }) => KeywordEntry(
+    id: id ?? this.id,
+    word: word ?? this.word,
+    meaning: meaning ?? this.meaning,
+    accountId: accountId ?? this.accountId,
+    accountLabel: accountLabel ?? this.accountLabel,
+    builtIn: builtIn ?? this.builtIn,
+    onlyWithoutMovement: onlyWithoutMovement ?? this.onlyWithoutMovement,
+  );
 
   Map<String, Object?> toRow() => <String, Object?>{
-        if (id != null) 'id': id,
-        'word': word,
-        'meaning': meaning.name,
-        'account_id': accountId,
-      };
+    if (id != null) 'id': id,
+    'word': word,
+    'meaning': meaning.name,
+    'account_id': accountId,
+  };
 
-  static KeywordEntry fromRow(Map<String, Object?> row,
-          {String? accountLabel}) =>
-      KeywordEntry(
-        id: row['id'] as int?,
-        word: (row['word'] ?? '').toString(),
-        meaning: KeywordMeaning.values.firstWhere(
-          (KeywordMeaning value) =>
-              value.name == (row['meaning'] ?? '').toString(),
-          orElse: () => KeywordMeaning.expense,
-        ),
-        accountId: row['account_id'] as int?,
-        accountLabel: accountLabel,
-        builtIn: false,
-      );
+  static KeywordEntry fromRow(
+    Map<String, Object?> row, {
+    String? accountLabel,
+  }) => KeywordEntry(
+    id: row['id'] as int?,
+    word: (row['word'] ?? '').toString(),
+    meaning: KeywordMeaning.values.firstWhere(
+      (KeywordMeaning value) => value.name == (row['meaning'] ?? '').toString(),
+      orElse: () => KeywordMeaning.expense,
+    ),
+    accountId: row['account_id'] as int?,
+    accountLabel: accountLabel,
+    builtIn: false,
+  );
 }
 
 /// كلمات الدخل الجاهزة — نفس اللي في `EgyptSmsParser._creditRe` بالحرف.
@@ -266,29 +265,29 @@ const List<String> kSeedOfferWords = <String>[
 
 /// القايمة الجاهزة كلها، بالترتيب اللي الشاشة بتعرضه.
 List<KeywordEntry> seedKeywordEntries() => <KeywordEntry>[
-      for (final String word in kSeedIncomeWords)
-        KeywordEntry(word: word, meaning: KeywordMeaning.income, builtIn: true),
-      for (final String word in kSeedExpenseWords)
-        KeywordEntry(word: word, meaning: KeywordMeaning.expense, builtIn: true),
-      for (final String word in kSeedNotMoneyWords)
-        KeywordEntry(
-            word: word, meaning: KeywordMeaning.notMoney, builtIn: true),
-      for (final String word in kSeedDeclinedWords)
-        KeywordEntry(
-            word: word, meaning: KeywordMeaning.declined, builtIn: true),
-      for (final String word in kSeedBalanceWords)
-        KeywordEntry(
-            word: word,
-            meaning: KeywordMeaning.notMoney,
-            builtIn: true,
-            onlyWithoutMovement: true),
-      for (final String word in kSeedOfferWords)
-        KeywordEntry(
-            word: word,
-            meaning: KeywordMeaning.notMoney,
-            builtIn: true,
-            onlyWithoutMovement: true),
-    ];
+  for (final String word in kSeedIncomeWords)
+    KeywordEntry(word: word, meaning: KeywordMeaning.income, builtIn: true),
+  for (final String word in kSeedExpenseWords)
+    KeywordEntry(word: word, meaning: KeywordMeaning.expense, builtIn: true),
+  for (final String word in kSeedNotMoneyWords)
+    KeywordEntry(word: word, meaning: KeywordMeaning.notMoney, builtIn: true),
+  for (final String word in kSeedDeclinedWords)
+    KeywordEntry(word: word, meaning: KeywordMeaning.declined, builtIn: true),
+  for (final String word in kSeedBalanceWords)
+    KeywordEntry(
+      word: word,
+      meaning: KeywordMeaning.notMoney,
+      builtIn: true,
+      onlyWithoutMovement: true,
+    ),
+  for (final String word in kSeedOfferWords)
+    KeywordEntry(
+      word: word,
+      meaning: KeywordMeaning.notMoney,
+      builtIn: true,
+      onlyWithoutMovement: true,
+    ),
+];
 
 /// تنضيف الكلمة والرسالة قبل المقارنة.
 ///
@@ -341,20 +340,17 @@ class KeywordVerdict {
 /// ترتيب المعاني لما أكتر من كلمة تطابق: «مش فلوس» و«ما تمتش» الأول، وبعدهم
 /// «دخل»، وأخيراً «مصروف» — نفس ترتيب المحلّل القديم بالظبط.
 int _meaningRank(KeywordMeaning meaning) => switch (meaning) {
-      KeywordMeaning.notMoney => 0,
-      KeywordMeaning.declined => 1,
-      KeywordMeaning.income => 2,
-      KeywordMeaning.expense => 3,
-    };
+  KeywordMeaning.notMoney => 0,
+  KeywordMeaning.declined => 1,
+  KeywordMeaning.income => 2,
+  KeywordMeaning.expense => 3,
+};
 
 /// كل الكلمات اللي بتطابق [text]، الأقوى الأول.
 ///
 /// الأقوى: كلمة المستخدم قبل الجاهزة، وبعدها الأطول قبل الأقصر، وبعدها ترتيب
 /// المعاني. الترتيب هنا هو اللي بيتحكم في النتيجة، فبيتختبر لوحده.
-List<KeywordEntry> matchingKeywords(
-  String text,
-  List<KeywordEntry> entries,
-) {
+List<KeywordEntry> matchingKeywords(String text, List<KeywordEntry> entries) {
   final String haystack = foldKeyword(text);
   final List<KeywordEntry> hits = <KeywordEntry>[];
   for (final KeywordEntry entry in entries) {
@@ -364,8 +360,8 @@ List<KeywordEntry> matchingKeywords(
   }
   hits.sort((KeywordEntry a, KeywordEntry b) {
     if (a.builtIn != b.builtIn) return a.builtIn ? 1 : -1;
-    final int byLength =
-        foldKeyword(b.word).length.compareTo(foldKeyword(a.word).length);
+    final int byLength = foldKeyword(b.word).length
+        .compareTo(foldKeyword(a.word).length);
     if (byLength != 0) return byLength;
     return _meaningRank(a.meaning).compareTo(_meaningRank(b.meaning));
   });
@@ -405,11 +401,11 @@ KeywordVerdict decideByKeywords(
       e.meaning == KeywordMeaning.notMoney ||
       e.meaning == KeywordMeaning.declined;
   bool isMovement(KeywordEntry e) =>
-      e.meaning == KeywordMeaning.income ||
-      e.meaning == KeywordMeaning.expense;
+      e.meaning == KeywordMeaning.income || e.meaning == KeywordMeaning.expense;
 
   final KeywordEntry? hard = firstWhere(
-      (KeywordEntry e) => isNotMoney(e) && !e.onlyWithoutMovement);
+    (KeywordEntry e) => isNotMoney(e) && !e.onlyWithoutMovement,
+  );
   if (hard != null) {
     return _refusal(hard, text);
   }
@@ -417,18 +413,20 @@ KeywordVerdict decideByKeywords(
   final KeywordEntry? movement = firstWhere(isMovement);
   if (movement != null) {
     final String owner = movement.builtIn ? 'الكلمة الجاهزة' : 'كلمتك';
-    final String where =
-        movement.accountLabel == null ? '' : ' على ${movement.accountLabel}';
+    final String where = movement.accountLabel == null
+        ? ''
+        : ' على ${movement.accountLabel}';
     return KeywordVerdict(
       isMovement: true,
       meaning: movement.meaning,
       entry: movement,
-      reasonAr:
-          '$owner «${movement.word}»: ${movement.meaning.labelAr}$where',
+      reasonAr: '$owner «${movement.word}»: ${movement.meaning.labelAr}$where',
     );
   }
 
-  final KeywordEntry? soft = firstWhere((KeywordEntry e) => e.onlyWithoutMovement);
+  final KeywordEntry? soft = firstWhere(
+    (KeywordEntry e) => e.onlyWithoutMovement,
+  );
   if (soft != null) {
     return _refusal(soft, text);
   }
@@ -448,9 +446,10 @@ KeywordVerdict _refusal(KeywordEntry entry, String text) {
   final String reason = switch (entry.meaning) {
     KeywordMeaning.declined =>
       '$owner «${entry.word}»: العملية ما تمتش، مفيش فلوس اتحركت',
-    KeywordMeaning.notMoney => entry.onlyWithoutMovement
-        ? '$owner «${entry.word}»: الرسالة إشعار أو عرض، مفيش حركة فيها'
-        : '$owner «${entry.word}»: الرسالة دي مش رسالة فلوس',
+    KeywordMeaning.notMoney =>
+      entry.onlyWithoutMovement
+          ? '$owner «${entry.word}»: الرسالة إشعار أو عرض، مفيش حركة فيها'
+          : '$owner «${entry.word}»: الرسالة دي مش رسالة فلوس',
     _ => '$owner «${entry.word}»: الرسالة اتلغت',
   };
   return KeywordVerdict(

@@ -28,8 +28,9 @@ class FakeRepo implements ObligationsRepository {
 
   @override
   Future<MarkPaidOutcome> saveMark(PaidMark mark) async {
-    if (marks.any((PaidMark m) =>
-        m.sameAs(mark.kind, mark.sourceId, mark.periodKey))) {
+    if (marks.any(
+      (PaidMark m) => m.sameAs(mark.kind, mark.sourceId, mark.periodKey),
+    )) {
       return MarkPaidOutcome.alreadyPaid;
     }
     marks = <PaidMark>[...marks, mark];
@@ -46,10 +47,10 @@ class FakeRepo implements ObligationsRepository {
 
   @override
   Future<ObligationSources> loadObligationSources() async => ObligationSources(
-        plans: plans,
-        subscriptions: subscriptions,
-        transactions: transactions,
-      );
+    plans: plans,
+    subscriptions: subscriptions,
+    transactions: transactions,
+  );
 
   @override
   Future<List<CardTerms>> loadCards() async => List<CardTerms>.of(cards);
@@ -130,8 +131,13 @@ class FakeRepo implements ObligationsRepository {
     String? note,
     required DateTime at,
   }) async {
-    final LoanEvent event =
-        LoanEvent(id: _id++, loanId: loanId, kind: kind, amount: amount, at: at);
+    final LoanEvent event = LoanEvent(
+      id: _id++,
+      loanId: loanId,
+      kind: kind,
+      amount: amount,
+      at: at,
+    );
     loans = <Loan>[
       for (final Loan loan in loans)
         if (loan.id == loanId)
@@ -177,13 +183,15 @@ class FakeRepo implements ObligationsRepository {
     splits = <BillSplit>[
       for (final BillSplit split in splits)
         if (split.id == splitId)
-          split.copyWith(shares: <SplitShare>[
-            for (final SplitShare share in split.shares)
-              if (share.person == person)
-                share.copyWith(paid: paid, paidAt: paid ? at : null)
-              else
-                share,
-          ])
+          split.copyWith(
+            shares: <SplitShare>[
+              for (final SplitShare share in split.shares)
+                if (share.person == person)
+                  share.copyWith(paid: paid, paidAt: paid ? at : null)
+                else
+                  share,
+            ],
+          )
         else
           split,
     ];
@@ -286,11 +294,12 @@ void expectNoLatinLetters(WidgetTester tester) {
 }
 
 Future<void> pumpPage(WidgetTester tester, Widget page) async {
-  await tester.pumpWidget(MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: AppTheme.light(),
-    home: page,
-  ));
+  await tester.pumpWidget(
+    MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      home: page,
+    ),
+  );
   await tester.pumpAndSettle();
 }
-

@@ -55,6 +55,7 @@ class InstalmentPlan {
   /// تاريخ أول قسط.
   final DateTime startDate;
   final PlanStatus status;
+
   /// إجمالي الخطة: القسط × العدد، أو المبلغ + الفايدة. المخزّن هو الإجمالي،
   /// فمجموع الأقساط بيساوي رقم واحد بالظبط.
   final double? purchasePrice;
@@ -70,7 +71,8 @@ class InstalmentPlan {
   /// ترتيب لون الخطة (٠،١،٢…) — المواصفة بتدّي كل خطة لون من التلاتة.
   final int colorIndex;
 
-  int get remainingCount => (instalmentCount - paidCount).clamp(0, instalmentCount);
+  int get remainingCount =>
+      (instalmentCount - paidCount).clamp(0, instalmentCount);
 
   /// إجمالي الخطة. المخزّن لو موجود، وإلا القسط × العدد.
   double get totalAmount => purchasePrice ?? monthlyAmount * instalmentCount;
@@ -78,14 +80,15 @@ class InstalmentPlan {
   /// آخر قسط: الباقي بعد باقي الأقساط. في طريقة الفايدة هو اللي بياخد فرق
   /// القرش، فمجموع الأقساط بيساوي الإجمالي بالظبط.
   double get lastInstalmentAmount =>
-      (totalAmount - monthlyAmount * (instalmentCount - 1))
-          .clamp(0, double.infinity);
+      (totalAmount - monthlyAmount * (instalmentCount - 1)).clamp(
+        0,
+        double.infinity,
+      );
 
   /// المدفوع لحد دلوقتي. آخر قسط بيقفل الإجمالي، فالخطة اللي خلصت مدفوعة
   /// بإجماليها مش بالقسط × العدد.
-  double get paidToDate => paidCount >= instalmentCount
-      ? totalAmount
-      : monthlyAmount * paidCount;
+  double get paidToDate =>
+      paidCount >= instalmentCount ? totalAmount : monthlyAmount * paidCount;
 
   /// اللي لسه عليه.
   double get remainingAmount =>
@@ -166,7 +169,10 @@ class FinancedPlanMath {
 /// الفايدة = المبلغ × النسبة، والإجمالي = المبلغ + الفايدة، والقسط = الإجمالي ÷
 /// العدد. مدخلات مش منطقية بترجع null بدل ما تختار رقم من عندها.
 FinancedPlanMath? financedPlanMath(
-    double amount, double ratePercent, int months) {
+  double amount,
+  double ratePercent,
+  int months,
+) {
   if (amount <= 0 || months <= 0 || ratePercent < 0) return null;
   final double interest = _money(amount * ratePercent / 100);
   final double total = _money(amount + interest);
@@ -213,12 +219,17 @@ class InstalmentTotals {
 /// الشريط المكوّن بيقسم على مجموع الأقساط الشهرية، ولو المجموع صفر كل
 /// الأنصبة صفر (الشاشة مش بترسم شريط في الحالة دي).
 InstalmentTotals instalmentTotals(List<InstalmentPlan> plans) {
-  final List<InstalmentPlan> active =
-      plans.where((InstalmentPlan p) => p.isActive).toList();
-  final double monthly =
-      active.fold<double>(0, (double s, InstalmentPlan p) => s + p.monthlyAmount);
+  final List<InstalmentPlan> active = plans
+      .where((InstalmentPlan p) => p.isActive)
+      .toList();
+  final double monthly = active.fold<double>(
+    0,
+    (double s, InstalmentPlan p) => s + p.monthlyAmount,
+  );
   final double remaining = active.fold<double>(
-      0, (double s, InstalmentPlan p) => s + p.remainingAmount);
+    0,
+    (double s, InstalmentPlan p) => s + p.remainingAmount,
+  );
 
   InstalmentPlan? soonest;
   for (final InstalmentPlan p in active) {
@@ -237,8 +248,9 @@ InstalmentTotals instalmentTotals(List<InstalmentPlan> plans) {
     monthlySum: monthly,
     activeCount: active.length,
     remainingSum: remaining,
-    forecastMonthly:
-        soonest == null ? monthly : (monthly - soonest.monthlyAmount),
+    forecastMonthly: soonest == null
+        ? monthly
+        : (monthly - soonest.monthlyAmount),
     forecastMonths: soonest == null ? 0 : soonest.remainingCount,
     shares: shares,
   );
@@ -248,9 +260,11 @@ InstalmentTotals instalmentTotals(List<InstalmentPlan> plans) {
 ///
 /// المواصفة بتدّي الأمثلة دي بالنص، فالحساب هنا بالأيام بين تاريخين.
 String relativeDaysLabel(DateTime due, DateTime now) {
-  final int days = DateTime(due.year, due.month, due.day)
-      .difference(DateTime(now.year, now.month, now.day))
-      .inDays;
+  final int days = DateTime(
+    due.year,
+    due.month,
+    due.day,
+  ).difference(DateTime(now.year, now.month, now.day)).inDays;
   if (days == 0) return 'النهاردة';
   if (days == 1) return 'بكرة';
   if (days == 2) return 'بعد يومين';

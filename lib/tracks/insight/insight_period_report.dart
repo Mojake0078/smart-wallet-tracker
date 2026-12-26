@@ -141,13 +141,13 @@ class InsightPeriodReport {
 
   /// نص الفترة اللي بتقارن بيها، عشان الشاشة تقول «مقارنة بـ…».
   String get previousLabelAr => switch (range) {
-        AnalyticsRange.today => 'أمس',
-        AnalyticsRange.yesterday => 'أول أمس',
-        AnalyticsRange.thisWeek => 'الأسبوع الماضي',
-        AnalyticsRange.lastWeek => 'الأسبوع اللي قبله',
-        AnalyticsRange.thisMonth => 'الشهر الماضي',
-        AnalyticsRange.lastMonth => 'الشهر اللي قبله',
-      };
+    AnalyticsRange.today => 'أمس',
+    AnalyticsRange.yesterday => 'أول أمس',
+    AnalyticsRange.thisWeek => 'الأسبوع الماضي',
+    AnalyticsRange.lastWeek => 'الأسبوع اللي قبله',
+    AnalyticsRange.thisMonth => 'الشهر الماضي',
+    AnalyticsRange.lastMonth => 'الشهر اللي قبله',
+  };
 }
 
 DateTime _shiftDays(DateTime when, int days) =>
@@ -164,14 +164,18 @@ DateRange previousRangeOf(AnalyticsRange range, DateTime now) {
     case AnalyticsRange.thisWeek:
       return resolveAnalyticsRange(AnalyticsRange.lastWeek, now);
     case AnalyticsRange.lastWeek:
-      final DateRange lastWeek =
-          resolveAnalyticsRange(AnalyticsRange.lastWeek, now);
+      final DateRange lastWeek = resolveAnalyticsRange(
+        AnalyticsRange.lastWeek,
+        now,
+      );
       return DateRange(_shiftDays(lastWeek.start, -7), lastWeek.start);
     case AnalyticsRange.thisMonth:
       return resolveAnalyticsRange(AnalyticsRange.lastMonth, now);
     case AnalyticsRange.lastMonth:
-      final DateRange lastMonth =
-          resolveAnalyticsRange(AnalyticsRange.lastMonth, now);
+      final DateRange lastMonth = resolveAnalyticsRange(
+        AnalyticsRange.lastMonth,
+        now,
+      );
       return DateRange(
         DateTime(lastMonth.start.year, lastMonth.start.month - 1, 1),
         lastMonth.start,
@@ -189,15 +193,21 @@ InsightPeriodReport buildPeriodReport(
   final DateRange previous = previousRangeOf(range, snapshot.now);
 
   final PeriodTotals totals = periodTotals(snapshot.transactions, current);
-  final PeriodTotals previousTotals =
-      periodTotals(snapshot.transactions, previous);
+  final PeriodTotals previousTotals = periodTotals(
+    snapshot.transactions,
+    previous,
+  );
   final int currentCount = countInRange(snapshot.transactions, current);
   final int previousCount = countInRange(snapshot.transactions, previous);
 
-  final List<Map<String, dynamic>> currentRows =
-      insightSpendingRows(snapshot, current);
-  final List<Map<String, dynamic>> previousRows =
-      insightSpendingRows(snapshot, previous);
+  final List<Map<String, dynamic>> currentRows = insightSpendingRows(
+    snapshot,
+    current,
+  );
+  final List<Map<String, dynamic>> previousRows = insightSpendingRows(
+    snapshot,
+    previous,
+  );
 
   // الفئة: المعرّف الأساسي للتصنيف، عشان «food» و«أكل» ما يبقوش صفين.
   final Map<String, double> categoryNow = <String, double>{};
@@ -232,7 +242,10 @@ InsightPeriodReport buildPeriodReport(
   }
 
   final List<InsightPeriodRow> byCategory = <InsightPeriodRow>[
-    for (final String id in <String>{...categoryNow.keys, ...categoryBefore.keys})
+    for (final String id in <String>{
+      ...categoryNow.keys,
+      ...categoryBefore.keys,
+    })
       InsightPeriodRow(
         key: id,
         label: categoryFor(id).label,
@@ -246,7 +259,10 @@ InsightPeriodReport buildPeriodReport(
   ]..sort(_byAmountThenPrevious);
 
   final List<InsightPeriodRow> byMerchant = <InsightPeriodRow>[
-    for (final String key in <String>{...merchantNow.keys, ...merchantBefore.keys})
+    for (final String key in <String>{
+      ...merchantNow.keys,
+      ...merchantBefore.keys,
+    })
       InsightPeriodRow(
         key: key,
         label: key,
@@ -257,7 +273,8 @@ InsightPeriodReport buildPeriodReport(
       ),
   ]..sort(_byAmountThenPrevious);
 
-  final bool empty = totals.hasNoData &&
+  final bool empty =
+      totals.hasNoData &&
       previousTotals.hasNoData &&
       currentRows.isEmpty &&
       previousRows.isEmpty;
@@ -274,7 +291,7 @@ InsightPeriodReport buildPeriodReport(
     byMerchant: byMerchant,
     reasonAr: empty
         ? 'مفيش حركات في الفترة دي ولا في اللي قبلها، فمفيش حاجة نقارنها. '
-            'اختار فترة تانية أو استورد رسايل أقدم.'
+              'اختار فترة تانية أو استورد رسايل أقدم.'
         : null,
   );
 }

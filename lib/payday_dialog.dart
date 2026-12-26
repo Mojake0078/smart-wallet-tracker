@@ -52,8 +52,8 @@ class _PaydayDialogState extends State<PaydayDialog> {
     final Color primary = Theme.of(context).primaryColor;
     final Color onPrimary =
         ThemeData.estimateBrightnessForColor(primary) == Brightness.dark
-            ? Colors.white
-            : Colors.black87;
+        ? Colors.white
+        : Colors.black87;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: AlertDialog(
@@ -67,7 +67,9 @@ class _PaydayDialogState extends State<PaydayDialog> {
               'النهاردة اللي المرتب بينزل فيه. «تقدر تصرف النهاردة» بيقسم '
               'الفاضي على الأيام الباقية لحد اليوم ده.',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 12),
+                color: AppColors.secondaryText(context),
+                fontSize: 12,
+              ),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -88,7 +90,9 @@ class _PaydayDialogState extends State<PaydayDialog> {
               'لو المرتب بييجي في آخر الشهر، اكتب ٣١ وهو هيبقى آخر يوم في '
               'الشهور القصيرة.',
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
           ],
         ),

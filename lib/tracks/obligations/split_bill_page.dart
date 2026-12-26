@@ -96,10 +96,8 @@ class _SplitBillPageState extends State<SplitBillPage> {
   Future<void> _share(BillSplit split) async {
     final _ShareResult? result = await showOraSheet<_ShareResult>(
       context,
-      builder: (BuildContext sheetContext) => _ShareSheet(
-        split: split,
-        launcher: widget.launcher,
-      ),
+      builder: (BuildContext sheetContext) =>
+          _ShareSheet(split: split, launcher: widget.launcher),
     );
     if (result == null) return;
     if (result.outcome == ShareOutcome.launched) {
@@ -114,8 +112,7 @@ class _SplitBillPageState extends State<SplitBillPage> {
     final String message = switch (result.outcome) {
       ShareOutcome.launched =>
         'الرسالة اتفتحت في شيت المشاركة — انت اللي بتختار اللي تبعتها له.',
-      ShareOutcome.needsApproval =>
-        'لازم توافق على النص ده بالظبط قبل الشير.',
+      ShareOutcome.needsApproval => 'لازم توافق على النص ده بالظبط قبل الشير.',
       ShareOutcome.failed => 'النظام رفض يفتح شيت المشاركة.',
     };
     ScaffoldMessenger.of(context)
@@ -151,7 +148,8 @@ class _SplitBillPageState extends State<SplitBillPage> {
                     const OraEmptyState(
                       icon: AppIcons.fileText,
                       title: 'مفيش فواتير مقسومة',
-                      subtitle: 'اقسم فاتورة على أشخاص، وعلّم مين دفع، '
+                      subtitle:
+                          'اقسم فاتورة على أشخاص، وعلّم مين دفع، '
                           'وجهّز رسالة تبعتها لما توافق على نصها.',
                     )
                   else
@@ -178,14 +176,20 @@ class _SplitBillPageState extends State<SplitBillPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text(split.title,
-                        style: const TextStyle(
-                            fontSize: 14, fontWeight: FontWeight.w800)),
+                    Text(
+                      split.title,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                     Text(
                       'دفعها ${split.payer} · '
                       '${shortArabicDate(split.createdAt)} · ${split.reference}',
                       style: TextStyle(
-                          fontSize: 11, color: colors.onSurfaceVariant),
+                        fontSize: 11,
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
@@ -198,7 +202,9 @@ class _SplitBillPageState extends State<SplitBillPage> {
             children: <Widget>[
               OraPill(
                 '${totals.paidCount} من ${totals.peopleCount} دفعوا',
-                color: totals.outstanding <= 0 ? colors.primary : colors.onSurfaceVariant,
+                color: totals.outstanding <= 0
+                    ? colors.primary
+                    : colors.onSurfaceVariant,
                 icon: AppIcons.checkCircle,
               ),
               const Spacer(),
@@ -223,12 +229,16 @@ class _SplitBillPageState extends State<SplitBillPage> {
                           ? AppIcons.checkCircle
                           : AppIcons.clockCounterClockwise,
                       size: 16,
-                      color: share.paid ? colors.primary : colors.onSurfaceVariant,
+                      color: share.paid
+                          ? colors.primary
+                          : colors.onSurfaceVariant,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Text(share.person,
-                          style: const TextStyle(fontSize: 13)),
+                      child: Text(
+                        share.person,
+                        style: const TextStyle(fontSize: 13),
+                      ),
                     ),
                     OraMoney(share.amount, size: 13),
                   ],
@@ -249,8 +259,10 @@ class _SplitBillPageState extends State<SplitBillPage> {
                 Text(
                   'اتبعتت لـ ${split.sharedWith ?? ''} · '
                   '${shortArabicDate(split.sharedAt!)}',
-                  style:
-                      TextStyle(fontSize: 10.5, color: colors.onSurfaceVariant),
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
             ],
           ),
@@ -331,14 +343,18 @@ class _SplitSheetState extends State<_SplitSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('فاتورة جديدة',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const Text(
+              'فاتورة جديدة',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 12),
             OraField(controller: _title, label: 'اسم الفاتورة'),
             OraField(
               controller: _total,
               label: 'الإجمالي',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
               prefix: 'ج.م ',
             ),
             OraField(controller: _payer, label: 'مين دفع'),
@@ -353,7 +369,10 @@ class _SplitSheetState extends State<_SplitSheet> {
               label: const Text('زوّد شخص'),
             ),
             if (_error != null) ...<Widget>[
-              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: colors.error, fontSize: 12),
+              ),
               const SizedBox(height: 8),
             ],
             OraPrimaryButton(label: 'اقسم', onPressed: _save),
@@ -425,7 +444,9 @@ class _ShareSheetState extends State<_ShareSheet> {
     );
     if (!mounted) return;
     if (outcome == ShareOutcome.needsApproval) {
-      setState(() => _error = 'النص اتغيّر بعد الموافقة. راجع النص ووافق تاني.');
+      setState(
+        () => _error = 'النص اتغيّر بعد الموافقة. راجع النص ووافق تاني.',
+      );
       return;
     }
     Navigator.of(context)
@@ -442,8 +463,10 @@ class _ShareSheetState extends State<_ShareSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
-            const Text('رسالة جاهزة',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            const Text(
+              'رسالة جاهزة',
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
             const SizedBox(height: 10),
             OraField(
               controller: _recipient,
@@ -477,7 +500,10 @@ class _ShareSheetState extends State<_ShareSheet> {
               title: const Text('موافق على النص ده بالظبط'),
             ),
             if (_error != null) ...<Widget>[
-              Text(_error!, style: TextStyle(color: colors.error, fontSize: 12)),
+              Text(
+                _error!,
+                style: TextStyle(color: colors.error, fontSize: 12),
+              ),
               const SizedBox(height: 8),
             ],
             OraPrimaryButton(

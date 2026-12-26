@@ -62,19 +62,41 @@ class MonthlyReport {
 }
 
 const List<String> _arabicMonths = <String>[
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
+  'يناير',
+  'فبراير',
+  'مارس',
+  'أبريل',
+  'مايو',
+  'يونيو',
+  'يوليو',
+  'أغسطس',
+  'سبتمبر',
+  'أكتوبر',
+  'نوفمبر',
+  'ديسمبر',
 ];
 
 const List<String> _englishMonths = <String>[
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
 /// «ديسمبر ٢٠٢٦» أو «December 2026».
 String reportMonthLabel(int year, int month, {required bool arabic}) {
   final int index = (month - 1).clamp(0, 11);
-  return arabic ? '${_arabicMonths[index]} $year' : '${_englishMonths[index]} $year';
+  return arabic
+      ? '${_arabicMonths[index]} $year'
+      : '${_englishMonths[index]} $year';
 }
 
 /// المبلغ بنفس تنسيق التطبيق، والعملة بكلمة التقرير: «ج.م» في العربي وEGP في
@@ -99,8 +121,10 @@ MonthlyReport buildMonthlyReport(
 }) {
   final DateRange range = monthDateRange(month);
   final PeriodTotals totals = periodTotals(transactions, range);
-  final List<Map<String, dynamic>> spent =
-      spendingTransactionsIn(transactions, range);
+  final List<Map<String, dynamic>> spent = spendingTransactionsIn(
+    transactions,
+    range,
+  );
 
   // التجميع باسم التاجر زي ما هو مكتوب في الصف. الصف اللي مالوش اسم بيتجمّع
   // تحت «—» بدل ما يختفي من الترتيب.
@@ -112,8 +136,10 @@ MonthlyReport buildMonthlyReport(
     byMerchant[key] = (byMerchant[key] ?? 0) + amount;
   }
   final List<MapEntry<String, double>> ordered = byMerchant.entries.toList()
-    ..sort((MapEntry<String, double> a, MapEntry<String, double> b) =>
-        b.value.compareTo(a.value));
+    ..sort(
+      (MapEntry<String, double> a, MapEntry<String, double> b) =>
+          b.value.compareTo(a.value),
+    );
 
   final List<MonthlyReportLine> top = <MonthlyReportLine>[
     for (final MapEntry<String, double> entry in ordered.take(topCount))
@@ -144,8 +170,11 @@ MonthlyReport buildMonthlyReport(
 
 /// النص اللي بيتبعت في شيت المشاركة. عربي أو إنجليزي، بنفس الأرقام.
 String monthlyReportText(MonthlyReport report, {required bool arabic}) {
-  final String monthLabel =
-      reportMonthLabel(report.year, report.month, arabic: arabic);
+  final String monthLabel = reportMonthLabel(
+    report.year,
+    report.month,
+    arabic: arabic,
+  );
   final StringBuffer out = StringBuffer();
   if (arabic) {
     out.writeln('تقرير $monthLabel — $kAppName');
@@ -159,9 +188,11 @@ String monthlyReportText(MonthlyReport report, {required bool arabic}) {
       out.writeln('أكبر ${report.top.length} مصارف:');
       for (var i = 0; i < report.top.length; i++) {
         final MonthlyReportLine line = report.top[i];
-        out.writeln('${i + 1}. ${line.label} — '
-            '${reportMoney(line.amount, arabic: true)} '
-            '(${(line.share * 100).round()}%)');
+        out.writeln(
+          '${i + 1}. ${line.label} — '
+          '${reportMoney(line.amount, arabic: true)} '
+          '(${(line.share * 100).round()}%)',
+        );
       }
     }
     out.write('عدد المعاملات: ${report.transactionCount}');
@@ -177,9 +208,11 @@ String monthlyReportText(MonthlyReport report, {required bool arabic}) {
       out.writeln('Top ${report.top.length}:');
       for (var i = 0; i < report.top.length; i++) {
         final MonthlyReportLine line = report.top[i];
-        out.writeln('${i + 1}. ${line.label} — '
-            '${reportMoney(line.amount, arabic: false)} '
-            '(${(line.share * 100).round()}%)');
+        out.writeln(
+          '${i + 1}. ${line.label} — '
+          '${reportMoney(line.amount, arabic: false)} '
+          '(${(line.share * 100).round()}%)',
+        );
       }
     }
     out.write('Transactions: ${report.transactionCount}');

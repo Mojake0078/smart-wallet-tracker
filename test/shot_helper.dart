@@ -28,9 +28,11 @@ void _registerTeardown() {
     final List<String> moved = _mismatched.keys.toList()..sort();
     final List<String> lines = <String>[];
     if (gone.isNotEmpty) {
-      lines.add('مفيش صورة مرجعية لـ ${gone.length} لقطة: ${gone.join(', ')}. '
-          'الصور اتحفظت في test/failures كـ <الاسم>_newBaseline.png — '
-          'خدها وحطها في نفس المسار اللي فوق تحت test/.');
+      lines.add(
+        'مفيش صورة مرجعية لـ ${gone.length} لقطة: ${gone.join(', ')}. '
+        'الصور اتحفظت في test/failures كـ <الاسم>_newBaseline.png — '
+        'خدها وحطها في نفس المسار اللي فوق تحت test/.',
+      );
     }
     if (moved.isNotEmpty) {
       lines.add('${moved.length} لقطة اتحركت عن صورتها المرجعية:');
@@ -69,8 +71,11 @@ Future<void> pinRowDates(DatabaseService db) async {
 /// frame — it only takes more iterations. `rounds` and `stepMs` are kept for
 /// the call sites that predate this and are ignored on purpose: a duration is
 /// exactly what made these shots a coin toss.
-Future<void> pumpRealTime(WidgetTester tester,
-    {int rounds = 12, int stepMs = 300}) async {
+Future<void> pumpRealTime(
+  WidgetTester tester, {
+  int rounds = 12,
+  int stepMs = 300,
+}) async {
   const Duration timeout = Duration(seconds: 12);
   final Stopwatch watch = Stopwatch()..start();
   String last = '';
@@ -79,8 +84,9 @@ Future<void> pumpRealTime(WidgetTester tester,
   while (watch.elapsed < timeout) {
     // Real async work (sqlite on its own thread) runs here; the clock does
     // not move, so nothing that is drawn depends on how long it took.
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1)),
+    );
     await tester.pump(const Duration(milliseconds: 16));
     drainPlatformExceptions(tester);
     final String now = _treeSignature(tester);
@@ -90,7 +96,7 @@ Future<void> pumpRealTime(WidgetTester tester,
       // السبينر يختفي، وبنسيب نافذة سكون كفاية لجهاز مشغول.
       final bool loading =
           tester.any(find.byType(CircularProgressIndicator)) ||
-              tester.any(find.byType(LinearProgressIndicator));
+          tester.any(find.byType(LinearProgressIndicator));
       if (stable >= 3 &&
           !loading &&
           watch.elapsedMilliseconds - lastChange > 2000) {
@@ -104,8 +110,11 @@ Future<void> pumpRealTime(WidgetTester tester,
   }
   // الحركة بتخلص على الساعة الوهمية، فتقدّمها وقت اللقطة رقم مش سباق.
   try {
-    await tester.pumpAndSettle(const Duration(milliseconds: 16),
-        EnginePhase.sendSemanticsUpdate, const Duration(seconds: 10));
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 16),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 10),
+    );
   } on FlutterError {
     // حركة مالهاش آخر (مؤشر الكتابة في خانة نص مثلًا). مفيش استقرار، لكن
     // فيه مرحلة ثابتة: عدد ثابت من الإطارات على الساعة الوهمية، فالصورة
@@ -139,17 +148,19 @@ Future<void> captureShot(WidgetTester tester, String path) async {
     } finally {
       autoUpdateGoldenFiles = previousAutoUpdate;
     }
-    final Directory out = Directory('test/failures')..createSync(recursive: true);
+    final Directory out = Directory('test/failures')
+      ..createSync(recursive: true);
     final File copy = File('${out.path}/${name}_newBaseline.png');
     if (baseline.existsSync()) {
       copy.writeAsBytesSync(baseline.readAsBytesSync());
     }
     _missing.add(path);
     _registerTeardown();
-  // قراءة قاعدة لسه شغّالة بعد آخر رسم (فحص النسخة التلقائية)؛ بنسيبها تخلص
-  // قبل ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
-  await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 120)));
+    // قراءة قاعدة لسه شغّالة بعد آخر رسم (فحص النسخة التلقائية)؛ بنسيبها تخلص
+    // قبل ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 120)),
+    );
     return;
   }
   try {
@@ -160,8 +171,10 @@ Future<void> captureShot(WidgetTester tester, String path) async {
       // الافتراضية بتحط الرقم في سطر جوه الخطأ، والملخص كان بيسيب أول سطر.
       final List<String> lines = '$error'.split('\n');
       final String detail = lines
-          .firstWhere((String l) => l.contains('Pixel test failed'),
-              orElse: () => lines.first)
+          .firstWhere(
+            (String l) => l.contains('Pixel test failed'),
+            orElse: () => lines.first,
+          )
           .trim();
       _mismatched[name] = detail;
       _registerTeardown();
@@ -170,7 +183,8 @@ Future<void> captureShot(WidgetTester tester, String path) async {
   // قراءة قاعدة لسه شغّالة بعد آخر رسم (فحص النسخة التلقائية)؛ بنسيبها تخلص
   // قبل ما الاختبار يقفل الشجرة، وإلا sqflite بيسيب مؤقت ١٠ ثواني شغّال.
   await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 120)));
+    () => Future<void>.delayed(const Duration(milliseconds: 120)),
+  );
 }
 
 /// بيسجّل فشل مقارنة لقطة بدل ما يوقّف الاختبار عندها.
@@ -231,12 +245,14 @@ Future<void> loadAlexandria() async {
       throw StateError('خط مش موجود: ${file.path}');
     }
     final FontLoader loader = FontLoader(AppTheme.fontFamily)
-      ..addFont(Future<ByteData>.value(
-          ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer)));
+      ..addFont(
+        Future<ByteData>.value(
+          ByteData.view(Uint8List.fromList(file.readAsBytesSync()).buffer),
+        ),
+      );
     await loader.load();
   }
 }
-
 
 /// ثيم التطبيق نفسه، عشان أي هارنس لقطات يرسم بنفس ثيم الشاشة الحقيقية.
 ///

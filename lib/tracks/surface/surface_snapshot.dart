@@ -90,7 +90,8 @@ class SurfaceSnapshot {
         incomeText: '',
         netText: '',
         updatedText: updated,
-        reason: 'لسه مفيش حركات في $monthLabel. أول ما تسجّل حركة، '
+        reason:
+            'لسه مفيش حركات في $monthLabel. أول ما تسجّل حركة، '
             'الأرقام تظهر هنا.',
         accounts: accounts,
         publishedAt: publishedAt,
@@ -109,16 +110,16 @@ class SurfaceSnapshot {
   }
 
   Map<String, Object?> toJson() => <String, Object?>{
-        'has_numbers': hasNumbers,
-        'month': monthLabel,
-        'expense': expenseText,
-        'income': incomeText,
-        'net': netText,
-        'updated': updatedText,
-        'reason': reason,
-        'accounts': <Object?>[for (final SurfaceAccount a in accounts) a.toJson()],
-        'published_at': publishedAt.toIso8601String(),
-      };
+    'has_numbers': hasNumbers,
+    'month': monthLabel,
+    'expense': expenseText,
+    'income': incomeText,
+    'net': netText,
+    'updated': updatedText,
+    'reason': reason,
+    'accounts': <Object?>[for (final SurfaceAccount a in accounts) a.toJson()],
+    'published_at': publishedAt.toIso8601String(),
+  };
 
   String encode() => jsonEncode(toJson());
 

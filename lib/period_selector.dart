@@ -46,14 +46,18 @@ class PeriodSelector extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('الفترة',
-                        style: TextStyle(fontSize: 11, color: muted)),
+                    Text(
+                      'الفترة',
+                      style: TextStyle(fontSize: 11, color: muted),
+                    ),
                     const SizedBox(height: 2),
                     Text(
                       range.labelAr,
                       key: const Key('analytics-period-label'),
                       style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.bold),
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
@@ -86,16 +90,19 @@ class PeriodSelector extends StatelessWidget {
             children: <Widget>[
               const Padding(
                 padding: EdgeInsets.fromLTRB(20, 20, 20, 4),
-                child: Text('الفترة',
-                    style:
-                        TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'الفترة',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
                 child: Text(
                   'الرقم جنب كل فترة هو صافيها: الدخل ناقص المصروف زائد الاسترداد.',
                   style: TextStyle(
-                      fontSize: 11, color: AppColors.secondaryText(context)),
+                    fontSize: 11,
+                    color: AppColors.secondaryText(context),
+                  ),
                 ),
               ),
               for (final AnalyticsRange r in AnalyticsRange.values)
@@ -117,8 +124,8 @@ class PeriodSelector extends StatelessWidget {
     final Color amountColor = totals.hasNoData
         ? muted
         : (totals.net < 0
-            ? AppColors.debit(sheetContext)
-            : AppColors.credit(sheetContext));
+              ? AppColors.debit(sheetContext)
+              : AppColors.credit(sheetContext));
     return ListTile(
       key: Key('analytics-period-${r.name}'),
       selected: selected,
@@ -148,7 +155,10 @@ class PeriodSelector extends StatelessWidget {
         _amountText(totals),
         textDirection: TextDirection.ltr,
         style: TextStyle(
-            color: amountColor, fontWeight: FontWeight.bold, fontSize: 14),
+          color: amountColor,
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
       ),
       onTap: () => Navigator.pop(sheetContext, r),
     );
@@ -173,9 +183,11 @@ String formatRangeSpan(AnalyticsRange range, DateRange span) {
     case AnalyticsRange.thisWeek:
     case AnalyticsRange.lastWeek:
       // آخر يوم في الفترة هو النهاية ناقص يوم، لأن النهاية نص ليل.
-      final DateTime last =
-          DateTime(span.endExclusive.year, span.endExclusive.month,
-              span.endExclusive.day - 1);
+      final DateTime last = DateTime(
+        span.endExclusive.year,
+        span.endExclusive.month,
+        span.endExclusive.day - 1,
+      );
       return '${day(span.start)} – ${day(last)}';
     case AnalyticsRange.thisMonth:
     case AnalyticsRange.lastMonth:

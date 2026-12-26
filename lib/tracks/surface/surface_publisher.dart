@@ -33,7 +33,8 @@ class DatabaseSurfaceDataSource implements SurfaceDataSource {
   Future<List<Map<String, dynamic>>> transactionsInMonth(DateTime month) async {
     // نفس شرط الشهر اللي قايمة العمليات بتستخدمه في `_txWhere`، عشان الودجت
     // والشاشة ما يعدّوش شهرين مختلفين.
-    final String key = '${month.year}-${month.month.toString().padLeft(2, '0')}';
+    final String key =
+        '${month.year}-${month.month.toString().padLeft(2, '0')}';
     // `periodTotals` بيقرا المبلغ بالجنيه (زي `getTransactions`)، والخزنة
     // بالقرش. القراءة الخام كانت بترجّع قروش، فإجمالي الشهر في الودجت كان
     // ١٠٠ ضعف الرقم اللي في التطبيق.
@@ -80,8 +81,8 @@ class SurfacePublisher {
     required this.files,
     DateTime Function()? clock,
     Future<T> Function<T>(Future<T> Function())? serialize,
-  })  : _clock = clock ?? DateTime.now,
-        _serialize = serialize;
+  }) : _clock = clock ?? DateTime.now,
+       _serialize = serialize;
 
   final SurfaceDataSource source;
   final SurfaceFiles files;
@@ -101,8 +102,9 @@ class SurfacePublisher {
 
   Future<SurfaceSnapshot?> _publish(DateTime now) async {
     try {
-      final List<Map<String, dynamic>> rows =
-          await source.transactionsInMonth(now);
+      final List<Map<String, dynamic>> rows = await source.transactionsInMonth(
+        now,
+      );
       final PeriodTotals totals = periodTotals(rows, monthDateRange(now));
       final List<SurfaceAccount> accounts = await source.openAccounts();
       final SurfaceSnapshot snapshot = SurfaceSnapshot.fromTotals(

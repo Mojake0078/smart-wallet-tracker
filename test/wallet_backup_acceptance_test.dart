@@ -33,10 +33,10 @@ Future<void> _createAll(Database raw) async {
   }
 }
 
-
 Future<int> _count(Database db, String table) async {
-  final List<Map<String, Object?>> rows =
-      await db.rawQuery('SELECT COUNT(*) AS c FROM $table');
+  final List<Map<String, Object?>> rows = await db.rawQuery(
+    'SELECT COUNT(*) AS c FROM $table',
+  );
   return (rows.single['c'] as int?) ?? 0;
 }
 
@@ -54,39 +54,45 @@ const int expectedPurchase = 150000; // 1,500.00 جنيه
 
 Map<String, Map<String, Object?>> _ledger(String photoPath) {
   final Map<String, Map<String, Object?>> data = base.fixture(photoPath);
-  data['accounts'] = <String, Object?>{...data['accounts']!, 'balance': expectedBalance};
-  data['transactions'] = <String, Object?>{...data['transactions']!, 'amount': -expectedDebit};
+  data['accounts'] = <String, Object?>{
+    ...data['accounts']!,
+    'balance': expectedBalance,
+  };
+  data['transactions'] = <String, Object?>{
+    ...data['transactions']!,
+    'amount': -expectedDebit,
+  };
   return data;
 }
 
 List<Map<String, Object?>> _extraTransactions() => <Map<String, Object?>>[
-      <String, Object?>{
-        'id': 9001,
-        'account_id': 7,
-        'title': 'دفعة داخلة',
-        'type': 'credit',
-        'amount': expectedCredit,
-        'category': 'salary',
-        'raw_sms': 'رسالة تجريبية',
-        'source_sender': 'CIB',
-        'received_at': at,
-        'dedupe_key': 'acc-credit-9001',
-        'created_at': at,
-      },
-      <String, Object?>{
-        'id': 9002,
-        'account_id': 7,
-        'title': 'مصروف صغير',
-        'type': 'debit',
-        'amount': -expectedTiny,
-        'category': 'food',
-        'raw_sms': 'رسالة تجريبية',
-        'source_sender': 'CIB',
-        'received_at': at,
-        'dedupe_key': 'acc-tiny-9002',
-        'created_at': at,
-      },
-    ];
+  <String, Object?>{
+    'id': 9001,
+    'account_id': 7,
+    'title': 'دفعة داخلة',
+    'type': 'credit',
+    'amount': expectedCredit,
+    'category': 'salary',
+    'raw_sms': 'رسالة تجريبية',
+    'source_sender': 'CIB',
+    'received_at': at,
+    'dedupe_key': 'acc-credit-9001',
+    'created_at': at,
+  },
+  <String, Object?>{
+    'id': 9002,
+    'account_id': 7,
+    'title': 'مصروف صغير',
+    'type': 'debit',
+    'amount': -expectedTiny,
+    'category': 'food',
+    'raw_sms': 'رسالة تجريبية',
+    'source_sender': 'CIB',
+    'received_at': at,
+    'dedupe_key': 'acc-tiny-9002',
+    'created_at': at,
+  },
+];
 
 void main() {
   sqfliteFfiInit();
@@ -96,23 +102,26 @@ void main() {
   setUp(() => root = Directory.systemTemp.createTempSync('wallet_acceptance_'));
   tearDown(() => root.deleteSync(recursive: true));
 
-  test('النسخة الكاملة ترجع بنفس الأرقام اللي كتبها الاختبار، مش باللي خرج من التصدير',
-      () async {
+  test('النسخة الكاملة ترجع بنفس الأرقام اللي كتبها الاختبار، مش باللي خرج من التصدير', () async {
     final String sourceDir = '${root.path}/source';
     Directory(sourceDir).createSync();
     final DatabaseService db = await _open(sourceDir);
     final Database raw = await db.database;
     await _createAll(raw);
 
-    final Directory folder = Directory('$sourceDir/ora_wealth_invoices')..createSync();
+    final Directory folder = Directory('$sourceDir/ora_wealth_invoices')
+      ..createSync();
     final File photo = File('${folder.path}/$photoName');
-    final Uint8List image =
-        File('test/fixtures/backup_invoice_photo.jpg').readAsBytesSync();
+    final Uint8List image = File('test/fixtures/backup_invoice_photo.jpg')
+        .readAsBytesSync();
     photo.writeAsBytesSync(image);
 
     final Map<String, Map<String, Object?>> data = _ledger(photo.path);
-    expect(data.keys.toSet(), coveredBackupTables.toSet(),
-        reason: 'التغطية لازم تكون كل الجداول المسجّلة');
+    expect(
+      data.keys.toSet(),
+      coveredBackupTables.toSet(),
+      reason: 'التغطية لازم تكون كل الجداول المسجّلة',
+    );
     for (final MapEntry<String, Map<String, Object?>> entry in data.entries) {
       await raw.insert(entry.key, entry.value);
     }
@@ -170,40 +179,59 @@ void main() {
       'transactions',
       orderBy: 'id',
     );
-    expect(txs.map((Map<String, Object?> r) => r['amount']).toList(),
-        <Object?>[-expectedDebit, expectedCredit, -expectedTiny]);
+    expect(txs.map((Map<String, Object?> r) => r['amount']).toList(), <Object?>[
+      -expectedDebit,
+      expectedCredit,
+      -expectedTiny,
+    ]);
     final int sum = txs.fold<int>(
-        0, (int acc, Map<String, Object?> r) => acc + (r['amount']! as int));
+      0,
+      (int acc, Map<String, Object?> r) => acc + (r['amount']! as int),
+    );
     expect(sum, expectedNet, reason: 'الصافي = 10025 - 4010 - 99');
 
-    final List<Map<String, Object?>> accountRows =
-        await target.query('accounts');
-    expect(accountRows.length, 1, reason: 'حساب واحد بس بعد الاسترجاع: $accountRows');
+    final List<Map<String, Object?>> accountRows = await target.query(
+      'accounts',
+    );
+    expect(
+      accountRows.length,
+      1,
+      reason: 'حساب واحد بس بعد الاسترجاع: $accountRows',
+    );
     final Map<String, Object?> account = accountRows.single;
     expect(account['balance'], expectedBalance);
     expect(account['balance'], isA<int>());
 
-    final Map<String, Object?> goal = (await target.query('savings_goals',
-            where: 'id = ?', whereArgs: <Object?>[41]))
-        .single;
+    final Map<String, Object?> goal = (await target.query(
+      'savings_goals',
+      where: 'id = ?',
+      whereArgs: <Object?>[41],
+    )).single;
     expect(goal['target'], expectedGoal);
     expect(goal['monthly_deposit'], expectedDeposit);
 
     // ora_wealth_assets بيخزّن بالجنيه (REAL) في المخزن الحالي، فبيتساب على حاله.
-    final Map<String, Object?> asset = (await target.query('ora_wealth_assets',
-            where: 'id = ?', whereArgs: <Object?>[51]))
-        .single;
+    final Map<String, Object?> asset = (await target.query(
+      'ora_wealth_assets',
+      where: 'id = ?',
+      whereArgs: <Object?>[51],
+    )).single;
     expect(asset['value_egp'], expectedAssetPounds);
 
     // ٢) الصورة نفس بايتات المصدر، في مجلد التثبيت الجديد.
-    final File restoredPhoto = File('$targetDir/ora_wealth_invoices/$photoName');
+    final File restoredPhoto = File(
+      '$targetDir/ora_wealth_invoices/$photoName',
+    );
     expect(restoredPhoto.existsSync(), isTrue);
     expect(restoredPhoto.readAsBytesSync(), image);
 
     // ٣) كل جدول مسجّل رجع بعدد صفوفه الأصلي، مش أكبر من صفر وخلاص.
     for (final String table in coveredBackupTables) {
-      expect(await _count(target, table), countsBefore[table],
-          reason: 'عدد صفوف $table بعد الاسترجاع');
+      expect(
+        await _count(target, table),
+        countsBefore[table],
+        reason: 'عدد صفوف $table بعد الاسترجاع',
+      );
     }
 
     // ٤) الاسترجاع التاني لنفس الملف مايزوّدش حاجة.
@@ -308,11 +336,14 @@ void main() {
     );
     expect(restored, greaterThan(0));
 
-    final List<Map<String, Object?>> txs =
-        await raw.query('transactions', orderBy: 'id');
-    expect(txs.map((Map<String, Object?> r) => r['amount']).toList(),
-        <Object?>[10025, -1234],
-        reason: '100.25 جنيه = 10025 قرش، و -12.34 = -1234');
+    final List<Map<String, Object?>> txs = await raw.query(
+      'transactions',
+      orderBy: 'id',
+    );
+    expect(txs.map((Map<String, Object?> r) => r['amount']).toList(), <Object?>[
+      10025,
+      -1234,
+    ], reason: '100.25 جنيه = 10025 قرش، و -12.34 = -1234');
     for (final Map<String, Object?> row in txs) {
       expect(row['amount'], isA<int>());
     }
@@ -326,9 +357,12 @@ void main() {
     final DatabaseService source = await _open(sourceDir);
     final Database sourceRaw = await source.database;
     await _createAll(sourceRaw);
-    final Directory folder = Directory('$sourceDir/ora_wealth_invoices')..createSync();
+    final Directory folder = Directory('$sourceDir/ora_wealth_invoices')
+      ..createSync();
     final File photo = File('${folder.path}/$photoName')
-      ..writeAsBytesSync(File('test/fixtures/backup_invoice_photo.jpg').readAsBytesSync());
+      ..writeAsBytesSync(
+        File('test/fixtures/backup_invoice_photo.jpg').readAsBytesSync(),
+      );
     final Map<String, Map<String, Object?>> data = _ledger(photo.path);
     for (final MapEntry<String, Map<String, Object?>> entry in data.entries) {
       await sourceRaw.insert(entry.key, entry.value);

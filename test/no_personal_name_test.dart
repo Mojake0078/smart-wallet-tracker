@@ -22,9 +22,13 @@ void main() {
     for (final File file in files) {
       final String source = file.readAsStringSync();
       for (final String name in kForbiddenNames) {
-        expect(source.contains(name), isFalse,
-            reason: '${file.path} فيه اسم شخص («$name»). '
-                'مفيش اسم في أي نص بيظهر للمستخدم.');
+        expect(
+          source.contains(name),
+          isFalse,
+          reason:
+              '${file.path} فيه اسم شخص («$name»). '
+              'مفيش اسم في أي نص بيظهر للمستخدم.',
+        );
       }
     }
   });
@@ -41,8 +45,11 @@ void main() {
     for (final File file in files) {
       final String source = file.readAsStringSync();
       for (final RegExpMatch m in greeting.allMatches(source)) {
-        expect(m.group(0), "'مرحباً'",
-            reason: '${file.path}: التحية فيها زيادة «${m.group(0)}»');
+        expect(
+          m.group(0),
+          "'مرحباً'",
+          reason: '${file.path}: التحية فيها زيادة «${m.group(0)}»',
+        );
       }
     }
   });

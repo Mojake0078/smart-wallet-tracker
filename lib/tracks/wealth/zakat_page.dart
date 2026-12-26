@@ -98,8 +98,9 @@ class _ZakatPageState extends State<ZakatPage> {
     if (value == null || value <= 0) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(const SnackBar(
-            content: Text('اكتب سعر أكبر من صفر للجرام عيار 24.')));
+        ..showSnackBar(
+          const SnackBar(content: Text('اكتب سعر أكبر من صفر للجرام عيار 24.')),
+        );
       return;
     }
     await _store.saveGoldRate(value, now: _now());
@@ -107,8 +108,9 @@ class _ZakatPageState extends State<ZakatPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text('السعر اتحفظ بتاريخ ${dateLabel(_now())}.')));
+      ..showSnackBar(
+        SnackBar(content: Text('السعر اتحفظ بتاريخ ${dateLabel(_now())}.')),
+      );
   }
 
   Future<void> _toggle(ZakatLine line, bool included) async {
@@ -117,12 +119,12 @@ class _ZakatPageState extends State<ZakatPage> {
   }
 
   WealthBreakdown get _breakdown => computeWealth(
-        accounts: _accounts,
-        plans: _plans,
-        manualAssets: _assets,
-        gold: _gold,
-        rate: _rate,
-      );
+    accounts: _accounts,
+    plans: _plans,
+    manualAssets: _assets,
+    gold: _gold,
+    rate: _rate,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -148,21 +150,26 @@ class _ZakatPageState extends State<ZakatPage> {
       children: <Widget>[
         WealthCard(
           children: <Widget>[
-            Text('سعر جرام الذهب عيار 24',
-                style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.secondaryText(context))),
+            Text(
+              'سعر جرام الذهب عيار 24',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
             const SizedBox(height: 6),
             Text(
               _rate == null
                   ? 'اكتب السعر اللي تعرفه. التطبيق مابيجيبش أسعار من النت، '
-                      'فالرقم ده بتاعك إنت.'
+                        'فالرقم ده بتاعك إنت.'
                   : 'آخر سعر كتبته: ${formatMoney(_rate!.perGram24)} — '
-                      'كتبته يوم ${dateLabel(_rate!.enteredAt)}.',
+                        'كتبته يوم ${dateLabel(_rate!.enteredAt)}.',
               key: const Key('zakat-rate-note'),
-              style:
-                  TextStyle(fontSize: 12, color: AppColors.secondaryText(context)),
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.secondaryText(context),
+              ),
             ),
             const SizedBox(height: 10),
             Row(
@@ -171,8 +178,9 @@ class _ZakatPageState extends State<ZakatPage> {
                   child: TextField(
                     key: const Key('zakat-rate-field'),
                     controller: _rateField,
-                    keyboardType:
-                        const TextInputType.numberWithOptions(decimal: true),
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     textDirection: TextDirection.ltr,
                     decoration: const InputDecoration(
                       labelText: 'سعر الجرام عيار 24',
@@ -196,11 +204,14 @@ class _ZakatPageState extends State<ZakatPage> {
               children: <Widget>[
                 const Icon(AppIcons.handsPraying, size: 18),
                 const SizedBox(width: 8),
-                Text('النصاب',
-                    style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.secondaryText(context))),
+                Text(
+                  'النصاب',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.secondaryText(context),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 6),
@@ -211,15 +222,21 @@ class _ZakatPageState extends State<ZakatPage> {
                 style: TextStyle(fontSize: 13),
               )
             else ...<Widget>[
-              MoneyText(formatMoney(result.nisab!),
-                  key: const Key('zakat-nisab'),
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.bold)),
+              MoneyText(
+                formatMoney(result.nisab!),
+                key: const Key('zakat-nisab'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 4),
               Text(
                 '85 جرام ذهب عيار 24 × سعرك (${formatMoney(result.rate!.perGram24)})',
                 style: TextStyle(
-                    fontSize: 11, color: AppColors.secondaryText(context)),
+                  fontSize: 11,
+                  color: AppColors.secondaryText(context),
+                ),
               ),
             ],
           ],
@@ -236,17 +253,23 @@ class _ZakatPageState extends State<ZakatPage> {
                 dense: true,
                 title: Text(line.label, style: const TextStyle(fontSize: 13)),
                 subtitle: line.missingRate
-                    ? const Text('محتاج سعر جرام',
-                        style: TextStyle(fontSize: 11))
+                    ? const Text(
+                        'محتاج سعر جرام',
+                        style: TextStyle(fontSize: 11),
+                      )
                     : Text(
                         line.defaultIncluded
                             ? 'داخل الوعاء'
                             : 'بره الوعاء — عقار سكن أو أصل مش معروف',
                         style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.secondaryText(context))),
-                secondary: MoneyText(formatMoney(line.amount, decimals: false),
-                    style: const TextStyle(fontSize: 13)),
+                          fontSize: 11,
+                          color: AppColors.secondaryText(context),
+                        ),
+                      ),
+                secondary: MoneyText(
+                  formatMoney(line.amount, decimals: false),
+                  style: const TextStyle(fontSize: 13),
+                ),
               ),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 6),
@@ -254,20 +277,28 @@ class _ZakatPageState extends State<ZakatPage> {
                 'الفلوس في الحسابات والذهب والأسهم والشهادات بتدخل الوعاء. '
                 'العقار و«أخرى» بره لحد ما تشيلها بنفسك.',
                 style: TextStyle(
-                    fontSize: 11, color: AppColors.secondaryText(context)),
+                  fontSize: 11,
+                  color: AppColors.secondaryText(context),
+                ),
               ),
             ),
           ],
         ),
         WealthCard(
           children: <Widget>[
-            Text('اللي داخل الوعاء',
-                style: TextStyle(
-                    fontSize: 12, color: AppColors.secondaryText(context))),
+            Text(
+              'اللي داخل الوعاء',
+              style: TextStyle(
+                fontSize: 12,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
             const SizedBox(height: 4),
-            MoneyText(formatMoney(result.eligibleTotal),
-                key: const Key('zakat-eligible'),
-                style: const TextStyle(fontSize: 16)),
+            MoneyText(
+              formatMoney(result.eligibleTotal),
+              key: const Key('zakat-eligible'),
+              style: const TextStyle(fontSize: 16),
+            ),
             const Divider(height: 20),
             if (result.missingRate)
               const Text(
@@ -282,22 +313,28 @@ class _ZakatPageState extends State<ZakatPage> {
                 style: const TextStyle(fontSize: 13),
               )
             else ...<Widget>[
-              Text('الزكاة 2.5٪ من ${formatMoney(result.eligibleTotal, decimals: false)}',
-                  style: const TextStyle(fontSize: 12)),
+              Text(
+                'الزكاة 2.5٪ من ${formatMoney(result.eligibleTotal, decimals: false)}',
+                style: const TextStyle(fontSize: 12),
+              ),
               const SizedBox(height: 4),
               MoneyText(
                 formatMoney(result.due),
                 key: const Key('zakat-due'),
                 style: const TextStyle(
-                    fontSize: 24, fontWeight: FontWeight.bold),
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
             const SizedBox(height: 10),
             Text(
               'الحسبة دي على أرقامك إنت، ومش فتوى. لو الأرقام ناقصة (ذهب '
               'مش مسجّل، فلوس في مكان تاني) الحسبة هتطلع أقل من الحقيقة.',
-              style:
-                  TextStyle(fontSize: 11, color: AppColors.secondaryText(context)),
+              style: TextStyle(
+                fontSize: 11,
+                color: AppColors.secondaryText(context),
+              ),
             ),
           ],
         ),

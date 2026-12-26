@@ -126,7 +126,11 @@ class SpendTodayCard extends StatelessWidget {
                           color: tokens.onHeroGold,
                         ),
                       ),
-                      Icon(AppIcons.caretLeft, size: 14, color: tokens.onHeroGold),
+                      Icon(
+                        AppIcons.caretLeft,
+                        size: 14,
+                        color: tokens.onHeroGold,
+                      ),
                     ],
                   ),
                 ],
@@ -178,7 +182,8 @@ class _SpentBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Color secondary = DesignTokens.of(context).onHeroMuted;
-    final bool over = data.spentSoFar > data.usualSpendForPeriod &&
+    final bool over =
+        data.spentSoFar > data.usualSpendForPeriod &&
         data.usualSpendForPeriod > 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -189,11 +194,13 @@ class _SpentBar extends StatelessWidget {
             key: const Key('spend-today-bar'),
             value: data.spentShare,
             minHeight: 6,
-            backgroundColor: DesignTokens.of(context).onHero.withValues(alpha: 0.18),
+            backgroundColor: DesignTokens.of(context).onHero
+                .withValues(alpha: 0.18),
             valueColor: AlwaysStoppedAnimation<Color>(
-                over
-                    ? DesignTokens.of(context).onHeroExpense
-                    : DesignTokens.of(context).onHeroIncome),
+              over
+                  ? DesignTokens.of(context).onHeroExpense
+                  : DesignTokens.of(context).onHeroIncome,
+            ),
           ),
         ),
         const SizedBox(height: 6),
@@ -236,8 +243,10 @@ class _GapNote extends StatelessWidget {
                 Icon(AppIcons.info, size: 14, color: secondary),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text(line,
-                      style: TextStyle(fontSize: 12.5, color: secondary)),
+                  child: Text(
+                    line,
+                    style: TextStyle(fontSize: 12.5, color: secondary),
+                  ),
                 ),
               ],
             ),
@@ -313,19 +322,24 @@ class SpendTodaySheet extends StatelessWidget {
               Text(
                 data.period.paydayKnown
                     ? 'دورة من ${_dayLabel(data.period.start)} '
-                        'لـ ${_dayLabel(data.period.end)} (المرتب).'
+                          'لـ ${_dayLabel(data.period.end)} (المرتب).'
                     : 'مفيش يوم مرتب محدد، فالدورة هي الشهر: '
-                        '${_dayLabel(data.period.start)} لـ ${_dayLabel(data.period.end)}. '
-                        'حدده من الإعدادات عشان العدّاد يمشي على مرتبك.',
+                          '${_dayLabel(data.period.start)} لـ ${_dayLabel(data.period.end)}. '
+                          'حدده من الإعدادات عشان العدّاد يمشي على مرتبك.',
                 style: TextStyle(fontSize: 12, color: secondary, height: 1.5),
               ),
               const SizedBox(height: 16),
               if (!data.hasNumber)
                 _GapNote(gaps: data.gaps)
               else ...<Widget>[
-                _line(context, 'الكاش اللي في الحسابات',
-                    '(${data.cashAccounts} حساب مفتوح)',
-                    formatMoney(data.cash), ink, secondary),
+                _line(
+                  context,
+                  'الكاش اللي في الحسابات',
+                  '(${data.cashAccounts} حساب مفتوح)',
+                  formatMoney(data.cash),
+                  ink,
+                  secondary,
+                ),
                 _line(
                   context,
                   'الالتزامات قبل المرتب',
@@ -351,14 +365,18 @@ class SpendTodaySheet extends StatelessWidget {
                                     '${commitment.name} · '
                                     '${_dayLabel(commitment.dueDate)}',
                                     style: TextStyle(
-                                        fontSize: 11.5, color: secondary),
+                                      fontSize: 11.5,
+                                      color: secondary,
+                                    ),
                                   ),
                                 ),
                                 MoneyText(
                                   formatMoney(commitment.amount),
                                   textDirection: TextDirection.ltr,
                                   style: TextStyle(
-                                      fontSize: 11.5, color: secondary),
+                                    fontSize: 11.5,
+                                    color: secondary,
+                                  ),
                                 ),
                               ],
                             ),
@@ -371,7 +389,9 @@ class SpendTodaySheet extends StatelessWidget {
                               child: Text(
                                 'و${data.commitments.length - 4} التزام كمان',
                                 style: TextStyle(
-                                    fontSize: 11.5, color: secondary),
+                                  fontSize: 11.5,
+                                  color: secondary,
+                                ),
                               ),
                             ),
                           ),
@@ -424,9 +444,10 @@ class SpendTodaySheet extends StatelessWidget {
                       '${formatMoney(data.freeToSpread.abs())}. الرقم اللي فوق '
                       'صفر لأنه مش فاضي لحاجة.',
                       style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.debit(context),
-                          height: 1.5),
+                        fontSize: 12,
+                        color: AppColors.debit(context),
+                        height: 1.5,
+                      ),
                     ),
                   ),
                 if (end != null && end.expectedIncome > 0)
@@ -467,8 +488,7 @@ class SpendTodaySheet extends StatelessWidget {
                           'في اليوم (من آخر ${end.sampleDays} يوم)، '
                           'و${formatMoney(end.committed)} التزام جاي. '
                           'مفيش دخل جديد محسوب.',
-                          style:
-                              TextStyle(fontSize: 11.5, color: secondary),
+                          style: TextStyle(fontSize: 11.5, color: secondary),
                         ),
                       ],
                     ),

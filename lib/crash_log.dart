@@ -82,9 +82,13 @@ String sanitizeForLog(
   String out = _normalizeDigits(raw);
   // مبالغ وعملات، الاتجاهين
   out = out.replaceAll(
-      RegExp('[0-9][0-9,\\.]*\\s*$_currency', caseSensitive: false), '[مبلغ]');
+    RegExp('[0-9][0-9,\\.]*\\s*$_currency', caseSensitive: false),
+    '[مبلغ]',
+  );
   out = out.replaceAll(
-      RegExp('$_currency\\s*[0-9][0-9,\\.]*', caseSensitive: false), '[مبلغ]');
+    RegExp('$_currency\\s*[0-9][0-9,\\.]*', caseSensitive: false),
+    '[مبلغ]',
+  );
   // أي رقم بكسر عشري
   out = out.replaceAll(RegExp(r'[0-9][0-9,]*\.[0-9]+'), '[أرقام]');
   // تجميعة أرقام: الحد الافتراضي 3، وفي التتبّع 6
@@ -95,7 +99,9 @@ String sanitizeForLog(
   // تقصير الأسطر والنص
   final List<String> lines = out
       .split('\n')
-      .map((String l) => l.length > maxChars ? '${l.substring(0, maxChars)}…' : l)
+      .map(
+        (String l) => l.length > maxChars ? '${l.substring(0, maxChars)}…' : l,
+      )
       .take(maxLines)
       .toList();
   out = lines.join('\n');
@@ -113,7 +119,8 @@ String formatCrashEntry({
   required String detail,
   String? stack,
 }) {
-  final String stamp = '${when.year}-${when.month.toString().padLeft(2, '0')}-'
+  final String stamp =
+      '${when.year}-${when.month.toString().padLeft(2, '0')}-'
       '${when.day.toString().padLeft(2, '0')} '
       '${when.hour.toString().padLeft(2, '0')}:'
       '${when.minute.toString().padLeft(2, '0')}:'
@@ -123,7 +130,9 @@ String formatCrashEntry({
     ..writeln('الشاشة: ${screen.isEmpty ? 'غير معروفة' : screen}')
     ..writeln('الخطأ: ${sanitizeForLog(detail)}');
   if (stack != null && stack.trim().isNotEmpty) {
-    out.writeln('التتبّع: ${sanitizeForLog(stack, maxChars: 1200, maxLines: 12, numberDigits: 6)}');
+    out.writeln(
+      'التتبّع: ${sanitizeForLog(stack, maxChars: 1200, maxLines: 12, numberDigits: 6)}',
+    );
   }
   return out.toString();
 }
@@ -131,8 +140,8 @@ String formatCrashEntry({
 /// كاتب السجل: ملف واحد محدود الحجم جنب قاعدة البيانات (مفيش صلاحيات جديدة).
 class CrashLogger {
   CrashLogger({String? path, int maxBytes = kMaxCrashLogBytes})
-      : _overridePath = path,
-        _maxBytes = maxBytes;
+    : _overridePath = path,
+      _maxBytes = maxBytes;
 
   final String? _overridePath;
   final int _maxBytes;
@@ -161,15 +170,22 @@ class CrashLogger {
     final FlutterExceptionHandler? previous = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails details) {
       previous?.call(details);
-      unawaited(record(
-        kind: 'framework',
-        detail: details.exceptionAsString(),
-        stack: details.stack?.toString(),
-      ));
+      unawaited(
+        record(
+          kind: 'framework',
+          detail: details.exceptionAsString(),
+          stack: details.stack?.toString(),
+        ),
+      );
     };
     ui.PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-      unawaited(record(
-          kind: 'platform', detail: error.toString(), stack: stack.toString()));
+      unawaited(
+        record(
+          kind: 'platform',
+          detail: error.toString(),
+          stack: stack.toString(),
+        ),
+      );
       return true;
     };
   }
@@ -205,8 +221,10 @@ class CrashLogger {
       final String tail = content.substring(content.length - (_maxBytes ~/ 2));
       final int firstBreak = tail.indexOf('--- ');
       final String kept = firstBreak >= 0 ? tail.substring(firstBreak) : tail;
-      await file.writeAsString('[تم تقصير السجل: الأقدم اتشال]\n$kept',
-          flush: true);
+      await file.writeAsString(
+        '[تم تقصير السجل: الأقدم اتشال]\n$kept',
+        flush: true,
+      );
     } catch (e) {
       debugPrint('CRASH_LOG_TRIM_FAILED >>> $e');
     }
@@ -277,7 +295,8 @@ class FileSaveCrashLogTransport extends CrashLogTransport {
   Future<bool> deliver(BuildContext context, String log) async {
     final DateTime now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    final String name = 'crash-log-${now.year}${two(now.month)}${two(now.day)}'
+    final String name =
+        'crash-log-${now.year}${two(now.month)}${two(now.day)}'
         '-${two(now.hour)}${two(now.minute)}.txt';
     final CrashLogSaver save = saver ?? _saveViaSystemPicker;
     final String? path = await save(
@@ -303,15 +322,17 @@ class ShareSheetCrashLogTransport extends CrashLogTransport {
   Future<bool> deliver(BuildContext context, String log) async {
     final DateTime now = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
-    final String name = 'crash-log-${now.year}${two(now.month)}${two(now.day)}'
+    final String name =
+        'crash-log-${now.year}${two(now.month)}${two(now.day)}'
         '-${two(now.hour)}${two(now.minute)}.txt';
     final Directory dir = await Directory.systemTemp.createTemp('crash-log');
     final File file = File(p.join(dir.path, name));
     await file.writeAsString(log, flush: true);
     final Future<void> Function(List<XFile>, String) doShare =
         share ?? _shareViaSystem;
-    await doShare(<XFile>[XFile(file.path, mimeType: 'text/plain')],
-        'سجل أعطال $kAppName');
+    await doShare(<XFile>[
+      XFile(file.path, mimeType: 'text/plain'),
+    ], 'سجل أعطال $kAppName');
     return true;
   }
 }

@@ -47,11 +47,14 @@ class BalancePathPage extends StatelessWidget {
           'الإذن مرفوض نهائيًا، فمفيش تذكير هيوصلك. فعّله من إعدادات النظام.',
         ReminderToggleResult.failed =>
           'مش عارف أطلب إذن الإشعارات دلوقتي، فمفيش تذكير اتظبط.',
-        _ => 'الإذن مرفوض، فمفيش تذكير هيوصلك. تقدر تسمح بيه من إعدادات النظام.',
+        _ =>
+          'الإذن مرفوض، فمفيش تذكير هيوصلك. تقدر تسمح بيه من إعدادات النظام.',
       };
     } else {
-      final List<PlannedIncomeReminder> plan =
-          planIncomeReminders(path.incomes, now: path.from);
+      final List<PlannedIncomeReminder> plan = planIncomeReminders(
+        path.incomes,
+        now: path.from,
+      );
       if (plan.isEmpty) {
         message = 'مفيش تذكير جاي يتظبط: كل الدخل المتوقع معاده قريب أو فات.';
       } else {
@@ -62,7 +65,8 @@ class BalancePathPage extends StatelessWidget {
       }
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -98,16 +102,16 @@ class BalancePathPage extends StatelessWidget {
           Text(
             path.incomes.isEmpty
                 ? 'الحساب من بياناتك المسجّلة: رصيد الحسابات المفتوحة، وصرفك '
-                    'المعتاد (${formatMoney(path.averageDailySpend)} في اليوم '
-                    'من آخر ${path.sampleDays} يوم)، والأقساط والاشتراكات '
-                    'الجاية. مفيش دخل جديد محسوب، وأي دخل بيوصل بيتحسب لما '
-                    'رسالته تدخل.'
+                      'المعتاد (${formatMoney(path.averageDailySpend)} في اليوم '
+                      'من آخر ${path.sampleDays} يوم)، والأقساط والاشتراكات '
+                      'الجاية. مفيش دخل جديد محسوب، وأي دخل بيوصل بيتحسب لما '
+                      'رسالته تدخل.'
                 : 'الحساب من بياناتك المسجّلة: رصيد الحسابات المفتوحة، وصرفك '
-                    'المعتاد (${formatMoney(path.averageDailySpend)} في اليوم '
-                    'من آخر ${path.sampleDays} يوم)، والأقساط والاشتراكات '
-                    'الجاية، والدخل المتكرر اللي التطبيق شافه بينزل في نفس '
-                    'اليوم من الشهر. الدخل المتوقع ظاهر على المسار بس — رقم '
-                    '«تقدر تصرف النهاردة» ما بيحسبوش قبل ما الفلوس توصل.',
+                      'المعتاد (${formatMoney(path.averageDailySpend)} في اليوم '
+                      'من آخر ${path.sampleDays} يوم)، والأقساط والاشتراكات '
+                      'الجاية، والدخل المتكرر اللي التطبيق شافه بينزل في نفس '
+                      'اليوم من الشهر. الدخل المتوقع ظاهر على المسار بس — رقم '
+                      '«تقدر تصرف النهاردة» ما بيحسبوش قبل ما الفلوس توصل.',
             style: TextStyle(fontSize: 11.5, color: secondary, height: 1.6),
           ),
         ],
@@ -147,7 +151,10 @@ class _MonthEndCard extends StatelessWidget {
             'توقع آخر الشهر (${monthEnd.monthEnd.day} '
             '${kArabicMonths[monthEnd.monthEnd.month - 1]})',
             style: TextStyle(
-                fontSize: 13, fontWeight: FontWeight.w600, color: secondary),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: secondary,
+            ),
           ),
           const SizedBox(height: 6),
           if (!monthEnd.hasNumber)
@@ -173,21 +180,26 @@ class _MonthEndCard extends StatelessWidget {
               'من ${monthEnd.sampleDays} يوم صرف مسجّل، '
               'و${formatMoney(monthEnd.committed)} التزام جاي.'
               '${monthEnd.expectedIncome > 0 ? ' ومنها '
-                  '${formatMoney(monthEnd.expectedIncome)} دخل متوقع لسه ما نزلش.' : ''}',
+                        '${formatMoney(monthEnd.expectedIncome)} دخل متوقع لسه ما نزلش.' : ''}',
               style: TextStyle(fontSize: 12, color: secondary, height: 1.5),
             ),
             if (negative) ...<Widget>[
               const SizedBox(height: 8),
               Row(
                 children: <Widget>[
-                  Icon(AppIcons.warning,
-                      size: 15, color: AppColors.debit(context)),
+                  Icon(
+                    AppIcons.warning,
+                    size: 15,
+                    color: AppColors.debit(context),
+                  ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'بالمعدل ده، الرصيد بينزل تحت الصفر قبل آخر الشهر.',
                       style: TextStyle(
-                          fontSize: 12, color: AppColors.debit(context)),
+                        fontSize: 12,
+                        color: AppColors.debit(context),
+                      ),
                     ),
                   ),
                 ],
@@ -226,9 +238,10 @@ class _PathChartCard extends StatelessWidget {
             child: Row(
               children: <Widget>[
                 const Expanded(
-                  child: Text('الرصيد المتوقع يوم بيوم',
-                      style:
-                          TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    'الرصيد المتوقع يوم بيوم',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 Text(
                   '${path.days} يوم',
@@ -330,16 +343,18 @@ class _CommitmentsCard extends StatelessWidget {
           Row(
             children: <Widget>[
               const Expanded(
-                child: Text('اللي جاي عليك',
-                    style:
-                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  'اللي جاي عليك',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
               Text(
                 formatMoney(path.committedTotal),
                 style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: secondary),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: secondary,
+                ),
               ),
             ],
           ),
@@ -360,9 +375,10 @@ class _CommitmentsCard extends StatelessWidget {
                     child: Text(
                       '${day.day.day}',
                       style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: Color(0xFF0B7C56)),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0B7C56),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -378,8 +394,7 @@ class _CommitmentsCard extends StatelessWidget {
                         ),
                         Text(
                           kArabicMonths[day.day.month - 1],
-                          style:
-                              TextStyle(fontSize: 10.5, color: secondary),
+                          style: TextStyle(fontSize: 10.5, color: secondary),
                         ),
                       ],
                     ),
@@ -388,7 +403,9 @@ class _CommitmentsCard extends StatelessWidget {
                     formatMoney(day.total),
                     textDirection: TextDirection.ltr,
                     style: const TextStyle(
-                        fontSize: 12.5, fontWeight: FontWeight.w600),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
@@ -441,16 +458,18 @@ class _ExpectedIncomeCard extends StatelessWidget {
               const Icon(AppIcons.trendUp, size: 16, color: Color(0xFF10B981)),
               const SizedBox(width: 6),
               const Expanded(
-                child: Text('دخل متوقع',
-                    style:
-                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                child: Text(
+                  'دخل متوقع',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+                ),
               ),
               Text(
                 formatMoney(path.expectedIncomeTotal),
                 style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: secondary),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: secondary,
+                ),
               ),
             ],
           ),
@@ -481,7 +500,9 @@ class _ExpectedIncomeCard extends StatelessWidget {
                         formatMoney(income.amount),
                         textDirection: TextDirection.ltr,
                         style: const TextStyle(
-                            fontSize: 12.5, fontWeight: FontWeight.w600),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -553,8 +574,10 @@ class _WeeksCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          const Text('آخر رصيد في كل أسبوع',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+          const Text(
+            'آخر رصيد في كل أسبوع',
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 6),
           for (int i = 0; i < ends.length; i++)
             Padding(
@@ -563,8 +586,10 @@ class _WeeksCard extends StatelessWidget {
                 children: <Widget>[
                   SizedBox(
                     width: 62,
-                    child: Text('الأسبوع ${i + 1}',
-                        style: TextStyle(fontSize: 11.5, color: secondary)),
+                    child: Text(
+                      'الأسبوع ${i + 1}',
+                      style: TextStyle(fontSize: 11.5, color: secondary),
+                    ),
                   ),
                   Expanded(
                     child: Text(
@@ -626,9 +651,14 @@ class _GapCard extends StatelessWidget {
                   Icon(AppIcons.info, size: 15, color: secondary),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(line,
-                        style: TextStyle(
-                            fontSize: 12.5, color: secondary, height: 1.5)),
+                    child: Text(
+                      line,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: secondary,
+                        height: 1.5,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -704,7 +734,10 @@ class _PathPainter extends CustomPainter {
       double dx = 0;
       while (dx < size.width) {
         canvas.drawLine(
-            Offset(dx, zy), Offset(math.min(dx + 6, size.width), zy), zeroPaint);
+          Offset(dx, zy),
+          Offset(math.min(dx + 6, size.width), zy),
+          zeroPaint,
+        );
         dx += 11;
       }
     }
@@ -737,7 +770,10 @@ class _PathPainter extends CustomPainter {
     for (int i = 0; i < points.length; i++) {
       if (points[i].committed <= 0) continue;
       canvas.drawCircle(
-          Offset(x(i), y(points[i].balance)), 3.2, Paint()..color = negative);
+        Offset(x(i), y(points[i].balance)),
+        3.2,
+        Paint()..color = negative,
+      );
     }
 
     // أقل نقطة: دايرة أكبر ومبلغها.

@@ -11,7 +11,10 @@ class UnlinkedSnapshot {
 
 class ManualAccountReceipt {
   const ManualAccountReceipt(
-      this.rowsBefore, this.accountBefore, this.stateAfter);
+    this.rowsBefore,
+    this.accountBefore,
+    this.stateAfter,
+  );
 
   final List<TransactionRow> rowsBefore;
   final TransactionRow? accountBefore;

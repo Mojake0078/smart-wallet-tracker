@@ -27,8 +27,9 @@ void _drain(WidgetTester tester) => drainPlatformExceptions(tester);
 
 Future<void> _settle(WidgetTester tester, {int frames = 6}) async {
   for (var i = 0; i < frames; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     _drain(tester);
   }
@@ -45,12 +46,14 @@ Future<void> _scrollToTransactions(WidgetTester tester) async {
     240,
     scrollable: find
         .descendant(
-            of: find.byType(ListView).first,
-            matching: find.byType(Scrollable))
+          of: find.byType(ListView).first,
+          matching: find.byType(Scrollable),
+        )
         .first,
   );
   await tester.pump(const Duration(milliseconds: 200));
 }
+
 /// زرار التصفية قاعد تحت «أحدث المعاملات»، وممكن يقع تحت شريط التبويبات لما
 /// ارتفاع الشاشة يختلف (الخطوط على CI مش نفسها اللي على الجهاز اللي كتب
 /// الاختبار)، فالدوس على مكانه بيصيب الشريط مش الزرار. بنجيبه في الشاشة الأول.
@@ -85,12 +88,15 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
-  testWidgets('اختيار حساب بيقصّ القايمة على معاملاته هو بس',
-      (WidgetTester tester) async {
+  testWidgets('اختيار حساب بيقصّ القايمة على معاملاته هو بس', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -99,31 +105,36 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 47700);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 47700,
+      );
       await db.addAccount(
-          bankName: 'البنك الأهلي المصري - NBE',
-          accountType: 'debit_card',
-          last4: '4512',
-          initialBalance: 33450);
+        bankName: 'البنك الأهلي المصري - NBE',
+        accountType: 'debit_card',
+        last4: '4512',
+        initialBalance: 33450,
+      );
       final DateTime at = DateTime(2026, 12, 10, 18, 20);
       await db.importSms(
-          'CIB',
-          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
-          'CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
-          receivedAt: at);
+        'CIB',
+        'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
+            'CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
+        receivedAt: at,
+      );
       await db.importSms(
-          'CIB',
-          'Purchase of EGP 350.00 on card ***6520 at TALABAT EGYPT on '
-          '10/12/2026 21:05. Avl Bal: EGP 11,010.00.',
-          receivedAt: at.add(const Duration(hours: 2)));
+        'CIB',
+        'Purchase of EGP 350.00 on card ***6520 at TALABAT EGYPT on '
+            '10/12/2026 21:05. Avl Bal: EGP 11,010.00.',
+        receivedAt: at.add(const Duration(hours: 2)),
+      );
       await db.importSms(
-          'NBE',
-          'تم خصم مبلغ 800.00 جم من حسابك ***4512 لدى AMAZON.EG بتاريخ '
-          '10/12/2026. رصيدك المتاح 32,650.00 جم.',
-          receivedAt: at.add(const Duration(hours: 3)));
+        'NBE',
+        'تم خصم مبلغ 800.00 جم من حسابك ***4512 لدى AMAZON.EG بتاريخ '
+            '10/12/2026. رصيدك المتاح 32,650.00 جم.',
+        receivedAt: at.add(const Duration(hours: 3)),
+      );
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
@@ -138,9 +149,11 @@ void main() {
     await _tapFilter(tester, const Key('tx-filter-button'));
     expect(find.text('الحساب'), findsOneWidget);
 
-    final int cibId = (await tester.runAsync(
-            () => db.getAccounts()))!
-        .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id'] as int;
+    final int cibId =
+        (await tester.runAsync(() => db.getAccounts()))!.firstWhere(
+              (Map<String, dynamic> a) => a['last4'] == '6520',
+            )['id']
+            as int;
     await _tapChip(tester, Key('tx-account-$cibId'));
     await tester.tap(find.text('تمام'));
     // القايمة بتتقري من القاعدة بعد اختيار الشيب، فمحتاجة وقت حقيقي مش
@@ -150,8 +163,11 @@ void main() {
     await _scrollToTransactions(tester);
     expect(find.textContaining('CARREFOUR'), findsOneWidget);
     expect(find.textContaining('TALABAT'), findsOneWidget);
-    expect(find.textContaining('AMAZON'), findsNothing,
-        reason: 'معاملة الحساب التاني ما تظهرش');
+    expect(
+      find.textContaining('AMAZON'),
+      findsNothing,
+      reason: 'معاملة الحساب التاني ما تظهرش',
+    );
     // الحساب بيدخل في وصف التصفية.
     expect(find.textContaining('6520'), findsWidgets);
 
@@ -178,26 +194,33 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 47700);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 47700,
+      );
       await db.addAccount(
-          bankName: 'البنك الأهلي المصري - NBE',
-          accountType: 'debit_card',
-          last4: '4512',
-          initialBalance: 33450);
+        bankName: 'البنك الأهلي المصري - NBE',
+        accountType: 'debit_card',
+        last4: '4512',
+        initialBalance: 33450,
+      );
       await db.importSms(
-          'CIB',
-          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
-          'CARREFOUR EGYPT on 10-DEC-2026 18:20.',
-          receivedAt: DateTime(2026, 12, 10, 18, 20));
+        'CIB',
+        'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
+            'CARREFOUR EGYPT on 10-DEC-2026 18:20.',
+        receivedAt: DateTime(2026, 12, 10, 18, 20),
+      );
       await db.importSms(
-          'NBE',
-          'تم خصم مبلغ 800.00 جم من حسابك ***4512 لدى AMAZON.EG بتاريخ 10/12/2026.',
-          receivedAt: DateTime(2026, 12, 10, 21, 0));
-      cibId = ((await db.getAccounts())
-          .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id']) as int;
+        'NBE',
+        'تم خصم مبلغ 800.00 جم من حسابك ***4512 لدى AMAZON.EG بتاريخ 10/12/2026.',
+        receivedAt: DateTime(2026, 12, 10, 21, 0),
+      );
+      cibId =
+          ((await db.getAccounts()).firstWhere(
+                (Map<String, dynamic> a) => a['last4'] == '6520',
+              )['id'])
+              as int;
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
@@ -226,8 +249,9 @@ void main() {
     await _settle(tester, frames: 2);
   });
 
-  testWidgets('«من غير حساب» بيسيب اللي مش على حساب بس',
-      (WidgetTester tester) async {
+  testWidgets('«من غير حساب» بيسيب اللي مش على حساب بس', (
+    WidgetTester tester,
+  ) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -237,23 +261,29 @@ void main() {
     await tester.runAsync(() async {
       await db.clearAllForTesting();
       await db.addAccount(
-          bankName: 'البنك التجاري الدولي - CIB',
-          accountType: 'credit_card',
-          last4: '6520',
-          initialBalance: 47700);
+        bankName: 'البنك التجاري الدولي - CIB',
+        accountType: 'credit_card',
+        last4: '6520',
+        initialBalance: 47700,
+      );
       await db.importSms(
-          'CIB',
-          'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
-          'CARREFOUR EGYPT on 10-DEC-2026 18:20.',
-          receivedAt: DateTime(2026, 12, 10, 18, 20));
+        'CIB',
+        'Your Credit Card ending with 6520 was used for EGP 1,240.50 at '
+            'CARREFOUR EGYPT on 10-DEC-2026 18:20.',
+        receivedAt: DateTime(2026, 12, 10, 18, 20),
+      );
       // مرسل مالوش حساب عند المستخدم، فالمعاملة بتتسجل من غير حساب.
       await db.importSms(
-          'QNB',
-          'Purchase of EGP 120.00 on card ***9999 at UBER EGYPT on '
-          '10/12/2026 22:10.',
-          receivedAt: DateTime(2026, 12, 10, 22, 10));
-      cibId = ((await db.getAccounts())
-          .firstWhere((Map<String, dynamic> a) => a['last4'] == '6520')['id']) as int;
+        'QNB',
+        'Purchase of EGP 120.00 on card ***9999 at UBER EGYPT on '
+            '10/12/2026 22:10.',
+        receivedAt: DateTime(2026, 12, 10, 22, 10),
+      );
+      cibId =
+          ((await db.getAccounts()).firstWhere(
+                (Map<String, dynamic> a) => a['last4'] == '6520',
+              )['id'])
+              as int;
     });
 
     await tester.pumpWidget(const app.SmartBankTrackerApp());
@@ -268,10 +298,16 @@ void main() {
     await _settle(tester, frames: 4);
 
     await _scrollToTransactions(tester);
-    expect(find.textContaining('UBER'), findsOneWidget,
-        reason: 'المعاملة اللي من غير حساب هي اللي بتفضل');
-    expect(find.textContaining('CARREFOUR'), findsNothing,
-        reason: 'المعاملة اللي على حساب بتخرج من الشاشة');
+    expect(
+      find.textContaining('UBER'),
+      findsOneWidget,
+      reason: 'المعاملة اللي من غير حساب هي اللي بتفضل',
+    );
+    expect(
+      find.textContaining('CARREFOUR'),
+      findsNothing,
+      reason: 'المعاملة اللي على حساب بتخرج من الشاشة',
+    );
 
     // اختيار حساب بعدها بيلغي «من غير حساب» بدل ما يختار الاتنين.
     await _tapFilter(tester, const Key('tx-filter-button'));

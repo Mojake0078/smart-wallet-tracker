@@ -16,8 +16,14 @@ void main() {
 
     test('Vodafone Cash resolves to 101 and carries an asset', () {
       expect(bankEntryFor('Vodafone Cash')?.number, 101);
-      expect(kBankLogos[101]?.assetLight, 'assets/logos/vodafone.com.eg-on-light.png');
-      expect(kBankLogos[101]?.assetDark, 'assets/logos/vodafone.com.eg-on-dark.png');
+      expect(
+        kBankLogos[101]?.assetLight,
+        'assets/logos/vodafone.com.eg-on-light.png',
+      );
+      expect(
+        kBankLogos[101]?.assetDark,
+        'assets/logos/vodafone.com.eg-on-dark.png',
+      );
       // السجل لسه بيقول عريضة، والمقاس في الشيت بيفضل ٦٨×٣٤.
       expect(kBankLogos[101]?.wideMark, isTrue);
       // الملف الجديد مربع بخلفية بيضا من نفسه، فمش محتاج بلاطة غامقة:

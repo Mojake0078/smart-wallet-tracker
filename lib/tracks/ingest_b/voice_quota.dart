@@ -69,11 +69,7 @@ class VoiceQuotaStore {
     if (parsed == null || parsed.month != month) {
       return VoiceQuota(month: month, used: 0, limit: monthlyLimit);
     }
-    return VoiceQuota(
-      month: month,
-      used: parsed.used,
-      limit: monthlyLimit,
-    );
+    return VoiceQuota(month: month, used: parsed.used, limit: monthlyLimit);
   }
 
   /// بتخصم تسجيل واحد. لو الحصة خلصت بترجع الحالة زي ما هي من غير ما تزيد
@@ -87,7 +83,9 @@ class VoiceQuotaStore {
       limit: monthlyLimit,
     );
     await store.writeMeta(
-        kVoiceQuotaKey, _StoredQuota(month: next.month, used: next.used).encode());
+      kVoiceQuotaKey,
+      _StoredQuota(month: next.month, used: next.used).encode(),
+    );
     return next;
   }
 }
@@ -103,10 +101,10 @@ class _StoredQuota {
 
   static _StoredQuota? decode(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
-    final RegExpMatch? match =
-        RegExp(r'"month"\s*:\s*"([^"]*)"').firstMatch(raw);
-    final RegExpMatch? usedMatch =
-        RegExp(r'"used"\s*:\s*(\d+)').firstMatch(raw);
+    final RegExpMatch? match = RegExp(r'"month"\s*:\s*"([^"]*)"')
+        .firstMatch(raw);
+    final RegExpMatch? usedMatch = RegExp(r'"used"\s*:\s*(\d+)')
+        .firstMatch(raw);
     if (match == null || usedMatch == null) return null;
     return _StoredQuota(
       month: match.group(1)!,

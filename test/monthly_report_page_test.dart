@@ -12,20 +12,34 @@ Map<String, dynamic> tx({
   required double amount,
   required String title,
   required DateTime when,
-}) =>
-    <String, dynamic>{
-      'type': type,
-      'amount': amount,
-      'title': title,
-      'category': 'أخرى',
-      'received_at': when.toIso8601String(),
-    };
+}) => <String, dynamic>{
+  'type': type,
+  'amount': amount,
+  'title': title,
+  'category': 'أخرى',
+  'received_at': when.toIso8601String(),
+};
 
 void main() {
   final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[
-    tx(type: 'credit', amount: 12000, title: 'مرتب', when: DateTime(2026, 12, 1, 9)),
-    tx(type: 'debit', amount: 1240.5, title: 'CARREFOUR', when: DateTime(2026, 12, 2, 18)),
-    tx(type: 'debit', amount: 800, title: 'AMAZON', when: DateTime(2026, 12, 3, 21)),
+    tx(
+      type: 'credit',
+      amount: 12000,
+      title: 'مرتب',
+      when: DateTime(2026, 12, 1, 9),
+    ),
+    tx(
+      type: 'debit',
+      amount: 1240.5,
+      title: 'CARREFOUR',
+      when: DateTime(2026, 12, 2, 18),
+    ),
+    tx(
+      type: 'debit',
+      amount: 800,
+      title: 'AMAZON',
+      when: DateTime(2026, 12, 3, 21),
+    ),
   ];
 
   Future<void> pumpPage(
@@ -36,26 +50,44 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
-      home: MonthlyReportPage(
-        load: () async => rows,
-        now: DateTime(2026, 12, 10),
-        share: (List<XFile> files, String subject) async {
-          sharedFiles.add(files);
-          sharedSubjects.add(subject);
-        },
-        // بايتات PNG معروفة: الاختبار بيتحقق من الملف والمشاركة، والتصوير
-        // الحقيقي متغطي في لقطة الشاشة (نفس الكارت).
-        capturePng: (GlobalKey key) async => Uint8List.fromList(
-            <int>[137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]),
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: MonthlyReportPage(
+          load: () async => rows,
+          now: DateTime(2026, 12, 10),
+          share: (List<XFile> files, String subject) async {
+            sharedFiles.add(files);
+            sharedSubjects.add(subject);
+          },
+          // بايتات PNG معروفة: الاختبار بيتحقق من الملف والمشاركة، والتصوير
+          // الحقيقي متغطي في لقطة الشاشة (نفس الكارت).
+          capturePng: (GlobalKey key) async => Uint8List.fromList(<int>[
+            137,
+            80,
+            78,
+            71,
+            13,
+            10,
+            26,
+            10,
+            1,
+            2,
+            3,
+            4,
+          ]),
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
   }
 
   testWidgets('الأرقام وأكبر المصارف بيظهروا', (WidgetTester tester) async {
-    await pumpPage(tester, sharedFiles: <List<XFile>>[], sharedSubjects: <String>[]);
+    await pumpPage(
+      tester,
+      sharedFiles: <List<XFile>>[],
+      sharedSubjects: <String>[],
+    );
     expect(find.text('ديسمبر 2026'), findsOneWidget);
     expect(find.text('12,000.00 ج.م'), findsOneWidget);
     expect(find.text('2,040.50 ج.م'), findsOneWidget);
@@ -64,9 +96,14 @@ void main() {
     expect(find.byKey(const Key('report-count')), findsOneWidget);
   });
 
-  testWidgets('التبديل لإنجليزي بيغيّر الأرقام والعملة',
-      (WidgetTester tester) async {
-    await pumpPage(tester, sharedFiles: <List<XFile>>[], sharedSubjects: <String>[]);
+  testWidgets('التبديل لإنجليزي بيغيّر الأرقام والعملة', (
+    WidgetTester tester,
+  ) async {
+    await pumpPage(
+      tester,
+      sharedFiles: <List<XFile>>[],
+      sharedSubjects: <String>[],
+    );
     await tester.tap(find.byKey(const Key('report-language-en')));
     await tester.pumpAndSettle();
     expect(find.text('EGP 12,000.00'), findsOneWidget);
@@ -97,18 +134,20 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData.dark(),
-      home: MonthlyReportPage(
-        load: () async => rows,
-        now: DateTime(2026, 12, 10),
-        share: (List<XFile> f, String s) async {
-          files.add(f);
-          subjects.add(s);
-        },
-        capturePng: (GlobalKey key) async => null,
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ThemeData.dark(),
+        home: MonthlyReportPage(
+          load: () async => rows,
+          now: DateTime(2026, 12, 10),
+          share: (List<XFile> f, String s) async {
+            files.add(f);
+            subjects.add(s);
+          },
+          capturePng: (GlobalKey key) async => null,
+        ),
       ),
-    ));
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('report-share-image')));
     await tester.pumpAndSettle();

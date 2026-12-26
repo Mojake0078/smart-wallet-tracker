@@ -23,12 +23,15 @@ const int _minReason = 12;
 final RegExp _definition = RegExp(r'ThemeData\s+harnessTheme\s*\(');
 
 /// بناء ثيم بإيده.
-final RegExp _builds = RegExp(r'(?:^|[^A-Za-z])(?:theme|darkTheme)\s*:\s*ThemeData\(');
+final RegExp _builds = RegExp(
+  r'(?:^|[^A-Za-z])(?:theme|darkTheme)\s*:\s*ThemeData\(',
+);
 
 /// إعلان الاستثناء جوّه الملف، بسبب مكتوب.
-final RegExp _exempt =
-    RegExp(r'^//[ \t]*harness-theme-exempt[ \t]*:[ \t]*(.*)$',
-        multiLine: true);
+final RegExp _exempt = RegExp(
+  r'^//[ \t]*harness-theme-exempt[ \t]*:[ \t]*(.*)$',
+  multiLine: true,
+);
 
 /// الكود من غير تعليقات ومن غير نصوص.
 ///
@@ -88,8 +91,9 @@ void main() {
     final List<String> offenders = <String>[];
     int scanned = 0;
 
-    for (final FileSystemEntity entity
-        in Directory('test').listSync(recursive: true)) {
+    for (final FileSystemEntity entity in Directory(
+      'test',
+    ).listSync(recursive: true)) {
       if (entity is! File || !entity.path.endsWith('.dart')) continue;
       final String source = entity.readAsStringSync();
       final String code = _code(source);
@@ -107,35 +111,46 @@ void main() {
       } else if (builds && reason.length < _minReason) {
         offenders.add('${entity.path}: استثناء من غير سبب واضح');
       } else if (!builds && exempt != null) {
-        offenders.add('${entity.path}: استثناء مابقاش له لزوم — '
-            'الملف مابقاش بيبني ثيم، فاشيله');
+        offenders.add(
+          '${entity.path}: استثناء مابقاش له لزوم — '
+          'الملف مابقاش بيبني ثيم، فاشيله',
+        );
       }
     }
 
     // لو المسح نفسه اتكسر (مجلد غلط، مش recursive)، الاختبار ده بيفشل بدل
     // ما يعدّي وهو مش شايف حاجة.
-    expect(scanned, greaterThan(150),
-        reason: 'المسح لاقى $scanned ملف بس — الحارس مش شايف الشجرة كلها');
+    expect(
+      scanned,
+      greaterThan(150),
+      reason: 'المسح لاقى $scanned ملف بس — الحارس مش شايف الشجرة كلها',
+    );
 
     expect(
       offenders,
       isEmpty,
-      reason: 'هارنسات اللقطات لازم تاخد الثيم من harnessTheme عشان '
+      reason:
+          'هارنسات اللقطات لازم تاخد الثيم من harnessTheme عشان '
           'اللقطة تفضل صورة للتطبيق:\n${offenders.join('\n')}',
     );
   });
 
   test('الحارس بيشوف الملفات اللي جوّه مجلدات كمان', () {
     final List<String> nested = <String>[];
-    for (final FileSystemEntity entity
-        in Directory('test').listSync(recursive: true)) {
+    for (final FileSystemEntity entity in Directory(
+      'test',
+    ).listSync(recursive: true)) {
       if (entity is File && entity.path.endsWith('.dart')) {
         final String rel = entity.path.substring('test/'.length);
         if (rel.contains('/')) nested.add(rel);
       }
     }
-    expect(nested, isNotEmpty,
-        reason: 'مفيش ملفات في مجلدات فرعية — لو المسح بقى غير recursive '
-            'الحارس هيبقى أعمى عن ${nested.length} ملف');
+    expect(
+      nested,
+      isNotEmpty,
+      reason:
+          'مفيش ملفات في مجلدات فرعية — لو المسح بقى غير recursive '
+          'الحارس هيبقى أعمى عن ${nested.length} ملف',
+    );
   });
 }

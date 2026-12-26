@@ -43,10 +43,10 @@ class SheetDesignData {
   AppCategory get category => categoryById(categoryId);
 
   String get typeLabel => switch (type) {
-        'credit' => 'دخل',
-        'transfer' => 'تحويل',
-        _ => 'مصروف',
-      };
+    'credit' => 'دخل',
+    'transfer' => 'تحويل',
+    _ => 'مصروف',
+  };
 
   String get amountText => formatMoney(amount, withCurrency: false);
 }
@@ -60,8 +60,7 @@ const SheetDesignData kSampleSheetData = SheetDesignData(
   type: 'debit',
   dateText: '10/12/2026',
   timeText: '18:20',
-  rawText:
-      'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
+  rawText: 'Your Credit Card ending with 6520 was used for EGP 1,240.50 at CARREFOUR EGYPT on 10-DEC-2026 18:20. Available credit limit is EGP 48,759.50.',
 );
 
 /// A — قريب من ORA: ورقة فاتحة وهوا، المبلغ والتاجر في المقدمة، التحكم شرائح
@@ -91,61 +90,77 @@ class SheetDesignA extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                  color: const Color(0xFFE5E7EB),
-                  borderRadius: BorderRadius.circular(2)),
+                color: const Color(0xFFE5E7EB),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 18),
           Row(
             children: <Widget>[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF3F4F6),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text('CIB',
-                    style: TextStyle(
-                        color: ink,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800)),
+                child: const Text(
+                  'CIB',
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
               const SizedBox(width: 8),
-              Text('•••• ${data.last4}',
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(color: muted, fontSize: 12)),
+              Text(
+                '•••• ${data.last4}',
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(color: muted, fontSize: 12),
+              ),
               const Spacer(),
-              Text('${data.dateText} · ${data.timeText}',
-                  textDirection: TextDirection.ltr,
-                  style: const TextStyle(color: muted, fontSize: 11)),
+              Text(
+                '${data.dateText} · ${data.timeText}',
+                textDirection: TextDirection.ltr,
+                style: const TextStyle(color: muted, fontSize: 11),
+              ),
             ],
           ),
           const SizedBox(height: 20),
-          Text(data.merchant,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: ink, fontSize: 17, fontWeight: FontWeight.w600)),
+          Text(
+            data.merchant,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 17,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 6),
-          Text(data.amountText,
-              textDirection: TextDirection.ltr,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  color: ink,
-                  fontSize: 36,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5)),
+          Text(
+            data.amountText,
+            textDirection: TextDirection.ltr,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 36,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.5,
+            ),
+          ),
           const SizedBox(height: 4),
-          Text(data.typeLabel,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: data.type == 'debit'
-                      ? const Color(0xFFB91C1C)
-                      : (data.type == 'credit'
-                          ? const Color(0xFF0B7C56)
-                          : muted),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600)),
+          Text(
+            data.typeLabel,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: data.type == 'debit'
+                  ? const Color(0xFFB91C1C)
+                  : (data.type == 'credit' ? const Color(0xFF0B7C56) : muted),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 22),
           // التحكم: شرائح صغيرة، صف واحد.
           Row(
@@ -159,20 +174,21 @@ class SheetDesignA extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
                     decoration: BoxDecoration(
-                      color: data.type == t[0]
-                          ? ink
-                          : const Color(0xFFF3F4F6),
+                      color: data.type == t[0] ? ink : const Color(0xFFF3F4F6),
                       borderRadius: BorderRadius.circular(999),
                     ),
-                    child: Text(t[1],
-                        style: TextStyle(
-                            color: data.type == t[0]
-                                ? Colors.white
-                                : muted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600)),
+                    child: Text(
+                      t[1],
+                      style: TextStyle(
+                        color: data.type == t[0] ? Colors.white : muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ),
             ],
@@ -182,8 +198,10 @@ class SheetDesignA extends StatelessWidget {
           Row(
             children: <Widget>[
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: cat.color.withOpacity(0.14),
                   borderRadius: BorderRadius.circular(999),
@@ -193,37 +211,46 @@ class SheetDesignA extends StatelessWidget {
                   children: <Widget>[
                     Icon(cat.icon, size: 15, color: cat.color),
                     const SizedBox(width: 6),
-                    Text(cat.nameAr,
-                        style: TextStyle(
-                            color: cat.color,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700)),
+                    Text(
+                      cat.nameAr,
+                      style: TextStyle(
+                        color: cat.color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF3F4F6),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: Text('${data.bankName} • ${data.last4}',
-                    style: const TextStyle(color: muted, fontSize: 12)),
+                child: Text(
+                  '${data.bankName} • ${data.last4}',
+                  style: const TextStyle(color: muted, fontSize: 12),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 18),
           // اسم المتجر: سطر فاتح بخط سفلي، زي نماذج ORA.
-          Text('اسم المتجر',
-              style: TextStyle(color: muted, fontSize: 11)),
+          Text('اسم المتجر', style: TextStyle(color: muted, fontSize: 11)),
           const SizedBox(height: 4),
-          Text(data.merchant,
-              style: const TextStyle(
-                  color: ink,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600)),
+          Text(
+            data.merchant,
+            style: const TextStyle(
+              color: ink,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
           const SizedBox(height: 6),
           Container(height: 1, color: const Color(0xFFE5E7EB)),
           const SizedBox(height: 18),
@@ -233,9 +260,14 @@ class SheetDesignA extends StatelessWidget {
               color: const Color(0xFFF9FAFB),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: MessageBodyText(data.rawText,
-                style: const TextStyle(
-                    color: Color(0xFF4B5563), fontSize: 10, height: 1.4)),
+            child: MessageBodyText(
+              data.rawText,
+              style: const TextStyle(
+                color: Color(0xFF4B5563),
+                fontSize: 10,
+                height: 1.4,
+              ),
+            ),
           ),
         ],
       ),
@@ -249,8 +281,14 @@ class SheetDesignB extends StatelessWidget {
 
   final SheetDesignData data;
 
-  Widget _row(BuildContext context, String label, String value,
-      {IconData? icon, Color? iconColor, bool chevron = true}) {
+  Widget _row(
+    BuildContext context,
+    String label,
+    String value, {
+    IconData? icon,
+    Color? iconColor,
+    bool chevron = true,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
@@ -259,22 +297,30 @@ class SheetDesignB extends StatelessWidget {
             Icon(icon, size: 18, color: iconColor),
             const SizedBox(width: 10),
           ],
-          Text(label,
-              style: TextStyle(
-                  fontSize: 13, color: AppColors.secondaryText(context))),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.secondaryText(context),
+            ),
+          ),
           const SizedBox(width: 14),
           Expanded(
-            child: Text(value,
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600)),
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+            ),
           ),
           if (chevron) ...<Widget>[
             const SizedBox(width: 6),
-            Icon(AppIcons.caretLeft,
-                size: 16, color: AppColors.secondaryText(context)),
+            Icon(
+              AppIcons.caretLeft,
+              size: 16,
+              color: AppColors.secondaryText(context),
+            ),
           ],
         ],
       ),
@@ -282,13 +328,16 @@ class SheetDesignB extends StatelessWidget {
   }
 
   Widget _sectionTitle(BuildContext context, String title) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-        child: Text(title,
-            style: TextStyle(
-                fontSize: 11,
-                letterSpacing: 0.4,
-                color: AppColors.secondaryText(context))),
-      );
+    padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+    child: Text(
+      title,
+      style: TextStyle(
+        fontSize: 11,
+        letterSpacing: 0.4,
+        color: AppColors.secondaryText(context),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -306,12 +355,19 @@ class SheetDesignB extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Row(
               children: <Widget>[
-                Text('تفاصيل المعاملة',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.bold)),
+                Text(
+                  'تفاصيل المعاملة',
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
                 const Spacer(),
-                Icon(Icons.close,
-                    size: 18, color: AppColors.secondaryText(context)),
+                Icon(
+                  Icons.close,
+                  size: 18,
+                  color: AppColors.secondaryText(context),
+                ),
               ],
             ),
           ),
@@ -320,19 +376,26 @@ class SheetDesignB extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: <Widget>[
-                Text(data.amountText,
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                        fontSize: 26, fontWeight: FontWeight.w800)),
+                Text(
+                  data.amountText,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
                 const SizedBox(width: 8),
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(data.typeLabel,
-                      style: TextStyle(
-                          fontSize: 12,
-                          color: data.type == 'debit'
-                              ? AppColors.debit(context)
-                              : AppColors.credit(context))),
+                  child: Text(
+                    data.typeLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: data.type == 'debit'
+                          ? AppColors.debit(context)
+                          : AppColors.credit(context),
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -342,20 +405,43 @@ class SheetDesignB extends StatelessWidget {
             color: Theme.of(context).scaffoldBackgroundColor,
             child: Column(
               children: <Widget>[
-                _row(context, 'النوع', data.typeLabel,
-                    icon: Icons.swap_vert, chevron: false),
+                _row(
+                  context,
+                  'النوع',
+                  data.typeLabel,
+                  icon: Icons.swap_vert,
+                  chevron: false,
+                ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
-                _row(context, 'الحساب', '${data.bankName} • ${data.last4}',
-                    icon: Icons.account_balance),
+                _row(
+                  context,
+                  'الحساب',
+                  '${data.bankName} • ${data.last4}',
+                  icon: Icons.account_balance,
+                ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
-                _row(context, 'التصنيف', cat.nameAr,
-                    icon: cat.icon, iconColor: cat.color),
+                _row(
+                  context,
+                  'التصنيف',
+                  cat.nameAr,
+                  icon: cat.icon,
+                  iconColor: cat.color,
+                ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
-                _row(context, 'اسم المتجر', data.merchant,
-                    icon: Icons.storefront),
+                _row(
+                  context,
+                  'اسم المتجر',
+                  data.merchant,
+                  icon: Icons.storefront,
+                ),
                 const Divider(height: 1, indent: 16, endIndent: 16),
-                _row(context, 'التاريخ', '${data.dateText} · ${data.timeText}',
-                    icon: Icons.schedule, chevron: false),
+                _row(
+                  context,
+                  'التاريخ',
+                  '${data.dateText} · ${data.timeText}',
+                  icon: Icons.schedule,
+                  chevron: false,
+                ),
               ],
             ),
           ),
@@ -367,11 +453,14 @@ class SheetDesignB extends StatelessWidget {
               color: Theme.of(context).scaffoldBackgroundColor,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: MessageBodyText(data.rawText,
-                style: TextStyle(
-                    fontSize: 10,
-                    height: 1.4,
-                    color: AppColors.secondaryText(context))),
+            child: MessageBodyText(
+              data.rawText,
+              style: TextStyle(
+                fontSize: 10,
+                height: 1.4,
+                color: AppColors.secondaryText(context),
+              ),
+            ),
           ),
         ],
       ),
@@ -403,8 +492,9 @@ class SheetDesignC extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                  color: AppColors.secondaryText(context).withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(2)),
+                color: AppColors.secondaryText(context).withOpacity(0.4),
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -416,8 +506,8 @@ class SheetDesignC extends StatelessWidget {
               direction: data.type == 'credit'
                   ? TxDirection.income
                   : (data.type == 'transfer'
-                      ? TxDirection.transfer
-                      : TxDirection.expense),
+                        ? TxDirection.transfer
+                        : TxDirection.expense),
               merchant: data.merchant,
               dateText: data.dateText,
               timeText: data.timeText,
@@ -449,14 +539,17 @@ class SheetDesignC extends StatelessWidget {
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(999),
                       ),
-                      child: Text(t[1],
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: data.type == t[0]
-                                  ? Colors.white
-                                  : AppColors.secondaryText(context))),
+                      child: Text(
+                        t[1],
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: data.type == t[0]
+                              ? Colors.white
+                              : AppColors.secondaryText(context),
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -471,17 +564,27 @@ class SheetDesignC extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Icon(Icons.account_balance,
-                    size: 18, color: AppColors.secondaryText(context)),
+                Icon(
+                  Icons.account_balance,
+                  size: 18,
+                  color: AppColors.secondaryText(context),
+                ),
                 const SizedBox(width: 10),
                 const Text('الحساب', style: TextStyle(fontSize: 12)),
                 const Spacer(),
-                Text('${data.bankName} • ${data.last4}',
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  '${data.bankName} • ${data.last4}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(width: 4),
-                Icon(AppIcons.caretLeft,
-                    size: 16, color: AppColors.secondaryText(context)),
+                Icon(
+                  AppIcons.caretLeft,
+                  size: 16,
+                  color: AppColors.secondaryText(context),
+                ),
               ],
             ),
           ),
@@ -498,12 +601,19 @@ class SheetDesignC extends StatelessWidget {
                 const SizedBox(width: 10),
                 const Text('التصنيف', style: TextStyle(fontSize: 12)),
                 const Spacer(),
-                Text(cat.nameAr,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  cat.nameAr,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(width: 4),
-                Icon(AppIcons.caretLeft,
-                    size: 16, color: AppColors.secondaryText(context)),
+                Icon(
+                  AppIcons.caretLeft,
+                  size: 16,
+                  color: AppColors.secondaryText(context),
+                ),
               ],
             ),
           ),
@@ -516,14 +626,21 @@ class SheetDesignC extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Icon(Icons.storefront,
-                    size: 18, color: AppColors.secondaryText(context)),
+                Icon(
+                  Icons.storefront,
+                  size: 18,
+                  color: AppColors.secondaryText(context),
+                ),
                 const SizedBox(width: 10),
                 const Text('اسم المتجر', style: TextStyle(fontSize: 12)),
                 const Spacer(),
-                Text(data.merchant,
-                    style: const TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w600)),
+                Text(
+                  data.merchant,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
                 const SizedBox(width: 4),
                 const Icon(Icons.edit, size: 14, color: Color(0xFF10B981)),
               ],

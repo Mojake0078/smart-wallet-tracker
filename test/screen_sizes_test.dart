@@ -30,14 +30,19 @@ const List<String> _mockedChannels = <String>[
 Future<void> _openTab(WidgetTester tester, String label) async {
   await tester.tap(find.text(label).last);
   for (var i = 0; i < 3; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 250)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 250)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     drainPlatformExceptions(tester);
   }
 }
 
-Future<void> _bootAt(WidgetTester tester, double widthDp, double heightDp) async {
+Future<void> _bootAt(
+  WidgetTester tester,
+  double widthDp,
+  double heightDp,
+) async {
   // ٢٫٠ نسبة كثافة شائعة على الأجهزة اللي بعرض ٣٢٠–٤١١dp، والمقاس المنطقي
   // هو اللي بيتحسب منه الـlayout.
   const double dpr = 2.0;
@@ -46,8 +51,9 @@ Future<void> _bootAt(WidgetTester tester, double widthDp, double heightDp) async
   addTearDown(tester.view.reset);
   await tester.pumpWidget(const app.SmartBankTrackerApp());
   for (var i = 0; i < 9; i++) {
-    await tester
-        .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 400)),
+    );
     await tester.pump(const Duration(milliseconds: 150));
     drainPlatformExceptions(tester);
   }
@@ -67,7 +73,9 @@ void main() {
     for (final String name in _mockedChannels) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(
-              MethodChannel(name), (MethodCall call) async => null);
+            MethodChannel(name),
+            (MethodCall call) async => null,
+          );
     }
   });
 
@@ -81,17 +89,29 @@ void main() {
   for (final List<double> size in sizes) {
     final double w = size[0];
     final double h = size[1];
-    testWidgets('مقاس ${w.toInt()}x${h.toInt()}dp: التبويبات التلاتة من غير overflow',
-        (WidgetTester tester) async {
-      await _bootAt(tester, w, h);
-      // الفتح نفسه: الرئيسية.
-      expect(find.byType(BottomNavigationBar), findsOneWidget,
-          reason: 'التبويبات مش ظاهرة على ${w.toInt()}dp');
-      for (final String label in <String>['التحليلات', 'الإعدادات', 'الرئيسية']) {
-        await _openTab(tester, label);
-        expect(find.byType(BottomNavigationBar), findsOneWidget,
-            reason: 'التبويبات اختفت بعد $label على ${w.toInt()}dp');
-      }
-    });
+    testWidgets(
+      'مقاس ${w.toInt()}x${h.toInt()}dp: التبويبات التلاتة من غير overflow',
+      (WidgetTester tester) async {
+        await _bootAt(tester, w, h);
+        // الفتح نفسه: الرئيسية.
+        expect(
+          find.byType(BottomNavigationBar),
+          findsOneWidget,
+          reason: 'التبويبات مش ظاهرة على ${w.toInt()}dp',
+        );
+        for (final String label in <String>[
+          'التحليلات',
+          'الإعدادات',
+          'الرئيسية',
+        ]) {
+          await _openTab(tester, label);
+          expect(
+            find.byType(BottomNavigationBar),
+            findsOneWidget,
+            reason: 'التبويبات اختفت بعد $label على ${w.toInt()}dp',
+          );
+        }
+      },
+    );
   }
 }

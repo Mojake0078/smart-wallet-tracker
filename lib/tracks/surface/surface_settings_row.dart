@@ -31,7 +31,8 @@ class _OraSurfaceSettingsRowsState extends State<OraSurfaceSettingsRows> {
   bool _saving = false;
   String? _notice;
 
-  SurfaceBridge get _bridge => widget.bridge ?? const MethodChannelSurfaceBridge();
+  SurfaceBridge get _bridge =>
+      widget.bridge ?? const MethodChannelSurfaceBridge();
 
   @override
   void initState() {
@@ -87,7 +88,7 @@ class _OraSurfaceSettingsRowsState extends State<OraSurfaceSettingsRows> {
       _notice = opened
           ? 'اختار «محفظتي» من النافذة اللي فتحت، وحطّ الودجت على الشاشة.'
           : 'الشاشة دي مش بتسمح بالإضافة من جوّه التطبيق. اضغط مطوّل على '
-              'الشاشة الرئيسية، اختار «الودجت»، وبعدين «محفظتي».';
+                'الشاشة الرئيسية، اختار «الودجت»، وبعدين «محفظتي».';
     });
   }
 
@@ -106,7 +107,9 @@ class _OraSurfaceSettingsRowsState extends State<OraSurfaceSettingsRows> {
         SwitchListTile(
           key: const Key('ora-surface-confirm-switch'),
           value: _settings.confirmBeforeSave,
-          onChanged: _saving ? null : (bool value) => unawaited(_toggleConfirm(value)),
+          onChanged: _saving
+              ? null
+              : (bool value) => unawaited(_toggleConfirm(value)),
           secondary: const Icon(AppIcons.shieldCheck),
           title: const Text('تأكيد البصمة قبل الحفظ السريع'),
           subtitle: Text(
@@ -114,7 +117,9 @@ class _OraSurfaceSettingsRowsState extends State<OraSurfaceSettingsRows> {
                 ? 'أي إدخال من الودجت بيسأل «إنت إنت؟» قبل ما يتسجل'
                 : 'الحفظ من الودجت بيمشي من غير سؤال',
             style: TextStyle(
-                color: AppColors.secondaryText(context), fontSize: 11),
+              color: AppColors.secondaryText(context),
+              fontSize: 11,
+            ),
           ),
         ),
         const Divider(height: 1),
@@ -122,9 +127,13 @@ class _OraSurfaceSettingsRowsState extends State<OraSurfaceSettingsRows> {
           key: const Key('ora-surface-pin'),
           leading: const Icon(AppIcons.squaresFour),
           title: const Text('أضف ودجت محفظتي للشاشة الرئيسية'),
-          subtitle: Text('ملخص الشهر، وزرارين للإضافة السريعة',
-              style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11)),
+          subtitle: Text(
+            'ملخص الشهر، وزرارين للإضافة السريعة',
+            style: TextStyle(
+              color: AppColors.secondaryText(context),
+              fontSize: 11,
+            ),
+          ),
           trailing: const Icon(AppIcons.caretLeft),
           onTap: () => unawaited(_requestPin()),
         ),
@@ -135,7 +144,9 @@ class _OraSurfaceSettingsRowsState extends State<OraSurfaceSettingsRows> {
               _notice!,
               key: const Key('ora-surface-notice'),
               style: TextStyle(
-                  color: AppColors.secondaryText(context), fontSize: 11),
+                color: AppColors.secondaryText(context),
+                fontSize: 11,
+              ),
             ),
           ),
       ],
