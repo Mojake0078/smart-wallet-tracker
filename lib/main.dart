@@ -100,6 +100,8 @@ import 'notification_tracker_service.dart';
 export 'notification_tracker_service.dart';
 import 'category_ring_painter.dart';
 export 'category_ring_painter.dart';
+import 'inbox_lifecycle.dart';
+export 'inbox_lifecycle.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -304,24 +306,6 @@ class DashboardScreen extends StatefulWidget {
 /// The native side emits as soon as a message is queued, so the app imports and
 /// refreshes while it is open instead of waiting for a restart. Stream errors
 /// are logged and do not stop the subscription.
-StreamSubscription<dynamic> listenForQueuedSms(
-  Stream<dynamic> events,
-  Future<void> Function() onMessage,
-) {
-  return events.listen(
-    (dynamic _) => unawaited(onMessage()),
-    onError: (Object error) {
-      debugPrint('SMS queue event stream error: $error');
-    },
-  );
-}
-
-/// True when returning to the foreground should drain the SMS queue.
-///
-/// The receiver only enqueues: while the app runs, nothing drains the queue, so
-/// a bank message that arrives with the app open would wait for a restart.
-bool shouldDrainInboxOnLifecycle(AppLifecycleState state) =>
-    state == AppLifecycleState.resumed;
 
 class _DashboardScreenState extends State<DashboardScreen>
     with WidgetsBindingObserver {
