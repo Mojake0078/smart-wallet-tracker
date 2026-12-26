@@ -128,6 +128,11 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ runner.os }}-android-all-11-16-i7-${{ hashFiles('pubspec.lock', 'android/build.gradle', 'android/app/build.gradle') }}
+          # الكاش مربوط بالفرع في GitHub، فالفرع الجديد ما كانش بيقدر يسترجع
+          # كاش خط الإصدار وينزّل Robolectric من الأول وياخد 429. الـrestore-keys
+          # بيخلي أي فرع يسترجع أحدث كاش مطابق للبادئة.
+          restore-keys: |
+            robolectric-${{ runner.os }}-android-all-
 
       # offline بيتفتح بس لما الكاش يرجع hit والحزمتين موجودين فعلاً. على miss
       # الخطوة بتتخطى، والسكربت بينزّل عادي — أول رن بكاش نضيف ما يفشلش.
