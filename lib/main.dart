@@ -104,6 +104,7 @@ import 'category_ring_painter.dart';
 export 'category_ring_painter.dart';
 import 'inbox_lifecycle.dart';
 import 'legacy_backup_warning.dart';
+import 'period_summary_card.dart';
 export 'inbox_lifecycle.dart';
 
 void main() async {
@@ -3795,7 +3796,11 @@ class _DashboardScreenState extends State<DashboardScreen>
               setState(() => _analyticsRange = picked),
         ),
         const SizedBox(height: 10),
-        _periodSummaryCard(totals, movements),
+        PeriodSummaryCard(
+          totals: totals,
+          movements: movements,
+          accountSyncRunning: _accountSyncRunning,
+        ),
         const SizedBox(height: 14),
         _planningCard(),
         const SizedBox(height: 14),
@@ -4252,106 +4257,6 @@ class _DashboardScreenState extends State<DashboardScreen>
   /// فالكارت بيقول تحت الأرقام إيه اللي جاب الصفر ده: مفيش حركات خالص، ولا
   /// حركات كلها تحويلات بين حساباتك. من غير السطر ده الشاشة اللي ملهاش
   /// بيانات شكلها شبه الشاشة اللي لسه بتحمّل.
-  Widget _periodSummaryCard(PeriodTotals totals, int movements) {
-    // الاسترداد مش دخل، فبيتعرض سطر لوحده بدل ما يتخبّى جوه المصروف: الصافي
-    // بيتحسب دخل − مصروف + استرداد، واللي بيجمع بنفسه على الشاشة يوصل لنفس
-    // الرقم.
-    // الأربعة اللي بيتعرضوا لازم يجمعوا لبعضهم: الصافي بيتقرب من قيمته
-    // الحقيقية، والتلاتة التانية بتتظبط بواحد جوه أو بره لو التقريب بوّظ
-    // الجمع (spending.dart، roundedTotals). من غير كده الكارت بيقول 1,596
-    // والصافي اللي بيتجمع من اللي جنبه 1,595.
-    final RoundedTotals shown = roundedTotals(totals);
-    final int net = shown.net;
-    // الصفر لونه رمادي محايد، ومكتوب «0» من غير إشارة: «+0» شكله رقم اتحسب،
-    // والأخضر والأحمر بيقولوا خبر حلو أو وحش، والصفر مش أي واحد فيهم.
-    final Color muted = AppColors.secondaryText(context);
-    String signed(int value, String sign) => value == 0
-        ? formatMoney(0, decimals: false)
-        : '$sign${formatMoney(value.abs(), decimals: false)}';
-    // الفاصل حوالين كل خانة مش زينة: بأربع خانات («استرداد» بيفتح رابعة)
-    // الأرقام بتلزق في بعض، و«-1,305 ج.م» و«+3,000 ج.م» بيبانوا رقم واحد.
-    Widget cell(String label, String value, Color color) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: Column(
-          children: [
-            Text(label, style: TextStyle(color: muted, fontSize: 11)),
-            const SizedBox(height: 4),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.center,
-              child: MoneyText(
-                value,
-                textDirection: TextDirection.ltr,
-                smallUnit: true,
-                style: TextStyle(
-                  color: color,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 15,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    final String? emptyNote = movements == 0
-        ? 'مفيش حركات مسجّلة في الفترة دي، فالأرقام دي صفر حقيقي.'
-        : (totals.hasNoData
-              ? 'الحركات اللي في الفترة دي كلها تحويلات بين حساباتك، فمفيش دخل ولا مصروف.'
-              : null);
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              cell(
-                'دخل',
-                signed(shown.income, '+'),
-                shown.income == 0 ? muted : AppColors.credit(context),
-              ),
-              cell(
-                'مصروف',
-                signed(shown.expense, '-'),
-                shown.expense == 0 ? muted : AppColors.debit(context),
-              ),
-              if (shown.refund > 0)
-                cell(
-                  'استرداد',
-                  signed(shown.refund, '+'),
-                  AppColors.credit(context),
-                ),
-              cell(
-                'الصافي',
-                signed(net, net < 0 ? '-' : '+'),
-                net == 0
-                    ? muted
-                    : (net < 0
-                          ? AppColors.debit(context)
-                          : AppColors.credit(context)),
-              ),
-            ],
-          ),
-          if (emptyNote != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              emptyNote,
-              key: const Key('analytics-period-empty'),
-              style: TextStyle(fontSize: 11, color: muted),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
   bool _accountSyncRunning = false;
 
   Future<void> _showAccountSync() async {
