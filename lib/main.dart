@@ -106,6 +106,7 @@ export 'category_ring_painter.dart';
 import 'inbox_lifecycle.dart';
 import 'legacy_backup_warning.dart';
 import 'period_summary_card.dart';
+import 'planning_card.dart';
 export 'inbox_lifecycle.dart';
 
 void main() async {
@@ -3759,7 +3760,14 @@ class _DashboardScreenState extends State<DashboardScreen>
           accountSyncRunning: _accountSyncRunning,
         ),
         const SizedBox(height: 14),
-        _planningCard(),
+        PlanningCard(
+          budgets: _budgets,
+          transactions: _analyticsTransactions,
+          dismissedSubs: _dismissedSubs,
+          savedSubs: _savedSubs,
+          onOpenBudgets: _openBudgets,
+          onOpenSubscriptions: _openSubscriptions,
+        ),
         const SizedBox(height: 14),
         CommitmentsSection(
           plans: _plans,
@@ -3809,97 +3817,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  /// كارت الميزانيات والاشتراكات في التحليلات: الحالة بس، والتفاصيل في صفحاتها.
-  Widget _planningCard() {
-    // نفس قواعد شاشة الميزانيات (tracks/budgets) عشان الرقم هنا والرقم هناك
-    // مايختلفوش: مصدر واحد للحساب.
-    final budget_rules.BudgetHealth health = budget_rules.budgetHealth(
-      _budgets,
-      _analyticsTransactions,
-      now: DateTime.now(),
-    );
-    final int over = health.over;
-    final List<SubscriptionSuggestion> suggestions = detectSubscriptions(
-      _analyticsTransactions,
-      dismissed: _dismissedSubs,
-    );
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              const Expanded(
-                child: Text(
-                  'ميزانيات واشتراكات',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              TextButton(
-                key: const Key('analytics-open-budgets'),
-                onPressed: _openBudgets,
-                child: Text(_budgets.isEmpty ? 'حدّد ميزانية' : 'الميزانيات'),
-              ),
-            ],
-          ),
-          // الميزانية في التطبيق متعرّفة على الشهر، والاشتراك بيتجدد شهري،
-          // فالكارت ده مابيتحركش مع الفترة اللي فوق. السطر ده بيقولها بدل ما
-          // حد يفكر إن الرقم غلط.
-          Text(
-            'شهري، مش بيتأثر بالفترة المختارة فوق.',
-            key: const Key('analytics-planning-note'),
-            style: TextStyle(
-              fontSize: 11,
-              color: AppColors.secondaryText(context),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            health.budgeted == 0
-                ? 'مفيش ميزانية محددة. الميزانية لتصنيف واحد، والمصروف بيتحسب عليه هو بس.'
-                : (over == 0
-                      ? '${health.budgeted} ميزانية، كلها في الحد.'
-                      : '$over من ${health.budgeted} ميزانية عدّت الحد.'),
-            key: const Key('analytics-budget-summary'),
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.secondaryText(context),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: Text(
-                  suggestions.isEmpty
-                      ? (_savedSubs.isEmpty
-                            ? 'مفيش اشتراكات مثبتة.'
-                            : '${_savedSubs.length} اشتراك مثبّت.')
-                      : '${suggestions.length} اشتراك محتمل من رسايلك.',
-                  key: const Key('analytics-subs-summary'),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: AppColors.secondaryText(context),
-                  ),
-                ),
-              ),
-              TextButton(
-                key: const Key('analytics-open-subscriptions'),
-                onPressed: _openSubscriptions,
-                child: const Text('الاشتراكات'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
 
   /// صفحة الفواتير والاشتراكات: الأقساط والاشتراكات المؤكدة في قايمة واحدة
   /// بالتاريخ. مش بتعمل اشتراك ومابتأكّدش اقتراح — دي صفحة «الاشتراكات».
