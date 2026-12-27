@@ -322,6 +322,11 @@ void main() {
     expect(File('lib/budgets_page.dart').existsSync(), isFalse);
     // والمسار الجديد هو اللي بيتفتح من التحليلات.
     expect(mainSource.contains('BudgetHomePage'), isTrue);
-    expect(mainSource.contains('budget_rules.budgetHealth'), isTrue);
+    // حساب صحة الميزانية بقى في كارت الميزانيات اللي اتقال من main.dart في
+    // بند ٥٦ مرحلة ٧ (lib/planning_card.dart) — لسه مكان واحد بس.
+    final String planningSource = File(
+      'lib/planning_card.dart',
+    ).readAsStringSync();
+    expect(planningSource.contains('budget_rules.budgetHealth'), isTrue);
   });
 }
