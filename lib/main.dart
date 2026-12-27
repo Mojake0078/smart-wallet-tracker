@@ -15,7 +15,7 @@ import 'account_variants.dart';
 import 'account_sync.dart';
 import 'account_sync_dialog.dart';
 import 'account_delete_dialog.dart';
-import 'analytics_breakdown.dart';
+import 'analytics_tab.dart';
 import 'analytics_tools.dart';
 import 'app_colors.dart';
 import 'app_icons.dart';
@@ -70,10 +70,6 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 
 import 'analytics_range.dart';
 import 'app_theme.dart';
-import 'month_compare.dart';
-import 'period_selector.dart';
-import 'spending.dart';
-import 'spend_distribution_card.dart';
 import 'subscriptions.dart';
 import 'subscriptions_page.dart';
 import 'renewal_notifications.dart';
@@ -105,8 +101,6 @@ export 'notification_tracker_service.dart';
 export 'category_ring_painter.dart';
 import 'inbox_lifecycle.dart';
 import 'legacy_backup_warning.dart';
-import 'period_summary_card.dart';
-import 'planning_card.dart';
 export 'inbox_lifecycle.dart';
 
 void main() async {
@@ -2788,7 +2782,23 @@ class _DashboardScreenState extends State<DashboardScreen>
             )
           : switch (_currentIndex) {
               0 => _buildHomeTab(totalBalance, totalIncome, totalExpense),
-              1 => _buildAnalyticsTab(),
+              1 => AnalyticsTab(
+                analyticsRange: _analyticsRange,
+                transactions: _analyticsTransactions,
+                accountSyncRunning: _accountSyncRunning,
+                plans: _plans,
+                subscriptions: _savedSubs,
+                accounts: accounts,
+                budgets: _budgets,
+                dismissedSubs: _dismissedSubs,
+                onRangeChanged: (AnalyticsRange picked) =>
+                    setState(() => _analyticsRange = picked),
+                onOpenBills: _openBills,
+                onOpenForecast: _openForecast,
+                onOpenCalendar: _openCommitmentsCalendar,
+                onOpenBudgets: _openBudgets,
+                onOpenSubscriptions: _openSubscriptions,
+              ),
               _ => _buildSettingsTab(),
             },
     );
@@ -3700,122 +3710,6 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  /// التحليلات: الأرقام والاتجاهات مش حركة اليوم. الحلقة ومقارنة الشهور
-  /// اتنقلوا هنا من الرئيسية عشان كل صفحة تبقى عن حاجة واحدة.
-  Widget _buildAnalyticsTab() {
-    // قسم التحليلات كله بيتكلم عن الفترة اللي المستخدم اختارها من الشريط
-    // فوق، بنفس التصنيفات اللي في categories.dart. الهيدر والحلقة والترتيب
-    // بيتحسبوا من نفس الفترة ونفس الإجمالي، فالرقم اللي في الهيدر هو نفسه
-    // اللي في الحلقة. قبل كده الحلقة كانت بتلمّ كل تصنيف بعد التالت في
-    // «أخرى»، فكانت بتقول 55% والصف تحتها يقول 51% لنفس التصنيف.
-    // قواعد الصرف في spending.dart: خصومات الفترة، والتحويل بين حساباتك مش
-    // منها. نفس الدالة بتغذّي الهيدر والحلقة والترتيب.
-    final DateTime now = analyticsNow();
-    final DateRange range = resolveAnalyticsRange(_analyticsRange, now);
-    final PeriodTotals totals = periodTotals(_analyticsTransactions, range);
-    // عدد الحركات بيفرّق بين فترة فاضية وفترة كلها تحويلات بين حساباتك،
-    // والاتنين أرقامهم صفر. الشاشة بتقول أي واحدة فيهم.
-    final int movements = countInRange(_analyticsTransactions, range);
-    final List<Map<String, dynamic>> rangeDebits = spendingTransactionsIn(
-      _analyticsTransactions,
-      range,
-    );
-    final Map<String, double> spend = spendingByCategoryIn(
-      _analyticsTransactions,
-      range,
-    );
-    final List<AppCategory> slices =
-        kCategories.where((AppCategory c) => (spend[c.id] ?? 0) > 0).toList()
-          ..sort(
-            (AppCategory a, AppCategory b) =>
-                (spend[b.id] ?? 0).compareTo(spend[a.id] ?? 0),
-          );
-    final List<double> amounts = <double>[
-      for (final AppCategory c in slices) spend[c.id] ?? 0,
-    ];
-    final double totalCat = amounts.fold(0.0, (double s, double v) => s + v);
-
-    // نفس تقريب الصفوف اللي تحت: (المبلغ / الإجمالي * 100).round()، عشان
-    // الرقم اللي في اللجند يطابق الرقم اللي في القائمة بالحرف.
-    // النسب بتتوزّع بنفس طريقة تقريب الصفوف، فبتجمع 100 بالظبط زي ما كانت.
-    final List<int> percents = roundedPercents(amounts);
-
-    // مفتاح للقايمة: اختبار المصفوفة بيلفّ لحد كارت الميزانيات، ومحتاج
-    // Scrollable معيّن يلفّه بدل ما يخمّن واحد من الشاشة.
-    return ListView(
-      key: const Key('analytics-list'),
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
-      children: [
-        PeriodSelector(
-          range: _analyticsRange,
-          transactions: _analyticsTransactions,
-          now: now,
-          onChanged: (AnalyticsRange picked) =>
-              setState(() => _analyticsRange = picked),
-        ),
-        const SizedBox(height: 10),
-        PeriodSummaryCard(
-          totals: totals,
-          movements: movements,
-          accountSyncRunning: _accountSyncRunning,
-        ),
-        const SizedBox(height: 14),
-        PlanningCard(
-          budgets: _budgets,
-          transactions: _analyticsTransactions,
-          dismissedSubs: _dismissedSubs,
-          savedSubs: _savedSubs,
-          onOpenBudgets: _openBudgets,
-          onOpenSubscriptions: _openSubscriptions,
-        ),
-        const SizedBox(height: 14),
-        CommitmentsSection(
-          plans: _plans,
-          subscriptions: _savedSubs,
-          accounts: accounts,
-          transactions: _analyticsTransactions,
-          onOpenBills: _openBills,
-          onOpenForecast: _openForecast,
-          onOpenCalendar: _openCommitmentsCalendar,
-        ),
-        const SizedBox(height: 22),
-        SectionHeader(title: 'تحليل المصاريف'),
-        const SizedBox(height: 4),
-        Text(
-          '${_analyticsRange.labelAr} — توزيع إجمالي الخصومات قبل خصم الاستردادات والكاش باك',
-          key: const Key('analytics-spend-subtitle'),
-          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
-        ),
-        const SizedBox(height: 12),
-        SpendDistributionCard(
-          slices: slices,
-          percents: percents,
-          totalCat: totalCat,
-        ),
-        const SizedBox(height: 18),
-        // الترتيب التنازلي تحت الحلقة، مش بدالها.
-        SectionHeader(title: 'المصاريف بالترتيب'),
-        const SizedBox(height: 10),
-        AnalyticsBreakdown(transactions: rangeDebits),
-        const SizedBox(height: 22),
-        // مقارنة الشهور بتفضل شهرية بطبيعتها: بتقارن شهور كاملة ببعض، وفيها
-        // اختيار ٣ أو ٤ أو ٦ شهور. تحويلها لأسبوع محتاج قواعد جديدة (يعني
-        // إيه «٣ شهور» لما الفترة أسبوع؟)، فبتفضل زي ما هي، بس بعنوان وسطر
-        // بيقولوا ده بصراحة. السكوت هنا هو اللي كان بيخلي الهيدر يقول «أمس»
-        // والكارت تحته يقول «صافي ديسمبر» من غير ما حد يفهم ليه.
-        SectionHeader(title: 'مقارنة الشهور'),
-        const SizedBox(height: 4),
-        Text(
-          'مقارنة شهرية كاملة، مش بتتأثر بالفترة المختارة فوق.',
-          key: const Key('analytics-month-compare-note'),
-          style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor),
-        ),
-        const SizedBox(height: 10),
-        MonthCompareCard(transactions: _analyticsTransactions, now: now),
-        const SizedBox(height: 22),
-      ],
-    );
-  }
 
 
   /// صفحة الفواتير والاشتراكات: الأقساط والاشتراكات المؤكدة في قايمة واحدة
