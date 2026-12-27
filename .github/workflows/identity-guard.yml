@@ -1,0 +1,29 @@
+name: identity-guard
+
+# الحارس ده بيمنع رجوع الإيميل الشخصي لتاريخ الريبو: أي دفعة فيها كوميت
+# بإيميل محمد الشخصي بتفشل، والرسالة بتقول الكوميت والفرع.
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  no-personal-email:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: لا كوميت بإيميل شخصي
+        run: |
+          bad='moz.ezo8007@gmail.com'
+          hits=$(git log --all --format='%H %ae %ce' | grep -F "$bad" || true)
+          if [ -n "$hits" ]; then
+            echo "كوميتات بالإيميل الشخصي:"
+            echo "$hits" | head -20
+            echo "الهوية المطلوبة: Smart Wallet <Mojake0078@users.noreply.github.com>"
+            echo "شغّل tool/install-git-hooks.sh في نسختك قبل الكوميت."
+            exit 1
+          fi
+          echo "نضيف: مفيش كوميت بالإيميل الشخصي في أي ref."

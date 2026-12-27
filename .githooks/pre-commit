@@ -1,0 +1,13 @@
+#!/bin/sh
+# بيمنع أي كوميت بيطلع بإيميل محمد الشخصي. الهوية المحايدة للريبو:
+#   Smart Wallet <Mojake0078@users.noreply.github.com>
+# التثبيت مرة واحدة في النسخة: tool/install-git-hooks.sh
+bad="moz.ezo8007@gmail.com"
+name=$(git config user.name)
+mail=$(git config user.email)
+if [ "$mail" = "$bad" ]; then
+  echo "pre-commit: إيميل الكوميت هو الإيميل الشخصي ($mail)." >&2
+  echo "اضبط الهوية: git config user.name 'Smart Wallet'; git config user.email 'Mojake0078@users.noreply.github.com'" >&2
+  exit 1
+fi
+echo "$name <$mail>"
