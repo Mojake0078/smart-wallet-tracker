@@ -33,6 +33,7 @@ import 'build_flags.dart';
 import 'card_chip.dart';
 import 'categories.dart';
 import 'arabic_plural.dart';
+import 'dashboard_states.dart';
 import 'design_tokens.dart';
 import 'contact_screen.dart';
 import 'crash_log_screen.dart';
@@ -2778,9 +2779,12 @@ class _DashboardScreenState extends State<DashboardScreen>
         ],
       ),
       body: isInitialLoading
-          ? _buildLoadingState()
+          ? const DashboardLoadingState()
           : loadErrorMessage != null && accounts.isEmpty && transactions.isEmpty
-          ? _buildErrorState(loadErrorMessage!)
+          ? DashboardErrorState(
+              message: loadErrorMessage!,
+              onRetry: _retryInitialLoad,
+            )
           : switch (_currentIndex) {
               0 => _buildHomeTab(totalBalance, totalIncome, totalExpense),
               1 => _buildAnalyticsTab(),
@@ -2815,62 +2819,15 @@ class _DashboardScreenState extends State<DashboardScreen>
     );
   }
 
-  // حالة التحميل الأولي: تمنع ظهور أرصدة صفرية قبل ما البيانات توصل.
-  Widget _buildLoadingState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const SizedBox(
-            width: 28,
-            height: 28,
-            child: CircularProgressIndicator(strokeWidth: 3),
-          ),
-          const SizedBox(height: 14),
-          Text(
-            'بيتم تحميل بياناتك المحفوظة...',
-            style: TextStyle(
-              fontSize: 13,
-              color: Theme.of(context).textTheme.bodySmall?.color,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // حالة الخطأ: بتوضح إن القراءة فشلت وبتدي المستخدم إعادة محاولة بدل شاشة فاضية.
-  Widget _buildErrorState(String message) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, size: 36, color: Color(0xFFEF4444)),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: () async {
-                setState(() {
-                  isInitialLoading = true;
-                  loadErrorMessage = null;
-                });
-                await _refreshData();
-                if (mounted) setState(() => isInitialLoading = false);
-              },
-              icon: const Icon(Icons.refresh),
-              label: const Text('إعادة المحاولة'),
-            ),
-          ],
-        ),
-      ),
-    );
+  /// إعادة المحاولة بعد فشل القراءة: نرجّع شاشة التحميل، نقرأ تاني،
+  /// ونشيلها. الـState بيفضل هنا، والكودجت بياخد الدالة كباراميتر.
+  Future<void> _retryInitialLoad() async {
+    setState(() {
+      isInitialLoading = true;
+      loadErrorMessage = null;
+    });
+    await _refreshData();
+    if (mounted) setState(() => isInitialLoading = false);
   }
 
   /// عنوان قسم موحّد: نفس المقاس والمسافات في كل أقسام الشاشة، عشان التسلسل
