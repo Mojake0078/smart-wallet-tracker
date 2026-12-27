@@ -2,7 +2,7 @@
 المستودع: Mojake0078/smart-wallet-tracker
 الفرع: fix/financial-integrity-p0
 Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
-آخر تحديث: 2026-12-27 — تحقق البند 29 بعد تشغيل أخضر كامل لخطوة «Emulator steps» (Run #939 / ID 52092128371 على build/2.0.0)، وتحديث ملاحظة البند 30 بالجزء اللي اتحقق على المحاكي؛ الباقي منه جهاز حقيقي.
+آخر تحديث: 2026-12-27 — تحقق البنود 29 و31 و32 و33 و35 و36 و37 بدليل من Run #939 / ID 52092128371 (خطوة «Emulator steps» و«android: app unit tests» و«full test suite» كلهم PASS)، وتحديث ملاحظة البند 30 بالجزء اللي اتحقق على المحاكي.
 نظام التوثيق: سجل مركزي تراكمي؛ يُحدّث بعد كل أمر/دفعة تنفيذ، مع فصل التنفيذ عن التحقق.
 نطاق الأدلة: كل بند منفذ أو متحقق مربوط برقم تشغيل وخطوة بالاسم؛ لا يُذكر commit للقائمة نفسها لأن الملف لا يستطيع تسمية الكوميت الذي يحمله.
 
@@ -39,12 +39,12 @@ Pull Request: #3 (مفتوح - Draft - لم يتم الدمج)
 
 29. [متحقق - 2026-12-27] اختبار ضغط قاعدة البيانات عند تزامن الاستيراد والقراءة والنسخ الاحتياطي. — الدليل: Run #939 / ID 52092128371، الخطوة 20 «Emulator steps» success، وفيها: VOLUME29 >>> saved=120 rows=120 unique_keys=120 balance=92740.0 spent=7260.0 ms=1033. واختبار التكامل «inbox sync of an injected bank sms» — اللي كان بيسقّط الخطوة قبل كده — مرّ في نفس التشغيل: 12 اختبار تكامل كلهم نجحوا (02:14 +12: All tests passed!).
 30. [معلق] التحقق من سلامة الاستعادة على بيانات كبيرة وعلى جهاز فعلي. تحديث 2026-12-27: الجزء الكبير (1000 صف) مرّ على المحاكي في Run #939 / ID 52092128371 الخطوة 20 «Emulator steps» success: VOLUME30 >>> restored=1000 second=0 rows=1000 debits=254500.0 stored_debits=254500.0 ms=1543. الجزء الباقي هو جهاز Android حقيقي، ومحتاج جهاز متصل (البند 73).
-31. [جزئي] حفظ الرسائل الواردة في ملف JSONL خاص بالتطبيق عند إغلاق Flutter.
-32. [جزئي] تجميع أجزاء SMS متعددة الأجزاء في رسالة واحدة.
-33. [جزئي] الاحتفاظ بالطابع الزمني الأصلي ومصدر الرسالة.
-35. [جزئي] نقل ملف الانتظار إلى ملف processing ثم حذفه بعد المعالجة.
-36. [جزئي] إعادة معالجة ملف processing عند انقطاع التطبيق قبل التأكيد.
-37. [جزئي] إيقاف حلقة الاستيراد عند فشل ackInbox بدلاً من الدوران على الدفعة نفسها.
+31. [متحقق - 2026-12-27] حفظ الرسائل الواردة في ملف JSONL خاص بالتطبيق عند إغلاق Flutter. — الدليل: Run #939 / ID 52092128371، الخطوة «android: app unit tests» (8/9) PASS: `SmsReceiverTest.anIncomingMessageIsPersistedWithoutAnyActivity` و`SmsReceiverQueueTest.anIncomingMessageIsPersistedAsOneJsonLine` — الرسالة بتتكتب سطر JSON واحد في files/sms_inbox.jsonl من غير أي Activity.
+32. [متحقق - 2026-12-27] تجميع أجزاء SMS متعددة الأجزاء في رسالة واحدة. — الدليل: Run #939 / ID 52092128371، الخطوة «android: app unit tests» (8/9) PASS: `SmsRecordFieldsTest.aMultipartMessageIsOneRecordWithItsPartCount` — الأجزاء بتتجمّع في سجل واحد وعدد الأجزاء محفوظ.
+33. [متحقق - 2026-12-27] الاحتفاظ بالطابع الزمني الأصلي ومصدر الرسالة. — الدليل: Run #939 / ID 52092128371، الخطوة «android: app unit tests» (8/9) PASS: `SmsRecordFieldsTest.theRecordKeepsTheOperatorsTimestampNotTheImportMoment` و`SmsReceiverQueueTest.twoSendersInTheSameBatchAreTwoRecords` — وقت المشغّل محفوظ زي ما هو، ومصدر كل رسالة معاها.
+35. [متحقق - 2026-12-27] نقل ملف الانتظار إلى ملف processing ثم حذفه بعد المعالجة. — الدليل: Run #939 / ID 52092128371، الخطوة «android: app unit tests» (8/9) PASS: `SmsInboxConcurrencyTest.theHandoffMovesTheQueueAndTheAcknowledgeDeletesIt` — take بينقل الملف لـprocessing، والتأكيد بيمسحه.
+36. [متحقق - 2026-12-27] إعادة معالجة ملف processing عند انقطاع التطبيق قبل التأكيد. — الدليل: Run #939 / ID 52092128371، الخطوة «android: app unit tests» (8/9) PASS: `SmsInboxStoreTest.unacknowledgedBatchIsReturnedAgainForRecovery` و`SmsInboxConcurrencyTest.repeatedTakeWithoutAcknowledgeReturnsTheSameBatch` — الدفعة اللي مااتأكدتش بترجع تاني بدل ما تضيع.
+37. [متحقق - 2026-12-27] إيقاف حلقة الاستيراد عند فشل ackInbox بدلاً من الدوران على الدفعة نفسها. — الدليل: Run #939 / ID 52092128371، الخطوة «full test suite» (7/9) PASS بـ1627 اختبار: `test/sms_inbox_drain_test.dart` «a failed acknowledgement stops the pass instead of retaking the same batch» (takeCalls = 1) و«an acknowledgement that throws also stops the pass»، وكمان `test/repair_ingest_test.dart` (stoppedOnAckFailure).
 39. [معلق] اختبار وصول رسائل متزامنة أثناء takeInbox وackInbox للتأكد من عدم فقدها. تحديث 2026-12-12: Run #240 / ID 48895551206 المحاولة 3 الخطوة 19 «Emulator steps» جرت فعلاً: 7 اختبارات تكامل نجحت و1 فشل («inbox sync of an injected bank sms»)، أي أن مسار الصندوق يعمل على الجهاز ولم يعد محجوباً بخطأ فتح قاعدة البيانات، لكن اختبار التزامن/عدم الفقدان لم يمرّ بعد، فالبند يبقى معلقاً. track ب لديه b5c33cd و2818d6a لم يُدمجا بعد.
 40. [معلق] اختبار تشغيل BroadcastReceiver وMainActivity في ظروف الإغلاق وإعادة التشغيل وامتلاء التخزين. تحديث 2026-12-12: Run #240 / ID 48895551206 المحاولة 3 الخطوة 19: 7/8 نجحت، والفشل الوحيد «inbox sync of an injected bank sms» — وهو نفس الاختبار الذي كان يسقط قبل ذلك. سبب سقوط سابق حقيقي انكشف في هذه الليلة وأُصلح: PRAGMA busy_timeout عبر execute كان يمنع فتح قاعدة البيانات على Android كلياً (lib/main.dart:252)، وبعده صار التطبيق يفتح قاعدته ويستورد على الجهاز. البند يبقى مفتوحاً حتى يمر الاختبار نفسه.
 42. [معلق] اختبار تعدد الرسائل الواردة من مرسلين مختلفين في اللحظة نفسها.
