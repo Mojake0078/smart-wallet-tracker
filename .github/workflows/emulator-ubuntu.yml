@@ -30,7 +30,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # بوابة الهوية: أول حاجة في الرن، وقبل أي خطوة تقيلة. الكوميت اللي جاي
+  # بإيميل شخصي بيوقف هنا في ثواني بدل ما يحرق تسع بوابات وبوابة APK على
+  # الفاضي، وبدل ما يتصلّح بعد الدفع بإعادة كتابة للتاريخ.
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: لا كوميت بإيميل شخصي (tool/check-identity.sh)
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -uo pipefail
+          zero=0000000000000000000000000000000000000000
+          if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != "$zero" ] \
+             && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
+            bash tool/check-identity.sh --rev "$BEFORE..$SHA"
+          else
+            bash tool/check-identity.sh --rev "$SHA" --not --remotes
+          fi
+
   emulator:
+    needs: [identity]
     # الوظيفة بتشتغل على push زي ما كانت: الفحوصات اللي بتقرر إذا كان الكود
     # سليم لازمة على فروع الشغل كمان. اللي اتضيّق هو خطوات الجهاز جوّاها،
     # مش الوظيفة — عشان بوابات الفروع تفضل رخيصة من غير إيميوليتور.
@@ -280,6 +308,7 @@ jobs:
   # bump, and the shipping build is unchanged because SHOW_TEST_MENU defaults
   # to false everywhere else.
   testmenu:
+    needs: [identity]
     if: github.event_name == 'workflow_dispatch' && inputs.test_menu == true
     runs-on: ubuntu-latest
     timeout-minutes: 45
