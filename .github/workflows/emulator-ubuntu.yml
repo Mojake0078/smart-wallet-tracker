@@ -54,7 +54,18 @@ jobs:
              && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             bash tool/check-identity.sh --rev "$BEFORE..$SHA"
           else
-            bash tool/check-identity.sh --rev "$SHA" --not --remotes
+            # فرع جديد: `--not --remotes` بعد الدفع بيبقى فاضي لأن الفرع نفسه
+            # بقى على الريميد، فالبوابة كانت بتفحص صفر كوميت وتعدّي. اللي جاي
+            # مع الدفعة هنا هو اللي مش على أي خط رئيسي.
+            base=()
+            for r in origin/main origin/build/2.0.0; do
+              git rev-parse --verify --quiet "$r" >/dev/null && base+=("$r")
+            done
+            if [ "${#base[@]}" -gt 0 ]; then
+              bash tool/check-identity.sh --rev "$SHA" --not "${base[@]}"
+            else
+              bash tool/check-identity.sh --rev "$SHA" --not --remotes
+            fi
           fi
 
   emulator:
