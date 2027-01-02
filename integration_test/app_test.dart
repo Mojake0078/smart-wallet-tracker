@@ -8,6 +8,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:smart_bank_tracker_egypt/main.dart' as app;
 import 'package:smart_bank_tracker_egypt/money_truth.dart' show kPaydayMetaKey;
 import 'package:smart_bank_tracker_egypt/sms_benchmark_fixtures.dart';
+import 'package:smart_bank_tracker_egypt/statement_page.dart'
+    show statementRange, statementRangeLabel;
 
 // pumpAndSettle waits for the frame queue to go idle. This app shows busy
 // spinners (CircularProgressIndicator) that never go idle, so pumpAndSettle
@@ -648,12 +650,29 @@ void main() {
   });
 
 
-  // 1.17.0: بداية الفترة في كشف الحساب. على الجهاز، بمحاكي حقيقي:
-  // يوم مرتب ٢٥ → الفترة ٢٥ ديسمبر ← ٢٤ يناير، وحركة ٢٦ ديسمبر تدخل فيها،
-  // وحركة ١٠ ديسمبر تخرج منها. مع «أول الشهر» العكس.
-  testWidgets('statement period: payday start shows 25 Dec to 24 Jan',
+  // 1.17.0: بداية الفترة في كشف الحساب. على الجهاز، بمحاكي حقيقي.
+  //
+  // الحركتين بيتولّدوا من تاريخ الجهاز نفسه، مش من تاريخ مكتوب في الاختبار:
+  // واحدة جوه الشهر الميلادي وبرّه فترة المرتب، وواحدة العكس. الاختبار كان
+  // بيحط «ديسمبر ٢٠٢٦» كالشهر الحالي، فبيسقط أول ما الشهر يتقلب.
+  testWidgets('statement period: payday start wraps the current month',
       (tester) async {
     final db = app.DatabaseService.instance;
+    final DateTime now = DateTime.now();
+    final DateTime month = DateTime(now.year, now.month);
+    // يوم المرتب بيتظبط على النهاردة (أو ٢ لو النهاردة أول الشهر)، عشان الحد
+    // يقع جوه الجزء اللي فات من الشهر. الحركة اللي جوه الشهر وبرّه الفترة
+    // تبقى امبارح — يعني دايمًا ≤ النهاردة، مش تاريخ في المستقبل.
+    final int paydayDay = now.day >= 2 ? now.day : 2;
+    final ({DateTime from, DateTime to}) payday = statementRange(month, paydayDay);
+    // جوه الشهر الميلادي وبرّه فترة المرتب (امبارح).
+    final DateTime monthOnly = now.day >= 2
+        ? DateTime(month.year, month.month, now.day - 1, 12)
+        : DateTime(month.year, month.month, 2, 12);
+    // برّه الشهر الميلادي وجوه فترة المرتب.
+    final DateTime paydayOnly = now.day >= 2
+        ? DateTime(month.year, month.month + 1, 1, 12)
+        : DateTime(month.year, month.month - 1, 20, 12);
     late int accountId;
     await tester.runAsync(() async {
       await db.clearAllForTesting();
@@ -664,16 +683,13 @@ void main() {
         initialBalance: 5000,
       );
       accountId = (await db.getAccounts()).single['id'] as int;
-      // يوم المرتب ٢٥. الحركتين على جنبين الحد فعلاً:
-      // - ١٠ ديسمبر: جوّه الشهر الميلادي (١–٣١ ديسمبر) وبرّه فترة المرتب.
-      // - ٥ يناير: برّه الشهر الميلادي وجوّه فترة المرتب (٢٥ ديسمبر ← ٢٥ يناير).
-      await db.writeMeta(kPaydayMetaKey, '25');
+      await db.writeMeta(kPaydayMetaKey, '$paydayDay');
       await db.processIncomingSms(
           'NBE', 'تم خصم مبلغ 111.00 جم من بطاقتك ***1234 لدى CARREFOUR',
-          receivedAt: DateTime(2026, 12, 10, 12));
+          receivedAt: monthOnly);
       await db.processIncomingSms(
           'NBE', 'تم خصم مبلغ 222.00 جم من بطاقتك ***1234 لدى CARREFOUR',
-          receivedAt: DateTime(2027, 1, 5, 12));
+          receivedAt: paydayOnly);
     });
 
     await startApp(tester);
@@ -694,28 +710,29 @@ void main() {
         timeout: const Duration(seconds: 30));
     print('STAGE statement-open');
 
-    // أول الشهر (افتراضي): ١١١ ظاهرة، ٢٢٢ مش ظاهرة.
+    // أول الشهر (افتراضي): حركة الشهر ظاهرة، وحركة فترة المرتب اللي برّاه مش ظاهرة.
     await expectTextsEventually(
       tester,
       (List<String> texts) => texts.any((String t) => t.contains('111.00')),
-      what: 'the 10 December transaction never appeared in the calendar month',
+      what: 'the transaction inside the current calendar month never appeared',
     );
     expect(visibleTexts(tester).any((String t) => t.contains('222.00')), isFalse,
-        reason: '5 January is outside the December calendar month');
+        reason: 'the payday-period row is outside the current calendar month');
     expect(find.byKey(const Key('statement-range-label')), findsNothing);
     await shot(binding, '08-statement-month', tester: tester);
 
-    // من يوم المرتب: ٢٢٢ ظاهرة، ١١١ مش ظاهرة، والفترة مكتوبة صريحة.
+    // من يوم المرتب: العكس، والفترة مكتوبة صريحة.
     await tester.tap(find.byKey(const Key('statement-period-payday')));
     await settle(tester);
     await expectTextsEventually(
       tester,
       (List<String> texts) => texts.any((String t) => t.contains('222.00')),
-      what: 'the 5 January transaction never appeared in the payday period',
+      what: 'the row inside the payday period never appeared',
     );
     expect(visibleTexts(tester).any((String t) => t.contains('111.00')), isFalse,
-        reason: '10 December is before the 25 December payday start');
-    expect(find.text('25 ديسمبر ← 24 يناير'), findsOneWidget);
+        reason: 'the calendar-month row is outside the payday period');
+    expect(find.text(statementRangeLabel(payday.from, payday.to)),
+        findsOneWidget);
     print('STATEMENT_PERIOD >>> ${visibleTexts(tester).take(12).join(" || ")}');
     await shot(binding, '09-statement-payday', tester: tester);
 
