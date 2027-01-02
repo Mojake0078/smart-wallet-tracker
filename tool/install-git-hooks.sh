@@ -1,9 +1,5 @@
 #!/bin/sh
 # بيثبّت hooks الريبو في النسخة الحالية، وبيضبط هوية الكوميت المحايدة.
-set -e
-cd "$(dirname "$0")/.."
-git config core.hooksPath .githooks
-git config user.name "Smart Wallet"
-git config user.email "Mojake0078@users.noreply.github.com"
-echo "hooks: $(git config core.hooksPath)"
-echo "identity: $(git config user.name) <$(git config user.email)>"
+# نفس اللي بيعمله tool/fix-agent-identity.sh — ده الاسم القديم، وبيحوّل له
+# عشان يبقى فيه مسار واحد بس للضبط والتحقق.
+exec bash "$(dirname "$0")/fix-agent-identity.sh"

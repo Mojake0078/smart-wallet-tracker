@@ -1,0 +1,30 @@
+#!/bin/sh
+# بيمنع دفع كوميتات بإيميل شخصي — قبل ما الدفعة تسيب الجهاز، فمفيش حاجة
+# محتاجة تتصلّح بعدين في التاريخ. القاعدة في tool/check-identity.sh.
+#
+# التثبيت: ./tool/fix-agent-identity.sh
+# تجاوز طارئ (بيتسجّل في اللوج): git push --no-verify
+# الشبكة الأخيرة: identity-guard على GitHub + بوابة الهوية أول حاجة في رن CI.
+zero=0000000000000000000000000000000000000000
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+check="$root/tool/check-identity.sh"
+[ -f "$check" ] || exit 0
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$local_sha" in ''|"$zero") continue ;; esac
+  if [ "$remote_sha" = "$zero" ]; then
+    # فرع جديد: كل اللي مش موجود على أي ريموت.
+    if ! bash "$check" --rev "$local_sha" --not --remotes; then status=1; fi
+  else
+    if ! bash "$check" --rev "$remote_sha..$local_sha"; then status=1; fi
+  fi
+done
+
+if [ "$status" -ne 0 ]; then
+  echo "" >&2
+  echo "pre-push: الدفعة اتوقفت — في كوميت بإيميل شخصي فوق." >&2
+  echo "pre-push: اضبط الهوية الأول: ./tool/fix-agent-identity.sh" >&2
+  exit 1
+fi
+exit 0

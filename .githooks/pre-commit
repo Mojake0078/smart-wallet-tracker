@@ -1,13 +1,9 @@
 #!/bin/sh
-# بيمنع أي كوميت بيطلع بإيميل محمد الشخصي. الهوية المحايدة للريبو:
+# بيمنع أي كوميت بيطلع بإيميل شخصي. الهوية المحايدة للريبو:
 #   Smart Wallet <Mojake0078@users.noreply.github.com>
-# التثبيت مرة واحدة في النسخة: tool/install-git-hooks.sh
-bad="moz.ezo8007@gmail.com"
-name=$(git config user.name)
-mail=$(git config user.email)
-if [ "$mail" = "$bad" ]; then
-  echo "pre-commit: إيميل الكوميت هو الإيميل الشخصي ($mail)." >&2
-  echo "اضبط الهوية: git config user.name 'Smart Wallet'; git config user.email 'Mojake0078@users.noreply.github.com'" >&2
-  exit 1
-fi
-echo "$name <$mail>"
+# القاعدة نفسها في tool/check-identity.sh — الباب ده بيسأله عن الهوية الفعلية
+# (git config + GIT_AUTHOR_EMAIL/GIT_COMMITTER_EMAIL لو مضبوطين في البيئة).
+# التثبيت مرة واحدة في النسخة: tool/fix-agent-identity.sh
+root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
+[ -f "$root/tool/check-identity.sh" ] || exit 0
+exec bash "$root/tool/check-identity.sh" --self
