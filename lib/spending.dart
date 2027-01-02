@@ -192,6 +192,17 @@ PeriodTotals periodTotals(
 int countInRange(List<Map<String, dynamic>> transactions, DateRange range) =>
     transactions.where((Map<String, dynamic> tx) => _inRange(tx, range)).length;
 
+/// حركات المصروف بس، من غير أي فلترة على التاريخ.
+///
+/// للشاشات اللي بتوصلها القايمة متفلترة أصلاً على فترة مختارة (زي تفصيل
+/// التحليلات): الفلترة على الشهر الحالي هنا كانت بتخلي التفصيل يعرض شهر
+/// غير اللي فوقه في الهيدر.
+List<Map<String, dynamic>> spendingRows(
+        List<Map<String, dynamic>> transactions) =>
+    transactions
+        .where((Map<String, dynamic> tx) => _isSpendingRow(tx))
+        .toList();
+
 /// حركات المصروف في الفترة، بنفس ترتيب القايمة.
 List<Map<String, dynamic>> spendingTransactionsIn(
   List<Map<String, dynamic>> transactions,
