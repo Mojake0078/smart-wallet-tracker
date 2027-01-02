@@ -25,6 +25,9 @@ Future<void> _insert(
   int? accountId,
 }) async {
   final Database raw = await db.database;
+  // تاريخ نسبي: الشاشة بتحسب مصروف الشهر الحالي، فتاريخ مكتوب في شهر قديم
+  // بيخلي الصف يختفي أول ما الشهر يتقلب.
+  final String stamp = DateTime.now().toIso8601String();
   await raw.insert('transactions', <String, Object?>{
     'account_id': accountId,
     'title': title,
@@ -34,9 +37,9 @@ Future<void> _insert(
     'category': category,
     'raw_sms': 'رسالة تجريبية: $title',
     'source_sender': 'CIB',
-    'received_at': '2026-12-05T20:00:00.000',
+    'received_at': stamp,
     'dedupe_key': 'verify-55-$title',
-    'created_at': '2026-12-05T20:00:00.000',
+    'created_at': stamp,
   });
 }
 

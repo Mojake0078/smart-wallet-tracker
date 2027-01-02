@@ -17,7 +17,9 @@ Map<String, dynamic> tx(String category, double amount, {String title = 'متج�
       'type': 'debit',
       'amount': amount,
       'category': category,
-      'received_at': '2026-12-05T20:00:00.000',
+      // نسبي: صفحة الميزانيات بتحسب الشهر الحالي، فتاريخ ثابت في شهر قديم
+      // بيخلي المصروف صفر أول ما الشهر يتقلب.
+      'received_at': DateTime.now().toIso8601String(),
     };
 
 void main() {

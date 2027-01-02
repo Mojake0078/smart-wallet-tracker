@@ -39,9 +39,12 @@ class _BreakdownRow {
 class _AnalyticsBreakdownState extends State<AnalyticsBreakdown> {
   BreakdownMode _mode = BreakdownMode.categories;
 
-  // نفس قواعد spending.dart: خصومات الشهر الحالي، والتحويل مش مصروف.
+  // القايمة اللي بتوصل هنا متفلترة أصلاً على الفترة المختارة
+  // (spendingTransactionsIn في main)، فمفيش فلترة تانية على الشهر الحالي:
+  // كانت بتخلي التفصيل يعرض الشهر الحالي مهما اخترت أمس أو الشهر اللي فات،
+  // والهيدر فوقه بيقول رقم الفترة. اللي باقي هنا إن التحويل مش مصروف.
   List<Map<String, dynamic>> get _expenses =>
-      spendingTransactions(widget.transactions);
+      spendingRows(widget.transactions);
 
   List<_BreakdownRow> _rows() {
     final Map<String, double> sums = <String, double>{};
